@@ -36,6 +36,7 @@ import dev.eren.ajanda.ekran.CekirdekYuzu
 import dev.eren.ajanda.ekran.HatirlatmaUyarilari
 import dev.eren.ajanda.ekran.sahne.ekranlar.BugunEylemleri
 import dev.eren.ajanda.ekran.sahne.ekranlar.IzinPenceresi
+import dev.eren.ajanda.ekran.sahne.spot.SpotDeposu
 import dev.eren.ajanda.ekran.sahne.tema.SahneTema
 import dev.eren.ajanda.ek.EkDeposu
 import dev.eren.ajanda.ekran.sahne.veri.BugunDeposu
@@ -85,14 +86,18 @@ class SahneEtkinligi : ComponentActivity() {
         private val ana = Handler(Looper.getMainLooper())
         private val tercih = uygulama.getSharedPreferences("ajanda_sahne", Context.MODE_PRIVATE)
 
+        /** Sahnenin tek saati: Bugün'ün günü, ışık, Spot'un boş anı ve akşamın perdesi hep buradan okunur. */
+        val saat: () -> ZonedDateTime = { ZonedDateTime.now() }
+
         val bugun = BugunDeposu(
             yuz = { CekirdekYuzu.Gercek(CekirdekErisimi.al(uygulama)) },
-            saat = { ZonedDateTime.now() },
+            saat = saat,
             calistirici = arka,
             anaya = { f -> ana.post(f) },
+            // Tek gözlemci kaydı: Bugün deposu ve ardından Spot (ışıktaki iş başka yerden değişirse).
             baglan = { g ->
                 val c = CekirdekErisimi.al(uygulama)
-                val no = c.gozlemciEkle(g)
+                val no = c.gozlemciEkle(g.ileBirlikte { d -> spot.degisti(d) })
                 ({ c.gozlemciCikar(no) })
             },
             bitenleriGizle = tercih.getBoolean("bitenleri_gizle", false),
@@ -115,6 +120,17 @@ class SahneEtkinligi : ComponentActivity() {
             ekCalistirici = ekArka,
             // Yeni kaydın "Geri al"ı Bugün deposundan, beklentisiyle (kayıt bu arada değiştiyse silmez).
             denetimliGeriAl = { g, b -> bugun.geriAl(g, b) },
+        )
+
+        /**
+         * Spot: Tarihsizler'den tek iş. Bugün'le aynı tek arka iş parçacığı (çekirdeğin sırası tek), aynı saat; kabulü
+         * formun düzenleme yolundan yalnız v2 zamanını yazar. Seçim üretimde ağırlıklı rastgele.
+         */
+        val spot = SpotDeposu(
+            yuz = { CekirdekYuzu.Gercek(CekirdekErisimi.al(uygulama)) },
+            calistirici = arka,
+            anaya = { f -> ana.post(f) },
+            saat = saat,
         )
 
         /** İzin anının ayara yönlendiren açıklaması (açıksa); `null`: pencere yok. */
@@ -163,6 +179,8 @@ class SahneEtkinligi : ComponentActivity() {
                     acilacakKayit = acilacakKayit,
                     kayitAcildi = { acilacakKayit = null },
                     onKaydedildi = ::kaydedildi,
+                    saat = veri.saat,
+                    spotDeposu = veri.spot,
                 )
                 veri.izinPenceresi?.let { k ->
                     IzinPenceresi(k, onAyar = { izinAyariAc(k) }, onVazgec = { izinPenceresiKapat(k) })

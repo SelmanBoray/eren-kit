@@ -73,6 +73,15 @@ import dev.eren.ajanda.ekran.sahne.bilesen.TostDurumu
 import dev.eren.ajanda.ekran.sahne.bilesen.YuvarlakDugme
 import dev.eren.ajanda.ekran.sahne.bilesen.cizimYuvasiOnbellekli
 import dev.eren.ajanda.ekran.sahne.bilesen.kesikCerceve
+import dev.eren.ajanda.ekran.sahne.isik.GunSeridi
+import dev.eren.ajanda.ekran.sahne.isik.Isik
+import dev.eren.ajanda.ekran.sahne.isik.IsikSahnesi
+import dev.eren.ajanda.ekran.sahne.isik.SeritNoktasi
+import dev.eren.ajanda.ekran.sahne.isik.seritNoktalari
+import dev.eren.ajanda.ekran.sahne.perde.GunuKapatDugmesi
+import dev.eren.ajanda.ekran.sahne.spot.SpotDeposu
+import dev.eren.ajanda.ekran.sahne.spot.SpotModeli
+import dev.eren.ajanda.ekran.sahne.spot.SpotSahnesi
 import dev.eren.ajanda.ekran.sahne.tema.LevhaRengi
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
@@ -111,6 +120,13 @@ class BugunEylemleri(
  * pencere ekranda çizildikten sonra depo uygulamanın işaretini yazar.
  *
  * [depo] `null` ise yer tutucu örneklerle çizilir (iskelet testleri); işlemler veriyi değiştirmez.
+ *
+ * Sahnenin günü ([dev.eren.ajanda.ekran.sahne.SahneSaati]; üçü de `SahneKok`'tan, aynı saatten):
+ * - [isik]: ekran günün göğünün içindedir ([IsikSahnesi]); başın altında gün şeridi, levhalarda güneşin gölgesi.
+ *   [Isik.Notr]: hiçbiri çizilmez, ekran ışıksız hâlinin aynısıdır.
+ * - [onGunuKapat]: akşam (perde açılabilirken) verilir; davet gün şeridinin gece yarısı ucunun altında durur.
+ * - [spot], [spotVakti]: gündüz, günün verisi okunmuş ve gün yoğun değilken ışık kendiliğinden yanmayı dener (boş an
+ *   kuralı depoda); yanarsa kartı mozaiğin (ya da boş günün) altında durur, günün işlerinin önüne geçmez.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -121,6 +137,10 @@ fun BugunEkrani(
     onAyarlar: () -> Unit,
     modifier: Modifier = Modifier,
     eylemler: BugunEylemleri = BugunEylemleri(),
+    isik: Isik = Isik.Notr,
+    onGunuKapat: (() -> Unit)? = null,
+    spot: SpotDeposu? = null,
+    spotVakti: Boolean = false,
 ) {
     val modelDurumu: State<BugunModeli> = depo?.model?.collectAsState() ?: remember(bugun) { mutableStateOf(vitrinModeli(bugun)) }
     val hareket = Sahne.hareket
@@ -174,7 +194,16 @@ fun BugunEkrani(
     var durumAcik by rememberSaveable { mutableStateOf(false) }
     var bitenlerAcik by rememberSaveable { mutableStateOf(false) }
 
-    Box(modifier.fillMaxSize()) {
+    // Spot: kendiliğinden yanma yalnız gündüz, gün okunmuş ve yoğun değilken; kart yalnız ışık bir şey gösterirken.
+    val spotModeli = spot?.model?.collectAsState()?.value
+    val spotKendiliginden = spot != null && spotVakti && model.yuklendi && !model.gunOkunamadi && !yogun
+    if (spot != null) {
+        LaunchedEffect(spot, spotKendiliginden) { if (spotKendiliginden) spot.uyandir() }
+    }
+    val spotKarti = spotModeli?.takeIf { spotKendiliginden && it !is SpotModeli.Gizli }
+    val gunNoktalari = remember(model.acikler, model.bitenler) { seritNoktalari(model.acikler + model.bitenler) }
+
+    IsikSahnesi(isik, modifier.fillMaxSize(), acilis = acilis.tuket(AcilisHareketi.Parca.ISIK)) {
         LazyColumn(
             Modifier.fillMaxSize(),
             state = rememberLazyListState(),
@@ -182,7 +211,10 @@ fun BugunEkrani(
             verticalArrangement = Arrangement.spacedBy(Sahne.olcu.aralik),
         ) {
             item(key = "bas") {
-                BugunBasi(model, acilis.tuket(AcilisHareketi.Parca.BAS), onAyarlar, onDurum = { durumAcik = true })
+                BugunBasi(
+                    model, acilis.tuket(AcilisHareketi.Parca.BAS), onAyarlar, onDurum = { durumAcik = true },
+                    isik = isik, noktalar = gunNoktalari, onGunuKapat = onGunuKapat,
+                )
             }
             if (gecisKarti != null && depo != null) {
                 item(key = "gecis:${gecisKarti.tsMs}") {
@@ -208,6 +240,16 @@ fun BugunEkrani(
                     item(key = "mozaik") {
                         BugunMozaik(parcalar, model.siradaki, hareketler, acilis.tuket(AcilisHareketi.Parca.MOZAIK), onKayit, ogeHareketi())
                     }
+                }
+            }
+            if (spotKarti != null && spot != null) {
+                item(key = "spot") {
+                    SpotSahnesi(
+                        spotKarti,
+                        onKabul = spot::bugunAl, onGec = spot::gec, onGeriAl = spot::geriAl,
+                        onKapat = spot::kapat, onBirTurDaha = spot::birTurDaha,
+                        modifier = ogeHareketi(),
+                    )
                 }
             }
             if (model.bitenler.isNotEmpty()) {
@@ -268,10 +310,11 @@ fun BugunEkrani(
  * burada her parça ilk kuruluşunda kararı alır ve tüketir. Ekran dönünce de korunur (kaydedilir).
  */
 @Stable
-internal class AcilisHareketi(bas: Boolean, mozaik: Boolean) {
-    enum class Parca { BAS, MOZAIK }
+internal class AcilisHareketi(bas: Boolean, mozaik: Boolean, isik: Boolean = bas) {
+    /** [ISIK]: sahnenin göğü yavaşça yanar (ışık bağlıysa; nötrde hiçbir şey çizilmez). */
+    enum class Parca { BAS, MOZAIK, ISIK }
 
-    private val bekleyen = BooleanArray(2).also { it[0] = bas; it[1] = mozaik }
+    private val bekleyen = BooleanArray(3).also { it[0] = bas; it[1] = mozaik; it[2] = isik }
 
     /** Bu parça açılışı oynasın mı: ilk kuruluşta bekleyen karar; sonraki kuruluşlarda hep `false`. */
     @Composable
@@ -283,8 +326,8 @@ internal class AcilisHareketi(bas: Boolean, mozaik: Boolean) {
 
     companion object {
         val Saklayici: Saver<AcilisHareketi, List<Boolean>> = Saver(
-            save = { listOf(it.bekleyen[0], it.bekleyen[1]) },
-            restore = { AcilisHareketi(it[0], it[1]) },
+            save = { listOf(it.bekleyen[0], it.bekleyen[1], it.bekleyen[2]) },
+            restore = { AcilisHareketi(it[0], it[1], it.getOrElse(2) { false }) },
         )
     }
 }
@@ -303,9 +346,20 @@ private fun LazyItemScope.ogeHareketi(): Modifier {
     }
 }
 
-/** Baş (§3.2): tarih satırı, PC göstergesi ve ayarlar; gün cümlesi; alt satır. Açılışta aşağıdan gelir. */
+/**
+ * Baş (§3.2): tarih satırı, PC göstergesi ve ayarlar; gün cümlesi; alt satır; ışık bağlıysa gün şeridi (akşam ucunda
+ * perdenin daveti). Açılışta aşağıdan gelir.
+ */
 @Composable
-private fun BugunBasi(model: BugunModeli, acilis: Boolean, onAyarlar: () -> Unit, onDurum: () -> Unit) {
+private fun BugunBasi(
+    model: BugunModeli,
+    acilis: Boolean,
+    onAyarlar: () -> Unit,
+    onDurum: () -> Unit,
+    isik: Isik,
+    noktalar: List<SeritNoktasi>,
+    onGunuKapat: (() -> Unit)?,
+) {
     val hareket = Sahne.hareket
     val d = LocalDensity.current
     val giris = remember { Animatable(if (acilis) 0f else 1f) }
@@ -347,6 +401,15 @@ private fun BugunBasi(model: BugunModeli, acilis: Boolean, onAyarlar: () -> Unit
         }
         if (model.alt.isNotEmpty()) {
             Metin(model.alt, stil = Sahne.yazi.govde, renk = Sahne.renk.soluk, modifier = Modifier.padding(top = 10.dp))
+        }
+        // Işık yoksa şerit hiç çizilmez; akşamın daveti yine de başta kalır.
+        if (isik.notr) {
+            onGunuKapat?.let { GunuKapatDugmesi(it, Modifier.padding(top = 6.dp)) }
+        } else {
+            GunSeridi(
+                isik, Modifier.padding(top = 16.dp), noktalar = noktalar, acilis = acilis,
+                son = onGunuKapat?.let { f -> { GunuKapatDugmesi(f) } },
+            )
         }
     }
 }

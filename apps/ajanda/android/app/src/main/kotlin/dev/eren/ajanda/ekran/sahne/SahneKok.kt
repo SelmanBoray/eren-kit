@@ -19,10 +19,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,6 +53,12 @@ import dev.eren.ajanda.ekran.sahne.gezinme.Gezgin
 import dev.eren.ajanda.ekran.sahne.gezinme.Hedef
 import dev.eren.ajanda.ekran.sahne.gezinme.SahneGezinme
 import dev.eren.ajanda.ekran.sahne.gezinme.rememberGezgin
+import dev.eren.ajanda.ekran.sahne.isik.Isik
+import dev.eren.ajanda.ekran.sahne.isik.rememberDakikaAni
+import dev.eren.ajanda.ekran.sahne.isik.rememberGunIsigi
+import dev.eren.ajanda.ekran.sahne.perde.GunPerdesi
+import dev.eren.ajanda.ekran.sahne.perde.perdeAcilabilir
+import dev.eren.ajanda.ekran.sahne.spot.SpotDeposu
 import dev.eren.ajanda.ekran.sahne.tema.LevhaRengi
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import dev.eren.ajanda.ekran.sahne.veri.AyrintiOzeti
@@ -60,6 +68,7 @@ import dev.eren.ajanda.ekran.sahne.veri.FormDeposu
 import dev.eren.ajanda.ekran.sahne.veri.FormSonucu
 import kotlinx.coroutines.delay
 import java.time.LocalDate
+import java.time.ZonedDateTime
 
 /**
  * Sahne arayüzünün kökü: gezinme, hedefler ve alt çubuk. Tema dışarıdan ([dev.eren.ajanda.ekran.sahne.tema.SahneTema]).
@@ -75,6 +84,12 @@ import java.time.LocalDate
  *   ret kartı) de formu açar ([Hedef.Duzenle.retDuzelt]); eski kayıt ekranına gidilmez.
  * - Artı: yeni kayıt (Takvim'de seçili güne); Takvim'de güne uzun basmak o güne yeni kayıt.
  * - [onKaydedildi]: form kaydetti. İzin anı burası ([FormSonucu.Kaydedildi.hatirlatmaVar]); etkinlik bağlar.
+ * - [saat]: sahnenin saati ([SahneSaati]); uygulamada sistem saati, testte sabit an. Dakikada bir okunur; Bugün'ün
+ *   ışığı, Spot'un vakti ve akşamın perdesi hep bu andan. `null`: ışık nötr, Spot kendiliğinden yanmaz, perde
+ *   önerilmez (eski görüntüler ve iskelet testleri).
+ * - [spotDeposu]: Spot; Bugün'de gündüz boş anda, Tarihsizler'de çağrılınca. `null`: Spot yok.
+ * - Perde: akşam Bugün'deki davetle açılır; bütün sahnenin (alt çubuk dahil) üstünde tam ekran bir katmandır, geri
+ *   tuşu ve "Kapat" kaldırır. Vakti geçerse (gece yarısı) kendiliğinden kalkar. Hiçbir kaydı değiştirmez.
  */
 @Composable
 fun SahneKok(
@@ -88,12 +103,28 @@ fun SahneKok(
     acilacakKayit: String? = null,
     kayitAcildi: () -> Unit = {},
     onKaydedildi: (FormSonucu.Kaydedildi) -> Unit = {},
+    saat: (() -> ZonedDateTime)? = null,
+    spotDeposu: SpotDeposu? = null,
 ) {
     // Formun zemininin takımı (sistem çubukları için) ve hangi form hedefine ait olduğu.
     var formRengi by remember { mutableStateOf<Pair<String, LevhaRengi>?>(null) }
-    SistemCubuklari(gezgin, bugunDeposu, formRengi)
+
+    // Sahnenin anı: tek saatten, dakikada bir. Işık, Spot vakti ve perde bundan.
+    val an: ZonedDateTime? = if (saat != null) rememberDakikaAni(saat) else null
+    val isik = if (an != null) rememberGunIsigi(an) else Isik.Notr
+    val spotVakti = an != null && SahneSaati.spotVakti(an.toLocalTime())
+    val bugunModeli = bugunDeposu?.model?.collectAsState()
+    val perdeOlur by remember(bugunModeli, an) {
+        derivedStateOf { an != null && bugunModeli != null && perdeAcilabilir(bugunModeli.value, an.toLocalTime()) }
+    }
+    var perdeAcik by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(perdeOlur) { if (!perdeOlur) perdeAcik = false }
+
+    SistemCubuklari(gezgin, bugunDeposu, formRengi, perde = perdeAcik)
     LaunchedEffect(acilacakKayit) {
         if (acilacakKayit != null) {
+            // Bildirimden gelen kayıt perdenin arkasında açılmasın.
+            perdeAcik = false
             gezgin.ac(Hedef.Ayrinti(acilacakKayit))
             kayitAcildi()
         }
@@ -150,13 +181,22 @@ fun SahneKok(
                     onKayit = { gezgin.ac(it.ayrintiHedefi()) },
                     onAyarlar = { gezgin.ac(Hedef.Ayarlar) },
                     eylemler = eylemler,
+                    isik = isik,
+                    onGunuKapat = if (perdeOlur) ({ perdeAcik = true }) else null,
+                    spot = spotDeposu,
+                    spotVakti = spotVakti,
                 )
                 Hedef.Sekme.TAKVIM -> TakvimEkrani(
                     bugunDeposu?.takvim, bugun,
                     onKayit = { gezgin.ac(it.ayrintiHedefi()) },
                     onYeni = { gezgin.ac(Hedef.Duzenle.yeniAcilis(it)) },
                 )
-                Hedef.Sekme.TARIHSIZ -> TarihsizEkrani(bugunDeposu?.tarihsiz, onKayit = { gezgin.ac(it.ayrintiHedefi()) })
+                Hedef.Sekme.TARIHSIZ -> TarihsizEkrani(
+                    bugunDeposu?.tarihsiz,
+                    onKayit = { gezgin.ac(it.ayrintiHedefi()) },
+                    spot = spotDeposu,
+                    onSpotBugun = { gezgin.sekmeSec(Hedef.Sekme.BUGUN) },
+                )
                 // Katman yalnız kendini kapatır (Gezgin.kapat): kapanış sürerken ikinci "Kapat", "Bitti"nin gecikmeli
                 // kapanışı ya da kaydetmenin sonucu alttakini kapatmaz.
                 is Hedef.Ayrinti -> AyrintiEkrani(
@@ -183,6 +223,17 @@ fun SahneKok(
                 )
                 Hedef.Ayarlar -> AyarlarYerTutucu(onKapat = { gezgin.kapat(h) })
             }
+        }
+        // Günün perdesi: her şeyin (alt çubuk dahil) üstünde. Perde kapalı gelir, kendisi kalkar; inişi de kendisinin.
+        val perdeHareketi = Sahne.hareket
+        AnimatedVisibility(
+            visible = perdeAcik && perdeOlur,
+            enter = fadeIn(perdeHareketi.solma(220)),
+            exit = fadeOut(perdeHareketi.solma(260)),
+        ) {
+            val m = bugunModeli?.value ?: return@AnimatedVisibility
+            val s = an ?: return@AnimatedVisibility
+            GunPerdesi(m, s.toLocalTime(), onKapat = { perdeAcik = false })
         }
     }
 }
@@ -218,10 +269,11 @@ private fun ayrintiOnizlemesi(depo: BugunDeposu?, hedef: Hedef.Ayrinti, sekme: H
 /**
  * Durum ve gezinme çubuğu simgelerinin açık/koyu seçimi (SAHNE.md §1.3): zeminde temaya göre; ayrıntıda ve formda
  * üst kenar renkli olduğundan o takımın yazı rengine göre. Ayrıntıda kapağın rengi ayrıntı modelinden
- * ([ayrintiKapakRengi]; okunana dek levhanınki), formda zeminin takımı ([formRengi]; önerilen çizimden).
+ * ([ayrintiKapakRengi]; okunana dek levhanınki), formda zeminin takımı ([formRengi]; önerilen çizimden). Perde açıkken
+ * ([perde]) salon her temada koyudur: simgeler açık.
  */
 @Composable
-private fun SistemCubuklari(gezgin: Gezgin, depo: BugunDeposu?, formRengi: Pair<String, LevhaRengi>?) {
+private fun SistemCubuklari(gezgin: Gezgin, depo: BugunDeposu?, formRengi: Pair<String, LevhaRengi>?, perde: Boolean = false) {
     if (LocalInspectionMode.current) return
     val view = LocalView.current
     val pencere = (view.context as? Activity)?.window ?: return
@@ -245,11 +297,15 @@ private fun SistemCubuklari(gezgin: Gezgin, depo: BugunDeposu?, formRengi: Pair<
     SideEffect {
         val denetci = WindowCompat.getInsetsController(pencere, view)
         // Açık görünüm = koyu simge. Kapak yazısı koyuysa (açık zemin) simgeler koyu olmalı.
-        denetci.isAppearanceLightStatusBars = ustYazi?.let { it.luminance() < 0.5f } ?: !koyuZemin
+        denetci.isAppearanceLightStatusBars = if (perde) false else ustYazi?.let { it.luminance() < 0.5f } ?: !koyuZemin
         // API 26-28: gezinme çubuğu (3 tuş) sistemin perdesinde durur (SahneEtkinligi); simge rengi o perdeye
         // göre sistemde kalır, kapağa göre değiştirilirse koyu levha üstünde tuşlar kaybolur.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            denetci.isAppearanceLightNavigationBars = if (ust is Hedef.Duzenle) (ustYazi?.luminance() ?: 1f) < 0.5f else !koyuZemin
+            denetci.isAppearanceLightNavigationBars = when {
+                perde -> false
+                ust is Hedef.Duzenle -> (ustYazi?.luminance() ?: 1f) < 0.5f
+                else -> !koyuZemin
+            }
         }
     }
 }
