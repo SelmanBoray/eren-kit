@@ -339,20 +339,32 @@ fn yeteneksiz_v3_serviste_liste_guncellemesi_tutulur_yetenek_gelince_gider() {
     h.pompala();
     let (ra, rb) = (h.pc.d.kayitlar[&a].revizyon, h.pc.d.kayitlar[&b].revizyon);
     assert_eq!(depo(&h).meta_oku("servis_yetenekleri").unwrap().as_deref(), Some(r#"["liste_birlesimi"]"#));
-    let liste = yalniz_v3(&a, ra, ekler(vec![ek(1)]));
-    let sil = AjandaIslem::Sil { kayit_id: a.clone() };
-    let baslik = AjandaIslem::Guncelle {
-        kayit_id: b.clone(),
-        temel_revizyon: rb,
-        degisiklik: AjandaDegisiklik { baslik: Some("B2".into()), ..Default::default() },
-    };
-    let once = yeteneksizde_baglan(&mut h, &[("i_liste", &liste), ("i_sil", &sil), ("i_b", &baslik)]);
-    assert_eq!(h.pc.uygulanan[once..], ["i_b"], "yalnız başka kaydın işlemi gitti");
+    // Yetenekli dönemde kuyruğa girer: liste satırı doğrudan (köprüde liste düzenleyen form yok), arkasındaki
+    // `sil` ve başka kaydın düzenlemesi köprünün yollarından. Doğrudan yazılan satır görünen kopyayı yenilemez;
+    // köprünün `sil`'i kaydı sunucu hali + kuyruktan yeniden hesaplar (gerçek akışta her satır böyle girer).
+    h.kopar();
+    kuyruga_yaz(&h, "i_liste", &yalniz_v3(&a, ra, ekler(vec![ek(1)])));
+    h.sureci_oldur_ve_ac();
+    h.c.sil(a.clone()).unwrap();
+    h.c.duzenle(b.clone(), None, govde("B2", None)).unwrap();
+    let kimlikler: Vec<String> = depo(&h).kuyruk().unwrap().into_iter().map(|s| s.islem_id).collect();
+    let [i_liste, i_sil, i_b] = <[String; 3]>::try_from(kimlikler).expect("üç satır");
+    assert_eq!(i_liste, "i_liste");
+    let b_json = &kuyruk_json(&h)[2];
+    assert_eq!((b_json["islem"].as_str(), b_json["temel_revizyon"].as_i64()), (Some("guncelle"), Some(rb)), "{b_json}");
+    let d = h.c.baglanti_durumu().unwrap();
+    assert_eq!((d.kuyrukta, d.ertelenen_islem), (3, 0), "bilinen servis yetenekli");
+    h.pc.sunulan_yetenekler = vec![];
+    let once = h.pc.uygulanan.len();
+    h.baglan();
+    assert!(h.canli_mi());
+    assert_eq!(h.pc.acilislar.last(), Some(&("hello", 3)));
+    assert_eq!(h.pc.uygulanan[once..], [i_b], "yalnız başka kaydın işlemi gitti");
     let pc_a = &h.pc.d.kayitlar[&a];
     assert!(pc_a.v3.ekler.is_empty() && !pc_a.silindi, "liste ve arkasındaki sil gitmedi");
     assert_eq!(h.pc.d.kayitlar[&b].baslik, "B2");
     let kuyruk = depo(&h).kuyruk().unwrap();
-    assert_eq!(kuyruk.iter().map(|s| s.islem_id.as_str()).collect::<Vec<_>>(), ["i_liste", "i_sil"]);
+    assert_eq!(kuyruk.iter().map(|s| s.islem_id.as_str()).collect::<Vec<_>>(), [i_liste.as_str(), i_sil.as_str()]);
     assert!(kuyruk.iter().all(|s| s.deneme == 0 && !s.yollandi), "yollanmadı, denemesiz");
     let d = h.c.baglanti_durumu().unwrap();
     assert_eq!((d.kuyrukta, d.ertelenen_islem, d.ret_listesinde), (0, 2, 0), "kuyruk boş görünür; ikisi ertelenen");
@@ -377,7 +389,7 @@ fn yeteneksiz_v3_serviste_liste_guncellemesi_tutulur_yetenek_gelince_gider() {
     h.pc.sunulan_yetenekler = vec!["liste_birlesimi".into()];
     h.baglan();
     assert!(h.canli_mi());
-    assert_eq!(h.pc.uygulanan[once..], ["i_liste", "i_sil"]);
+    assert_eq!(h.pc.uygulanan[once..], [i_liste.as_str(), i_sil.as_str()]);
     let pc_a = &h.pc.d.kayitlar[&a];
     assert_eq!((pc_a.v3.ekler.clone(), pc_a.silindi), (vec![ek(1)], true));
     let d = h.c.baglanti_durumu().unwrap();
