@@ -82,6 +82,12 @@ pub struct KayitGorunumu {
     /// Yerel kipte ve v3 serviste hep yanlış.
     #[uniffi(default)]
     pub ertelenen: bool,
+    /// Servisin bu kayda son yazımında çıkarması uygulanmayan liste alanları (`baglantilar`, `ekler`; bu sırayla):
+    /// servis telefonun liste değişikliğini tabana göre birleştiremedi ("yalnız ekle", `islem_sonucu.korunan_alanlar`),
+    /// telefonun çıkardığı öğeler kayıtta kaldı. Arayüz "çıkarma uygulanmadı" gösterebilir; kullanıcı isterse öğeyi
+    /// yeniden çıkarır. Kayıt yeniden değişince (sunucu revizyonu ilerleyince) boşalır. Yerel kipte boş.
+    #[uniffi(default)]
+    pub cikarma_uygulanmadi: Vec<String>,
 }
 
 /// Düzenleme formunun açıldığı hal (`duzenle`): yalnız bu halden farklı olan alanlar gönderilir; form
@@ -140,6 +146,12 @@ pub struct RetGirdisi {
     /// Arayüz "gönderilmeden atıldı" demez ("PC'ye ulaşmış olabilir"). Öteki girdilerde yanlış.
     #[uniffi(default)]
     pub ulasmis_olabilir: bool,
+    /// Servisin kalıcı reddinin bozulan kuralı (v3 `islem_sonucu.kural`; açık küme, `^[a-z][a-z0-9_]{1,31}$`).
+    /// Bugün servisin doldurdukları liste birleşiminin sınırlarıdır (`neden` `TutarsizKayit`): `ek_siniri`
+    /// (`EK_ADET`'ten çok ek), `baglanti_siniri` (`KAYIT_BAGLANTI_ADET`'ten çok bağlantı). Arayüz bilinen kurala
+    /// kendi metnini gösterir; bilinmeyen kural ya da `None` `neden`'in genel metnine düşer. v2 serviste hep `None`.
+    #[uniffi(default)]
+    pub kural: Option<String>,
 }
 
 /// Bir işlemin v3 alanlarındaki değişikliği, okunur hali (`RetGirdisi.v3_degisikligi`). Alan adları kablodaki
@@ -170,16 +182,19 @@ pub struct ErtelenenGeriAlma {
     pub degisen: Vec<String>,
     /// Atıldıktan sonra değişmiş ve değişikliğin üzerine yazacağı alanlar: tekil alanda (`simge`, `bolge`,
     /// `bolge_konumu`, `varis`) şimdiki değer atma anındakinden farklı; listede (`baglantilar`, `ekler`)
-    /// değişikliğin değiştirdiği ya da çıkardığı bir öğe o andan beri değişmiş. `zorla` yanlışken doluysa
-    /// hiçbir şey yapılmadı; doğruyken bu alanlara değişikliğin değeri yazıldı.
+    /// atıldıktan sonra değişmiş (ya da eklenmiş) bir öğe servisin birleşim kuralıyla değişiyor ya da çıkıyor
+    /// (değişikliğin çıkardığı değişmiş öğe, iki tarafın farklı değiştirdiği öğe, kapağı düşen öğe). Onaysız
+    /// doluysa hiçbir şey yapılmadı; onayla bu alanlara yazıldı.
     #[uniffi(default)]
     pub cakisan: Vec<String>,
-    /// Birleştirilen listeler: yazılan liste değişikliğin listesinden farklıdır, çünkü atıldıktan sonra eklenen
-    /// öğeler korundu (listeden hiçbir öğe `zorla` ile de sessizce düşmez; yalnız değişikliğin çıkardığı düşer).
+    /// Birleştirilen listeler: yazılan liste değişikliğin listesinden farklıdır (servisin birleşim kuralı,
+    /// `kural::liste`): atıldıktan sonra eklenen öğeler korundu, atıldıktan sonra çıkarılan geri gelmedi. Listeden
+    /// hiçbir öğe onayla da sessizce düşmez; yalnız değişikliğin (tabana göre) çıkardığı düşer.
     #[uniffi(default)]
     pub birlesen: Vec<String>,
     /// Değişikliğin uygulanamama nedenleri (L3; doluysa hiçbir şey yapılmadı, girdi kalır, onay da çözmez):
-    /// `kapak_cakismasi` (birleşen ek listesinde birden çok kapak), `ek_siniri` (`EK_ADET`'ten çok ek),
+    /// `kapak_cakismasi` (bozuk girdi: birleşen ek listesinde birden çok kapak; iki tarafın farklı kapağı birleşimde
+    /// çözülür, `cakisan`), `ek_siniri` (`EK_ADET`'ten çok ek),
     /// `baglanti_siniri` (`KAYIT_BAGLANTI_ADET`'ten çok bağlantı). Çözüm: kayıttaki listeyi düzeltip (kapağı
     /// kaldır, ek ya da bağlantı çıkar) yeniden dene; ya da girdiyi at (`ret_at`) ve değişikliği elle yeniden yap.
     /// Engel varken `cakisan` yalnız listelerin çakışmasını içerir (tekil alanlar engel kalkınca bildirilir).

@@ -193,7 +193,13 @@ fn v2_serviste_v3_degisiklikleri_ertelenir_v3e_gecince_gider() {
     assert_eq!((d.kuyrukta, d.ret_listesinde), (0, 0));
     assert_eq!(
         yetenek(&h),
-        BaglantiYetenekleri { kip: BaglantiKipi::Bagli, surum: Some(3), v3_alanlari: true, yetenekler: vec![], ertelenen: 0 }
+        BaglantiYetenekleri {
+            kip: BaglantiKipi::Bagli,
+            surum: Some(3),
+            v3_alanlari: true,
+            yetenekler: vec!["liste_birlesimi".into()],
+            ertelenen: 0
+        }
     );
     let degisimler = h.gozlemci.al();
     assert!(degisimler.iter().any(|d| d.baglanti), "yetenekler değişti: Degisim.baglanti");
@@ -1532,8 +1538,10 @@ fn onay_sonrasi_kuculen_cakisma_uygulanir() {
     assert_eq!((pc.v3.simge.as_deref(), pc.v3.bolge.as_deref()), (Some("ev"), Some("Ev")));
 }
 
-/// L3: birleşen hal geçersizse (iki kapak; ek sınırı) neden sonuçta adıyla bildirilir (`engeller`), hiçbir şey
-/// değişmez, onay verilmez; eski yüzey nedeni mesajda söyler. Kayıttaki liste düzeltilince yeniden uygulanır.
+/// L3: birleşen hal geçersizse (ek sınırı) neden sonuçta adıyla bildirilir (`engeller`), hiçbir şey değişmez,
+/// onay verilmez. İki tarafın farklı kapağı engel değildir: servisin kuralıyla değişikliğin kapağı kazanır, PC'nin
+/// kapağı düşer; bu, atıldıktan sonra konmuş kapağı ezdiği için çakışmadır (onaysız yazılmaz). Kayıttaki liste
+/// düzeltilince yeniden uygulanır.
 #[test]
 fn birlesen_gecersizse_neden_adiyla_bildirilir() {
     // Taban [], atılan [A (kapak)], şimdiki [B (kapak)].
@@ -1544,21 +1552,18 @@ fn birlesen_gecersizse_neden_adiyla_bildirilir() {
     h.pc_degisti(k);
     let s = on_izle(&h, "i_v3");
     assert_eq!(
-        (s.bulundu, s.uygulandi, s.engeller.clone(), s.onay.as_str()),
-        (true, false, adlar(&["kapak_cakismasi"]), ""),
+        (s.bulundu, s.uygulandi, s.engeller.clone(), s.cakisan.clone(), s.birlesen.clone()),
+        (true, false, vec![], adlar(&["ekler"]), adlar(&["ekler"])),
         "{s:?}"
     );
-    match h.c.ertelenen_geri_al("i_v3".into()) {
-        Err(CekirdekHatasi::GecersizDurum { mesaj }) => assert!(mesaj.contains("kapak_cakismasi"), "{mesaj}"),
-        s => panic!("{s:?}"),
-    }
+    assert!(!s.onay.is_empty());
+    cakisma_hatasi(h.c.ertelenen_geri_al("i_v3".into()), "ekler");
     h.pompala();
     assert_eq!(h.pc.d.kayitlar[&a].v3.ekler, vec![b_kapak]);
     assert_eq!(h.c.ret_listesi().unwrap().len(), 1, "girdi kaldı");
-    // Çözüm: B'nin kapağı kaldırılır, yeniden denenir.
-    let k = h.pc.disaridan_degistir(&a, |k| k.v3.ekler = vec![foto_b()]);
-    h.pc_degisti(k);
-    assert!(h.c.ertelenen_geri_al("i_v3".into()).unwrap());
+    // Onaylanırsa değişikliğin kapağı kalır, B kapaksız durur.
+    let s = onayla(&h, "i_v3", &s.onay);
+    assert!(s.uygulandi, "{s:?}");
     h.pompala();
     assert_eq!(h.pc.d.kayitlar[&a].v3.ekler, vec![foto_b(), foto()]);
 

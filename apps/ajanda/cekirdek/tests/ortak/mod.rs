@@ -249,14 +249,18 @@ pub struct Sonuc {
     pub kayit_id: Option<String>,
     pub rev: Option<i64>,
     pub code: Option<AjandaRetNedeni>,
+    /// v3 `korunan_alanlar` (yalnız `liste_korunani`'yla).
+    pub korunan_alanlar: Option<Vec<AjandaAlani>>,
+    /// v3 `kural` (yalnız `liste_reddi`'yle).
+    pub kural: Option<String>,
 }
 
 impl Sonuc {
     fn ok(kayit_id: &str, rev: Option<i64>) -> Self {
-        Sonuc { ok: true, kayit_id: Some(kayit_id.into()), rev, code: None }
+        Sonuc { ok: true, kayit_id: Some(kayit_id.into()), rev, code: None, korunan_alanlar: None, kural: None }
     }
     fn ret(kayit_id: Option<&str>, code: AjandaRetNedeni) -> Self {
-        Sonuc { ok: false, kayit_id: kayit_id.map(str::to_string), rev: None, code: Some(code) }
+        Sonuc { ok: false, kayit_id: kayit_id.map(str::to_string), rev: None, code: Some(code), korunan_alanlar: None, kural: None }
     }
 }
 
@@ -330,8 +334,15 @@ pub struct SahtePc {
     // Sürüm uyumu
     /// Servisin sürüm kümesi (artan). Yalnız 2 ve 3 çözülür; kümede olmayan sürüm hep reddedilir.
     pub surumler: Vec<i64>,
-    /// Servisin sunduğu yetenekler (`welcome.yetenekler` kesişimi bununla).
+    /// Servisin sunduğu yetenekler (`welcome.yetenekler` kesişimi bununla). Varsayılan bugünkü servis:
+    /// `liste_birlesimi`.
     pub sunulan_yetenekler: Vec<String>,
+    /// Liste alanı taşıyan `guncelle` bu kuralla reddedilsin (`tutarsiz_kayit` + v3 `kural`): servisin liste
+    /// birleşiminin sınır reddi.
+    pub liste_reddi: Option<String>,
+    /// Liste alanı taşıyan `guncelle` uygulanır ve sonucu taşıdığı liste alanlarını `korunan_alanlar`'da bildirir
+    /// (servis tabanı kuramadı, "yalnız ekle"; sahte PC yine de listeyi yazar, işaretin sınanması içindir).
+    pub liste_korunani: bool,
     /// `protokol_uyumsuz` reddi çerçevesiz (yalnız kapanış 1002) olsun.
     pub cercevesiz_ret: bool,
     /// Bir sonraki kapanışın kodu (ret 1002 yazar; `Hat::kopar` tüketir).
@@ -368,7 +379,9 @@ impl SahtePc {
             telafi_sayisi: 0,
             son_welcome_tam: None,
             surumler: ajanda_cekirdek::model::AJANDA_SURUMLERI.to_vec(),
-            sunulan_yetenekler: vec![],
+            sunulan_yetenekler: vec!["liste_birlesimi".into()],
+            liste_reddi: None,
+            liste_korunani: false,
             cercevesiz_ret: false,
             kapanis_kodu: None,
             acilislar: vec![],
@@ -598,8 +611,9 @@ impl SahtePc {
                 ok: s.ok,
                 kayit_id: s.kayit_id.clone(),
                 rev: s.rev,
-                korunan_alanlar: None,
+                korunan_alanlar: s.korunan_alanlar.clone(),
                 code: s.code,
+                kural: s.kural.clone(),
             },
             surum,
         )
@@ -756,7 +770,27 @@ impl SahtePc {
                         return PcCikti { cerceveler: c, kapat: false };
                     }
                 }
-                let (sonuc, kayit) = self.islem_calistir(&islem);
+                let liste_alanlari: Vec<AjandaAlani> = match &islem {
+                    AjandaIslem::Guncelle { degisiklik, .. } => [
+                        (!degisiklik.v3.baglantilar.yok_mu(), AjandaAlani::Baglantilar),
+                        (!degisiklik.v3.ekler.yok_mu(), AjandaAlani::Ekler),
+                    ]
+                    .into_iter()
+                    .filter_map(|(var, a)| var.then_some(a))
+                    .collect(),
+                    _ => vec![],
+                };
+                if let Some(kural) = self.liste_reddi.clone().filter(|_| !liste_alanlari.is_empty()) {
+                    let sonuc = Sonuc { kural: Some(kural), ..Sonuc::ret(Some(&kayit_id), AjandaRetNedeni::TutarsizKayit) };
+                    self.uygulanan.push(islem_id.clone());
+                    self.d.sonuclar.insert(islem_id.clone(), sonuc.clone());
+                    c.push(Self::sonuc_cercevesi(&islem_id, &sonuc, s));
+                    return PcCikti { cerceveler: c, kapat: false };
+                }
+                let (mut sonuc, kayit) = self.islem_calistir(&islem);
+                if self.liste_korunani && sonuc.ok && !liste_alanlari.is_empty() {
+                    sonuc.korunan_alanlar = Some(liste_alanlari);
+                }
                 self.uygulanan.push(islem_id.clone());
                 self.d.sonuclar.insert(islem_id.clone(), sonuc.clone());
                 if self.yanitsiz_kopar > 0 {

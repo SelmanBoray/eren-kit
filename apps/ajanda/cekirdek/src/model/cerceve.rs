@@ -15,7 +15,7 @@
 //!   ayrıştırmaz (`gecersiz_mesaj`).
 //! - 128'den derin iç içe yapı: `serde_json` reddeder (yalnız zarfın `islem` gövdesinde anlamlı).
 
-use super::alan::{AjandaEkRetKodu, ajanda_base64_bayti, ek_bayti_oku, ek_ofseti_oku, ek_ozeti_oku, ek_verisi_oku, yetenekler_oku, yetenekler_yaz};
+use super::alan::{AjandaEkRetKodu, ajanda_base64_bayti, ek_bayti_oku, ek_ofseti_oku, ek_ozeti_oku, ek_verisi_oku, ret_kurali_oku, yetenekler_oku, yetenekler_yaz};
 use super::islem::{AjandaGecmisGirdisi, AjandaIslem, AjandaKanalHatasi, AjandaRetNedeni};
 use super::json::{
     Nesne, SemaHatasi, Sonuc, Yazici, dizi_oku, hata, mantik, metin, metin_sabiti, sayi_sabiti,
@@ -122,6 +122,8 @@ pub enum AjandaAsagi {
         rev: Option<i64>,
         korunan_alanlar: Option<Vec<AjandaAlani>>,
         code: Option<AjandaRetNedeni>,
+        /// v3, yalnız `ok:false` ile: bozulan kuralın adı (`ret_kurali_oku`, açık küme). v2'de hep `None`.
+        kural: Option<String>,
     },
     Gecmis {
         istek_id: String,
@@ -428,12 +430,13 @@ impl AjandaAsagi {
                 let rev = n.istege_bagli("rev", revizyon_oku)?;
                 let korunan_alanlar = n.istege_bagli("korunan_alanlar", |v, y| alan_listesi_oku_surum(v, y, s))?;
                 let code = n.istege_bagli("code", AjandaRetNedeni::oku)?;
+                let kural = if s.v3_mu() { n.istege_bagli("kural", ret_kurali_oku)? } else { None };
                 n.bitir()?;
-                let tutarli = if ok { code.is_none() } else { code.is_some() && rev.is_none() };
+                let tutarli = if ok { code.is_none() && kural.is_none() } else { code.is_some() && rev.is_none() };
                 if !tutarli {
-                    return hata("", "ok, rev ve code tutarsız");
+                    return hata("", "ok, rev, code ve kural tutarsız");
                 }
-                return Ok(AjandaAsagi::IslemSonucu { islem_id, ok, kayit_id, rev, korunan_alanlar, code });
+                return Ok(AjandaAsagi::IslemSonucu { islem_id, ok, kayit_id, rev, korunan_alanlar, code, kural });
             }
             "gecmis" => {
                 let istek_id = n.zorunlu("istek_id", opak_id_oku)?;
@@ -509,13 +512,14 @@ impl AjandaAsagi {
                 .varsa("yetenekler", yetenekler.as_deref().filter(|_| s.v3_mu()).map(yetenekler_yaz)),
             AjandaAsagi::Kayit { kayit } => y.alan("kayit", kayit.json_surum(s)),
             AjandaAsagi::Esitlendi { rev } => y.alan("rev", *rev),
-            AjandaAsagi::IslemSonucu { islem_id, ok, kayit_id, rev, korunan_alanlar, code } => y
+            AjandaAsagi::IslemSonucu { islem_id, ok, kayit_id, rev, korunan_alanlar, code, kural } => y
                 .alan("islem_id", islem_id.as_str())
                 .alan("ok", *ok)
                 .varsa("kayit_id", kayit_id.clone())
                 .varsa("rev", *rev)
                 .varsa("korunan_alanlar", korunan_alanlar.as_deref().map(|l| alan_listesi_yaz_surum(l, s)))
-                .varsa("code", code.map(AjandaRetNedeni::json)),
+                .varsa("code", code.map(AjandaRetNedeni::json))
+                .varsa("kural", kural.clone().filter(|_| s.v3_mu())),
             AjandaAsagi::Gecmis { istek_id, kayit_id, girdiler, devami, code } => y
                 .alan("istek_id", istek_id.as_str())
                 .alan("kayit_id", kayit_id.as_str())

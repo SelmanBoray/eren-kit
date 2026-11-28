@@ -164,9 +164,10 @@ test("v3 sınırları, simge, yetenek ve ret kodu tabloları vektörle birebir",
   assert.equal(new Set(AJANDA_SIMGELERI).size, AJANDA_SIMGELERI.length, "tekil");
   for (const s of AJANDA_SIMGELERI) assert.match(s, SIMGE_DESENI);
   assert.ok(AJANDA_SIMGELERI.length === 29);
-  // `liste_birlesimi` kendi vektör dosyasında (`ajanda-liste-birlesimi.json` `yetenek`); dilim 4'te `yetenekler`'e taşınır.
+  assert.deepEqual([...AJANDA_YETENEKLERI], v3.yetenekler);
+  // `liste_birlesimi`'nin kendi vektör dosyasındaki adı (`ajanda-liste-birlesimi.json` `yetenek`) listededir.
   const listeYetenegi = (oku("ajanda-liste-birlesimi.json") as { yetenek: string }).yetenek;
-  assert.deepEqual([...AJANDA_YETENEKLERI], [...v3.yetenekler, listeYetenegi].sort());
+  assert.ok(v3.yetenekler.includes(listeYetenegi));
   for (const y of AJANDA_YETENEKLERI) assert.match(y, YETENEK_DESENI);
   assert.equal(AjandaYetenekler.safeParse([...AJANDA_YETENEKLERI]).success, true);
   assert.deepEqual([...AJANDA_EK_RET_KODLARI], v3.ek_ret_kodlari);

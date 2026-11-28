@@ -11,6 +11,7 @@ pub mod birlesim;
 pub mod dayanak;
 pub mod esitleme;
 pub mod hatirlatma;
+pub mod liste;
 pub mod kuyruk;
 pub mod metin;
 pub mod ornek;

@@ -506,9 +506,15 @@ impl Cekirdek {
     ///   anındakine ne atma bittikten sonrakine eşit; ikisi de ret satırında saklı: aynı kayda atılan öteki
     ///   satırlar sahte çakışma doğurmaz) ve değişiklik onu değiştirecekse çakışmadır; `bolge_konumu` ayrıca
     ///   `bolge` atıldıktan sonra değiştiyse çakışır (konum bölgeye bağlıdır);
-    /// - listeler (`baglantilar` `url`'ye, `ekler` `ek_id`'ye göre) birleşir: atıldıktan sonra eklenen öğeler
-    ///   kalır, değişikliğin eklediği arkalarına girer, çıkardığı çıkar; değişikliğin değiştirdiği ya da
-    ///   çıkardığı öğe o andan beri değiştiyse çakışmadır;
+    /// - listeler (`baglantilar` `url`'ye, `ekler` `ek_id`'ye göre) servisin kuralıyla (`kural::liste`, servisle
+    ///   aynı vektörler) atma anındaki tabana göre birleşir: atıldıktan sonra eklenen öğeler kalır, değişikliğin
+    ///   eklediği arkalarına girer, öğeyi yalnız (tabana göre) onu çıkaran taraf çıkarır, çıkarma değiştirmeyi
+    ///   yener, iki taraf aynı öğeyi (kapağı) farklı değiştirdiyse değişiklik kazanır; atıldıktan sonra değişmiş
+    ///   bir öğe böyle değişiyor ya da çıkıyorsa çakışmadır. Giden `guncelle` birleşmiş listeyi kaydın şimdiki
+    ///   sunucu revizyonuyla taşır: servis aynı kuralla yeniden birleştirir, arada PC'de değişiklik yoksa sonuç
+    ///   önizlemenin kendisidir;
+    /// - bağlı kipte liste değişikliği yalnız servis `liste_birlesimi`'ni sunarken (`BaglantiYetenekleri.yetenekler`)
+    ///   gider; sunmuyorsa açık nedenle `GecersizDurum` (girdi kalır, ertelenmez). Yerel kipte kısıt yok;
     /// - `RetGirdisi.ulasmis_olabilir` girdisinde değişecek her alan çakışmadır (servis uygulamış, PC değeri geri
     ///   çekmiş olabilir);
     /// - bu sürümden önce atılmış (tabanı saklanmamış) girdide şimdiki listede değişikliğin listesinde olmayan öğe

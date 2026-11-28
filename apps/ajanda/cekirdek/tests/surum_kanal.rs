@@ -112,7 +112,7 @@ fn v3_servise_v3_baglanir_v3_alanlari_iki_yonde_tasinir() {
     h.eslestir();
     assert!(h.canli_mi());
     assert_eq!(h.pc.acilislar, vec![("pair_request", 3), ("hello", 3)], "pair_request ve hello aynı sürümde");
-    assert_eq!(h.pc.hello_yetenekleri, vec![Some(vec![])], "v3 hello yetenek listesini yollar (bugün boş)");
+    assert_eq!(h.pc.hello_yetenekleri, vec![Some(vec!["liste_birlesimi".to_string()])], "v3 hello yetenek listesini yollar");
     assert_eq!(h.pc.surum_retleri, 0);
     assert_eq!(h.pc.son_welcome_tam, Some(true));
     assert_eq!(kayit(&h, "k_market").v3, market_v3(), "tam telafi v3 alanlarını getirir");
