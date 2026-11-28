@@ -139,7 +139,7 @@ internal class TakvimKumandasi(
  * [depo] `null` ise yer tutucu örneklerle çizilir (iskelet testleri); seçim yerel, işlemler veriyi değiştirmez.
  */
 @Composable
-fun TakvimEkrani(depo: TakvimDeposu?, bugun: LocalDate, onKayit: (String) -> Unit, modifier: Modifier = Modifier) {
+fun TakvimEkrani(depo: TakvimDeposu?, bugun: LocalDate, onKayit: (BugunKaydi) -> Unit, modifier: Modifier = Modifier) {
     val bag = if (depo != null) depoyaBagla(depo) else vitrineBagla(bugun)
     val secim = bag.secim
     val kumanda = bag.kumanda
@@ -384,7 +384,7 @@ private fun ayGecisi(ileri: Boolean, hareket: SahneHareket, kayma: Int): Content
  * (yatay kaydırmayla çakışır, §8.3); tamamlama dairesi ve TalkBack eylemi var.
  */
 @Composable
-private fun KartSeridi(kayitlar: List<BugunKaydi>, gun: LocalDate, girisler: KartGirisleri, h: BugunHareketleri, onKayit: (String) -> Unit, bas: Dp, son: Dp) {
+private fun KartSeridi(kayitlar: List<BugunKaydi>, gun: LocalDate, girisler: KartGirisleri, h: BugunHareketleri, onKayit: (BugunKaydi) -> Unit, bas: Dp, son: Dp) {
     val durum = key(gun) { rememberLazyListState() }
     val genislik = (LocalConfiguration.current.screenWidthDp * 0.64f).dp
     LazyRow(
@@ -401,7 +401,7 @@ private fun KartSeridi(kayitlar: List<BugunKaydi>, gun: LocalDate, girisler: Kar
 
 /** Şerit kartı: levha (§3.2 tablo "şerit"); tamamlanan solar, taslak karakalem ve onay düğmeleri üstte. */
 @Composable
-private fun TakvimKarti(k: BugunKaydi, h: BugunHareketleri, onKayit: (String) -> Unit, modifier: Modifier) {
+private fun TakvimKarti(k: BugunKaydi, h: BugunHareketleri, onKayit: (BugunKaydi) -> Unit, modifier: Modifier) {
     val takim = Sahne.levha(k.renk)
     val sekil = Sahne.olcu.levha
     val kilitli = h.kilitli(k.anahtar)
@@ -413,10 +413,10 @@ private fun TakvimKarti(k: BugunKaydi, h: BugunHareketleri, onKayit: (String) ->
             altSatir = listOfNotNull("Asistan önerdi", k.zaman).joinToString(", "),
             renk = k.renk,
             boy = LevhaBoyu.SERIT,
-            onAc = { onKayit(k.kayitId) },
+            onAc = { onKayit(k) },
             cizim = cizimYuvasiOnbellekli(k.cizim),
             modifier = modifier
-                .ayrintiyaBagli(k.kayitId, sekil)
+                .ayrintiyaBagli(k.paylasimKimligi, sekil)
                 .graphicsLayer {
                     alpha = 1f - cikis
                     scaleX = 1f - 0.3f * cikis; scaleY = scaleX
@@ -442,9 +442,9 @@ private fun TakvimKarti(k: BugunKaydi, h: BugunHareketleri, onKayit: (String) ->
         altSatir = k.zaman,
         renk = k.renk,
         boy = LevhaBoyu.SERIT,
-        onAc = { onKayit(k.kayitId) },
+        onAc = { onKayit(k) },
         cizim = cizimYuvasiOnbellekli(k.cizim),
-        modifier = modifier.ayrintiyaBagli(k.kayitId, sekil),
+        modifier = modifier.ayrintiyaBagli(k.paylasimKimligi, sekil),
         bitti = k.hal == LevhaHali.BITTI,
         isaret = if (k.gecti && k.hal == LevhaHali.ACIK) "Geçti" else null,
         yikama = h.yikama[k.anahtar] ?: 0f,
@@ -471,11 +471,11 @@ private fun androidx.compose.ui.semantics.SemanticsPropertyReceiver.taslakEyleml
 
 /** Yoğun günün satırı: açık ve biten iş kompakt satır (sağa çekilir), taslak karakalem satır. */
 @Composable
-private fun TakvimSatiri(k: BugunKaydi, h: BugunHareketleri, onKayit: (String) -> Unit, modifier: Modifier) {
+private fun TakvimSatiri(k: BugunKaydi, h: BugunHareketleri, onKayit: (BugunKaydi) -> Unit, modifier: Modifier) {
     if (k.hal == LevhaHali.TASLAK) {
         TaslakSatir(
             baslik = k.baslik, alt = k.zaman, renk = k.renk, cizim = cizimYuvasiOnbellekli(k.cizim),
-            onAc = { onKayit(k.kayitId) }, onOnayla = { h.onayla(listOf(k)) }, onVazgec = { h.vazgec(k) },
+            onAc = { onKayit(k) }, onOnayla = { h.onayla(listOf(k)) }, onVazgec = { h.vazgec(k) },
             modifier = modifier,
             boyama = h.boyama[k.anahtar] ?: Boyama.KARAKALEM,
             dugmeAlfa = h.dugmeAlfa[k.anahtar] ?: 1f,

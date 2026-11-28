@@ -26,6 +26,10 @@ import dev.eren.ajanda.ekran.kayit
 import dev.eren.ajanda.ekran.sahne.TELEFON
 import dev.eren.ajanda.ekran.sahne.TestEtkinligi
 import dev.eren.ajanda.ekran.sahne.bugun.GUN
+import dev.eren.ajanda.ekran.sahne.SahneKok
+import dev.eren.ajanda.ekran.sahne.gezinme.Gezgin
+import dev.eren.ajanda.ekran.sahne.gezinme.Hedef
+import dev.eren.ajanda.ekran.sahne.gezinme.rememberGezgin
 import dev.eren.ajanda.ekran.sahne.ekranlar.TakvimEkrani
 import dev.eren.ajanda.ekran.sahne.tema.SahneHareket
 import dev.eren.ajanda.ekran.sahne.tema.SahneTema
@@ -77,7 +81,7 @@ class TakvimEkranTest {
         if (saatDursun) kural.mainClock.autoAdvance = false
         kural.setContent {
             SahneTema(koyu = false, hareket = hareket) {
-                TakvimEkrani(depo.takvim, GUN, onKayit = { acilan = it })
+                TakvimEkrani(depo.takvim, GUN, onKayit = { acilan = it.kayitId })
             }
         }
         if (!saatDursun) kural.waitForIdle() else repeat(3) { kural.mainClock.advanceTimeByFrame() }
@@ -289,5 +293,30 @@ class TakvimEkranTest {
         kural.mainClock.advanceTimeBy(2000)
         hucre("Cuma, 13 Mart").performClick()
         assertTrue(!hemenSonHalinde())
+    }
+
+    /**
+     * H1, ekran yolu: Takvim kartına dokunmak ayrıntıyı kimlik ve **örnek günüyle** açar; ayrıntının "Bitti"si o
+     * örneği tamamlar (çekirdeğe örnek tarihiyle gider).
+     */
+    @Test
+    fun kartAyrintiyiOrnegiyleAcarBittiOOrnegiKapatir() {
+        c.ekle(kayit("ders", "Piyano dersi", an(t(-2), "18:00")).copy(tekrar = GUNLUK))
+        c.ornekGunleri["ders"] = listOf(t(-2), t(0), t(2))
+        depo = takvimDeposu(c).also { it.acilisOynadi = true; it.basla() }
+        lateinit var gezgin: Gezgin
+        kural.setContent {
+            SahneTema(koyu = false, hareket = SahneHareket.Azaltilmis) {
+                gezgin = rememberGezgin(Hedef.Sekme.TAKVIM)
+                SahneKok(bugun = GUN, gezgin = gezgin, bugunDeposu = depo)
+            }
+        }
+        kural.waitForIdle()
+        levha("Piyano dersi").performClick()
+        kural.waitForIdle()
+        assertEquals(Hedef.Ayrinti("ders", GUN), gezgin.ust)
+        kural.onNodeWithText("Bitti").performClick()
+        kural.waitForIdle()
+        assertEquals(listOf("durum:ders:TAMAM:${t(0)}"), durumCagrilari().map { it.removeSuffix(":") })
     }
 }

@@ -57,6 +57,7 @@ import dev.eren.ajanda.ekran.sahne.bilesen.LevhaFiguru
 import dev.eren.ajanda.ekran.sahne.bilesen.cizimYuvasiOnbellekli
 import dev.eren.ajanda.ekran.sahne.veri.AyrintiOzeti
 import dev.eren.ajanda.ekran.sahne.veri.LevhaHali
+import dev.eren.ajanda.ekran.sahne.veri.paylasimKimligi
 import dev.eren.ajanda.ekran.sahne.bilesen.YuvarlakDugme
 import dev.eren.ajanda.ekran.sahne.gezinme.paylasilanLevha
 import dev.eren.ajanda.ekran.sahne.tema.LevhaRengi
@@ -92,9 +93,18 @@ internal fun ayrintiRengi(kayitId: String, kaynak: AyrintiKaynagi?): LevhaRengi 
  * [kaynak] `null`: kimlik yer tutucu örneklerinden ([Ornekler]; takvim ve tarihsiz yer tutucuları, vitrin);
  * örnekte alt düğme yok (değiştirecek kayıt yok). Gerçek kayıtta başlık, zaman, renk ve çizim kaydın kendisi;
  * alt düğme "Bitti" (bitmişse "Yeniden aç") kaydı çekirdekte değiştirir ve ayrıntıyı kapatır (tost Bugün'de).
+ *
+ * [ornek]: açılan örnek (tekrarlı kayıtta dokunulan satırın günü). Kapağın paylaşılan öğe kimliği levhanınkiyle
+ * aynı kurulur ([paylasimKimligi]): aynı kimliğin iki örneği ekrandaysa kapak dokunulan levhadan büyür.
  */
 @Composable
-fun AyrintiYerTutucu(kayitId: String, onKapat: () -> Unit, modifier: Modifier = Modifier, kaynak: AyrintiKaynagi? = null) {
+fun AyrintiYerTutucu(
+    kayitId: String,
+    onKapat: () -> Unit,
+    modifier: Modifier = Modifier,
+    kaynak: AyrintiKaynagi? = null,
+    ornek: java.time.LocalDate? = null,
+) {
     val gercek = kaynak as? AyrintiKaynagi.Gercek
     val g = gercek?.ozet?.kayit
     val k = if (kaynak == null) Ornekler.bul(kayitId) else null
@@ -113,7 +123,7 @@ fun AyrintiYerTutucu(kayitId: String, onKapat: () -> Unit, modifier: Modifier = 
     }
     val onTamamla = gercek?.onTamamla?.takeIf { g != null && g.tamamlanabilir && g.hal != LevhaHali.TASLAK }
     // Bir kez: kapanış hareketi sürerken ikinci dokunuş ikinci kez değiştirmez.
-    var gonderildi by remember(kayitId) { mutableStateOf(false) }
+    var gonderildi by remember(kayitId, ornek) { mutableStateOf(false) }
     BoxWithConstraints(modifier.fillMaxSize().background(Sahne.renk.zemin)) {
         val kapakBoyu = maxOf(260.dp, maxHeight * 0.46f)
         val genislik = maxWidth
@@ -125,7 +135,7 @@ fun AyrintiYerTutucu(kayitId: String, onKapat: () -> Unit, modifier: Modifier = 
                 Modifier
                     .fillMaxWidth()
                     .height(kapakBoyu)
-                    .paylasilanLevha(kayitId, kapakSekli)
+                    .paylasilanLevha(paylasimKimligi(kayitId, ornek?.toString()), kapakSekli)
                     .clip(kapakSekli)
                     .background(takim.zemin),
             ) {

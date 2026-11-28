@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -80,7 +81,7 @@ class BugunEkranTest {
         if (saatDursun) kural.mainClock.autoAdvance = false
         kural.setContent {
             SahneTema(koyu = false, hareket = hareket) {
-                BugunEkrani(depo, GUN, onKayit = { acilan = it }, onAyarlar = {})
+                BugunEkrani(depo, GUN, onKayit = { acilan = it.kayitId }, onAyarlar = {})
             }
         }
         if (!saatDursun) kural.waitForIdle()
@@ -211,6 +212,59 @@ class BugunEkranTest {
         kural.waitForIdle()
         assertEquals(listOf("sil:eczane", "geriYukle:eczane"), durumCagrilari())
         assertEquals(listOf("eczane"), depo.model.value.taslaklar.map { it.kayitId })
+    }
+
+    /**
+     * H2: art arda iki tamamlama (A'nın halkası, 300 ms içinde B'ninki). A'nın hareketi biter, B'ninki sürer; ekran
+     * B yüzünden eski modelde kalır. A bitmiş görünmeli ve yeniden dokunulmamalı: ikinci dokunuş Geri al'sız bir
+     * tost üretip B'nin geri alma tostunu silerdi.
+     */
+    @Test
+    fun artArdaIkiTamamlamadaOnceBitenGeriDonmusGorunmez() {
+        ornekGun()
+        ac()
+        kural.mainClock.autoAdvance = false
+        kural.onNodeWithContentDescription("Tamamla: Kahve molası").performClick()
+        kural.mainClock.advanceTimeBy(300)
+        kural.onNodeWithContentDescription("Tamamla: Diş kontrolü").performClick()
+        // A'nın 720 ms'lik hareketi bitti, B'ninki (1020 ms'de biter) sürüyor.
+        kural.mainClock.advanceTimeBy(500)
+        val a = kural.onNodeWithContentDescription("Tamamla: Kahve molası")
+        assertEquals("A bitmiş görünür", "tamamlandı", a.fetchSemanticsNode().config[SemanticsProperties.StateDescription])
+        levha("Kahve molası").assertIsNotEnabled()
+        a.performClick()
+        ozelEylem(levha("Kahve molası"), "Tamamla")
+        assertEquals("A'ya yeniden dokunmak çekirdeğe gitmez", listOf("durum:kahve:TAMAM", "durum:dis:TAMAM"), durumCagrilari())
+        kural.mainClock.advanceTimeBy(600)
+        kural.mainClock.autoAdvance = true
+        kural.waitForIdle()
+        // B'nin geri alma tostu yerinde; geri alma B'ye gider.
+        kural.onNodeWithText("Bitti: Diş kontrolü").assertIsDisplayed()
+        kural.onNodeWithText("Geri al").performClick()
+        kural.waitForIdle()
+        assertEquals(listOf("durum:kahve:TAMAM", "durum:dis:TAMAM", "durum:dis:ACIK"), durumCagrilari())
+    }
+
+    /** H2, öneride: T1'den vazgeçip T2'yi onaylayınca T2 boyanırken T1 (düğmeleriyle) yeniden belirmez. */
+    @Test
+    fun vazgecilenOneriSonrakiOnayBitenedekGeriGelmez() {
+        ornekGun()
+        c.ekle(kayit("firin", "Fırından ekmek al", gun(GUN.toString()), taslak = true))
+        ac()
+        kural.mainClock.autoAdvance = false
+        ozelEylem(levha("Eczaneden ilaç al"), "Vazgeç")
+        kural.mainClock.advanceTimeBy(100)
+        ozelEylem(levha("Fırından ekmek al"), "Onayla")
+        // T1'in 260 ms'lik çıkışı bitti, T2'nin 900 ms'lik boyanması sürüyor; ekran T1'i hâlâ eski modelde çizer.
+        kural.mainClock.advanceTimeBy(400)
+        levha("Eczaneden ilaç al").assertIsNotEnabled()
+        ozelEylem(levha("Eczaneden ilaç al"), "Vazgeç")
+        ozelEylem(levha("Eczaneden ilaç al"), "Onayla")
+        assertEquals("T1'in düğmeleri iş görmez", listOf("sil:eczane", "onayla:firin"), durumCagrilari())
+        kural.mainClock.advanceTimeBy(800)
+        kural.mainClock.autoAdvance = true
+        kural.waitForIdle()
+        assertTrue(kural.onAllNodes(hasContentDescription("Eczaneden ilaç al", substring = true)).fetchSemanticsNodes().isEmpty())
     }
 
     @Test

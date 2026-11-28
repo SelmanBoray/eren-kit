@@ -114,9 +114,15 @@ object DurumGostergesi {
                     gonderilmemis > 0 -> "Çevrimdışı · $gonderilmemis bekliyor"
                     else -> "Çevrimdışı"
                 }
+                // Ertelenenler bağlanınca gitmez: PC'deki servis güncellenene dek bekler (bekleyenMetni sayar).
+                val gonderim = when {
+                    ertelenen <= 0 -> "bağlanınca gönderilir"
+                    bekleyen > 0 -> "bekleyenler bağlanınca, ertelenenler PC'deki servis güncellenince gönderilir"
+                    else -> "PC'deki servis güncellenince gönderilir (bağlanmak yetmez)"
+                }
                 Gosterge(
                     kisa,
-                    "PC'ye bağlı değil. Değişiklikler telefonda saklanıyor, bağlanınca gönderilir; " +
+                    "PC'ye bağlı değil. Değişiklikler telefonda saklanıyor, $gonderim; " +
                         "hatırlatmalar PC'den bağımsız çalar.\n$sonEsitleme\n$bekleyenMetni$hataSatiri$reddedildiNotu",
                     if (yenidenEslestir) Ton.UYARI else Ton.CEVRIMDISI,
                     if (yenidenEslestir) Eylem.ESLESTIR else Eylem.YOK,

@@ -217,6 +217,16 @@ class CizimOnerisiTest {
         hepsi("temizlik", "hali", "Halıyı yıkat", "HALIM")
     }
 
+    /** H9: büyük harfle başlayan bilinen özel ad ("Asi" ad ve ırmak, "Dersim" yer) anahtar getirmez. */
+    @Test fun ozelAdlarAsiVeDersimDusmez() {
+        hepsi(null, "Asi", "Asi ile buluş", "Asi'yi ara", "Asi’ye uğra", "Dersim", "Dersim'e git", "Yarın Dersim")
+        // Küçük harfle aynı sözcükler anahtar sözcüktür: düz yazılmış aşı, "dersim var".
+        hepsi("doktor", "asi", "asi randevusu", "Aşı", "Grip aşısı", "ASI")
+        hepsi("okul", "dersim var", "yarın dersim var", "Dersimiz iptal", "Ders çalış")
+        // Ad başka anahtarın önüne geçmez: sonraki sözcük eşleşir.
+        hepsi("kahve", "Asi ile kahve")
+    }
+
     @Test fun dizimDizDirDoktorKazanir() {
         hepsi("doktor", "Dizim ağrıyor, doktora git")
         hepsi("eglence", "Dizi izle", "Diziyi bitir", "dizileri")

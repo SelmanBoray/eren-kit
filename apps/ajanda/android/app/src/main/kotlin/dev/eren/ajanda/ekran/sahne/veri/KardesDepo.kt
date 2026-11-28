@@ -28,8 +28,11 @@ class DepoOrtami internal constructor(
     /** Seçimi değiştirir (Bugün deposu yazar, kalıcıdır ve bütün kardeşlere dağıtır). */
     val bitenleriGizleDegistir: (Boolean) -> Unit,
 ) {
-    /** [is_]'i arka iş parçacığında çalıştırır; hata tost olur, kapanıyorsa sessizce bırakılır. */
-    fun arkada(is_: () -> Unit) {
+    /**
+     * [is_]'i arka iş parçacığında çalıştırır; hata tost olur. İş parçacığı işi reddederse (kapanıyor) iş hiç
+     * çalışmaz: [reddedilirse] çağrılır (işlemin ekran kilidi açılsın diye; verilmezse sessizce bırakılır).
+     */
+    fun arkada(reddedilirse: () -> Unit = {}, is_: () -> Unit) {
         try {
             calistirici.execute {
                 try {
@@ -37,13 +40,49 @@ class DepoOrtami internal constructor(
                 } catch (e: Exception) {
                     tost.goster(KayitFormu.hataMesaji(e).mesaj, null, hata = true)
                 } catch (_: LinkageError) {
-                    tost.goster("Ajanda çekirdeği yüklenemedi.", null, hata = true)
+                    tost.goster(CEKIRDEK_YUKLENEMEDI, null, hata = true)
                 }
             }
         } catch (_: RejectedExecutionException) {
-            // Kapanıyor.
+            reddedilirse()
         }
     }
+}
+
+/** Yerel kitaplık yüklenemedi (LinkageError): çökmek yerine söylenen. */
+internal const val CEKIRDEK_YUKLENEMEDI = "Ajanda çekirdeği yüklenemedi."
+
+/**
+ * İşlemin gövdesi ([f]) ve ardından yenileme ([yenile]); [bitince] **her yolda bir kez** çağrılır: çekirdek
+ * çağrısı Exception da LinkageError da atsa (yerel kitaplık yüklenemedi), yenileme ne atarsa atsın. Döner:
+ * işlemin sonucu (atarsa hata sonucu) ve yenileme hatası. Öteki Error'lar [bitince]'den sonra yayılır.
+ */
+internal inline fun islemiYurut(
+    f: () -> IslemSonucu,
+    yenile: () -> Unit,
+    bitince: () -> Unit,
+): Pair<IslemSonucu, Exception?> {
+    var yenilemeHatasi: Exception? = null
+    val s = try {
+        val sonuc = try {
+            f()
+        } catch (e: Exception) {
+            IslemSonucu(KayitFormu.hataMesaji(e).mesaj, hata = true)
+        } catch (_: LinkageError) {
+            IslemSonucu(CEKIRDEK_YUKLENEMEDI, hata = true)
+        }
+        try {
+            yenile()
+        } catch (e: Exception) {
+            yenilemeHatasi = e
+        } catch (e: LinkageError) {
+            yenilemeHatasi = IllegalStateException(CEKIRDEK_YUKLENEMEDI, e)
+        }
+        sonuc
+    } finally {
+        bitince()
+    }
+    return s to yenilemeHatasi
 }
 
 /**
@@ -92,7 +131,7 @@ abstract class KardesDepo<M : Any>(protected val ortam: DepoOrtami, ilk: M) : Ka
     /** Okuma ve model yazıldıktan sonraki düşük öncelikli iş (Takvim: komşu aylar, nokta renkleri). */
     protected open fun yayinlaSonrasi() = Unit
 
-    protected fun arkada(is_: () -> Unit) = ortam.arkada(is_)
+    protected fun arkada(is_: () -> Unit) = ortam.arkada(is_ = is_)
 
     /** Ekran çizildi: bayatsa okur, modeli yazar. */
     fun goruldu() = arkada {
@@ -157,23 +196,25 @@ abstract class KardesDepo<M : Any>(protected val ortam: DepoOrtami, ilk: M) : Ka
      * İşlemi yapar, etkilediği kayıtları hemen yeniden okur (gözlemci de birazdan bildirir, ama kilit model
      * güncellenmeden açılmasın), modeli yazar, sonra [bitince] ve tost. Model kurulamasa da kilit açılır ve
      * işlemin tostu (geri almasıyla) gösterilir; kurulamama ayrıca hata tostu olur.
+     *
+     * Kilit kalıcı kalmaz: [bitince] her yolda bir kez gelir ([islemiYurut]: LinkageError dahil); iş parçacığı işi
+     * reddederse (kapanıyor) de hemen.
      */
-    protected fun islem(bitince: () -> Unit, etki: Degisim, beklenti: ((IslemSonucu) -> GeriAlmaBeklentisi?)? = null, f: () -> IslemSonucu): Unit = arkada {
-        val s = try {
-            f()
-        } catch (e: Exception) {
-            IslemSonucu(KayitFormu.hataMesaji(e).mesaj, hata = true)
-        }
-        var yenilemeHatasi: Exception? = null
-        try {
-            runCatching { degisiklik(etki) }
-            yayinla()
-            yayinlaSonrasi()
-        } catch (e: Exception) {
-            yenilemeHatasi = e
-        } finally {
-            ortam.anaya(bitince)
-        }
+    protected fun islem(
+        bitince: () -> Unit,
+        etki: Degisim,
+        beklenti: ((IslemSonucu) -> GeriAlmaBeklentisi?)? = null,
+        f: () -> IslemSonucu,
+    ): Unit = ortam.arkada(reddedilirse = { ortam.anaya(bitince) }) {
+        val (s, yenilemeHatasi) = islemiYurut(
+            f,
+            yenile = {
+                runCatching { degisiklik(etki) }
+                yayinla()
+                yayinlaSonrasi()
+            },
+            bitince = { ortam.anaya(bitince) },
+        )
         // Tek tost görünür: yenileme hatası önce, işlemin tostu (geri almasıyla) üstüne.
         yenilemeHatasi?.let { ortam.tost.goster(KayitFormu.hataMesaji(it).mesaj, null, hata = true) }
         if (s.mesaj != null) {

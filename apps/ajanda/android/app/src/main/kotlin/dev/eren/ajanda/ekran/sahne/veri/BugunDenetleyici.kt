@@ -12,6 +12,8 @@ import dev.eren.ajanda.cekirdek.OrnekDurumu
 import dev.eren.ajanda.cekirdek.RetGirdisi
 import dev.eren.ajanda.cekirdek.Sekme
 import dev.eren.ajanda.cekirdek.TakvimOgesi
+import dev.eren.ajanda.cekirdek.Tekrar
+import dev.eren.ajanda.cekirdek.TekrarSikligi
 import dev.eren.ajanda.ekran.CekirdekYuzu
 import dev.eren.ajanda.ekran.DurumGostergesi
 import dev.eren.ajanda.ekran.EkranMetinleri
@@ -189,10 +191,14 @@ class BugunDenetleyici(private val c: CekirdekYuzu, private val saat: () -> Zone
         for (g in listeler[Sekme.TARIHLI].orEmpty()) {
             val k = g.kayit
             if (k.taslak || k.kayitId in taslakIdleri || k.durum != KayitDurumu.ACIK) continue
-            val konum = Liste.konum(k.zaman, simdi.zone) ?: continue
+            val capaKonumu = Liste.konum(k.zaman, simdi.zone) ?: continue
+            // Tekrarlı kaydın liste satırı serinin ilk örneğidir (çapa bugün ya da sonrasındaysa); satır o örneğin
+            // gününde durur. Haftanın belirli günlerinde tekrarda çapa günü örnek olmayabilir (çapa salı, seri
+            // pazartesi ve çarşamba): satır ilk örneğe (çarşamba) kayar, durum değişikliği de onu hedefler.
+            // "Tekrarlayanlar"da (çapa geçmişte) örnek belli değil.
+            val ornek = ilkOrnek(k, bugun)
+            val konum = ornegeKaydir(capaKonumu, k, ornek)
             val (grup, gun) = Liste.tarihliGrup(k, konum, bugun)
-            // Tekrarlı kaydın liste satırı çapa örneğidir (çapa bugünden sonra); "Tekrarlayanlar"da örnek belli değil.
-            val ornek = capaOrnegi(k, bugun)
             val (yer, kayit) = when (grup) {
                 Liste.Grup.GECIKMIS -> KALAN to listeKaydi(g, simdi, grup, konum, gonderim, gecikme = true).also { kalanlar += gun to it }
                 Liste.Grup.YARIN, Liste.Grup.BU_HAFTA, Liste.Grup.SONRASI ->
@@ -249,7 +255,7 @@ class BugunDenetleyici(private val c: CekirdekYuzu, private val saat: () -> Zone
                     is EslesmeDurumu.Yok -> false
                     null -> true
                 },
-                retler = ret.map { RetListesi.satir(it, simdi.toInstant().toEpochMilli(), simdi.zone) },
+                retler = ret.map { retSatiri(it, simdi) },
                 hatirlatma = uyarilar,
                 hatirlatmaSeridi = h?.let { HatirlatmaUyarilari.serit(it) },
                 hatirlatmaSeritMetni = h?.let { HatirlatmaUyarilari.seritMetni(it) },
@@ -261,9 +267,10 @@ class BugunDenetleyici(private val c: CekirdekYuzu, private val saat: () -> Zone
 
     /**
      * Ayrıntı için kaydın kendisi, çekirdekten (Bugün modelinde olmayan kayıt: bildirimden açılan tarihsiz iş
-     * gibi). Yoksa ya da silindiyse `null`.
+     * gibi). Yoksa ya da silindiyse `null`. [ornek]: dokunulan satırın örneği (tekrarlı kayıtta yalnız o örnek
+     * hedeflenir); verilmezse serinin listede gösterilen örneği ([ilkOrnek]).
      */
-    fun ayrintiOzeti(kayitId: String): AyrintiOzeti? {
+    fun ayrintiOzeti(kayitId: String, ornek: LocalDate? = null): AyrintiOzeti? {
         val g = try {
             c.kayit(kayitId)
         } catch (_: Exception) {
@@ -272,15 +279,20 @@ class BugunDenetleyici(private val c: CekirdekYuzu, private val saat: () -> Zone
         val k = g.kayit
         if (k.silindi) return null
         val simdi = saat()
-        val konum = Liste.konum(k.zaman, simdi.zone)
+        // Tekrarlı kayıtta yalnız belli bir örnek hedeflenebilir: dokunulan satırınki ya da listede gösterilen ilk
+        // örnek (bugün ya da sonrası); ikisi de yoksa tamamlanamaz. Zaman metni o örneğin günüdür.
+        val hedef = when {
+            k.durum != KayitDurumu.ACIK || k.tekrar == null -> null
+            ornek != null -> ornek.toString()
+            else -> ilkOrnek(k, simdi.toLocalDate())
+        }
+        val konum = Liste.konum(k.zaman, simdi.zone)?.let { ornegeKaydir(it, k, hedef) }
         val grup = konum?.let { Liste.tarihliGrup(k, it, simdi.toLocalDate()).first }
         val zaman = when {
             konum == null -> (k.zaman as? AjandaZamani.Belirsiz)?.let { "“${it.ifade}”" }
             else -> Liste.zamanMetni(k, konum, grup ?: Liste.Grup.SONRASI, simdi)
         }
-        // Tekrarlı kayıtta yalnız çapa örneği (bugün ya da sonrası) hedeflenebilir; değilse tamamlanamaz.
-        val ornek = if (k.durum == KayitDurumu.ACIK) capaOrnegi(k, simdi.toLocalDate()) else null
-        val ornekDurumu = ornek?.let { o -> k.ornekler.firstOrNull { it.tarih == o }?.durum }
+        val ornekDurumu = hedef?.let { o -> k.ornekler.firstOrNull { it.tarih == o }?.durum }
         val durum = when {
             k.durum != KayitDurumu.ACIK -> k.durum
             ornekDurumu == OrnekDurumu.TAMAM -> KayitDurumu.TAMAM
@@ -293,7 +305,7 @@ class BugunDenetleyici(private val c: CekirdekYuzu, private val saat: () -> Zone
             else -> LevhaHali.BITTI
         }
         val kayit = kaydet(
-            g, anahtar = k.kayitId, zaman = zaman, hal = hal, gecti = false, ornekTarihi = ornek,
+            g, anahtar = hedef?.let { "${k.kayitId}@$it" } ?: k.kayitId, zaman = zaman, hal = hal, gecti = false, ornekTarihi = hedef,
             gonderim = Liste.Gonderim.hesapla(adresVar, baglanti?.asama), durumMetni = durumMetni(durum),
             iptal = durum == KayitDurumu.IPTAL,
         ).seriKorumasi()
@@ -307,6 +319,21 @@ class BugunDenetleyici(private val c: CekirdekYuzu, private val saat: () -> Zone
     }
 
     private fun durumMetni(d: KayitDurumu): String? = KayitKurucu.durumMetni(d)
+
+    /**
+     * Gönderilemeyenler satırı. Kullanıcının attığı ertelenen v3 değişikliği ([RetGirdisi.ertelenenAtildi]: eski
+     * servis hiç güncellenmedi) düzeltilemez: gövdesi yalnız başlık içindir, form v3 alanını taşımaz (çekirdek
+     * sözleşmesi). Bu satır kendi nedenini söyler ve yalnız "At" sunar.
+     */
+    private fun retSatiri(r: RetGirdisi, simdi: ZonedDateTime): RetListesi.RetSatiri {
+        val s = RetListesi.satir(r, simdi.toInstant().toEpochMilli(), simdi.zone)
+        if (!r.ertelenenAtildi) return s
+        return s.copy(
+            duzeltilebilir = false,
+            neden = ERTELENEN_ATILDI_NEDENI,
+            aciklama = "${s.islemMetni} gönderilemedi: ${s.baslik}. $ERTELENEN_ATILDI_NEDENI",
+        )
+    }
 
     // ---------------------------------------------------------------------------------------------
     // Kayıttan ekran kaydına
@@ -366,19 +393,34 @@ class BugunDenetleyici(private val c: CekirdekYuzu, private val saat: () -> Zone
     private fun BugunKaydi.seriKorumasi(): BugunKaydi = if (tekrar && ornekTarihi == null && tamamlanabilir) copy(tamamlanabilir = false) else this
 
     /**
-     * Tekrarlı kaydın liste satırının gösterdiği örnek: çapası bugün ya da sonrasındaysa çapa günü (serinin ilk
-     * örneği odur; tarih kaydın kendi takvimindeki gün, çekirdeğin `ornekTarihi` biçimi). Çapa geçmişteyse
-     * sıradaki örnek liste sorgusundan bilinmez: `null`.
+     * Tekrarlı kaydın liste satırının gösterdiği örnek: çapası bugün ya da sonrasındaysa serinin ilk örneği
+     * ([TekrarOrnegi.ilk]; çoğu kuralda çapa günü, haftanın belirli günlerinde çapadan sonraki ilk seçili gün;
+     * tarih kaydın kendi takvimindeki gün, çekirdeğin `ornekTarihi` biçimi). Çapa geçmişteyse sıradaki örnek liste
+     * sorgusundan bilinmez; serinin hiç örneği yoksa da: `null`.
      */
-    private fun capaOrnegi(k: AjandaKaydi, bugun: LocalDate): String? {
-        if (k.tekrar == null) return null
+    private fun ilkOrnek(k: AjandaKaydi, bugun: LocalDate): String? {
+        val t = k.tekrar ?: return null
+        val capa = capaGunu(k) ?: return null
+        if (capa < bugun) return null
+        return TekrarOrnegi.ilk(capa, t)?.toString()
+    }
+
+    private fun capaGunu(k: AjandaKaydi): LocalDate? {
         val t = when (val z = k.zaman) {
             is AjandaZamani.An -> z.tarih
             is AjandaZamani.Gun -> z.tarih
             else -> null
         } ?: return null
-        val gun = runCatching { LocalDate.parse(t) }.getOrNull() ?: return null
-        return t.takeIf { gun >= bugun }
+        return runCatching { LocalDate.parse(t) }.getOrNull()
+    }
+
+    /** Satırın yeri: ilk örnek çapadan sonraysa konum o kadar gün kayar (saat ve dilim farkı aynı kalır). */
+    private fun ornegeKaydir(konum: Liste.Konum, k: AjandaKaydi, ornek: String?): Liste.Konum {
+        val o = ornek?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: return konum
+        val capa = capaGunu(k) ?: return konum
+        val fark = ChronoUnit.DAYS.between(capa, o)
+        if (fark == 0L) return konum
+        return konum.copy(ilkGun = konum.ilkGun.plusDays(fark), sonGun = konum.sonGun.plusDays(fark))
     }
 
     private fun taslakKaydi(g: KayitGorunumu, simdi: ZonedDateTime, gonderim: Liste.Gonderim): BugunKaydi {
@@ -436,11 +478,8 @@ class BugunDenetleyici(private val c: CekirdekYuzu, private val saat: () -> Zone
         IslemSonucu("Onaylandı")
     }
 
-    /** Gruplu öneri levhasındaki "Hepsini onayla". */
-    fun hepsiniOnayla(idler: List<String>): IslemSonucu = yap {
-        idler.forEach { c.onayla(it) }
-        IslemSonucu(if (idler.size == 1) "Onaylandı" else "${idler.size} öneri onaylandı")
-    }
+    /** Gruplu öneri levhasındaki "Hepsini onayla" (kısmen olursa ne kadarının olduğunu söyler; [KayitKurucu.hepsiniOnayla]). */
+    fun hepsiniOnayla(idler: List<String>): IslemSonucu = KayitKurucu.hepsiniOnayla(c, idler)
 
     /** Öneriden vazgeçmek taslağı siler (eski ekranın taslak satırındaki "Sil"); geri yüklenebilir. */
     fun vazgec(id: String): IslemSonucu = yap {
@@ -455,6 +494,32 @@ class BugunDenetleyici(private val c: CekirdekYuzu, private val saat: () -> Zone
 
     fun geriAl(g: GeriAlma, beklenen: GeriAlmaBeklentisi? = null): IslemSonucu = KayitKurucu.geriAl(c, g, beklenen)
 }
+
+/**
+ * Tekrar kuralının ekranın bilmesi gereken tek parçası (saf): serinin **ilk** örneği. Çekirdeğin
+ * `tekrar_ornekleri`'yle aynı kural: çoğu sıklıkta çapa günü; haftalıkta belirli günler seçiliyse çapanın
+ * haftasında çapadan sonraki ilk seçili gün, yoksa sonraki dönemin (aralık kadar hafta sonra) ilk seçili günü.
+ * Bitişten sonra kalan ya da geçersiz bitişli seride örnek yok (`null`).
+ */
+internal object TekrarOrnegi {
+    fun ilk(capa: LocalDate, t: Tekrar): LocalDate? {
+        val gunler = t.gunler
+        val ilk = if (t.siklik == TekrarSikligi.HAFTALIK && !gunler.isNullOrEmpty()) {
+            val hafta0 = capa.minusDays(capa.dayOfWeek.ordinal.toLong())
+            val sira = gunler.map { it.ordinal.toLong() }.distinct().sorted()
+            sira.map { hafta0.plusDays(it) }.firstOrNull { it >= capa } ?: hafta0.plusDays(7L * maxOf(1, t.aralik) + sira.first())
+        } else {
+            capa
+        }
+        t.adet?.let { if (it < 1) return null }
+        val b = t.bitisTarihi ?: return ilk
+        val bitis = runCatching { LocalDate.parse(b) }.getOrNull() ?: return null
+        return ilk.takeIf { it <= bitis }
+    }
+}
+
+/** Atılan ertelenen değişikliğin ret satırındaki nedeni. */
+internal const val ERTELENEN_ATILDI_NEDENI = "PC'deki servis eski olduğu için gönderilmeden atıldı."
 
 private const val KALAN = "kalan"
 private const val SONRASI = "sonrasi"

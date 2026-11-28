@@ -123,10 +123,13 @@ data class TakvimSahneModeli(
         return aylar[YearMonth.from(t)]?.hucre(t)?.noktalar?.firstOrNull()?.renk
     }
 
-    /** Kaydın takvimdeki hâli (ayrıntı için; seçili günde ise). */
-    fun ayrintiOzeti(kayitId: String): AyrintiOzeti? {
+    /**
+     * Kaydın [ornek] örneğinin takvimdeki hâli (ayrıntı için; seçili günde ise). Örnek tam eşleşir: gece yarısını
+     * aşan tekrarda seçili gün aynı kimliğin iki örneğini taşır (dünden süren ve o gün başlayan).
+     */
+    fun ayrintiOzeti(kayitId: String, ornek: LocalDate? = null): AyrintiOzeti? {
         val g = gun ?: return null
-        val k = g.kayitlar?.firstOrNull { it.kayitId == kayitId } ?: return null
+        val k = g.kayitlar?.firstOrNull { it.hedefMi(kayitId, ornek) } ?: return null
         return AyrintiOzeti(k, g.baslik)
     }
 

@@ -31,6 +31,48 @@ class GezginTest {
     }
 
     @Test
+    fun ornekTarihliAyrintiKaydedilipGeriYuklenir() {
+        val gun = java.time.LocalDate.of(2026, 3, 12)
+        val a = Hedef.Ayrinti("a:b@c", gun)
+        assertEquals("ayrinti@2026-03-12:a:b@c", a.anahtar)
+        assertEquals(a, Hedef.coz(a.anahtar))
+        // Örneksiz anahtar eski biçimde kalır (önceki sürümün sakladığı yığın çözülür).
+        assertEquals("ayrinti:k1", Hedef.Ayrinti("k1").anahtar)
+        assertEquals(Hedef.Ayrinti("k1"), Hedef.coz("ayrinti:k1"))
+        assertNull(Hedef.coz("ayrinti@2026-13-40:k1"))
+        assertNull(Hedef.coz("ayrinti@2026-03-12:"))
+        // Aynı kaydın iki örneği ayrı katmandır; yığın saklanıp geri gelince örnekler korunur.
+        val g = gezgin(Hedef.Sekme.TAKVIM, Hedef.Ayrinti("k1", gun), Hedef.Ayrinti("k1", gun.plusDays(1)))
+        assertEquals(3, g.derinlik)
+        val geri = with(Gezgin.saklayici()) { restore(g.anahtarlar())!! }
+        assertEquals(Hedef.Ayrinti("k1", gun.plusDays(1)), geri.ust)
+        assertEquals(Hedef.Ayrinti("k1", gun), geri.alttaki())
+    }
+
+    @Test
+    fun tarihliYeniKayitVeRetDuzeltmeKaydedilipGeriYuklenir() {
+        val gun = java.time.LocalDate.of(2026, 3, 20)
+        val hedefler = listOf(
+            Hedef.Duzenle.yeni(gun),
+            Hedef.Duzenle(null, gun),
+            Hedef.Duzenle.retDuzelt("i:1@x"),
+            Hedef.Duzenle(null),
+            Hedef.Duzenle("k:2"),
+        )
+        for (h in hedefler) assertEquals(h, Hedef.coz(h.anahtar))
+        assertEquals("duzenle@2026-03-20:", Hedef.Duzenle.yeni(gun).anahtar)
+        // Eski anahtarlar aynı kalır (önceki sürümün sakladığı yığın).
+        assertEquals("duzenle:", Hedef.Duzenle(null).anahtar)
+        assertEquals("duzenle:k1", Hedef.Duzenle("k1").anahtar)
+        assertNull(Hedef.coz("duzenle@bozuk:"))
+        assertNull(Hedef.coz("duzenle!ret:"))
+        val g = gezgin(Hedef.Sekme.TAKVIM, Hedef.Duzenle.yeni(gun))
+        val geri = with(Gezgin.saklayici()) { restore(g.anahtarlar())!! }
+        assertEquals(Hedef.Duzenle.yeni(gun), geri.ust)
+        assertEquals(Hedef.Sekme.TAKVIM, geri.sekme)
+    }
+
+    @Test
     fun katmanAcilirVeGeriKapanir() {
         val g = gezgin(Hedef.Sekme.BUGUN)
         g.ac(Hedef.Ayrinti("k1"))

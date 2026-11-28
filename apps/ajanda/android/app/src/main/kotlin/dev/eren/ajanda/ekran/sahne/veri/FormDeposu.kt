@@ -1,0 +1,225 @@
+package dev.eren.ajanda.ekran.sahne.veri
+
+import androidx.compose.runtime.Stable
+import dev.eren.ajanda.cekirdek.AjandaZamani
+import dev.eren.ajanda.cekirdek.CekirdekHatasi
+import dev.eren.ajanda.cekirdek.HatirlatmaOnizlemesi
+import dev.eren.ajanda.cekirdek.KayitGovdesi
+import dev.eren.ajanda.cekirdek.KayitTuru
+import dev.eren.ajanda.ekran.CekirdekYuzu
+import dev.eren.ajanda.ekran.EkranMetinleri
+import dev.eren.ajanda.ekran.FormAlani
+import dev.eren.ajanda.ekran.FormSorunu
+import dev.eren.ajanda.ekran.GeriAlma
+import dev.eren.ajanda.ekran.KayitFormu
+import dev.eren.ajanda.ekran.RetListesi
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.util.concurrent.Executor
+import java.util.concurrent.RejectedExecutionException
+
+/** Formun ne için açıldığı (gezinme hedefinden: `Hedef.Duzenle`). */
+data class FormIstegi(val kayitId: String? = null, val tarih: LocalDate? = null, val retIslemId: String? = null) {
+    val kip: Kip get() = when {
+        retIslemId != null -> Kip.RET
+        kayitId != null -> Kip.DUZENLE
+        else -> Kip.YENI
+    }
+
+    enum class Kip { YENI, DUZENLE, RET }
+}
+
+/** Yükleme sonucu. */
+sealed interface FormYuklemesi {
+    data class Hazir(val hali: FormHali) : FormYuklemesi
+
+    /** Kayıt ya da ret girdisi yok; [mesaj] ekranda, form açılmaz. */
+    data class Bulunamadi(val mesaj: String) : FormYuklemesi
+}
+
+/** Kaydetme sonucu. */
+sealed interface FormSonucu {
+    /**
+     * Kaydedildi. [kayitId]: yazılan kayıt; [tarih] kaydın günü (tarihsizde `null`): çağıran oraya döner ve yeni levhayı
+     * gösterir. [hatirlatmaVar]: bildirim izni o an istenebilir (SAHNE.md; izin anı).
+     */
+    data class Kaydedildi(
+        val kayitId: String,
+        val kip: FormIstegi.Kip,
+        val tarih: LocalDate?,
+        val hatirlatmaVar: Boolean,
+        val mesaj: String,
+    ) : FormSonucu
+
+    /** Çekirdek ya da yazma sorunu: alanının altında gösterilir. [dilimTanindi] yanlışsa dilim seçimi açılır. */
+    data class Sorunlu(val sorun: FormSorunu, val dilimTanindi: Boolean = true) : FormSonucu
+}
+
+/**
+ * Formun çekirdek işleri. Bütün çekirdek çağrıları [calistirici]'da (üretimde Sahne'nin tek arka iş parçacığı; Bugün
+ * deposuyla aynı sıra), sonuçlar [anaya] ile ana iş parçacığında. Ana iş parçacığı çekirdeğe girmez.
+ *
+ * - **Yükleme** eski formun yolları: yeni (çekirdeğin varsayılan hatırlatmaları, dilimin çekirdekte geçerliliği),
+ *   düzenleme (kayıt + düzenleme temeli), ret düzeltme (ret girdisinin gövdesi).
+ * - **Kaydetme**: `govdeyiHazirla` (son doğrulama ve temizlik çekirdekte) sonra `ekle` / `duzenle(temel)` /
+ *   `RetListesi.duzelt`. Çekirdeğe yalnız v2 gövdesi gider ([FormKapisi.cekirdegeGiden]).
+ * - **Tost** uygulamanın tek kanalına ([tost]); yeni kayıtta "Geri al" kaydı siler ([geriAl]: verilmişse Bugün
+ *   deposunun geri alması, liste hemen yenilensin; yoksa kendi iş parçacığında [KayitKurucu.geriAl]).
+ */
+@Stable
+class FormDeposu(
+    private val yuz: () -> CekirdekYuzu,
+    private val calistirici: Executor,
+    private val anaya: (() -> Unit) -> Unit,
+    private val tost: TostKanali? = null,
+    private val geriAl: ((GeriAlma) -> Unit)? = null,
+    val ekHatti: FormEkHatti = GeciciEkHatti(),
+    private val saat: () -> ZonedDateTime = { ZonedDateTime.now() },
+    private val cihazDilimi: () -> String = { ZoneId.systemDefault().id },
+) {
+    private val c: CekirdekYuzu get() = yuz()
+
+    /** [is_]'i arka iş parçacığında çalıştırır; hata [hata]'ya (ana iş parçacığında). */
+    private fun arkada(hata: (FormSorunu) -> Unit = {}, is_: () -> Unit) {
+        try {
+            calistirici.execute {
+                try {
+                    is_()
+                } catch (e: Exception) {
+                    val s = KayitFormu.hataMesaji(e)
+                    anaya { hata(s) }
+                } catch (_: LinkageError) {
+                    anaya { hata(FormSorunu(FormAlani.GENEL, "Ajanda çekirdeği yüklenemedi.")) }
+                }
+            }
+        } catch (_: RejectedExecutionException) {
+            // Kapanıyor.
+        }
+    }
+
+    /** Dilim biçimi çekirdeğin kuralından geçiyor mu (cihaz dilimi `GMT+03:00` gibi olabilir). Arka iş parçacığında. */
+    private fun dilimGecerli(dilim: String): Boolean = try {
+        c.govdeyiHazirla(KayitGovdesi(KayitTuru.GOREV, "x", null, AjandaZamani.Gun("2026-01-01", null, dilim, null), emptyList(), null))
+        true
+    } catch (e: CekirdekHatasi.GecersizGirdi) {
+        !e.alan.endsWith("saat_dilimi")
+    }
+
+    /** Formu kurar. [sonuc] ana iş parçacığında; çekirdek hatası [FormYuklemesi.Bulunamadi] olur. */
+    fun yukle(istek: FormIstegi, sonuc: (FormYuklemesi) -> Unit) = arkada({ sonuc(FormYuklemesi.Bulunamadi(it.mesaj)) }) {
+        val dilim = cihazDilimi()
+        val y: FormYuklemesi = when (istek.kip) {
+            FormIstegi.Kip.YENI -> {
+                val gun = istek.tarih ?: saat().toLocalDate()
+                FormYuklemesi.Hazir(FormHali.yeni(gun, dilim, c.varsayilanHatirlatmalar(), dilimGecerli(dilim)))
+            }
+            FormIstegi.Kip.DUZENLE -> {
+                val g = c.kayit(istek.kayitId!!)
+                if (g == null) {
+                    FormYuklemesi.Bulunamadi("Kayıt bulunamadı; silinmiş ya da henüz eşitlenmemiş olabilir.")
+                } else {
+                    FormYuklemesi.Hazir(FormHali.kayittan(g.kayit, dilim))
+                }
+            }
+            FormIstegi.Kip.RET -> {
+                val r = c.retListesi().firstOrNull { it.islemId == istek.retIslemId }
+                val govde = r?.govde
+                if (r == null || govde == null) {
+                    FormYuklemesi.Bulunamadi("Bu değişiklik artık listede yok ya da içeriği okunamıyor.")
+                } else {
+                    FormYuklemesi.Hazir(
+                        FormHali.retten(govde, dilim, dilimGecerli(dilim), EkranMetinleri.islem(r.islem), EkranMetinleri.retNedeni(r.neden)),
+                    )
+                }
+            }
+        }
+        anaya { sonuc(y) }
+    }
+
+    /**
+     * Düzenlenen kaydın meta bilgisini tazeler (döndürmeden ya da süreç ölümünden geri gelen form için: form korunur,
+     * kayıt bu arada silinmiş ya da onaylanmış olabilir). Kayıt yoksa `null`.
+     */
+    fun metaOku(kayitId: String, sonuc: (FormMeta?) -> Unit) = arkada {
+        val k = c.kayit(kayitId)?.kayit
+        val m = k?.let {
+            FormMeta(taslak = it.taslak, silindi = it.silindi, kayitSimgesi = it.v3.simge, kapali = it.durum != dev.eren.ajanda.cekirdek.KayitDurumu.ACIK)
+        }
+        anaya { sonuc(m) }
+    }
+
+    /** Hatırlatma notunun önizlemesi (çekirdeğin kuralı); hata `null`. */
+    fun onizle(govde: KayitGovdesi, sonuc: (HatirlatmaOnizlemesi?) -> Unit) = arkada {
+        val o = runCatching { c.hatirlatmaOnizlemesi(govde) }.getOrNull()
+        anaya { sonuc(o) }
+    }
+
+    /**
+     * Kaydeder. Ön denetim ekranındadır ([FormDenetimi]); burada çekirdeğin son sözü. [onayla]: taslakta kaydedip onaylar
+     * (eski formun "Onayla"sı, tek dokunuş). [sonuc] ana iş parçacığında; başarıda tost da gösterilir.
+     */
+    fun kaydet(istek: FormIstegi, h: FormHali, onayla: Boolean = false, sonuc: (FormSonucu) -> Unit) =
+        arkada({ sonuc(FormSonucu.Sorunlu(it)) }) {
+            val govde = FormKapisi.cekirdegeGiden(h)
+            val s: FormSonucu = try {
+                val g = c.govdeyiHazirla(govde)
+                val id = when (istek.kip) {
+                    FormIstegi.Kip.YENI -> c.ekle(g)
+                    // Yalnız kullanıcının formun açıldığı hâlden değiştirdiği alanlar gider (çekirdek hesaplar). Form
+                    // açıkken PC'den inen değişiklik korunur. v3 alanlarına dokunulmaz (v2 gövdesi).
+                    FormIstegi.Kip.DUZENLE -> istek.kayitId!!.also { c.duzenle(it, h.temel, g) }
+                    FormIstegi.Kip.RET -> RetListesi.duzelt(c, istek.retIslemId!!, g)
+                }
+                if (onayla && istek.kip == FormIstegi.Kip.DUZENLE) c.onayla(id)
+                val tarih = when (val z = g.zaman) {
+                    is AjandaZamani.An -> runCatching { LocalDate.parse(z.tarih) }.getOrNull()
+                    is AjandaZamani.Gun -> runCatching { LocalDate.parse(z.tarih) }.getOrNull()
+                    is AjandaZamani.Donem -> runCatching { LocalDate.parse(z.baslangic) }.getOrNull()
+                    else -> null
+                }
+                val mesaj = when {
+                    onayla -> "Onaylandı; hatırlatmaları kuruldu"
+                    istek.kip == FormIstegi.Kip.YENI && tarih == null -> "Tarihi olmayanlara eklendi"
+                    istek.kip == FormIstegi.Kip.YENI -> "“${FormMetinleri.kisa(g.baslik)}” eklendi"
+                    istek.kip == FormIstegi.Kip.DUZENLE -> "Kaydedildi"
+                    else -> "Düzeltildi ve yeniden gönderilecek"
+                }
+                FormSonucu.Kaydedildi(id, istek.kip, tarih, h.hatirlatmaVar && (!h.meta.taslak || onayla), mesaj)
+            } catch (e: Exception) {
+                val sorun = KayitFormu.hataMesaji(e, h.form)
+                FormSonucu.Sorunlu(sorun, dilimTanindi = sorun.alan != FormAlani.DILIM)
+            }
+            if (s is FormSonucu.Kaydedildi) {
+                // Yeni kaydı geri almak onu silmektir (sözleşmede silinen geri yüklenebilir; tost bir kez).
+                val g = if (s.kip == FormIstegi.Kip.YENI) GeriAlma.Sil(s.kayitId) else null
+                tost?.goster(s.mesaj, g) { geriAlma -> (geriAl ?: ::kendinGeriAl)(geriAlma) }
+            }
+            anaya { sonuc(s) }
+        }
+
+    private fun kendinGeriAl(g: GeriAlma) = arkada {
+        val s = KayitKurucu.geriAl(c, g)
+        s.mesaj?.let { tost?.goster(it, s.geriAlma, s.hata) }
+    }
+
+    /** Seçilen görselleri ek hattından geçirir; [sonuc] ana iş parçacığında, hazırlanabilenlerle. */
+    fun fotograflariHazirla(uriler: List<String>, sonuc: (List<FormEki>, FormSorunu?) -> Unit) = arkada({ sonuc(emptyList(), it) }) {
+        val hazir = ArrayList<FormEki>()
+        var sorun: FormSorunu? = null
+        for (u in uriler) {
+            try {
+                hazir += ekHatti.hazirla(u)
+            } catch (_: Exception) {
+                sorun = FormSorunu(FormAlani.GENEL, "Bir fotoğraf açılamadı.")
+            }
+        }
+        anaya { sonuc(hazir, sorun) }
+    }
+
+    /** Formdan çıkarılan ya da kaydedilmeden bırakılan ekler (hiç kayda yazılmadılarsa) silinir. */
+    fun ekleriSil(ekIdler: Collection<String>) {
+        if (ekIdler.isEmpty()) return
+        arkada { ekIdler.forEach { runCatching { ekHatti.sil(it) } } }
+    }
+}

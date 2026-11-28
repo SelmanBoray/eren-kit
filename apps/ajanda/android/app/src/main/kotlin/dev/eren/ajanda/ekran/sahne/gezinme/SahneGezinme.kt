@@ -9,7 +9,11 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.SeekableTransitionState
 import androidx.compose.animation.core.Transition
 import androidx.compose.animation.core.rememberTransition
@@ -37,7 +41,16 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import dev.eren.ajanda.ekran.sahne.tema.SahneHareket
 import kotlinx.coroutines.launch
@@ -145,8 +158,29 @@ fun SahneGezinme(
                     transitionSpec = { gecisBicimi(gezgin, hareket) },
                     contentKey = { it.anahtar },
                 ) { h ->
-                    CompositionLocalProvider(LocalHedefKapsami provides this) {
-                        saklama.SaveableStateProvider(h.anahtar) { hedef(h) }
+                    // Yeni kayıt artı düğmesinden büyüyen daireyle açılır, kapanırken ona küçülür (SAHNE.md §5.11);
+                    // daire geçişin kendisine bağlı olduğu için öngörülü geride parmağı izler.
+                    val daire = if (h is Hedef.Duzenle && hareket.uzamsal) {
+                        transition.animateFloat(
+                            transitionSpec = {
+                                if (targetState == EnterExitState.Visible) hareket.acilis() else hareket.kapanisDaire()
+                            },
+                            label = "daire",
+                        ) { if (it == EnterExitState.Visible) 1f else 0f }
+                    } else {
+                        null
+                    }
+                    val kapsam = this
+                    val icerik: @Composable () -> Unit = {
+                        CompositionLocalProvider(LocalHedefKapsami provides kapsam) {
+                            saklama.SaveableStateProvider(h.anahtar) { hedef(h) }
+                        }
+                    }
+                    if (daire == null) {
+                        icerik()
+                    } else {
+                        // Yarıçap katman bloğunda okunur: her karede yalnız kırpma yenilenir, yeniden oluşturma yok.
+                        Box(Modifier.fillMaxSize().graphicsLayer { shape = DaireselSekil(daire.value); clip = true }) { icerik() }
                     }
                 }
                 katmanUstu(gecis)
@@ -172,6 +206,15 @@ private fun AnimatedContentTransitionScope<Hedef>.gecisBicimi(gezgin: Gezgin, ha
             )
     }
     val geri = gezgin.geriMi(once, sonra)
+    // Yeni kayıt: kendi dairesi açar ve kapatır (yukarıda); alttaki yerinde solar, geri dönüşte yerine oturur.
+    if (!geri && sonra is Hedef.Duzenle) {
+        return (EnterTransition.None togetherWith (fadeOut(hareket.solma(420)) + scaleOut(hareket.oturma(), targetScale = 0.97f)))
+            .apply { targetContentZIndex = 1f }
+    }
+    if (geri && once is Hedef.Duzenle) {
+        return ((fadeIn(hareket.solma(180)) + scaleIn(hareket.oturma(), initialScale = 0.97f)) togetherWith ExitTransition.KeepUntilTransitionsFinished)
+            .apply { targetContentZIndex = -1f }
+    }
     return if (!geri) {
         // Katman açılıyor: yeni olan üstte, alttan yükselir; alttaki biraz geri çekilir.
         (
@@ -187,4 +230,24 @@ private fun AnimatedContentTransitionScope<Hedef>.gecisBicimi(gezgin: Gezgin, ha
             fadeOut(hareket.solma(200)) + slideOutVertically(hareket.oturma()) { it / 8 } + scaleOut(hareket.oturma(), targetScale = 0.96f)
             )
     }.apply { targetContentZIndex = if (geri) -1f else 1f }
+}
+
+/**
+ * Dairesel açılış biçimi: merkez alt çubuğun artı düğmesi (altta ortada), yarıçap [oran] × merkezden en uzak köşeye
+ * uzaklık. 1'de bütün ekranı kaplar, 0'da hiç görünmez.
+ */
+internal data class DaireselSekil(private val oran: Float) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val o = oran.coerceIn(0f, 1f)
+        if (o >= 0.999f) return Outline.Rectangle(Rect(Offset.Zero, size))
+        val merkez = Offset(size.width / 2f, size.height - with(density) { ARTI_ALTTAN.toPx() })
+        val enUzak = maxOf(merkez.getDistance(), (merkez - Offset(size.width, 0f)).getDistance())
+        val r = enUzak * o
+        return Outline.Generic(Path().apply { addOval(Rect(merkez, r)) })
+    }
+
+    private companion object {
+        /** Artı düğmesinin merkezinin ekranın altına uzaklığı (çubuk 60 dp + 14 dp pay; gezinme çubuğu yaklaşık). */
+        val ARTI_ALTTAN = 64.dp
+    }
 }

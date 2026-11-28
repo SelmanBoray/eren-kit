@@ -77,7 +77,7 @@ class TarihsizTest {
         if (saatDursun) kural.mainClock.autoAdvance = false
         kural.setContent {
             SahneTema(koyu = false, hareket = hareket) {
-                TarihsizEkrani(depo.tarihsiz, onKayit = { acilan = it })
+                TarihsizEkrani(depo.tarihsiz, onKayit = { acilan = it.kayitId })
             }
         }
         if (!saatDursun) kural.waitForIdle() else repeat(3) { kural.mainClock.advanceTimeByFrame() }

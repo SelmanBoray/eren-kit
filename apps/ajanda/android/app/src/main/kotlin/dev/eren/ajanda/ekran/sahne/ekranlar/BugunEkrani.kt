@@ -108,7 +108,7 @@ class BugunEylemleri(
 fun BugunEkrani(
     depo: BugunDeposu?,
     bugun: LocalDate,
-    onKayit: (String) -> Unit,
+    onKayit: (BugunKaydi) -> Unit,
     onAyarlar: () -> Unit,
     modifier: Modifier = Modifier,
     eylemler: BugunEylemleri = BugunEylemleri(),
@@ -341,7 +341,7 @@ private fun LazyListScope.durumSeritleri(model: BugunModeli, eylemler: BugunEyle
 
 /** Önceki günlerden kalan açık işler: küçük kartların yatay şeridi; sayfa kenarına taşar. */
 @Composable
-private fun Kalanlar(kalanlar: List<BugunKaydi>, h: BugunHareketleri, onKayit: (String) -> Unit, modifier: Modifier = Modifier) {
+private fun Kalanlar(kalanlar: List<BugunKaydi>, h: BugunHareketleri, onKayit: (BugunKaydi) -> Unit, modifier: Modifier = Modifier) {
     val kenar = Sahne.olcu.kenar
     // Tamamlanan kalan şeritte solmuş durur (sonda); başlık açık olanları sayar.
     val acik = kalanlar.count { it.hal == LevhaHali.ACIK }
@@ -362,7 +362,7 @@ private fun Kalanlar(kalanlar: List<BugunKaydi>, h: BugunHareketleri, onKayit: (
                         renk = k.renk,
                         cizim = cizimYuvasiOnbellekli(k.cizim),
                         tamam = h.tamamGorunsun(k),
-                        onAc = { onKayit(k.kayitId) },
+                        onAc = { onKayit(k) },
                         onTamamla = { t -> h.tamamla(k, t) },
                         kilitli = h.kilitli(k.anahtar),
                         aciklama = k.aciklama,
@@ -409,7 +409,7 @@ private fun Bitenler(
     kisalt: Boolean,
     onHepsi: () -> Unit,
     h: BugunHareketleri,
-    onKayit: (String) -> Unit,
+    onKayit: (BugunKaydi) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val gorunen = if (kisalt && bitenler.size > YogunGun.BITEN_SINIRI) bitenler.take(YogunGun.BITEN_SINIRI - 1) else bitenler
@@ -421,7 +421,7 @@ private fun Bitenler(
                 BitenHapi(
                     ad = k.baslik,
                     renk = k.renk,
-                    onAc = { onKayit(k.kayitId) },
+                    onAc = { onKayit(k) },
                     modifier = Modifier.giris(if (!ilk[0] && k.anahtar !in gorulen) Giris.YENI else Giris.YOK, i),
                     aciklama = k.aciklama,
                     iptal = k.iptal,

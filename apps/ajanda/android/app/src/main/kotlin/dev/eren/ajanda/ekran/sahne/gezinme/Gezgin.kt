@@ -21,14 +21,45 @@ sealed interface Hedef {
         TARIHSIZ("tarihsiz", "Tarihsizler"),
     }
 
-    /** Kayıt ayrıntısı. Levhadan büyüyerek açılır (paylaşılan öğe anahtarı: [levhaAnahtari]). */
-    data class Ayrinti(val kayitId: String) : Hedef {
-        override val anahtar get() = "ayrinti:$kayitId"
+    /**
+     * Kayıt ayrıntısı. Levhadan büyüyerek açılır (paylaşılan öğe anahtarı: [levhaAnahtari]).
+     *
+     * [ornek]: dokunulan satırın örnek günü (tekrarlı ya da gece yarısını aşan işte aynı kimlik aynı gün iki örnek verebilir;
+     * ayrıntı ve eylemleri o örneği hedefler). Anahtar: örneksiz eski biçim (`ayrinti:<id>`), örnekli `ayrinti@2026-03-12:<id>`.
+     */
+    data class Ayrinti(val kayitId: String, val ornek: java.time.LocalDate? = null) : Hedef {
+        override val anahtar get() = if (ornek == null) "ayrinti:$kayitId" else "ayrinti@$ornek:$kayitId"
     }
 
-    /** Yeni kayıt ([kayitId] `null`) ya da düzenleme. */
-    data class Duzenle(val kayitId: String?) : Hedef {
-        override val anahtar get() = "duzenle:${kayitId.orEmpty()}"
+    /**
+     * Yeni kayıt ([kayitId] `null`) ya da düzenleme.
+     *
+     * - [tarih]: yeni kayıt o güne açılır (Takvim'de seçili gün, güne uzun basma); `null` ise bugün. Düzenlemede
+     *   yok sayılır (kaydın kendi zamanı geçer).
+     * - [retIslemId]: PC'nin reddettiği değişikliği "düzelt ve yeniden ekle" (eski `KayitEkrani.retDuzelt`).
+     *
+     * Anahtar: ek bilgi yoksa eski biçim (`duzenle:<id>`), varsa tür kısmına eklenir (`duzenle@2026-03-12:`,
+     * `duzenle!ret:<islemId>`). Kimlik değer kısmında kalır: içinde `:` ya da `@` olabilir.
+     */
+    data class Duzenle(
+        val kayitId: String?,
+        val tarih: java.time.LocalDate? = null,
+        val retIslemId: String? = null,
+    ) : Hedef {
+        override val anahtar: String
+            get() = when {
+                retIslemId != null -> "duzenle!ret:$retIslemId"
+                tarih != null && kayitId == null -> "duzenle@$tarih:"
+                else -> "duzenle:${kayitId.orEmpty()}"
+            }
+
+        companion object {
+            /** Takvim'deki artı ve güne uzun basma: o güne yeni kayıt. */
+            fun yeni(tarih: java.time.LocalDate? = null) = Duzenle(null, tarih)
+
+            /** Gönderilemeyen değişikliği düzeltme. */
+            fun retDuzelt(islemId: String) = Duzenle(null, retIslemId = islemId)
+        }
     }
 
     data object Ayarlar : Hedef {
@@ -43,7 +74,14 @@ sealed interface Hedef {
             return when (tur) {
                 "ayrinti" -> if (deger.isEmpty()) null else Ayrinti(deger)
                 "duzenle" -> Duzenle(deger.ifEmpty { null })
-                else -> null
+                "duzenle!ret" -> if (deger.isEmpty()) null else Duzenle(null, retIslemId = deger)
+                else -> if (tur.startsWith("ayrinti@") && deger.isNotEmpty()) {
+                    runCatching { java.time.LocalDate.parse(tur.removePrefix("ayrinti@")) }.getOrNull()?.let { Ayrinti(deger, it) }
+                } else if (tur.startsWith("duzenle@") && deger.isEmpty()) {
+                    runCatching { java.time.LocalDate.parse(tur.removePrefix("duzenle@")) }.getOrNull()?.let { Duzenle(null, it) }
+                } else {
+                    null
+                }
             }
         }
     }

@@ -30,6 +30,7 @@ import dev.eren.ajanda.ekran.sahne.ekranlar.AyrintiKaynagi
 import dev.eren.ajanda.ekran.sahne.ekranlar.ayrintiRengi
 import dev.eren.ajanda.ekran.sahne.veri.AyrintiOzeti
 import dev.eren.ajanda.ekran.sahne.veri.BugunDeposu
+import dev.eren.ajanda.ekran.sahne.veri.BugunKaydi
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -123,15 +124,15 @@ fun SahneKok(
             when (h) {
                 Hedef.Sekme.BUGUN -> BugunEkrani(
                     bugunDeposu, bugun,
-                    onKayit = { gezgin.ac(Hedef.Ayrinti(it)) },
+                    onKayit = { gezgin.ac(it.ayrintiHedefi()) },
                     onAyarlar = { gezgin.ac(Hedef.Ayarlar) },
                     eylemler = bugunEylemleri,
                 )
-                Hedef.Sekme.TAKVIM -> TakvimEkrani(bugunDeposu?.takvim, bugun, onKayit = { gezgin.ac(Hedef.Ayrinti(it)) })
-                Hedef.Sekme.TARIHSIZ -> TarihsizEkrani(bugunDeposu?.tarihsiz, onKayit = { gezgin.ac(Hedef.Ayrinti(it)) })
+                Hedef.Sekme.TAKVIM -> TakvimEkrani(bugunDeposu?.takvim, bugun, onKayit = { gezgin.ac(it.ayrintiHedefi()) })
+                Hedef.Sekme.TARIHSIZ -> TarihsizEkrani(bugunDeposu?.tarihsiz, onKayit = { gezgin.ac(it.ayrintiHedefi()) })
                 is Hedef.Ayrinti -> {
                     val kapat = { gezgin.geri(); Unit }
-                    AyrintiYerTutucu(h.kayitId, onKapat = kapat, kaynak = ayrintiKaynagi(bugunDeposu, h.kayitId, kapat, gezgin.alttaki()))
+                    AyrintiYerTutucu(h.kayitId, onKapat = kapat, ornek = h.ornek, kaynak = ayrintiKaynagi(bugunDeposu, h, kapat, gezgin.alttaki()))
                 }
                 is Hedef.Duzenle -> DuzenleYerTutucu(h.kayitId, onKapat = { gezgin.geri() })
                 Hedef.Ayarlar -> AyarlarYerTutucu(onKapat = { gezgin.geri() })
@@ -140,34 +141,41 @@ fun SahneKok(
     }
 }
 
+/** Dokunulan satırın ayrıntısı: kimlik ve örnek günü (tekrarda ayrıntı ve eylemleri yalnız o örneği hedefler). */
+private fun BugunKaydi.ayrintiHedefi() = Hedef.Ayrinti(kayitId, ornekGunu)
+
 /**
  * Ayrıntının kaydı: ayrıntıyı açan sekmenin ([alttaki]) modelinde varsa oradan (renk o levhayla aynı: anahtardan ve
- * komşu kuralından; takvimde o günün örneği), sonra Bugün modelinden, yoksa çekirdekten okunur. "Bitti" kaydı
- * gösteren deponun işlemidir (o ekran hemen yenilenir). Depo yoksa ya da kimlik yer tutucu örneğiyse `null`.
+ * komşu kuralından; takvimde o günün örneği), sonra Bugün modelinden, yoksa çekirdekten okunur. Her yerde
+ * dokunulan satırın **örneği** aranır ([Hedef.Ayrinti.ornek]; gece yarısını aşan tekrarda aynı gün aynı kimliğin iki
+ * örneği vardır): "Bitti" o örneği kapatır, kardeşini değil. "Bitti" kaydı gösteren deponun işlemidir (o ekran
+ * hemen yenilenir). Depo yoksa ya da kimlik yer tutucu örneğiyse `null`.
  */
 @Composable
-private fun ayrintiKaynagi(depo: BugunDeposu?, kayitId: String, onKapat: () -> Unit, alttaki: Hedef?): AyrintiKaynagi? {
+private fun ayrintiKaynagi(depo: BugunDeposu?, hedef: Hedef.Ayrinti, onKapat: () -> Unit, alttaki: Hedef?): AyrintiKaynagi? {
     if (depo == null) return null
+    val kayitId = hedef.kayitId
+    val gun = hedef.ornek
     val model by depo.model.collectAsState()
     val sekmede: Pair<AyrintiOzeti, KayitIslemleri>? = when (alttaki) {
         Hedef.Sekme.TAKVIM -> {
             val m by depo.takvim.model.collectAsState()
-            m.ayrintiOzeti(kayitId)?.let { it to depo.takvim }
+            m.ayrintiOzeti(kayitId, gun)?.let { it to depo.takvim }
         }
         Hedef.Sekme.TARIHSIZ -> {
             val m by depo.tarihsiz.model.collectAsState()
-            m.ayrintiOzeti(kayitId)?.let { it to depo.tarihsiz }
+            m.ayrintiOzeti(kayitId, gun)?.let { it to depo.tarihsiz }
         }
         else -> null
     }
     val islemler: KayitIslemleri = sekmede?.second ?: depo
-    val modelde = sekmede?.first ?: model.ayrintiOzeti(kayitId)
+    val modelde = sekmede?.first ?: model.ayrintiOzeti(kayitId, gun)
     val ornek = Ornekler.bul(kayitId) != null
-    var okunan by remember(kayitId) { mutableStateOf<AyrintiOzeti?>(null) }
-    var okundu by remember(kayitId) { mutableStateOf(false) }
+    var okunan by remember(kayitId, gun) { mutableStateOf<AyrintiOzeti?>(null) }
+    var okundu by remember(kayitId, gun) { mutableStateOf(false) }
     val oku = modelde == null && !ornek
-    LaunchedEffect(kayitId, oku) {
-        if (oku) depo.kayitOku(kayitId) { okunan = it; okundu = true }
+    LaunchedEffect(kayitId, gun, oku) {
+        if (oku) depo.kayitOku(kayitId, gun) { okunan = it; okundu = true }
     }
     val ozet = modelde ?: okunan
     return when {
@@ -191,7 +199,7 @@ private fun SistemCubuklari(ust: Hedef, depo: BugunDeposu?, alttaki: Hedef?) {
     val pencere = (view.context as? Activity)?.window ?: return
     val koyuZemin = Sahne.renk.koyu
     val ustRengi = when (ust) {
-        is Hedef.Ayrinti -> ayrintiRengi(ust.kayitId, ayrintiKaynagi(depo, ust.kayitId, onKapat = {}, alttaki))
+        is Hedef.Ayrinti -> ayrintiRengi(ust.kayitId, ayrintiKaynagi(depo, ust, onKapat = {}, alttaki))
         is Hedef.Duzenle -> Ornekler.bul(ust.kayitId)?.renk ?: LevhaRengi.KUM
         else -> null
     }

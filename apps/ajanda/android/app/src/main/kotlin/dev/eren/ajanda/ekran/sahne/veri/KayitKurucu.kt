@@ -136,9 +136,26 @@ internal object KayitKurucu {
         IslemSonucu("Onaylandı")
     }
 
-    fun hepsiniOnayla(c: CekirdekYuzu, idler: List<String>): IslemSonucu = yap {
-        idler.forEach { c.onayla(it) }
-        IslemSonucu(if (idler.size == 1) "Onaylandı" else "${idler.size} öneri onaylandı")
+    /**
+     * Gruplu öneri levhasındaki "Hepsini onayla": her öneri ayrı onaylanır, biri onaylanamasa da ötekiler denenir.
+     * Sonuç ne kadarının olduğunu söyler: hepsi ("3 öneri onaylandı"), bir kısmı ("2 öneri onaylandı, 1 öneri
+     * onaylanamadı: ⟨neden⟩"; hata tostu, çünkü iş eksik kaldı) ya da hiçbiri (yalnız neden).
+     */
+    fun hepsiniOnayla(c: CekirdekYuzu, idler: List<String>): IslemSonucu {
+        var olan = 0
+        var ilkHata: Exception? = null
+        for (id in idler) {
+            try {
+                c.onayla(id)
+                olan++
+            } catch (e: Exception) {
+                if (ilkHata == null) ilkHata = e
+            }
+        }
+        val hata = ilkHata ?: return IslemSonucu(if (idler.size == 1) "Onaylandı" else "${idler.size} öneri onaylandı")
+        val neden = KayitFormu.hataMesaji(hata).mesaj
+        if (olan == 0) return IslemSonucu(neden, hata = true)
+        return IslemSonucu("$olan öneri onaylandı, ${idler.size - olan} öneri onaylanamadı: $neden", hata = true)
     }
 
     fun vazgec(c: CekirdekYuzu, id: String): IslemSonucu = yap {

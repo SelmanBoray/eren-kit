@@ -73,7 +73,7 @@ import dev.eren.ajanda.ekran.sahne.veri.YogunGun
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TarihsizEkrani(depo: TarihsizDeposu?, onKayit: (String) -> Unit, modifier: Modifier = Modifier) {
+fun TarihsizEkrani(depo: TarihsizDeposu?, onKayit: (BugunKaydi) -> Unit, modifier: Modifier = Modifier) {
     var vitrinGizle by rememberSaveable { mutableStateOf(false) }
     val modelDurumu: State<TarihsizModeli> = depo?.model?.collectAsState() ?: remember(vitrinGizle) { mutableStateOf(tarihsizVitrini(vitrinGizle)) }
     if (depo != null) {
@@ -112,7 +112,7 @@ fun TarihsizEkrani(depo: TarihsizDeposu?, onKayit: (String) -> Unit, modifier: M
             items(model.taslaklar, key = { "t:${it.anahtar}" }) { k ->
                 TaslakSatir(
                     baslik = k.baslik, alt = k.zaman, renk = k.renk, cizim = cizimYuvasiOnbellekli(k.cizim),
-                    onAc = { onKayit(k.kayitId) }, onOnayla = { hareketler.onayla(listOf(k)) }, onVazgec = { hareketler.vazgec(k) },
+                    onAc = { onKayit(k) }, onOnayla = { hareketler.onayla(listOf(k)) }, onVazgec = { hareketler.vazgec(k) },
                     modifier = Modifier.then(takvimOgeHareketi()),
                     boyama = hareketler.boyama[k.anahtar] ?: Boyama.KARAKALEM,
                     dugmeAlfa = hareketler.dugmeAlfa[k.anahtar] ?: 1f,
@@ -224,7 +224,7 @@ private fun BitenHaplari(
     acik: Boolean,
     onHepsi: () -> Unit,
     h: BugunHareketleri,
-    onKayit: (String) -> Unit,
+    onKayit: (BugunKaydi) -> Unit,
     modifier: Modifier,
 ) {
     val gorunen = if (!acik && bitenler.size > YogunGun.BITEN_SINIRI) bitenler.take(YogunGun.BITEN_SINIRI - 1) else bitenler
@@ -236,7 +236,7 @@ private fun BitenHaplari(
                 BitenHapi(
                     ad = k.baslik,
                     renk = k.renk,
-                    onAc = { onKayit(k.kayitId) },
+                    onAc = { onKayit(k) },
                     modifier = Modifier.giris(if (!ilk[0] && k.anahtar !in gorulen) Giris.YENI else Giris.YOK, i),
                     aciklama = k.aciklama,
                     iptal = k.iptal,

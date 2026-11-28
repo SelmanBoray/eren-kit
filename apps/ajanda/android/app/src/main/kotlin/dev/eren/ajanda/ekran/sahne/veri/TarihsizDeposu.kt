@@ -32,8 +32,8 @@ data class TarihsizModeli(
     val acikSayisi: Int get() = taslaklar.size + yapilacaklar.size + notlar.size
     val bos: Boolean get() = acikSayisi == 0 && bitenler.isEmpty()
 
-    fun ayrintiOzeti(kayitId: String): AyrintiOzeti? =
-        (taslaklar + yapilacaklar + notlar + bitenler).firstOrNull { it.kayitId == kayitId }?.let { AyrintiOzeti(it, "Tarihsiz") }
+    fun ayrintiOzeti(kayitId: String, ornek: java.time.LocalDate? = null): AyrintiOzeti? =
+        (taslaklar + yapilacaklar + notlar + bitenler).firstOrNull { it.hedefMi(kayitId, ornek) }?.let { AyrintiOzeti(it, "Tarihsiz") }
 
     companion object {
         fun yukleniyor(gizle: Boolean) = TarihsizModeli(false, emptyList(), emptyList(), emptyList(), emptyList(), gizle)
