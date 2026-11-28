@@ -487,3 +487,126 @@ fn yeteneksiz_v3_serviste_listeli_ekle_gider() {
     let g = gorunum(&h, "k_liste");
     assert_eq!((g.kayit.v3.ekler.clone(), g.bekleyen, g.ertelenen), (vec![ek(1)], false, false));
 }
+
+/// Yedek geçişi (Kol B'nin biçim 3 ret yedeğiyle, `motor/aktarma.rs`): ret satırının `islem_json`'undaki dilim 4 ve
+/// C1/L7 anahtarları (`ret_kurali`, `atma_tabani`, `atma_sonrasi`) yedekten bayt bayt geçer; yeni telefonda
+/// `RetGirdisi.kural` ve `v3_degisikligi` aynı okunur, atma tabanı geri almada kullanılır (liste birleşir).
+///
+/// Meta `liste_korunani` ve `servis_yetenekleri` yedeğe girmez (belgede yoktur) ve içe aktarma hedefin meta'sına
+/// dokunmaz. Bu güvenlidir: `liste_korunani` yalnız gösterim işaretidir, bağlı kipte sunucu revizyonuna bağlıdır
+/// (başka telefonda ya da başka depoda anlamsızdır; yerel kipte hiç gösterilmez); `servis_yetenekleri` bir sonraki
+/// `welcome`'da yenilenir (yoksa bilinmiyor sayılır: liste ertelemesi yok, gönderim bağlantının kendi ölçüsüyle).
+#[test]
+fn liste_ret_izleri_yedekten_gecer_meta_isaretleri_yedege_girmez() {
+    let mut h = Hat::yeni("liste-yedek-a");
+    let a = kurulum(&mut h);
+    // 1. Atılan liste değişikliği (atma izi): v2 serviste ertelenir, kullanıcı atar; servis v3'e döner.
+    h.kopar();
+    h.pc.surum_kumesi(&[2]);
+    let r = h.pc.d.kayitlar[&a].revizyon;
+    kuyruga_yaz(&h, "i_v3", &yalniz_v3(&a, r, ekler(vec![ek(3)])));
+    h.sureci_oldur_ve_ac();
+    h.baglan();
+    h.baglan();
+    assert!(h.canli_mi());
+    assert_eq!(h.c.ertelenenleri_at(None).unwrap(), 1);
+    h.kopar();
+    h.pc.surum_kumesi(&[2, 3]);
+    h.zaman.ilerlet(SAAT);
+    h.baglan();
+    assert!(h.canli_mi());
+    assert_eq!(h.pc.acilislar.last(), Some(&("hello", 3)));
+    // 2. Servisin kurallı kalıcı reddi (`ret_kurali`).
+    h.kopar();
+    h.pc.liste_reddi = Some("ek_siniri".into());
+    let r = h.pc.d.kayitlar[&a].revizyon;
+    kuyruga_yaz(&h, "i_kural", &yalniz_v3(&a, r, ekler(vec![ek(1)])));
+    h.sureci_oldur_ve_ac();
+    h.baglan();
+    assert!(h.canli_mi());
+    // 3. "Çıkarma uygulanmadı" işareti (meta `liste_korunani`).
+    h.kopar();
+    h.pc.liste_reddi = None;
+    h.pc.liste_korunani = true;
+    let r = h.pc.d.kayitlar[&a].revizyon;
+    kuyruga_yaz(&h, "i_korunan", &yalniz_v3(&a, r, ekler(vec![ek(2)])));
+    h.sureci_oldur_ve_ac();
+    h.baglan();
+    assert!(h.canli_mi());
+    h.pc.liste_korunani = false;
+    assert_eq!(gorunum(&h, &a).cikarma_uygulanmadi, ["ekler"]);
+    assert_eq!(kayit(&h, &a).v3.ekler, vec![ek(2)]);
+
+    let retler = h.c.ret_listesi().unwrap();
+    assert_eq!(retler.len(), 2, "{retler:?}");
+    let atilan = retler.iter().find(|g| g.ertelenen_atildi).expect("atılan girdi").clone();
+    let kuralli = retler.iter().find(|g| g.kural.is_some()).expect("kurallı girdi").clone();
+    assert_eq!(kuralli.kural.as_deref(), Some("ek_siniri"));
+    let ozet = |l: Vec<AjandaEki>| ajanda_cekirdek::kopru::tipler::V3DegisiklikOzeti {
+        konan: V3Alanlari { ekler: l, ..Default::default() },
+        kaldirilan: vec![],
+    };
+    assert_eq!(kuralli.v3_degisikligi, Some(ozet(vec![ek(1)])));
+    assert_eq!(atilan.v3_degisikligi, Some(ozet(vec![ek(3)])));
+    let liste_korunani = depo(&h).meta_oku("liste_korunani").unwrap();
+    let servis_yetenekleri = depo(&h).meta_oku("servis_yetenekleri").unwrap();
+    assert!(liste_korunani.is_some());
+    assert_eq!(servis_yetenekleri.as_deref(), Some(r#"["liste_birlesimi"]"#));
+
+    // Dışa aktarma: iki girdi de biçim 3 öğesi; satır metinleri anahtarlarıyla belgede, meta anahtarları yok.
+    let d = h.c.disa_aktar().unwrap();
+    assert_eq!((d.ret_yedekte, d.ret_listesinde, d.bicim_surumu), (2, 0, 3));
+    let belge: serde_json::Value = serde_json::from_str(&d.belge).unwrap();
+    let oge_metni = |id: &str| -> serde_json::Value {
+        let o = belge["retler"].as_array().unwrap().iter().find(|o| o["islem_id"] == id).expect("ret öğesi");
+        serde_json::from_str(o["islem_json"].as_str().expect("islem_json")).unwrap()
+    };
+    assert_eq!(oge_metni(&kuralli.islem_id)["ret_kurali"], "ek_siniri");
+    let atma = oge_metni(&atilan.islem_id);
+    assert!(atma["atma_tabani"].is_object() && atma["atma_sonrasi"].is_object(), "{atma}");
+    assert!(!d.belge.contains("liste_korunani") && !d.belge.contains("servis_yetenekleri"), "meta yedeğe girmez");
+
+    // Aynı telefona geri içe aktarma: hiçbir şey yinelenmez, meta (işaret ve yetenekler) dokunulmadan kalır.
+    assert!(h.ice_aktar_onayla(&d.belge).uygulandi);
+    assert_eq!(h.c.ret_listesi().unwrap().len(), 2);
+    assert_eq!(depo(&h).meta_oku("liste_korunani").unwrap(), liste_korunani);
+    assert_eq!(depo(&h).meta_oku("servis_yetenekleri").unwrap(), servis_yetenekleri);
+    assert_eq!(gorunum(&h, &a).cikarma_uygulanmadi, ["ekler"]);
+
+    // Yeni telefon (yerel kip): satırlar bayt bayt, girdiler aynı okunur; meta anahtarları yok.
+    let mut b = Hat::yeni("liste-yedek-b");
+    assert_eq!(b.c.kip().unwrap(), CalismaKipi::Yerel);
+    assert!(b.ice_aktar_onayla(&d.belge).uygulandi);
+    let satirlar = |h: &Hat| {
+        let mut l: Vec<(String, String, String, String, i64)> = depo(h)
+            .ret_listesi()
+            .unwrap()
+            .into_iter()
+            .map(|r| (r.islem_id, r.kayit_id, r.islem_json, r.neden, r.ts_ms))
+            .collect();
+        l.sort();
+        l
+    };
+    assert_eq!(satirlar(&b), satirlar(&h), "islem_json ve neden bayt bayt");
+    let sirali = |mut l: Vec<ajanda_cekirdek::kopru::tipler::RetGirdisi>| {
+        l.sort_by(|x, y| x.islem_id.cmp(&y.islem_id));
+        l
+    };
+    assert_eq!(sirali(b.c.ret_listesi().unwrap()), sirali(retler.clone()), "kural ve v3 özeti aynı okunur");
+    assert_eq!(depo(&b).meta_oku("liste_korunani").unwrap(), None);
+    assert_eq!(depo(&b).meta_oku("servis_yetenekleri").unwrap(), None);
+    assert!(gorunum(&b, &a).cikarma_uygulanmadi.is_empty(), "yerel kipte işaret yok");
+    assert_eq!(kayit(&b, &a).v3.ekler, vec![ek(2)]);
+
+    // Atma tabanı (boş liste) yedekten geldi: atılan liste şimdiki listeyle birleşir (taban yitseydi birleşmez,
+    // şimdiki öğe çıkacağı için onay isterdi).
+    let s = b.c.ertelenen_geri_al_denetimli(atilan.islem_id.clone(), false).unwrap();
+    assert!(s.uygulandi && s.cakisan.is_empty() && s.birlesen == ["ekler"] && s.cikan_ekler.is_empty(), "{s:?}");
+    assert_eq!(kayit(&b, &a).v3.ekler, vec![ek(2), ek(3)]);
+
+    // `servis_yetenekleri` ilk `welcome`'da yenilenir.
+    b.eslestir();
+    assert!(b.canli_mi());
+    assert_eq!(depo(&b).meta_oku("servis_yetenekleri").unwrap().as_deref(), Some(r#"["liste_birlesimi"]"#));
+    assert_eq!(b.pc.d.kayitlar[&a].v3.ekler, vec![ek(2), ek(3)]);
+}

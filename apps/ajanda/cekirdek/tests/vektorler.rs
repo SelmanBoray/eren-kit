@@ -1,7 +1,7 @@
 //! Dil bağımsız vektör düzeneği (`harness = false`): `apps/phone/protocol/vektorler/` altındaki
 //! `ajanda-mesaj.json`, `ajanda-mesaj-v3.json`, `ajanda-kurallar.json`, `ajanda-surum.json`, `ajanda-v3.json`,
 //! `ajanda-liste-birlesimi.json` ve `ajanda-ret-kurali.json`'ın HER bölümünü Rust uygulamasına karşı çalıştırır
-//! (servisin işi olan bölüm, `liste.taban`, tanınır ve devredilmiş sayılır). Dosyalar kopyalanmaz; yol
+//! (servisin işi olan bölümler, `liste.taban` ve `liste.konum_kapisi`, tanınır ve devredilmiş sayılır). Dosyalar kopyalanmaz; yol
 //! `AJANDA_VEKTOR_DIZINI` ile değiştirilebilir.
 //!
 //! Sürüm denetimi dosya başınadır: her dosyanın `surum`'u `AJANDA_SURUMLERI`'nde olmalı; mesaj
@@ -381,6 +381,17 @@ fn liste_birlesimi(v: &Value) -> Bolum {
 fn liste_tabani(v: &Value) -> Bolum {
     let mut b = Bolum::yeni("liste.taban", "servis (ajandaListeTabani)");
     b.devredildi = Some((dizi(v, "taban").len(), "istemci tabanı kurmaz: servis testleri (ajanda-liste.test.ts)"));
+    b
+}
+
+/// Konum kapısı (`ajandaKonumKapisi`, `ajandaBolgeTabani`) servisindir: `bolge` vermeden `bolge_konumu` veren
+/// `guncelle`'de konum yalnız güncel bölge `temel_revizyon`'daki bölgeyle aynı yerse uygulanır; bölge tabanı
+/// geçmişten kurulur (istemci geçmiş tutmaz, kuralı uygulamaz). Bölüm tanınır, vektörleri servisin testleri sınar.
+fn konum_kapisi(v: &Value) -> Bolum {
+    let mut b = Bolum::yeni("liste.konum_kapisi", "servis (ajandaKonumKapisi)");
+    let k = &v["konum_kapisi"];
+    let adet = dizi(k, "durumlar").len() + dizi(k, "taban").len();
+    b.devredildi = Some((adet, "istemci konum kapısını uygulamaz: servis testleri (ajanda-konum-kapisi.test.ts)"));
     b
 }
 
@@ -977,7 +988,7 @@ fn main() {
     let (hp, hk) = hatirlatma_plani(&kurallar);
     bolumler.extend([hp, hk, ornek_durumu(&kurallar), kuyruk_karari(&kurallar), esitleme(&kurallar)]);
     bolumler.extend([gun_hatirlatmasi(&kurallar), gece_teyidi(&kurallar)]);
-    bolumler.extend([liste_sabitleri(&liste), liste_birlesimi(&liste), liste_tabani(&liste), liste_korunan_alanlar(&liste), ret_kurali(&ret)]);
+    bolumler.extend([liste_sabitleri(&liste), liste_birlesimi(&liste), liste_tabani(&liste), konum_kapisi(&liste), liste_korunan_alanlar(&liste), ret_kurali(&ret)]);
 
     // Dosyada düzeneğin tanımadığı bölüm kalmasın (sözleşmeye eklenen bölüm sessizce atlanmasın).
     let bilinen_mesaj = ["aciklama", "surum", "asagi", "yukari"];
@@ -991,8 +1002,12 @@ fn main() {
         "aciklama", "surum", "sinirlar", "simgeler", "yetenekler", "ek_ret_kodlari", "bolge_anahtari", "url",
         "tekil_anahtar", "bolge_konumu", "yetenek_kesisimi", "asagi_uyarlama",
     ];
-    // `taban_yok_nedenleri` ve `sinirlar.AJANDA_LISTE_TABAN_SATIR` taban kurulumunundur (servis, `liste.taban`).
-    let bilinen_liste = ["aciklama", "surum", "yetenek", "sinirlar", "kurallar", "taban_yok_nedenleri", "birlesim", "taban", "korunan_alanlar"];
+    // `taban_yok_nedenleri` ve `sinirlar.AJANDA_LISTE_TABAN_SATIR` taban kurulumunundur (servis, `liste.taban`);
+    // `konum_kapisi` da servisindir (`liste.konum_kapisi`).
+    let bilinen_liste = [
+        "aciklama", "surum", "yetenek", "sinirlar", "kurallar", "taban_yok_nedenleri", "birlesim", "taban", "korunan_alanlar",
+        "konum_kapisi",
+    ];
     let bilinen_ret = ["aciklama", "surum", "desen", "kurallar", "asagi", "uyarlama"];
     let mut tanimsiz: Vec<String> = Vec::new();
     for (dosya, bilinen, ad) in [
