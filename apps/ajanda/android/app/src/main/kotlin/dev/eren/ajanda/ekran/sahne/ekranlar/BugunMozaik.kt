@@ -44,6 +44,7 @@ import dev.eren.ajanda.ekran.sahne.bilesen.kesikCerceve
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import dev.eren.ajanda.ekran.sahne.veri.BugunKaydi
+import dev.eren.ajanda.ekran.sahne.isik.isikGolgesi
 import dev.eren.ajanda.ekran.sahne.veri.LevhaHali
 import dev.eren.ajanda.ekran.sahne.veri.MozaikBicimi
 import dev.eren.ajanda.ekran.sahne.veri.MozaikParcasi
@@ -217,6 +218,8 @@ private fun AcikLevha(k: BugunKaydi, boy: LevhaBoyu, siradaki: Boolean, h: Bugun
         yazi = takim.acikAyrinti,
         sekil = Sahne.olcu.levha,
         onTamamla = { h.tamamla(k, !tamam, levha = true) },
+        // Güneşin karşısına levhanın renginde gölge (ışık bağlıysa; nötrde hiçbir şey).
+        modifier = Modifier.isikGolgesi(k.renk),
     ) {
         Levha(
             baslik = k.baslik,
