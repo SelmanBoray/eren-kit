@@ -37,8 +37,11 @@
 //!   v3 alanları değişmemiş kayıtlarda da gelir.
 //! - v2 bağlantıda kuyruğun v3 alanı taşıyan işlemi ertelenir ("Erteleme" aşağıda): v2'de gidebilen kısım
 //!   yerinde gider, v3 kalanı kuyrukta kalır ve servisle v3 konuşulan ilk bağlantıda kendiliğinden gider.
-//!   Hiçbiri kuyruğu tıkamaz, hiçbir alan sessizce düşmez, kullanıcı atmadıkça hiçbiri ret listesine gitmez
-//!   (aynı kaydın arkasındaki `sil` öne geçmez: "Sıra"; atma: "Serbest bırakma").
+//!   Hiçbiri kuyruğu tıkamaz, hiçbir alan sessizce düşmez, ertelenen kalan kendi başına ret listesine gitmez:
+//!   yalnız kullanıcı atınca ("Serbest bırakma") ya da bölünmüş bir `ekle`'nin v2 kısmı ret aldığında gider; o
+//!   zaman v3 kalanı ayrı girdi olmaz, `ekle`'nin ret girdisine katılır (girdi bütün `ekle`'dir) ve kuyruktan
+//!   çıkar (R3, `ret_listesine_tasi`, `islem.rs` `reddedilen_eklenin_kalani`). Aynı kaydın arkasındaki `sil` öne
+//!   geçmez: "Sıra".
 //!
 //! Erteleme (v2 servis, v3 alanı). Bilinen servis sürümü `meta.servis_surumu`'dur (`SERVIS_SURUMU`: her
 //! `welcome`'da o bağlantının sürümü yazılır; göç gerekmez, yoksa bilinmiyor sayılır). Erteleme yalnız bağlı
@@ -127,6 +130,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::eslesme::Eslesme;
+use super::islem::reddedilen_eklenin_kalani;
 use super::iyimser::{IyimserBaglam, Uygulama, gorunen_yenile, islem_coz, islem_uygula, istenen_govde, iyimser_hal};
 use super::{Etkiler, Motor, Ortam, TELAFI_TAMPONU};
 use crate::depo::{KopyaTablosu, KuyrukSatiri, RetSatiri, anahtar};
@@ -1613,12 +1617,18 @@ impl Motor {
             let islem = islem_coz(&s.islem_json);
             let govde_json = istenen_govde(d, &b, &s.kayit_id, s.sira, islem.as_ref())?
                 .map(|g| g.alanlari_yaz(Yazici::yeni()).bitir().to_string());
+            // Bölünmüş `ekle`'nin v3 kalanı girdiye katılır ve kuyruktan çıkar (R3, `reddedilen_eklenin_kalani`).
+            let kalan = reddedilen_eklenin_kalani(d, s, islem.as_ref())?;
             d.ret_ekle(&RetSatiri {
                 islem_id: s.islem_id.clone(),
                 kayit_id: s.kayit_id.clone(),
-                islem_json: match kural {
-                    Some(k) => kuralli_json(&s.islem_json, k),
-                    None => s.islem_json.clone(),
+                // Bölünmüş `ekle`'nin girdisi bütün `ekle`'dir (R3); servisin bildirdiği kural onun üstüne yazılır.
+                islem_json: {
+                    let girdi_json = kalan.as_ref().map_or_else(|| s.islem_json.clone(), |(j, _)| j.clone());
+                    match kural {
+                        Some(k) => kuralli_json(&girdi_json, k),
+                        None => girdi_json,
+                    }
                 },
                 neden: neden.ad().to_string(),
                 ts_ms,
@@ -1626,6 +1636,9 @@ impl Motor {
                 sira: s.sira,
             })?;
             d.kuyruk_sil(s.sira)?;
+            if let Some((_, sira)) = kalan {
+                d.kuyruk_sil(sira)?;
+            }
             gorunen_yenile(d, &b, &s.kayit_id)
         })?;
         e.degisim.ret_listesi = true;
