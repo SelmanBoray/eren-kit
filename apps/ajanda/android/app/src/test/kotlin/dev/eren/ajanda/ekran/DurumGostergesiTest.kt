@@ -105,9 +105,9 @@ class DurumGostergesiTest {
         // H8: ertelenenler bağlanınca gitmez; ayrıntı onlar için "bağlanınca gönderilir" demez (kuyruktakiler için der).
         val yalnizErtelenen = g(eslesti, b(BaglantiAsamasi.KOPUK, ertelenen = 2)).ayrinti
         assertFalse(yalnizErtelenen, yalnizErtelenen.contains("bağlanınca gönderilir"))
-        assertTrue(yalnizErtelenen, yalnizErtelenen.contains("PC'deki servis güncellenince gönderilir (bağlanmak yetmez)"))
+        assertTrue(yalnizErtelenen, yalnizErtelenen.contains("Eren servisi güncellenince gönderilir (bağlanmak yetmez)"))
         assertFalse(kopuk.ayrinti, kopuk.ayrinti.contains("bağlanınca gönderilir"))
-        assertTrue(kopuk.ayrinti, kopuk.ayrinti.contains("bekleyenler bağlanınca, ertelenenler PC'deki servis güncellenince gönderilir"))
+        assertTrue(kopuk.ayrinti, kopuk.ayrinti.contains("bekleyenler bağlanınca, ertelenenler Eren servisi güncellenince gönderilir"))
         assertTrue(g(eslesti, b(BaglantiAsamasi.KOPUK, kuyrukta = 1)).ayrinti.contains("Değişiklikler telefonda saklanıyor, bağlanınca gönderilir;"))
         // Bağlanırken, eşleşmesizken ve sürüm uyuşmazlığında da aynı kural.
         listOf(

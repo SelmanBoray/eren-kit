@@ -198,7 +198,7 @@ fun MezuraSaatSecici(
                 val okumaSaydam by animateFloatAsState(if (secili) 1f else 0.4f, hareket.solma(), label = "okuma")
                 Metin(
                     okumaMetni,
-                    stil = MezuraOkumaStili.copy(textAlign = TextAlign.Center),
+                    stil = Sahne.yazi.mezuraOkuma.copy(textAlign = TextAlign.Center),
                     renk = renk.okuma.copy(alpha = renk.okuma.alpha * okumaSaydam),
                     satirSiniri = 1,
                     modifier = Modifier
@@ -393,7 +393,7 @@ private fun SayiAlani(
         value = alan,
         onValueChange = degisti,
         singleLine = true,
-        textStyle = MezuraOkumaStili.copy(color = renk.okuma, textAlign = TextAlign.Center),
+        textStyle = Sahne.yazi.mezuraOkuma.copy(color = renk.okuma, textAlign = TextAlign.Center),
         cursorBrush = SolidColor(renk.okuma),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { if (onayla()) bayrak[1] = true }),
@@ -427,7 +427,7 @@ private fun SayiAlani(
                 if (alan.text.isEmpty()) {
                     Metin(
                         "ss:dd",
-                        stil = MezuraOkumaStili.copy(textAlign = TextAlign.Center),
+                        stil = Sahne.yazi.mezuraOkuma.copy(textAlign = TextAlign.Center),
                         renk = renk.okuma.copy(alpha = 0.35f),
                         satirSiniri = 1,
                         modifier = Modifier.clearAndSetSemantics {},

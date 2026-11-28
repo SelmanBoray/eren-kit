@@ -29,10 +29,14 @@ import dev.eren.ajanda.alarm.HatirlatmaSorunu
 import dev.eren.ajanda.cekirdek.YenidenKurmaNedeni
 import dev.eren.ajanda.ekran.CekirdekYuzu
 import dev.eren.ajanda.ekran.HatirlatmaUyarilari
-import dev.eren.ajanda.ekran.KayitEkrani
 import dev.eren.ajanda.ekran.sahne.ekranlar.BugunEylemleri
 import dev.eren.ajanda.ekran.sahne.tema.SahneTema
+import dev.eren.ajanda.ek.EkDeposu
 import dev.eren.ajanda.ekran.sahne.veri.BugunDeposu
+import dev.eren.ajanda.ekran.sahne.veri.EkDeposuHatti
+import dev.eren.ajanda.ekran.sahne.veri.FormDeposu
+import dev.eren.ajanda.ekran.sahne.veri.FormEkHatti
+import dev.eren.ajanda.ekran.sahne.veri.FormSonucu
 import dev.eren.ajanda.kimlik.EslestirmeEkrani
 import java.time.LocalDate
 import java.time.ZonedDateTime
@@ -46,9 +50,13 @@ import java.util.concurrent.Executors
  *
  * Veri: Bugün'ün durum tutucusu ([BugunDeposu]) bir `ViewModel`'de yaşar (ekran dönüşünde yeniden okunmaz,
  * açılış hareketi bir kez oynar); çekirdek çağrıları onun tek arka iş parçacığında. Gözlemci öne gelişte
- * eklenir, arka plana geçişte çıkarılır. Eski ana ekranın etkinlik işleri burada da yapılır: açılışta
- * alarmların yeniden kurulması, bildirim izni, bildirimden gelen kaydın açılması, eşleştirme, hatırlatma
- * sorunlarının çözümü, gönderilemeyen değişikliğin düzeltilmesi ve dakika sayacı.
+ * eklenir, arka plana geçişte çıkarılır. Formun deposu ([FormDeposu]) aynı iş parçacığını ve tost kanalını
+ * paylaşır; seçilen fotoğraflar ek deposundan geçer. Eski ana ekranın etkinlik işleri burada da yapılır: açılışta
+ * alarmların yeniden kurulması, bildirimden gelen kaydın açılması, eşleştirme, hatırlatma sorunlarının çözümü ve
+ * dakika sayacı. Gönderilemeyen değişikliğin düzeltilmesi Sahne formundadır (eski kayıt ekranı açılmaz).
+ *
+ * Bildirim izni açılışta **istenmez**: izin anı hatırlatmalı kayıt kaydedildiğinde gelir (eski arayüzle ortak izin
+ * planı; bağlanacağı yer [kaydedildi]). O zamana dek izin, hatırlatma uyarı şeridinin "İzin ver"iyle istenir.
  *
  * Kenardan kenara çizer. Durum çubuğu saydam; gezinme çubuğu sistemin varsayılan perdesiyle: API 29+'da
  * 3 tuşlu gezinmede sistem kendisi karşıtlık perdesi koyar (hareketle gezinmede perde yok), API 26-28'de
@@ -76,6 +84,21 @@ class SahneEtkinligi : ComponentActivity() {
             bitenleriGizleYaz = { tercih.edit().putBoolean("bitenleri_gizle", it).apply() },
         )
 
+        /** Yeni kayıt ve düzenleme formunun çekirdek işleri: Bugün'le aynı tek iş parçacığı, tost ve geri alma. */
+        val form = FormDeposu(
+            yuz = { CekirdekYuzu.Gercek(CekirdekErisimi.al(uygulama)) },
+            calistirici = arka,
+            anaya = { f -> ana.post(f) },
+            tost = bugun.tostKanali,
+            geriAl = { g -> bugun.geriAl(g) },
+            // Ek deposu ilk fotoğrafta (arka iş parçacığında) kurulur: açılışta ana iş parçacığı diske gitmez.
+            ekHatti = object : FormEkHatti {
+                private val hat by lazy { EkDeposuHatti(EkDeposu.al(uygulama)) }
+                override fun hazirla(uri: String) = hat.hazirla(uri)
+                override fun sil(ekId: String) = hat.sil(ekId)
+            },
+        )
+
         override fun onCleared() {
             bugun.dur()
             arka.shutdown()
@@ -85,7 +108,6 @@ class SahneEtkinligi : ComponentActivity() {
     private lateinit var veri: Veri
     private val ana = Handler(Looper.getMainLooper())
     private var acilacakKayit by mutableStateOf<String?>(null)
-    private var izinIstendi = false
     private val tercih by lazy { getSharedPreferences("ajanda_sahne", MODE_PRIVATE) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -101,14 +123,9 @@ class SahneEtkinligi : ComponentActivity() {
             // Açılışta alarmlar yeniden kurdurulur (bildirim kanallarını da kurar); kendi iş parçacığında.
             AlarmYenidenKurma.arkaPlanda(this, YenidenKurmaNedeni.UYGULAMA_ACILDI)
             bildirimdenGeldiyse(intent)
-        } else {
-            izinIstendi = savedInstanceState.getBoolean("izin_istendi")
         }
-        val eylemler = BugunEylemleri(
-            eslestir = ::eslestir,
-            hatirlatmaCoz = ::uyariCoz,
-            retDuzelt = { KayitEkrani.retDuzelt(this, ISTEK_KAYIT, it) },
-        )
+        // Gönderilemeyenin "Düzelt"i SahneKok'ta Sahne formuna bağlanır.
+        val eylemler = BugunEylemleri(eslestir = ::eslestir, hatirlatmaCoz = ::uyariCoz)
         setContent {
             // Gün değişimini depo dakika sayacıyla izler; bugün yalnız görüntü testleri için sabitlenebilen değer.
             val bugun = remember { LocalDate.now() }
@@ -116,19 +133,24 @@ class SahneEtkinligi : ComponentActivity() {
                 SahneKok(
                     bugun = bugun,
                     bugunDeposu = veri.bugun,
+                    formDeposu = veri.form,
                     bugunEylemleri = eylemler,
                     acilis = ilkAcilis,
                     acilacakKayit = acilacakKayit,
                     kayitAcildi = { acilacakKayit = null },
+                    onKaydedildi = ::kaydedildi,
                 )
             }
         }
     }
 
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        outState.putBoolean("izin_istendi", izinIstendi)
-    }
+    /**
+     * Form kaydetti. İZİN ANI buraya bağlanacak: `s.hatirlatmaVar` ise bildirim izni (eski arayüzle ortak izin
+     * planı, `IzinPlani`; Kol B'nin teslimi bu dala girince). Şimdilik bir şey istenmez; izin eksikse hatırlatma uyarı
+     * şeridi çözümünü sunar.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    private fun kaydedildi(s: FormSonucu.Kaydedildi) = Unit
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -141,10 +163,6 @@ class SahneEtkinligi : ComponentActivity() {
         veri.bugun.basla()
         hatirlatmayiOku()
         dakikaSayaci.run()
-        if (!izinIstendi && HatirlatmaDurumu.bildirimIzniIstenmeli(this)) {
-            izinIstendi = true
-            bildirimIzniIste()
-        }
     }
 
     override fun onStop() {
@@ -176,9 +194,6 @@ class SahneEtkinligi : ComponentActivity() {
             ISTEK_ESLESTIRME -> {
                 veri.bugun.yenile()
                 if (resultCode == RESULT_OK) BaglantiYoneticisi.simdiDene()
-            }
-            ISTEK_KAYIT -> if (resultCode == RESULT_OK) {
-                data?.getStringExtra(KayitEkrani.SONUC_MESAJI)?.let { veri.bugun.tostGoster(it, null) }
             }
         }
     }
@@ -251,7 +266,6 @@ class SahneEtkinligi : ComponentActivity() {
     }
 
     companion object {
-        private const val ISTEK_KAYIT = 41
         private const val ISTEK_ESLESTIRME = 42
         private const val ISTEK_IZIN = 43
 

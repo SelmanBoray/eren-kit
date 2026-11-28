@@ -39,7 +39,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import dev.eren.ajanda.ekran.sahne.SahneKosucusu
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDate
@@ -50,7 +50,7 @@ import java.time.YearMonth
  * onayı, ay geçişi (düğme ve sürükleme) ve "Bugün"e dönüş, gün seçimi, TalkBack (hücre okunuşu ve seçili durum),
  * okuma hatası ve "hareketi azalt"ta her şeyin anında bitmesi.
  */
-@RunWith(RobolectricTestRunner::class)
+@RunWith(SahneKosucusu::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], application = Application::class, qualifiers = TELEFON)
 class TakvimEkranTest {

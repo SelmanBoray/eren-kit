@@ -34,7 +34,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import org.robolectric.RobolectricTestRunner
+import dev.eren.ajanda.ekran.sahne.SahneKosucusu
 import java.time.LocalTime
 
 /**
@@ -44,7 +44,7 @@ import java.time.LocalTime
  *
  * Kaydet:  gradlew recordRoborazziDebug --tests "dev.eren.ajanda.ekran.sahne.mezura.MezuraGoruntuTest"
  */
-@RunWith(RobolectricTestRunner::class)
+@RunWith(SahneKosucusu::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], application = Application::class, qualifiers = TELEFON)
 class MezuraGoruntuTest {

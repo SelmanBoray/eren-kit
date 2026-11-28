@@ -65,7 +65,7 @@ fun GostergeHapi(kisa: String, ton: DurumTonu, onClick: () -> Unit, modifier: Mo
             .heightIn(min = Sahne.olcu.dokunma)
             .clip(Sahne.olcu.hap)
             .clickable(role = Role.Button, onClickLabel = "Ayrıntı", onClick = onClick)
-            .semantics(mergeDescendants = true) { contentDescription = "PC bağlantısı: $kisa" },
+            .semantics(mergeDescendants = true) { contentDescription = "Eren servisi bağlantısı: $kisa" },
         contentAlignment = Alignment.Center,
     ) {
         Row(

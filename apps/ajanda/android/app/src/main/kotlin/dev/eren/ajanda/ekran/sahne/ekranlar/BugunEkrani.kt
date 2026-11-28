@@ -90,7 +90,7 @@ class BugunEylemleri(
     val eslestir: () -> Unit = {},
     /** Hatırlatma sorununun çözümü (izin iste, ayarı aç, "anladım"). */
     val hatirlatmaCoz: (HatirlatmaUyarilari.Uyari) -> Unit = {},
-    /** Gönderilemeyen değişikliği düzeltip yeniden ekleme (eski kayıt formu). */
+    /** Gönderilemeyen değişikliği düzeltip yeniden ekleme (SahneKok Sahne formuna bağlar). */
     val retDuzelt: (String) -> Unit = {},
 )
 
@@ -320,7 +320,7 @@ private fun LazyListScope.durumSeritleri(model: BugunModeli, eylemler: BugunEyle
     val d = model.durum
     if (!d.eslesmeVar) {
         item(key = "serit-eslesme") {
-            DurumSeridi("PC ile eşleşmedi; kayıtlar yalnız bu telefonda.", "Eşleştir", DurumTonu.CEVRIMDISI, eylemler.eslestir, ogeHareketi())
+            DurumSeridi("Eren servisiyle eşleşmedi; kayıtlar yalnız bu telefonda.", "Eşleştir", DurumTonu.CEVRIMDISI, eylemler.eslestir, ogeHareketi())
         }
     }
     val h = d.hatirlatmaSeridi
@@ -334,7 +334,7 @@ private fun LazyListScope.durumSeritleri(model: BugunModeli, eylemler: BugunEyle
     }
     if (d.retler.isNotEmpty()) {
         item(key = "serit-ret") {
-            DurumSeridi("${d.retler.size} değişiklik PC'ye gönderilemedi.", "Gör", DurumTonu.UYARI, onDurum, ogeHareketi(), onGovde = onDurum)
+            DurumSeridi("${d.retler.size} değişiklik Eren servisine gönderilemedi.", "Gör", DurumTonu.UYARI, onDurum, ogeHareketi(), onGovde = onDurum)
         }
     }
 }

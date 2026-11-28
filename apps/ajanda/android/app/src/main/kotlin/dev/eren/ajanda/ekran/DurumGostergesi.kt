@@ -117,8 +117,8 @@ object DurumGostergesi {
                 // Ertelenenler bağlanınca gitmez: PC'deki servis güncellenene dek bekler (bekleyenMetni sayar).
                 val gonderim = when {
                     ertelenen <= 0 -> "bağlanınca gönderilir"
-                    bekleyen > 0 -> "bekleyenler bağlanınca, ertelenenler PC'deki servis güncellenince gönderilir"
-                    else -> "PC'deki servis güncellenince gönderilir (bağlanmak yetmez)"
+                    bekleyen > 0 -> "bekleyenler bağlanınca, ertelenenler Eren servisi güncellenince gönderilir"
+                    else -> "Eren servisi güncellenince gönderilir (bağlanmak yetmez)"
                 }
                 Gosterge(
                     kisa,

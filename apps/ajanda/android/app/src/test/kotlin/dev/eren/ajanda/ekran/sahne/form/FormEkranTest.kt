@@ -42,7 +42,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import dev.eren.ajanda.ekran.sahne.SahneKosucusu
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.LocalTime
@@ -51,7 +51,7 @@ import java.time.LocalTime
  * Formun etkileşimleri sahte çekirdekle: başlıktan çizim ve renk, hızlı yol (yaz + Ekle), doğrulama ve hata okunuşu
  * (TalkBack), tarihli açılış, döndürme ve süreç ölümünde içeriğin kalması, "hareketi azalt".
  */
-@RunWith(RobolectricTestRunner::class)
+@RunWith(SahneKosucusu::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], application = Application::class, qualifiers = TELEFON)
 class FormEkranTest {

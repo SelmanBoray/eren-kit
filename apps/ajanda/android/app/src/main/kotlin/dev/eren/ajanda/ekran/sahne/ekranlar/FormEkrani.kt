@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -67,6 +68,7 @@ import dev.eren.ajanda.ekran.FormSorunu
 import dev.eren.ajanda.ekran.sahne.bilesen.YuvarlakDugme
 import dev.eren.ajanda.ekran.sahne.cizim.CizimOnerisi
 import dev.eren.ajanda.ekran.sahne.cizim.varsayilanLevhaRengi
+import dev.eren.ajanda.ekran.sahne.tema.LevhaRengi
 import dev.eren.ajanda.ekran.sahne.tema.LocalSahneMetinStili
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
@@ -141,7 +143,8 @@ private fun FormPaneli.alanlar(): Set<FormAlani> = when (this) {
  * [depo]'da (arka iş parçacığı). Başarıda tostu depo gösterir (yeni kayıtta "Geri al" siler), sonra [onKaydedildi]
  * (izin anı: [FormSonucu.Kaydedildi.hatirlatmaVar]; çağıran yeni levhaya ya da güne döner) ve [onKapat].
  *
- * [depo] `null`: yer tutucu (önizleme); [ilkHali] verilirse yükleme yerine o kullanılır.
+ * [depo] `null`: yer tutucu (önizleme); [ilkHali] verilirse yükleme yerine o kullanılır. [onTakimRengi]: zeminin takımı
+ * (önerilen çizimden; durum ve gezinme çubuğu simgeleri buna göre açık ya da koyu).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -158,6 +161,7 @@ fun FormEkrani(
     simdi: () -> LocalTime = { LocalTime.now() },
     cihazDilimi: String = ZoneId.systemDefault().id,
     ilkHali: FormHali? = null,
+    onTakimRengi: (LevhaRengi) -> Unit = {},
 ) {
     var hali by rememberSaveable(stateSaver = HALI_SAKLAYICI) { mutableStateOf(ilkHali) }
     var sorunlar by rememberSaveable(stateSaver = SORUN_SAKLAYICI) { mutableStateOf(emptyList<FormSorunu>()) }
@@ -262,7 +266,11 @@ fun FormEkrani(
 
     val h = hali
     val cizim = h?.cizim ?: CizimOnerisi.GENEL
-    val takim = Sahne.levha(varsayilanLevhaRengi(cizim))
+    val takimRengi = varsayilanLevhaRengi(cizim)
+    val takim = Sahne.levha(takimRengi)
+    // Sistem çubuklarının simge rengi formun takımına uysun (SahneKok): değişince bildirilir.
+    val takimBildir by rememberUpdatedState(onTakimRengi)
+    SideEffect { takimBildir(takimRengi) }
     val hareket = Sahne.hareket
     val zemin by animateColorAsState(takim.zemin, if (hareket.azalt) snap() else tween(450), label = "zemin")
     val yazi by animateColorAsState(takim.yazi, if (hareket.azalt) snap() else tween(300), label = "yazi")
@@ -404,7 +412,7 @@ private fun FormGovdesi(
     ) {
         // Durum şeridi: ret nedeni, silinmiş ya da taslak kayıt.
         val serit = when {
-            h.meta.retIslem != null -> "${h.meta.retIslem} PC'ye gönderilemedi. ${h.meta.retNedeni.orEmpty()} Düzeltip kaydedince yeniden gönderilir."
+            h.meta.retIslem != null -> "${h.meta.retIslem} Eren servisine gönderilemedi. ${h.meta.retNedeni.orEmpty()} Düzeltip kaydedince yeniden gönderilir."
             h.meta.silindi -> "Bu kayıt silindi; düzenlemek için önce geri yükle."
             h.meta.taslak -> "Asistan önerisi: onaylanana dek hatırlatma kurulmaz."
             else -> null

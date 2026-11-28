@@ -187,9 +187,9 @@ private val TR: Locale = Locale.forLanguageTag("tr-TR")
 internal object AyrintiKurucu {
 
     /** Ret girdisi, eski servis yüzünden ertelenip kullanıcının attığı değişiklikse (`RetGirdisi.ertelenenAtildi`). */
-    const val ERTELENEN_ATILDI = "PC'deki servis eski olduğu için gönderilmeden atıldı."
+    const val ERTELENEN_ATILDI = "Eren servisi eski olduğu için gönderilmeden atıldı."
 
-    const val GECMIS_UYARISI = "Değişiklik geçmişi PC'de durur; PC'ye bağlıyken görüntülenebilir."
+    const val GECMIS_UYARISI = "Değişiklik geçmişi Eren servisinde durur; Eren servisine bağlıyken görüntülenebilir."
 
     /**
      * Seri (örneksiz tekrar) ayrıntıdan kapatılamaz (G2): çekirdek örneksiz durum değişikliğini serinin kendisine
@@ -267,7 +267,7 @@ internal object AyrintiKurucu {
             retler = retler.filter { it.kayitId == k.kayitId }.map { r ->
                 AyrintiReti(
                     islemId = r.islemId,
-                    baslik = "${EkranMetinleri.islem(r.islem)} PC'ye gönderilemedi",
+                    baslik = "${EkranMetinleri.islem(r.islem)} Eren servisine gönderilemedi",
                     neden = if (r.ertelenenAtildi) ERTELENEN_ATILDI else EkranMetinleri.retNedeni(r.neden),
                     zaman = EkranMetinleri.goreliAn(r.tsMs, simdi.toInstant().toEpochMilli(), simdi.zone),
                     duzeltilebilir = r.govde != null && !r.ertelenenAtildi,

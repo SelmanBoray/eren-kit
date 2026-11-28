@@ -1,5 +1,18 @@
 package dev.eren.ajanda.ekran.sahne.ayrinti
 
+import android.graphics.Bitmap
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.SemanticsMatcher
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Shader
+import dev.eren.ajanda.ek.DosyaEkDeposu
+import dev.eren.ajanda.ek.EkDeposu
+import dev.eren.ajanda.ek.EkGorselDurumAnahtari
+import dev.eren.ajanda.ek.EkGorselOnbellegi
+import java.io.ByteArrayOutputStream
 import android.app.Application
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.hasTestTag
@@ -37,7 +50,7 @@ import dev.eren.ajanda.ekran.sahne.tema.SahneTema
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import dev.eren.ajanda.ekran.sahne.SahneKosucusu
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -45,11 +58,13 @@ import org.robolectric.annotation.GraphicsMode
  * Ayrıntı ekranının cihazsız ekran görüntüleri. Yedi kayıt (fotoğraflı, fotoğrafsız, bağlantılı ve bölgeli, taslak,
  * tamamlanmış, ertelenen işaretli ve "at" düğmesi açık, uzun metin) × açık, koyu, büyük yazı (2.0) ve 320 dp
  * (320 × 568, yazı 1.3); açık hâlin sayfa sonu (`_asagi`); kapak fotoğraflı (seçici açık) ve sekmeli (yoğun) kayıt.
- * Sahte çekirdek, sabit an: 12 Mart 2026 14:20. Ekler bu cihazda yok ("bu cihazda değil" görünür).
+ * Sahte çekirdek, sabit an: 12 Mart 2026 14:20. Görseller gerçek ek görseliyle (fotoğraf hattı) çizilir: ekler bu
+ * cihazda yok ("bu cihazda değil" görünür); yalnız kapak fotoğraflı kayıtta dosyalar ek deposuna konur (kapak
+ * fotoğrafı ve şerit gerçek görsellerle). Görüntü, görseller arka planda çözülüp oturunca alınır.
  *
  * Kaydet:  gradlew recordRoborazziDebug --tests "dev.eren.ajanda.ekran.sahne.ayrinti.AyrintiGoruntuTest"
  */
-@RunWith(RobolectricTestRunner::class)
+@RunWith(SahneKosucusu::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], application = Application::class, qualifiers = TELEFON)
 class AyrintiGoruntuTest {
@@ -183,7 +198,47 @@ class AyrintiGoruntuTest {
         }
     }
 
+    /** Ek görselleri arka planda (IO) çözülür: yüklenen kalmayınca (ve kapak fotoğrafı istenmişse o gelince) çizilir. */
+    private fun gorselleriBekle(kapak: Boolean) {
+        kural.waitUntil(10_000) {
+            val yukleniyor = kural.onAllNodes(SemanticsMatcher.expectValue(EkGorselDurumAnahtari, "yukleniyor"), useUnmergedTree = true)
+                .fetchSemanticsNodes().size
+            val kapakHazir = !kapak || kural.onAllNodes(
+                SemanticsMatcher.expectValue(EkGorselDurumAnahtari, "hazir").and(hasContentDescription("Kapak fotoğrafı")),
+                useUnmergedTree = true,
+            ).fetchSemanticsNodes().isNotEmpty()
+            yukleniyor == 0 && kapakHazir
+        }
+        kural.waitForIdle()
+    }
+
+    /** Kişisel olmayan, elle çizilmiş "fotoğraflar" (gökyüzü, güneş, tepe; renkleri [no]'ya göre) ek deposuna konur. */
+    private fun fotograflariKoy(vararg idler: String) {
+        val depo = EkDeposu.al(kural.activity)
+        idler.forEachIndexed { no, id ->
+            val w = 1600
+            val h = 1200
+            val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val c = Canvas(b)
+            val p = Paint(Paint.ANTI_ALIAS_FLAG)
+            val gok = listOf(0xFF7FB7E6.toInt(), 0xFFE9A46B.toInt(), 0xFF9FD3C7.toInt())[no % 3]
+            p.shader = LinearGradient(0f, 0f, 0f, h * 0.7f, gok, 0xFFF6D7A7.toInt(), Shader.TileMode.CLAMP)
+            c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+            p.shader = null
+            p.color = 0xFFFFC83D.toInt()
+            c.drawCircle(w * (0.3f + 0.2f * no), h * 0.36f, h * 0.11f, p)
+            p.color = 0xFF2F6B4F.toInt()
+            c.drawPath(Path().apply { moveTo(0f, h * 0.72f); quadTo(w * 0.30f, h * 0.48f, w * 0.62f, h * 0.74f); lineTo(w.toFloat(), h.toFloat()); lineTo(0f, h.toFloat()); close() }, p)
+            val veri = ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.JPEG, 88, it) }.toByteArray()
+            depo.yerlestir(id, veri, DosyaEkDeposu.sha256(veri))
+        }
+    }
+
     private fun ciz(k: Kayit, ad: String, asagi: Boolean = false) {
+        EkGorselOnbellegi.temizle()
+        val ekler = EkDeposu.al(kural.activity)
+        listOf("e1", "e2", "e3", "e4").forEach(ekler::sil)
+        if (k == Kayit.KAPAK_FOTOGRAFLI) fotograflariKoy("e1", "e2", "e3")
         val c = AyrintiCekirdegi()
         val id = c.kur(k)
         val (depo, _) = ayrintiDeposu(c)
@@ -198,12 +253,14 @@ class AyrintiGoruntuTest {
             }
         }
         kural.waitForIdle()
+        gorselleriBekle(kapak = k == Kayit.KAPAK_FOTOGRAFLI)
         kural.onRoot().captureRoboImage("src/test/screenshots/sahne/ayrinti_$ad.png")
         if (asagi) {
             val liste = kural.onNode(hasTestTag(AYRINTI_LISTESI))
             val son = liste.fetchSemanticsNode().config[SemanticsProperties.CollectionInfo].rowCount - 1
             liste.performScrollToIndex(son)
             kural.waitForIdle()
+            gorselleriBekle(kapak = false)
             kural.onRoot().captureRoboImage("src/test/screenshots/sahne/ayrinti_${ad}_asagi.png")
         }
     }

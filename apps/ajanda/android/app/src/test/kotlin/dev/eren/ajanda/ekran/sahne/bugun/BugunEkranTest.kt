@@ -43,7 +43,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import dev.eren.ajanda.ekran.sahne.SahneKosucusu
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -51,7 +51,7 @@ import org.robolectric.annotation.GraphicsMode
  * Bugün ekranının etkileşimleri sahte çekirdekle: tamamlama (daire, sağa çekme, TalkBack eylemi), geri alma
  * tostu, taslak onayı ve vazgeç, hareket süreleri ve "hareketi azalt"ta her şeyin anında bitmesi.
  */
-@RunWith(RobolectricTestRunner::class)
+@RunWith(SahneKosucusu::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], application = Application::class, qualifiers = TELEFON)
 class BugunEkranTest {

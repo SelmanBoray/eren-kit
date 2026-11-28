@@ -72,6 +72,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
+import dev.eren.ajanda.ek.EkGorseli
 import dev.eren.ajanda.ekran.sahne.bilesen.YuvarlakDugme
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
@@ -79,30 +80,6 @@ import dev.eren.ajanda.ekran.sahne.tema.Simge
 import dev.eren.ajanda.ekran.sahne.tema.Simgeler
 import dev.eren.ajanda.ekran.sahne.veri.AyrintiEki
 import kotlin.math.roundToInt
-
-/** Eki bu cihazda olmayan fotoğrafın yazısı (yer tutucuda; fotoğraf hattının bileşeni kendi yazısını taşır). */
-const val EK_YOK_METNI = "Bu cihazda değil"
-
-/**
- * GEÇİCİ yer tutucu: fotoğraf hattının `dev.eren.ajanda.ek.EkGorseli` bileşeni bu dilimde yazılıyor ve henüz yok.
- * İmzası onunla aynı; bağlanınca bu işlevin gövdesi `EkGorseli(ekId, contentDescription, modifier, kirp)` olur (ya
- * da çağrılar doğrudan ona çevrilir). Şimdilik her ek "bu cihazda değil" görünür: dosyayı okuyan yol yok.
- */
-@Suppress("UNUSED_PARAMETER")
-@Composable
-internal fun AyrintiEkGorseli(ekId: String, contentDescription: String?, modifier: Modifier = Modifier, kirp: Boolean = true) {
-    Box(
-        modifier
-            .background(Sahne.renk.yuz)
-            .semantics { if (contentDescription != null) this.contentDescription = "$contentDescription, ${EK_YOK_METNI.lowercase(TURKCE)}" },
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Simge(AyrintiSimgeleri.Fotograf, aciklama = null, modifier = Modifier.size(28.dp), renk = Sahne.renk.soluk)
-            Metin(EK_YOK_METNI, stil = Sahne.yazi.kucuk.copy(fontWeight = FontWeight.Medium), renk = Sahne.renk.soluk)
-        }
-    }
-}
 
 /**
  * Fotoğraf büyütmenin durumu (SAHNE.md §5.14): hangi fotoğraf açık ve küçük karelerin ekrandaki yerleri (büyütme
@@ -136,7 +113,7 @@ internal fun FotografKaresi(e: AyrintiEki, i: Int, g: FotografGosterimi, modifie
             .clickable(role = Role.Button, onClickLabel = "Büyüt") { g.ac(i) }
             .semantics { contentDescription = e.aciklama },
     ) {
-        AyrintiEkGorseli(e.ekId, contentDescription = null, modifier = Modifier.fillMaxSize(), kirp = true)
+        EkGorseli(e.ekId, contentDescription = null, modifier = Modifier.fillMaxSize(), kirp = true)
     }
 }
 
@@ -309,7 +286,7 @@ internal fun FotografGosterici(g: FotografGosterimi, fotograflar: List<AyrintiEk
                         translationY = kayma.y
                     },
             ) {
-                AyrintiEkGorseli(e.ekId, e.aciklama, Modifier.fillMaxSize(), kirp = false)
+                EkGorseli(e.ekId, e.aciklama, Modifier.fillMaxSize(), kirp = false)
             }
         }
         val gorunur = Modifier.graphicsLayer { alpha = ilerleme.value }

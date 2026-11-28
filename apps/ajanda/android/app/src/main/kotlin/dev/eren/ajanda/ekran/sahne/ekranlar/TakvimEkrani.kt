@@ -135,11 +135,19 @@ internal class TakvimKumandasi(
  * - **Hareket**: ay 70 dp yandan, adı 24 dp dikeyde gelir; gün lekesi kayar; kartlar sırayla sağdan gelir.
  *   "Hareketi azalt"ta hepsi anlık (§6); sürükleme parmağı izler.
  * - **Tost** ortak kanaldan (geri alma). Silme ayrıntıdan.
+ * - **Yeni kayıt**: güne uzun basmak o günü seçer ve [onYeni] ile o güne formu açar (TalkBack'te hücrenin özel
+ *   eylemi "Bu güne yeni kayıt"). Alt çubuğun artısı da seçili güne açar (SahneKok).
  *
  * [depo] `null` ise yer tutucu örneklerle çizilir (iskelet testleri); seçim yerel, işlemler veriyi değiştirmez.
  */
 @Composable
-fun TakvimEkrani(depo: TakvimDeposu?, bugun: LocalDate, onKayit: (BugunKaydi) -> Unit, modifier: Modifier = Modifier) {
+fun TakvimEkrani(
+    depo: TakvimDeposu?,
+    bugun: LocalDate,
+    onKayit: (BugunKaydi) -> Unit,
+    modifier: Modifier = Modifier,
+    onYeni: ((LocalDate) -> Unit)? = null,
+) {
     val bag = if (depo != null) depoyaBagla(depo) else vitrineBagla(bugun)
     val secim = bag.secim
     val kumanda = bag.kumanda
@@ -168,7 +176,7 @@ fun TakvimEkrani(depo: TakvimDeposu?, bugun: LocalDate, onKayit: (BugunKaydi) ->
             contentPadding = PaddingValues(top = pay.calculateTopPadding(), bottom = pay.calculateBottomPadding()),
         ) {
             item(key = "bas") { AyBasi(secim, kumanda, yan) }
-            item(key = "izgara") { IzgaraAlani(secim, model, kumanda, yan) }
+            item(key = "izgara") { IzgaraAlani(secim, model, kumanda, yan, onYeni) }
             if (ay?.okunamadi != null) {
                 item(key = "ay-hata") {
                     OkumaHatasi("Bu ayın işaretleri okunamadı.", kumanda.yenile, yan.padding(top = 10.dp).then(takvimOgeHareketi()))
@@ -311,7 +319,7 @@ private fun ayAdi(ay: YearMonth): String = EkranMetinleri.ayVeYil(ay).substringB
  * döner (§5.12). Yeni ay 70 dp yandan ve saydamdan gelir.
  */
 @Composable
-private fun IzgaraAlani(secim: TakvimDurumu, model: TakvimSahneModeli, kumanda: TakvimKumandasi, modifier: Modifier) {
+private fun IzgaraAlani(secim: TakvimDurumu, model: TakvimSahneModeli, kumanda: TakvimKumandasi, modifier: Modifier, onYeni: ((LocalDate) -> Unit)?) {
     val hareket = Sahne.hareket
     val d = LocalDensity.current
     val kapsam = rememberCoroutineScope()
@@ -366,6 +374,7 @@ private fun IzgaraAlani(secim: TakvimDurumu, model: TakvimSahneModeli, kumanda: 
                     bugun = secim.bugun,
                     lekeRengi = model.lekeRengi(secim.secili),
                     onSec = kumanda.gunSec,
+                    onUzunBas = onYeni?.let { yeni -> { t: LocalDate -> kumanda.gunSec(t); yeni(t) } },
                 )
             }
         }

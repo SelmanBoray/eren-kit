@@ -865,18 +865,30 @@ Görüntü (Tabela panosu): `goruntu/8-tabela-pano.png`.
 - Şerit kaydırılır ve en yakın işarete oturur (snap); klavyede sol/sağ ok bir adım (`cetvel.js:274`).
   Erişilebilirlikte `role=slider`, değer metni "13:00".
 
-**Sahne'de [Ö]** (yeni kayıt ekranındaki saat hap'larının yerine):
+**Sahne'de [Ö]** (yeni kayıt ekranındaki saat hap'larının yerine; `bilesen/Mezura.kt`, `MezuraDurumu.kt`,
+`MezuraHesap.kt`, `MezuraSerit.kt`; formdaki tek bağlama noktası `ekranlar/FormSaatSecici.kt`):
 
-- Şerit renkli zemin üstünde durduğu için takımdan boyanır: şerit zemini `l`, işaretler ve rakamlar `d`,
-  ibre `i`. (Sarı şerit hardal ve kobalt zeminde kaybolur; `l`/`d` her takımda okunur.)
-- Okuma 46 sp, 700, Bricolage Grotesque, `tnum`, `i` renginde; başlangıç değeri Cetvel'deki gibi.
-- Aralık **00:00–23:45** **[Ö]** (prototipin 07–23 aralığı gece kayıtlarını dışarıda bırakır); adım 15 dk.
-  5 dakikalık kayıt gerekiyorsa okumaya dokununca sistem saat seçicisi açılır **[Ö]**.
-- Compose: `LazyRow` (öğe genişliği 18 dp, içerik dolgusu yarım ekran) + `rememberSnapFlingBehavior`;
-  değer `firstVisibleItemIndex` ve kaydırma payından. Her adımda hafif tık titreşimi
-  (`HapticFeedbackType.SegmentTick` varsa, yoksa `TextHandleMove`).
-- Erişilebilirlik: `Modifier.semantics { progressBarRangeInfo = ...; setProgress { ... }; stateDescription
-  = "13:00" }`; TalkBack ses tuşlarıyla 15 dk ilerler.
+- **Ürün kararı:** aralık **00:00–23:45**, adım **5 dakika**. Sistem saat seçicisi **yok**: 5 dakikalık adımla
+  mezuranın kendisi yeter; yazarak seçmek isteyen okumaya dokunur (aşağıda). Prototipin 07–23 aralığı gece
+  kayıtlarını dışarıda bırakıyordu, 15 dakikalık adım "10:05" gibi saatleri.
+- Ölçüler: adım aralığı 12 dp (bir saat 144 dp, parmakla seçilebilir); şerit en az 58 dp, yazı büyüdükçe uzar.
+  Saat başı çentiği 24 dp, yarım saat 16 dp, 5 dakika 9 dp; saat numarası çentiğin altında (18 sp, 700, `tnum`).
+  Aralığın dışı çentiksiz ve hafif gölgeli; şeridin iki ucu 28 dp'de solar. İbre iki parça: şeridin içinde `d`
+  ile kalın, dışında `i` (kobalt gibi takımlarda `i` `l` üstünde okunmuyor).
+- Renk: şerit renkli zemin üstünde durduğu için takımdan boyanır: şerit zemini `l`, çentik ve rakamlar `d`, ibre
+  ve okuma `i`. Takım verilmezse Cetvel'in sarı şeridi (`vurgu` / `vurguUstu`, ibre ve okuma `murekkep`).
+- Okuma: tema yazı ölçeğinde `mezuraOkuma` (46 sp, 700, Bricolage Grotesque, `tnum`), `i` renginde; her adım
+  geçişinde 2 dp zıplar. Değer yokken ("saat yok") okuma "––:––", ibre soluk; ilk dokunuş ya da sürükleme bir saat
+  seçer. Boşken şerit şimdiden 20 dakika sonrasında (07:00–23:00 içinde) bekler.
+- Hareket: şerit `LazyRow` değil, kendi fiziği olan tek çizim: sürükleme parmağı izler (aralık dışında lastik,
+  0,35 oranla en çok 25 dk); fırlatma iki evreli (hedefe ayarlı üstel yavaşlama, sonra yaylı oturma); bırakınca
+  en yakın 5 dakikaya oturur. Her adımda hafif tık titreşimi (API 34+ `SegmentTick`, öncesi `TextHandleMove`;
+  25 ms kısma; sistemin dokunma geri bildirimi ayarına uyar). "Hareketi azalt"ta anında oturur, zıplama yok.
+- Başka yollar: okumaya dokununca küçük bir sayı alanı açılır ("1430", "14:30", "930", "9"; klavyenin "Bitti"si
+  oturtur, Esc vazgeçer). Klavye: sol/sağ ok 5 dakika, Page Up/Down 1 saat, Home/End 00:00/23:45.
+- Erişilebilirlik: ayarlanabilir öğe, okunuşu "Saat, 14:30"; TalkBack'te ses tuşu ya da yukarı/aşağı kaydırma
+  5 dakika; özel eylemler "5 dakika ileri/geri", "1 saat ileri/geri", "Saati yaz".
+- Aralıkta iki mezura (`MezuraAralikSecici`): "Başlangıç" ve "Bitiş" etiketli, sıra korunur.
 
 ### 8.5 Sekmeli ayrıntı (Tabela'dan alınır)
 
@@ -1030,6 +1042,6 @@ noktalarında (açık temada gok/pembe/hardal 1.36–1.87) noktaya 1 dp `d` halk
 5. **Taslağı ayrıntıdan onaylama**: prototipte yok (§3.7).
 6. **Geçmiş saatli, bitmemiş iş**: prototip, gelecekte saatli iş yoksa sıralamadaki ilk açık işi "sırada"
    sayar; bu sabahtan kalmış bir iş olabilir. Gecikmiş işin dili ve yeri (ör. "Sabahtan kaldı") kararı gerekir.
-7. **Mezura aralığı ve adımı** (§8.4): 00:00–23:45 / 15 dk önerisi; 5 dk ihtiyacı.
+7. **Mezura aralığı ve adımı** (§8.4): KARARLANDI: 00:00–23:45, 5 dk adım, sistem saat seçicisi yok.
 8. **Çizim öneri tablosu** ile sözleşme v3 simge anahtarının eşlenmesi; 10 → 20–30 çizim.
 9. **Yay değerleri** gerçek telefonda denenmedi; §4'teki sertlikler ilk tahmindir.

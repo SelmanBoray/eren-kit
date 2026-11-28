@@ -57,6 +57,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -74,6 +75,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
@@ -90,6 +92,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.eren.ajanda.ek.DosyaEkDeposu
+import dev.eren.ajanda.ek.EkDeposu
+import dev.eren.ajanda.ek.EkGorseli
+import dev.eren.ajanda.ek.LocalEkDeposu
 import dev.eren.ajanda.ekran.sahne.bilesen.HapDugme
 import dev.eren.ajanda.ekran.sahne.bilesen.LevhaCizimi
 import dev.eren.ajanda.ekran.sahne.bilesen.SahnePenceresi
@@ -117,6 +123,9 @@ import dev.eren.ajanda.ekran.sahne.veri.Gorunus
 import dev.eren.ajanda.ekran.sahne.veri.LevhaHali
 import dev.eren.ajanda.ekran.sahne.veri.paylasimKimligi
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -146,7 +155,7 @@ data class AyrintiBayraklari(
  *   `null` ise tekrarsız kayıt ya da seridir ve seri buradan kapatılamaz (G2).
  * - [depo]: Bugün deposunun ayrıntı kardeşi; `null`: vitrin (yer tutucu örnekler, eylemsiz).
  * - [onizleme]: dokunulan levhanın kaydı; çekirdek okunana dek kapak onunla (aynı renk ve çizim) büyür.
- * - [onDuzenle]: form (`Hedef.Duzenle(id)`). [onRetDuzelt]: ret girdisini düzeltme formu (`KayitEkrani.retDuzelt`).
+ * - [onDuzenle]: form (`Hedef.Duzenle(id)`). [onRetDuzelt]: ret girdisini düzeltme formu (`Hedef.Duzenle.retDuzelt`).
  * - [bayraklar] ve arkasındaki geri çağrılar: bkz. [AyrintiBayraklari].
  *
  * Silme, iptal ve vazgeçme ayrıntıyı kapatır; tostla geri alınır. "Bitti"de kapakta köpükler patlar ve 520 ms sonra
@@ -257,6 +266,9 @@ fun AyrintiEkrani(
         tost = tost,
     )
 }
+
+/** Kapağın (ve sistem çubuklarının) rengi: kaydın levha rengi; kayıt yoksa (okunuyor, bulunamadı) kum. */
+internal fun ayrintiKapakRengi(model: AyrintiModeli): LevhaRengi = model.kayit?.renk ?: LevhaRengi.KUM
 
 /** Depo yokken (vitrin, iskelet testleri) yer tutucu örnekten eylemsiz model. */
 private fun vitrinModeli(kayitId: String, ornek: String?): AyrintiModeli {
@@ -402,7 +414,7 @@ internal fun AyrintiSahnesi(
 ) {
     val hareket = Sahne.hareket
     val renk = Sahne.renk
-    val takim = Sahne.levha(model.kayit?.renk ?: LevhaRengi.KUM)
+    val takim = Sahne.levha(ayrintiKapakRengi(model))
     val anahtar = "${model.kayitId}@${model.ornekTarihi.orEmpty()}"
     val gosterim = remember(anahtar) { FotografGosterimi() }
     val giris = rememberGirisSaati(anahtar)
@@ -616,7 +628,7 @@ internal fun AyrintiSahnesi(
     retAtSor?.let { id ->
         Onay(
             baslik = "Değişiklik atılsın mı?",
-            metin = "PC'ye gönderilemeyen bu değişiklik telefondan da silinir; geri alınamaz.",
+            metin = "Eren servisine gönderilemeyen bu değişiklik telefondan da silinir; geri alınamaz.",
             evet = "At",
             onEvet = { retAtSor = null; onRetAt(id) },
             onHayir = { retAtSor = null },
@@ -625,7 +637,7 @@ internal fun AyrintiSahnesi(
     if (ertelenenSor) {
         Onay(
             baslik = "Bekleyen değişiklik atılsın mı?",
-            metin = "Servisin henüz tanımadığı son değişiklik atılır; kayıt PC'deki hâline döner. Geri alınamaz.",
+            metin = "Servisin henüz tanımadığı son değişiklik atılır; kayıt Eren servisindeki hâline döner. Geri alınamaz.",
             evet = "At",
             onEvet = { ertelenenSor = false; onErtelenenAt() },
             onHayir = { ertelenenSor = false },
@@ -708,8 +720,11 @@ private fun Kapak(
             .clip(sekil)
             .background(takim.zemin),
     ) {
+        // Kapak fotoğrafı bu cihazda yoksa (başka cihazdan eklendi, henüz gelmedi) kapak çizimde kalır; dosya
+        // gelince fotoğraf çizimin üstünden belirir. Dosyaya arka planda bakılır.
+        val dosyaVar = kapakDosyasiVar(secilen)
         AnimatedContent(
-            targetState = secilen,
+            targetState = secilen?.takeIf { dosyaVar },
             transitionSpec = {
                 if (hareket.uzamsal) {
                     (fadeIn(hareket.yumusak(520)) + scaleIn(hareket.yumusak(520), initialScale = 1.12f)) togetherWith fadeOut(hareket.yumusak(260))
@@ -726,7 +741,7 @@ private fun Kapak(
                 }
             } else {
                 Box(Modifier.fillMaxSize()) {
-                    AyrintiEkGorseli(foto, "Kapak fotoğrafı", Modifier.fillMaxSize(), kirp = true)
+                    EkGorseli(foto, "Kapak fotoğrafı", Modifier.fillMaxSize(), kirp = true)
                     CizimEtiketi(takim, Modifier.align(Alignment.BottomStart).padding(14.dp)) {
                         yuva(LevhaCizimi(takim, boyama, canli = false))
                     }
@@ -755,6 +770,21 @@ private fun Kapak(
             )
         }
     }
+}
+
+/**
+ * [ekId]'nin dosyası bu cihazda var mı. Arka planda bakılır ve ek deposu değiştikçe (eşitleme, geri yükleme)
+ * yeniden bakılır; bilinene dek `false` (kapak çizimle açılır, levhadan büyüyen de çizimdir).
+ */
+@Composable
+private fun kapakDosyasiVar(ekId: String?): Boolean {
+    if (ekId == null) return false
+    val context = LocalContext.current
+    val ekDeposu = LocalEkDeposu.current ?: remember(context) { EkDeposu.al(context) }
+    val var_ by produceState(false, ekId, ekDeposu) {
+        DosyaEkDeposu.surum.collectLatest { value = withContext(Dispatchers.IO) { ekDeposu.dosya(ekId) != null } }
+    }
+    return var_
 }
 
 /** Fotoğraf kapakta sol altta çizim etiketi: 76 dp, köşe 22, −6°; 0 ölçek ve +30°'den yaylanarak gelir (§5.8). */

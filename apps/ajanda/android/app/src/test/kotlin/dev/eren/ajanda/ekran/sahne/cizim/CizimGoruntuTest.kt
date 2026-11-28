@@ -38,7 +38,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import dev.eren.ajanda.ekran.sahne.SahneKosucusu
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.math.roundToInt
@@ -53,7 +53,7 @@ import kotlin.math.roundToInt
  * Kaydet:  gradlew recordRoborazziDebug --tests "dev.eren.ajanda.ekran.sahne.cizim.CizimGoruntuTest"
  * Doğrula: gradlew verifyRoborazziDebug --tests "dev.eren.ajanda.ekran.sahne.cizim.CizimGoruntuTest"
  */
-@RunWith(RobolectricTestRunner::class)
+@RunWith(SahneKosucusu::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], application = Application::class, qualifiers = "w360dp-h780dp-port-xhdpi")
 class CizimGoruntuTest {

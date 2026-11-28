@@ -20,7 +20,7 @@ import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import dev.eren.ajanda.ekran.sahne.SahneKosucusu
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -35,7 +35,7 @@ import kotlin.random.Random
  * Ek deposu ve küçültme: gerçek Android grafik kodu (Robolectric yerel grafik) ile JPEG kodlama/çözme,
  * EXIF okuma/yazma ve dosya sistemi.
  */
-@RunWith(RobolectricTestRunner::class)
+@RunWith(SahneKosucusu::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], application = Application::class)
 class EkDeposuTest {

@@ -102,7 +102,7 @@ class V3GosterimTest {
         // TalkBack: işaretler uzun hâliyle; "·" okunmaz.
         assertTrue(v.aciklama, v.aciklama.contains("@ İş yeri"))
         assertTrue(v.aciklama, v.aciklama.contains("2 fotoğraf eki"))
-        assertTrue(v.aciklama, v.aciklama.contains("PC'deki servis güncellenince eşitlenecek"))
+        assertTrue(v.aciklama, v.aciklama.contains("Eren servisi güncellenince eşitlenecek"))
         assertFalse(v.aciklama, v.aciklama.contains("·"))
         // v3 alanı olmayan kayıt eskisi gibi.
         val d = m.acikler.single { it.kayitId == "d" }

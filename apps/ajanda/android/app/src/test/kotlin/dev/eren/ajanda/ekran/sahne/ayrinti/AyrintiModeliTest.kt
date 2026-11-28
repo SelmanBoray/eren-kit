@@ -249,7 +249,7 @@ class AyrintiModeliTest {
         val m = model(c, "r")
         assertEquals(1, m.retler.size)
         val r = m.retler.single()
-        assertEquals("Düzenleme PC'ye gönderilemedi", r.baslik)
+        assertEquals("Düzenleme Eren servisine gönderilemedi", r.baslik)
         assertEquals("Kayıt PC'de silinmiş; önce geri yüklenmeli.", r.neden)
         assertEquals("5 dk önce", r.zaman)
         assertFalse(r.duzeltilebilir)

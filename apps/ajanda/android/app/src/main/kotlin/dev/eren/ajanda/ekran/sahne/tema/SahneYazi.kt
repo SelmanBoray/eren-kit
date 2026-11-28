@@ -91,6 +91,8 @@ data class SahneYazi(
     val levhaAlt: TextStyle,
     /** Hafta günü adları, bağlantı türü (13). */
     val kucuk: TextStyle,
+    /** Mezura saat seçicinin okuması ("14:30"; 46 / 700, eşit genişlikli rakam `tnum`; SAHNE.md §8.4). */
+    val mezuraOkuma: TextStyle,
 ) {
     companion object {
         private val sikiSatir = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both)
@@ -124,6 +126,11 @@ data class SahneYazi(
             etiket = metin(15, FontWeight.Medium),
             levhaAlt = metin(14, FontWeight.Medium),
             kucuk = metin(13, FontWeight.Normal),
+            // Bricolage'da `tnum` var; varsayılan rakamlar orantılı, kayarken okuma titremesin diye eşit genişlik.
+            mezuraOkuma = TextStyle(
+                fontFamily = Bricolage.Baslik, fontWeight = FontWeight.Bold, fontSize = 46.sp, lineHeight = 1.0.em,
+                letterSpacing = (-0.01).em, fontFeatureSettings = "tnum", lineHeightStyle = sikiSatir,
+            ),
         )
     }
 }

@@ -11,7 +11,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import dev.eren.ajanda.ekran.sahne.SahneKosucusu
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.util.ReflectionHelpers
@@ -22,7 +22,7 @@ import org.robolectric.util.ReflectionHelpers.ClassParameter
  * belirsizdir: ayarın kendisi (ContentObserver) ve sürecin animatör ölçeği (pencere yöneticisi
  * `ValueAnimator.setDurationScale` ile, bağlayıcı üstünden). Burada ikisi elle, kötü sırayla verilir.
  */
-@RunWith(RobolectricTestRunner::class)
+@RunWith(SahneKosucusu::class)
 @Config(sdk = [35], application = Application::class, qualifiers = TELEFON)
 class SistemHareketiTest {
     private val etkinlik = TestEtkinligi()

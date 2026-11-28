@@ -244,7 +244,7 @@ internal fun ErtelenenKarti(atDugmesi: Boolean, onAt: () -> Unit, modifier: Modi
     BilgiKarti(
         AyrintiSimgeleri.Esitle,
         "Servis güncellenince eşitlenecek",
-        "Bu kayıttaki son değişiklik telefonda bekliyor; PC'deki servis güncellenince kendiliğinden gider.",
+        "Bu kayıttaki son değişiklik telefonda bekliyor; Eren servisi güncellenince kendiliğinden gider.",
         modifier,
         alt = if (atDugmesi) ({ HapDugme("Bekleyen değişikliği at", onClick = onAt, dolu = false, onayDugmesi = true) }) else null,
     )

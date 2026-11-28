@@ -1,5 +1,10 @@
 package dev.eren.ajanda.ekran.sahne.ayrinti
 
+import android.graphics.Bitmap
+import dev.eren.ajanda.ek.DosyaEkDeposu
+import dev.eren.ajanda.ek.EkDeposu
+import dev.eren.ajanda.ek.EkGorselDurumAnahtari
+import java.io.ByteArrayOutputStream
 import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,7 +53,6 @@ import dev.eren.ajanda.ekran.sahne.bugun.gunSonra
 import dev.eren.ajanda.ekran.sahne.ekranlar.AYRINTI_LISTESI
 import dev.eren.ajanda.ekran.sahne.ekranlar.AyrintiBayraklari
 import dev.eren.ajanda.ekran.sahne.ekranlar.AyrintiEkrani
-import dev.eren.ajanda.ekran.sahne.ekranlar.EK_YOK_METNI
 import dev.eren.ajanda.ekran.sahne.tema.SahneHareket
 import dev.eren.ajanda.ekran.sahne.tema.SahneTema
 import dev.eren.ajanda.ekran.sahne.veri.AyrintiDeposu
@@ -60,7 +64,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import dev.eren.ajanda.ekran.sahne.SahneKosucusu
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDate
@@ -71,7 +75,7 @@ import java.time.LocalDate
  * fotoğraf ve büyütme, bayraklar (kapalıyken düğme yok), ret girdisi, geçmiş, aşağı çekerek kapatma, "hareketi
  * azalt" ve TalkBack anlamları.
  */
-@RunWith(RobolectricTestRunner::class)
+@RunWith(SahneKosucusu::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], application = Application::class, qualifiers = TELEFON)
 class AyrintiEkranTest {
@@ -151,10 +155,12 @@ class AyrintiEkranTest {
         c.ekle(kayit("k", "Araba yıkama", an(GUN.toString(), "16:00")).copy(v3 = V3Alanlari(simge = "araba", ekler = listOf(ek("e1"), ek("e2")))))
         ciz("k")
         liste.performScrollToNode(hasContentDescription("Fotoğraf 1 / 2"))
-        assertTrue(kural.onAllNodesWithText(EK_YOK_METNI, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        // Gerçek ek görseli (fotoğraf hattı): dosyaya arka planda bakar, bulamayınca "bu cihazda değil" yer tutucusu.
+        kural.waitUntil(10_000) { ekDurumundaki("yok") > 0 }
         kural.onNodeWithContentDescription("Fotoğraf 1 / 2").performClick()
-        kural.waitForIdle()
-        kural.onNodeWithContentDescription("Fotoğraf 1 / 2, bu cihazda değil", useUnmergedTree = true).assertExists()
+        kural.waitUntil(10_000) {
+            kural.onAllNodesWithContentDescription("Fotoğraf 1 / 2, bu cihazda değil", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
         kural.onNodeWithText("1 / 2").assertExists()
         kural.onNodeWithContentDescription("Fotoğrafı kapat").performClick()
         kural.waitForIdle()
@@ -280,8 +286,36 @@ class AyrintiEkranTest {
         liste.performScrollToNode(hasText("Çizim"))
         kural.onNodeWithText("Fotoğraf").performClick()
         kural.waitForIdle()
-        kural.onNodeWithContentDescription("Kapak fotoğrafı, bu cihazda değil", useUnmergedTree = true).assertExists()
+        // Seçilen fotoğrafın dosyası bu cihazda yok: kapak çizimde kalır ("bu cihazda değil" kapağı yok).
+        kural.onAllNodesWithContentDescription("Kapak fotoğrafı", substring = true, useUnmergedTree = true).assertCountEquals(0)
     }
+
+    /**
+     * Kapak fotoğrafının dosyası bu cihazda yoksa kapak kaydın çizimidir (gri "bu cihazda değil" kapağı yok); dosya
+     * gelince (eşitleme, geri yükleme) fotoğraf çizimin üstünden belirir. Dosyaya arka planda bakılır.
+     */
+    @Test
+    fun kapakFotografiBuCihazdaYoksaCizimGelinceFotograf() {
+        val ekler = EkDeposu.al(kural.activity)
+        ekler.sil("e_kapak")
+        c.ekle(kayit("k", "Araba yıkama", an(GUN.toString(), "16:00")).copy(v3 = V3Alanlari(simge = "araba", ekler = listOf(ek("e_kapak").copy(kapak = true)))))
+        ciz("k")
+        // Dosya yokken: kapakta fotoğraf yok, çizim etiketi yok; galeride ek "bu cihazda değil".
+        kural.waitUntil(10_000) { ekDurumundaki("yok") > 0 }
+        kural.onAllNodesWithContentDescription("Kapak fotoğrafı", substring = true, useUnmergedTree = true).assertCountEquals(0)
+
+        val veri = ByteArrayOutputStream().also { o ->
+            Bitmap.createBitmap(64, 48, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF4A90D9.toInt()) }.compress(Bitmap.CompressFormat.JPEG, 90, o)
+        }.toByteArray()
+        ekler.yerlestir("e_kapak", veri, DosyaEkDeposu.sha256(veri))
+        kural.waitUntil(10_000) {
+            kural.onAllNodesWithContentDescription("Kapak fotoğrafı", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        ekler.sil("e_kapak")
+    }
+
+    private fun ekDurumundaki(ad: String) =
+        kural.onAllNodes(SemanticsMatcher.expectValue(EkGorselDurumAnahtari, ad), useUnmergedTree = true).fetchSemanticsNodes().size
 
     @Test
     fun retGirdisiDuzeltilirYaDaAtilir() {
@@ -289,7 +323,7 @@ class AyrintiEkranTest {
         val govde = KayitGovdesi(KayitTuru.GOREV, "Fatura", null, null, emptyList(), null)
         c.sahte.ret += RetGirdisi("i1", "r", IslemTuru.GUNCELLE, KuyrukRetNedeni.IC_HATA, govde, 0)
         ciz("r")
-        liste.performScrollToNode(hasText("Düzenleme PC'ye gönderilemedi"))
+        liste.performScrollToNode(hasText("Düzenleme Eren servisine gönderilemedi"))
         kural.onNodeWithText("Düzelt").performClick()
         assertEquals("i1", duzeltilen)
         kural.onNodeWithText("At").performClick()
@@ -297,7 +331,7 @@ class AyrintiEkranTest {
         kural.onNode(hasText("At").and(hasAnyAncestor(isDialog()))).performClick()
         kural.waitForIdle()
         assertTrue(c.sahte.ret.isEmpty())
-        kural.onAllNodesWithText("Düzenleme PC'ye gönderilemedi").assertCountEquals(0)
+        kural.onAllNodesWithText("Düzenleme Eren servisine gönderilemedi").assertCountEquals(0)
     }
 
     @Test

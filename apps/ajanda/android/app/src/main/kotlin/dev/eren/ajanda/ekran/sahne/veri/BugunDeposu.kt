@@ -104,6 +104,12 @@ class BugunDeposu(
     /** Tarihsizler sekmesinin deposu. */
     val tarihsiz: TarihsizDeposu by lazy { TarihsizDeposu(ortam).also { kardesler += it } }
 
+    /**
+     * Kayıt ayrıntısının deposu: gözlemci bildirimini ve yaşam döngüsünü buradan alır (açıkken PC'den inen
+     * değişiklik, formdan dönüş ayrıntıyı hemen yeniler).
+     */
+    val ayrinti: AyrintiDeposu by lazy { AyrintiDeposu(ortam).also { kardesler += it } }
+
     /** Kardeşlerin her birine (arka iş parçacığında) iş: birinin hatası ötekini durdurmaz. */
     private inline fun kardeslere(f: (KardesDepo<*>) -> Unit) {
         for (k in kardesler) {

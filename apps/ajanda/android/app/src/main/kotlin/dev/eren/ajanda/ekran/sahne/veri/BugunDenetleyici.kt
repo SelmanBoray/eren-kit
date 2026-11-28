@@ -519,7 +519,7 @@ internal object TekrarOrnegi {
 }
 
 /** Atılan ertelenen değişikliğin ret satırındaki nedeni. */
-internal const val ERTELENEN_ATILDI_NEDENI = "PC'deki servis eski olduğu için gönderilmeden atıldı."
+internal const val ERTELENEN_ATILDI_NEDENI = "Eren servisi eski olduğu için gönderilmeden atıldı."
 
 private const val KALAN = "kalan"
 private const val SONRASI = "sonrasi"

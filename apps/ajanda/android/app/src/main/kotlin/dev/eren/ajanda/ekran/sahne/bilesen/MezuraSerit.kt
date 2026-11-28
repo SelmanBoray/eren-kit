@@ -53,17 +53,6 @@ internal object MezuraOlcu {
     val KENAR_SOLMASI = 28.dp
 }
 
-/** Okuma: 46 sp, 700, eşit genişlikli rakam (Bricolage'da `tnum` var; varsayılan rakamlar orantılı). */
-internal val MezuraOkumaStili = TextStyle(
-    fontFamily = Bricolage.Baslik,
-    fontWeight = FontWeight.Bold,
-    fontSize = 46.sp,
-    lineHeight = 1.0.em,
-    letterSpacing = (-0.01).em,
-    fontFeatureSettings = "tnum",
-    lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
-)
-
 /** Şeritteki saat numaraları: 18 sp, 700, eşit genişlikli rakam. */
 internal val MezuraRakamStili = TextStyle(
     fontFamily = Bricolage.Ara,

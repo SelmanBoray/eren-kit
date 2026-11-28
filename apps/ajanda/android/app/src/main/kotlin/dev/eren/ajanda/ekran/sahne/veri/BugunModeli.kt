@@ -241,7 +241,7 @@ object Gorunus {
 
     /** Ertelenen değişikliğin levhadaki kısa işareti; ekran okuyucu uzun hâlini okur ([isaretOkunusu]). */
     const val ERTELENEN_ISARETI = "eşitlenecek"
-    const val ERTELENEN_OKUNUSU = "PC'deki servis güncellenince eşitlenecek"
+    const val ERTELENEN_OKUNUSU = "Eren servisi güncellenince eşitlenecek"
 
     /**
      * Levhanın ya da satırın alt satırı: zaman (bölgeli kayıtta "@ ⟨ad⟩" dahil), sonra küçük işaretler

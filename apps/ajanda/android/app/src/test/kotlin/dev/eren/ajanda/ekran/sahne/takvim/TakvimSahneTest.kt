@@ -3,6 +3,7 @@ package dev.eren.ajanda.ekran.sahne.takvim
 import dev.eren.ajanda.cekirdek.AjandaZamani
 import dev.eren.ajanda.cekirdek.GunBolumu
 import dev.eren.ajanda.cekirdek.KayitDurumu
+import dev.eren.ajanda.cekirdek.V3Alanlari
 import dev.eren.ajanda.ekran.GeriAlma
 import dev.eren.ajanda.ekran.TakvimDurumu
 import dev.eren.ajanda.ekran.an
@@ -100,6 +101,21 @@ class TakvimSahneTest {
         val h = ay.hucre(LocalDate.of(2026, 3, 11))!!
         assertTrue(h.noktalar.isEmpty())
         assertTrue(h.okunus, h.okunus.contains("2 çok günlü"))
+    }
+
+    /** Şeridin rengi kaydın simgesinin takımından (köprüde `TakvimSeridi.simge`); simgesizde başlıktan öneri. */
+    @Test
+    fun seritRengiSimgedenGelirSimgesizdeBasliktan() {
+        // "Fuar" başlığı araba çizimini önermez: renk başlıktan gelseydi arabanınkiyle aynı olmazdı.
+        c.ekle(
+            kayit("f", "Fuar", donem("2026-03-11", "2026-03-13")).copy(v3 = V3Alanlari(simge = "araba")),
+            kayit("k", "Kongre", donem("2026-03-10", "2026-03-11")),
+        )
+        val ay = model().aylar.getValue(YearMonth.of(2026, 3))
+        val simgeli = ay.seritler.first { it.kayitId == "f" }.renk
+        assertEquals(Gorunus.renkAnahtardan("araba"), simgeli)
+        assertTrue("başlıktan gelen renk ayırt etmiyor", Gorunus.renkAnahtardan(Gorunus.cizim(null, "Fuar")) != simgeli)
+        assertEquals(Gorunus.renkAnahtardan(Gorunus.cizim(null, "Kongre")), ay.seritler.first { it.kayitId == "k" }.renk)
     }
 
     @Test

@@ -45,7 +45,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import dev.eren.ajanda.ekran.sahne.SahneKosucusu
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.ByteArrayOutputStream
@@ -58,7 +58,7 @@ import kotlin.random.Random
  * Kaydet:  gradlew recordRoborazziDebug --tests "dev.eren.ajanda.ek.EkGorseliTest"
  * Doğrula: gradlew verifyRoborazziDebug --tests "dev.eren.ajanda.ek.EkGorseliTest"
  */
-@RunWith(RobolectricTestRunner::class)
+@RunWith(SahneKosucusu::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], application = Application::class, qualifiers = "w360dp-h780dp-port-xhdpi")
 class EkGorseliTest {

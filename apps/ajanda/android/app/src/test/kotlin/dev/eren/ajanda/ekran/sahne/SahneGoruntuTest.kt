@@ -10,7 +10,6 @@ import dev.eren.ajanda.ekran.sahne.tema.SahneTema
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDate
@@ -19,7 +18,7 @@ import java.time.LocalDate
  * Sahne iskeletinin cihazsız ekran görüntüleri (Robolectric yerel grafik + Roborazzi).
  *
  * - Çekirdek yüklenmez: uygulama sınıfı düz [Application] (gerçek `AjandaUygulamasi` Rust kitaplığını açar),
- *   ekranlar yer tutucu örneklerle çizilir.
+ *   ekranlar depo olmadan vitrin örnekleriyle çizilir.
  * - Android 15 (SDK 35) çalışma zamanı, 360 × 780 dp telefon, xhdpi (720 × 1560 px).
  * - Koyu tema `night` niteleyicisiyle, büyük yazı `fontScale = 2` (Android 14+ en büyük ölçek) ile.
  * - Gün sabit: 12 Mart 2026, Perşembe; görüntüler günden güne değişmez.
@@ -29,7 +28,7 @@ import java.time.LocalDate
  * Doğrula:  gradlew verifyRoborazziDebug --tests "dev.eren.ajanda.ekran.sahne.SahneGoruntuTest"
  * Düz `testDebugUnitTest` ekranları çizer (çökme ve düzen hatası yakalanır) ama görüntü yazmaz.
  */
-@RunWith(RobolectricTestRunner::class)
+@RunWith(SahneKosucusu::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], application = Application::class, qualifiers = TELEFON)
 class SahneGoruntuTest {
@@ -64,7 +63,8 @@ class SahneGoruntuTest {
     @Config(fontScale = 2f)
     @Test fun tarihsizBuyukYazi() = ciz("tarihsiz_buyuk_yazi", Hedef.Sekme.TARIHSIZ)
 
-    // Yer tutucu katmanlar
+    // Katmanlar: gerçek ayrıntı ve form ekranları, depo yokken vitrin kaydıyla (ayrıntı) ve boş formla (yeni kayıt).
+    // Gerçek veriyle ayrıntı `ayrinti/AyrintiGoruntuTest`'te, form `form/FormGoruntuTest`'te, akış `SahneAkisGoruntuTest`'te.
     @Test fun ayrintiAcik() = ciz("ayrinti_acik", Hedef.Sekme.BUGUN, Hedef.Ayrinti("ornek-kahve"))
     @Test fun yeniKayitAcik() = ciz("yeni_kayit_acik", Hedef.Sekme.BUGUN, Hedef.Duzenle(null))
     @Test fun ayarlarAcik() = ciz("ayarlar_acik", Hedef.Sekme.BUGUN, Hedef.Ayarlar)

@@ -3,6 +3,7 @@ package dev.eren.ajanda.ekran.sahne
 import android.app.Activity
 import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -15,56 +16,65 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
-import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import dev.eren.ajanda.ekran.sahne.ekranlar.AyrintiKaynagi
-import dev.eren.ajanda.ekran.sahne.ekranlar.ayrintiRengi
-import dev.eren.ajanda.ekran.sahne.veri.AyrintiOzeti
-import dev.eren.ajanda.ekran.sahne.veri.BugunDeposu
-import dev.eren.ajanda.ekran.sahne.veri.BugunKaydi
-import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import dev.eren.ajanda.ekran.sahne.bilesen.SahneCubugu
+import dev.eren.ajanda.ekran.sahne.cizim.CizimOnerisi
+import dev.eren.ajanda.ekran.sahne.cizim.varsayilanLevhaRengi
 import dev.eren.ajanda.ekran.sahne.ekranlar.AyarlarYerTutucu
-import dev.eren.ajanda.ekran.sahne.ekranlar.AyrintiYerTutucu
+import dev.eren.ajanda.ekran.sahne.ekranlar.AyrintiBayraklari
+import dev.eren.ajanda.ekran.sahne.ekranlar.AyrintiEkrani
 import dev.eren.ajanda.ekran.sahne.ekranlar.BugunEkrani
 import dev.eren.ajanda.ekran.sahne.ekranlar.BugunEylemleri
-import dev.eren.ajanda.ekran.sahne.ekranlar.DuzenleYerTutucu
+import dev.eren.ajanda.ekran.sahne.ekranlar.FormEkrani
 import dev.eren.ajanda.ekran.sahne.ekranlar.Ornekler
 import dev.eren.ajanda.ekran.sahne.ekranlar.TakvimEkrani
 import dev.eren.ajanda.ekran.sahne.ekranlar.TarihsizEkrani
-import dev.eren.ajanda.ekran.sahne.veri.KayitIslemleri
+import dev.eren.ajanda.ekran.sahne.ekranlar.ayrintiKapakRengi
+import dev.eren.ajanda.ekran.sahne.ekranlar.formIstegi
 import dev.eren.ajanda.ekran.sahne.gezinme.Gezgin
 import dev.eren.ajanda.ekran.sahne.gezinme.Hedef
 import dev.eren.ajanda.ekran.sahne.gezinme.SahneGezinme
 import dev.eren.ajanda.ekran.sahne.gezinme.rememberGezgin
 import dev.eren.ajanda.ekran.sahne.tema.LevhaRengi
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
+import dev.eren.ajanda.ekran.sahne.veri.AyrintiOzeti
+import dev.eren.ajanda.ekran.sahne.veri.BugunDeposu
+import dev.eren.ajanda.ekran.sahne.veri.BugunKaydi
+import dev.eren.ajanda.ekran.sahne.veri.FormDeposu
+import dev.eren.ajanda.ekran.sahne.veri.FormSonucu
+import kotlinx.coroutines.delay
 import java.time.LocalDate
 
 /**
  * Sahne arayüzünün kökü: gezinme, hedefler ve alt çubuk. Tema dışarıdan ([dev.eren.ajanda.ekran.sahne.tema.SahneTema]).
- * Çekirdeğe kendisi dokunmaz: Bugün'ün verisi [bugunDeposu]'ndan gelir (`null`: yer tutucu örnekler; iskelet
- * testleri). [bugun] dışarıdan gelir ki görüntüler günden güne değişmesin.
+ * Çekirdeğe kendisi dokunmaz: veri [bugunDeposu]'ndan (ve kardeşlerinden: takvim, tarihsiz, ayrıntı) ve formun
+ * deposundan ([formDeposu]) gelir (`null`: yer tutucu örnekler; iskelet testleri). [bugun] dışarıdan gelir ki
+ * görüntüler günden güne değişmesin.
  *
  * - [acilis]: soğuk açılış; alt çubuk aşağıdan gelir (SAHNE.md §5.1).
  * - [acilacakKayit]: bildirimden gelen kayıt; ayrıntısı açılır, sonra [kayitAcildi] çağrılır.
- *
- * Sonraki dilimler öteki hedeflerin yer tutucularını gerçek ekranlarla değiştirir; gezinme ve çubuk aynı kalır.
+ * - Levhaya dokunmak ayrıntıyı kimliği ve örneğiyle açar; kapak levhadan büyür (iki yanda aynı paylaşılan kimlik:
+ *   `paylasimKimligi(kimlik, örnek)`). Ayrıntıdaki "Düzenle" formu açar; form kaydedince ayrıntıya dönülür ve
+ *   ayrıntı çekirdekten yeniden okunur. Gönderilemeyen değişikliğin "Düzelt"i (Bugün'ün durum penceresi, ayrıntının
+ *   ret kartı) de formu açar ([Hedef.Duzenle.retDuzelt]); eski kayıt ekranına gidilmez.
+ * - Artı: yeni kayıt (Takvim'de seçili güne); Takvim'de güne uzun basmak o güne yeni kayıt.
+ * - [onKaydedildi]: form kaydetti. İzin anı burası ([FormSonucu.Kaydedildi.hatirlatmaVar]); etkinlik bağlar.
  */
 @Composable
 fun SahneKok(
@@ -72,18 +82,31 @@ fun SahneKok(
     modifier: Modifier = Modifier,
     gezgin: Gezgin = rememberGezgin(),
     bugunDeposu: BugunDeposu? = null,
+    formDeposu: FormDeposu? = null,
     bugunEylemleri: BugunEylemleri = BugunEylemleri(),
     acilis: Boolean = false,
     acilacakKayit: String? = null,
     kayitAcildi: () -> Unit = {},
+    onKaydedildi: (FormSonucu.Kaydedildi) -> Unit = {},
 ) {
-    SistemCubuklari(gezgin.ust, bugunDeposu, gezgin.alttaki())
+    // Formun zemininin takımı (sistem çubukları için) ve hangi form hedefine ait olduğu.
+    var formRengi by remember { mutableStateOf<Pair<String, LevhaRengi>?>(null) }
+    SistemCubuklari(gezgin, bugunDeposu, formRengi)
     LaunchedEffect(acilacakKayit) {
         if (acilacakKayit != null) {
             gezgin.ac(Hedef.Ayrinti(acilacakKayit))
             kayitAcildi()
         }
     }
+    // Gönderilemeyen değişikliğin "Düzelt"i Sahne formunu açar.
+    val eylemler = remember(bugunEylemleri, gezgin) {
+        BugunEylemleri(
+            eslestir = bugunEylemleri.eslestir,
+            hatirlatmaCoz = bugunEylemleri.hatirlatmaCoz,
+            retDuzelt = { gezgin.ac(Hedef.Duzenle.retDuzelt(it)) },
+        )
+    }
+    val kaydedildiSon by rememberUpdatedState(onKaydedildi)
     val hareketTemasi = Sahne.hareket
     // Alt çubuk açılışta 96 dp aşağıdan, 380 ms gecikmeyle yayla gelir (§5.1).
     val cubukGiris = remember { Animatable(if (acilis && hareketTemasi.uzamsal) 0f else 1f) }
@@ -116,7 +139,7 @@ fun SahneKok(
                     SahneCubugu(
                         secili = gezgin.sekme,
                         onSekme = gezgin::sekmeSec,
-                        onYeni = { gezgin.ac(Hedef.Duzenle(null)) },
+                        onYeni = { gezgin.ac(yeniKayitHedefi(gezgin, bugunDeposu)) },
                     )
                 }
             },
@@ -126,15 +149,36 @@ fun SahneKok(
                     bugunDeposu, bugun,
                     onKayit = { gezgin.ac(it.ayrintiHedefi()) },
                     onAyarlar = { gezgin.ac(Hedef.Ayarlar) },
-                    eylemler = bugunEylemleri,
+                    eylemler = eylemler,
                 )
-                Hedef.Sekme.TAKVIM -> TakvimEkrani(bugunDeposu?.takvim, bugun, onKayit = { gezgin.ac(it.ayrintiHedefi()) })
+                Hedef.Sekme.TAKVIM -> TakvimEkrani(
+                    bugunDeposu?.takvim, bugun,
+                    onKayit = { gezgin.ac(it.ayrintiHedefi()) },
+                    onYeni = { gezgin.ac(Hedef.Duzenle.yeni(it)) },
+                )
                 Hedef.Sekme.TARIHSIZ -> TarihsizEkrani(bugunDeposu?.tarihsiz, onKayit = { gezgin.ac(it.ayrintiHedefi()) })
-                is Hedef.Ayrinti -> {
-                    val kapat = { gezgin.geri(); Unit }
-                    AyrintiYerTutucu(h.kayitId, onKapat = kapat, ornek = h.ornek, kaynak = ayrintiKaynagi(bugunDeposu, h, kapat, gezgin.alttaki()))
-                }
-                is Hedef.Duzenle -> DuzenleYerTutucu(h.kayitId, onKapat = { gezgin.geri() })
+                is Hedef.Ayrinti -> AyrintiEkrani(
+                    kayitId = h.kayitId,
+                    ornek = h.ornek,
+                    onKapat = { gezgin.geri() },
+                    depo = bugunDeposu?.ayrinti,
+                    onizleme = ayrintiOnizlemesi(bugunDeposu, h, gezgin.sekme),
+                    onDuzenle = { gezgin.ac(Hedef.Duzenle(it)) },
+                    onRetDuzelt = { gezgin.ac(Hedef.Duzenle.retDuzelt(it)) },
+                    // KAPI: kapak seçici, "Fotoğraf ekle" ve "Bekleyen değişikliği at" çekirdeğe v3 yazar; kapalı kalır.
+                    bayraklar = AyrintiBayraklari(),
+                )
+                is Hedef.Duzenle -> FormEkrani(
+                    h.formIstegi(), formDeposu, bugun,
+                    onKapat = { gezgin.geri() },
+                    onKaydedildi = { s ->
+                        // Kaydedilen gün Takvim'de seçilsin: dönünce yeni (ya da taşınan) levha o günün şeridinde.
+                        val gun = s.tarih
+                        if (gezgin.sekme == Hedef.Sekme.TAKVIM && gun != null) bugunDeposu?.takvim?.gunSec(gun)
+                        kaydedildiSon(s)
+                    },
+                    onTakimRengi = { formRengi = h.anahtar to it },
+                )
                 Hedef.Ayarlar -> AyarlarYerTutucu(onKapat = { gezgin.geri() })
             }
         }
@@ -144,63 +188,52 @@ fun SahneKok(
 /** Dokunulan satırın ayrıntısı: kimlik ve örnek günü (tekrarda ayrıntı ve eylemleri yalnız o örneği hedefler). */
 private fun BugunKaydi.ayrintiHedefi() = Hedef.Ayrinti(kayitId, ornekGunu)
 
+/** Artının açtığı yeni kayıt: Takvim'de seçili güne, öteki sekmelerde bugüne. Seçim dokunuş anında okunur. */
+private fun yeniKayitHedefi(gezgin: Gezgin, depo: BugunDeposu?): Hedef.Duzenle =
+    Hedef.Duzenle.yeni(if (gezgin.sekme == Hedef.Sekme.TAKVIM) depo?.takvim?.secim?.value?.secili else null)
+
 /**
- * Ayrıntının kaydı: ayrıntıyı açan sekmenin ([alttaki]) modelinde varsa oradan (renk o levhayla aynı: anahtardan ve
- * komşu kuralından; takvimde o günün örneği), sonra Bugün modelinden, yoksa çekirdekten okunur. Her yerde
- * dokunulan satırın **örneği** aranır ([Hedef.Ayrinti.ornek]; gece yarısını aşan tekrarda aynı gün aynı kimliğin iki
- * örneği vardır): "Bitti" o örneği kapatır, kardeşini değil. "Bitti" kaydı gösteren deponun işlemidir (o ekran
- * hemen yenilenir). Depo yoksa ya da kimlik yer tutucu örneğiyse `null`.
+ * Ayrıntının ilk karesi: dokunulan levhanın kaydı, ayrıntıyı açan sekmenin ([sekme]) modelinden (renk o levhayla
+ * aynı: anahtardan ve komşu kuralından; takvimde o günün örneği), yoksa Bugün modelinden. Her yerde dokunulan
+ * satırın **örneği** aranır ([Hedef.Ayrinti.ornek]; gece yarısını aşan tekrarda aynı gün aynı kimliğin iki örneği
+ * vardır). Kapak bununla levhadan büyür; çekirdekten okunan model (ayrıntı deposu) ardından gelir. Depo yoksa `null`.
  */
 @Composable
-private fun ayrintiKaynagi(depo: BugunDeposu?, hedef: Hedef.Ayrinti, onKapat: () -> Unit, alttaki: Hedef?): AyrintiKaynagi? {
+private fun ayrintiOnizlemesi(depo: BugunDeposu?, hedef: Hedef.Ayrinti, sekme: Hedef.Sekme): AyrintiOzeti? {
     if (depo == null) return null
-    val kayitId = hedef.kayitId
-    val gun = hedef.ornek
-    val model by depo.model.collectAsState()
-    val sekmede: Pair<AyrintiOzeti, KayitIslemleri>? = when (alttaki) {
-        Hedef.Sekme.TAKVIM -> {
-            val m by depo.takvim.model.collectAsState()
-            m.ayrintiOzeti(kayitId, gun)?.let { it to depo.takvim }
-        }
-        Hedef.Sekme.TARIHSIZ -> {
-            val m by depo.tarihsiz.model.collectAsState()
-            m.ayrintiOzeti(kayitId, gun)?.let { it to depo.tarihsiz }
-        }
-        else -> null
+    val sekmede = when (sekme) {
+        Hedef.Sekme.TAKVIM -> depo.takvim.model.collectAsState().value.ayrintiOzeti(hedef.kayitId, hedef.ornek)
+        Hedef.Sekme.TARIHSIZ -> depo.tarihsiz.model.collectAsState().value.ayrintiOzeti(hedef.kayitId, hedef.ornek)
+        Hedef.Sekme.BUGUN -> null
     }
-    val islemler: KayitIslemleri = sekmede?.second ?: depo
-    val modelde = sekmede?.first ?: model.ayrintiOzeti(kayitId, gun)
-    val ornek = Ornekler.bul(kayitId) != null
-    var okunan by remember(kayitId, gun) { mutableStateOf<AyrintiOzeti?>(null) }
-    var okundu by remember(kayitId, gun) { mutableStateOf(false) }
-    val oku = modelde == null && !ornek
-    LaunchedEffect(kayitId, gun, oku) {
-        if (oku) depo.kayitOku(kayitId, gun) { okunan = it; okundu = true }
-    }
-    val ozet = modelde ?: okunan
-    return when {
-        // Tamamlanamayan kayıtta (not; hangi günü olduğu belli olmayan tekrar) "Bitti" yok: tek dokunuş seriyi kapatmasın.
-        ozet != null -> AyrintiKaynagi.Gercek(ozet, if (ozet.kayit.tamamlanabilir) { tamam -> islemler.tamamla(ozet.kayit, tamam); onKapat() } else null)
-        ornek -> null
-        okundu -> AyrintiKaynagi.Bulunamadi
-        else -> AyrintiKaynagi.Okunuyor
-    }
+    val bugunde = depo.model.collectAsState().value.ayrintiOzeti(hedef.kayitId, hedef.ornek)
+    return sekmede ?: bugunde
 }
 
 /**
- * Durum ve gezinme çubuğu simgelerinin açık/koyu seçimi (SAHNE.md §1.3): zeminde temaya göre; ayrıntı ve
- * yeni kayıtta üst kenar renkli kapak olduğundan o takımın yazı rengine göre (ayrıntıda kapağın rengi:
- * [ayrintiRengi]).
+ * Durum ve gezinme çubuğu simgelerinin açık/koyu seçimi (SAHNE.md §1.3): zeminde temaya göre; ayrıntıda ve formda
+ * üst kenar renkli olduğundan o takımın yazı rengine göre. Ayrıntıda kapağın rengi ayrıntı modelinden
+ * ([ayrintiKapakRengi]; okunana dek levhanınki), formda zeminin takımı ([formRengi]; önerilen çizimden).
  */
 @Composable
-private fun SistemCubuklari(ust: Hedef, depo: BugunDeposu?, alttaki: Hedef?) {
+private fun SistemCubuklari(gezgin: Gezgin, depo: BugunDeposu?, formRengi: Pair<String, LevhaRengi>?) {
     if (LocalInspectionMode.current) return
     val view = LocalView.current
     val pencere = (view.context as? Activity)?.window ?: return
     val koyuZemin = Sahne.renk.koyu
+    val ust = gezgin.ust
     val ustRengi = when (ust) {
-        is Hedef.Ayrinti -> ayrintiRengi(ust.kayitId, ayrintiKaynagi(depo, ust, onKapat = {}, alttaki))
-        is Hedef.Duzenle -> Ornekler.bul(ust.kayitId)?.renk ?: LevhaRengi.KUM
+        is Hedef.Ayrinti -> {
+            val akan = depo?.ayrinti?.model?.collectAsState()?.value
+                ?.takeIf { it.kayitId == ust.kayitId && it.ornekTarihi == ust.ornek?.toString() && it.kayit != null }
+            val ilk = ayrintiOnizlemesi(depo, ust, gezgin.sekme)
+            when {
+                akan != null -> ayrintiKapakRengi(akan)
+                ilk != null -> ilk.kayit.renk
+                else -> Ornekler.bul(ust.kayitId)?.renk ?: LevhaRengi.KUM
+            }
+        }
+        is Hedef.Duzenle -> formRengi?.takeIf { it.first == ust.anahtar }?.second ?: varsayilanLevhaRengi(CizimOnerisi.GENEL)
         else -> null
     }
     val ustYazi = ustRengi?.let { Sahne.levha(it).yazi }
