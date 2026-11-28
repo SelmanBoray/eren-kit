@@ -3,7 +3,7 @@
 //! (`Cekirdek`) kullanılır: Kotlin'in gördüğünün aynısı. Kişisel veri yoktur.
 //!
 //! Sahte PC servisin (`apps/phone/server/src/gateway-ajanda.ts`, `ajanda.ts`) davranışını kuralların
-//! kendisiyle (`kural::birlesim`, `kural::ornek`, `kural::telafi`) yeniden kurar: tek sayaçtan revizyon,
+//! kendisiyle (`kural::birlesim`, `kural::ornek`, `kural::telafi`, `kural::liste`) yeniden kurar: tek sayaçtan revizyon,
 //! `(device_id, islem_id)` tekrarsızlığı (geçici ret yazılmaz), telafi kararı, sayfa sayfa telafi, canlı
 //! `kayit`. Gelen her çerçeveyi bağlantının sürümüyle `ajanda_yukari_coz_surum` ile denetler: uygulama
 //! geçersiz çerçeve yollarsa test düşer.
@@ -23,14 +23,16 @@ use std::sync::{Arc, Mutex};
 use ajanda_cekirdek::kopru::kabuklar::{AlarmKabugu, Gozlemci, KimlikKabugu, Tasima, ZamanKabugu};
 use ajanda_cekirdek::kopru::tipler::{Degisim, KacirilanBildirimi, KurulacakAlarm};
 use ajanda_cekirdek::kural::birlesim::ajanda_degisikligi_uygula;
+use ajanda_cekirdek::kural::liste::{AJANDA_LISTE_YETENEGI, ListeKurali, ListeOgesi, ajanda_liste_birlesimi};
 use ajanda_cekirdek::kural::ornek::{OrnekDurumuSonucu, ajanda_ornek_durumu_uygula};
 use ajanda_cekirdek::kural::telafi::{TelafiGirdisi, ajanda_telafi_tam_mi};
 use ajanda_cekirdek::kural::{AnCevirici, SabitOfsetCevirici};
 use ajanda_cekirdek::model::kanonik::{base64_coz, base64_yaz};
 use ajanda_cekirdek::model::{
-    AjandaAlani, AjandaAsagi, AjandaEslestirmeQr, AjandaGecmisGirdisi, AjandaIslem, AjandaKanalHatasi, AjandaKaydi,
-    AjandaKaynagi, AjandaParca, AjandaRetNedeni, AjandaYazar, AjandaYukari, AjandaZamani, AlanDegisikligi, Hatirlatma,
-    ImzaRolu, KayitDurumu, KayitGovdesi, KayitTuru, KaynakYolu, Surum, TurKokeni, YazarKimligi, YerelAn,
+    AjandaAlani, AjandaAsagi, AjandaBaglanti, AjandaEki, AjandaEslestirmeQr, AjandaGecmisGirdisi, AjandaIslem,
+    AjandaKanalHatasi, AjandaKaydi, AjandaKaynagi, AjandaParca, AjandaRetNedeni, AjandaYazar, AjandaYukari, AjandaZamani,
+    Alan, AlanDegisikligi, Hatirlatma, ImzaRolu, KayitDurumu, KayitGovdesi, KayitTuru, KaynakYolu, Surum, TurKokeni,
+    V3Alanlari, V3Degisikligi, YazarKimligi, YerelAn,
     ajanda_asagi_surume, ajanda_kimlik_imza_metni, ajanda_yetenek_kesisimi, ajanda_yukari_coz_surum,
 };
 use ajanda_cekirdek::{Cekirdek, KabukHatasi};
@@ -308,6 +310,110 @@ pub struct PcDurumu {
     pub gecmis: BTreeMap<String, Vec<AjandaGecmisGirdisi>>,
     /// Tekrarsızlık: `islem_id` -> sonuç (geçici ret yazılmaz).
     pub sonuclar: HashMap<String, Sonuc>,
+    /// Liste geçmişi (servisin `ajandaListeTabani`'nın dayandığı geçmiş satırlarının karşılığı): kayıt -> her
+    /// yazımın listeleri, artan revizyonla. Testin doğrudan `kayitlar`'a koyduğu kaydın geçmişi yoktur.
+    pub liste_gecmisi: BTreeMap<String, Vec<ListeAni>>,
+}
+
+/// Kaydın bir yazımdaki listeleri (`PcDurumu::liste_gecmisi`).
+#[derive(Debug, Clone)]
+pub struct ListeAni {
+    pub rev: i64,
+    /// Telefonun (`CIHAZ`) kendi `elle` yazımı: servis temelden sonraki bu satırları tabana işler.
+    pub kendi: bool,
+    pub baglantilar: Vec<AjandaBaglanti>,
+    pub ekler: Vec<AjandaEki>,
+}
+
+impl PcDurumu {
+    /// `temel` revizyondaki listeler, telefonun temelden sonraki kendi satırları işlenmiş (servisin
+    /// `ajandaListeTabani`'nın sadeleşmiş karşılığı; servis temelde kaydın bir satırını ister, sahte PC temeldeki hali
+    /// alır). `None`: taban kurulamadı (temel kaydın doğumundan önce ya da ileride; servis "yalnız ekle" yapar).
+    /// Geçmişi hiç olmayan (testin doğrudan koyduğu) kayıtta güncel listeler: temel güncel sayılır (o testlerin eski
+    /// davranışı, "yerine geç").
+    pub fn liste_tabani(&self, k: &AjandaKaydi, temel: i64) -> Option<(Vec<AjandaBaglanti>, Vec<AjandaEki>)> {
+        let Some(anlar) = self.liste_gecmisi.get(&k.kayit_id).filter(|l| !l.is_empty()) else {
+            return Some((k.v3.baglantilar.clone(), k.v3.ekler.clone()));
+        };
+        // `temel`'deki hal: temelden eski ya da ona eşit son yazım (revizyonlar tek sayaçtandır). Temel kaydın
+        // doğumundan önceyse ya da güncelden ilerideyse taban yoktur.
+        if temel > k.revizyon {
+            return None;
+        }
+        let i = anlar.iter().rposition(|a| a.rev <= temel)?;
+        let mut baglantilar = anlar[i].baglantilar.clone();
+        let mut ekler = anlar[i].ekler.clone();
+        for w in anlar[i..].windows(2) {
+            let (once, sonra) = (&w[0], &w[1]);
+            if !sonra.kendi {
+                continue;
+            }
+            if once.baglantilar != sonra.baglantilar {
+                baglantilar = kendi_farki(&baglantilar, &once.baglantilar, &sonra.baglantilar);
+            }
+            if once.ekler != sonra.ekler {
+                ekler = kendi_farki(&ekler, &once.ekler, &sonra.ekler);
+            }
+        }
+        Some((baglantilar, ekler))
+    }
+}
+
+/// Bir kendi satırının `once` -> `sonra` farkını tabana işler (protokol `kendiFarkiniIsle`): satırın çıkardığı
+/// çıkar, eklediği eklenir, değerini değiştirdiği yenilenir; satırın `once`'sinde olup tabanda olmayan (başka yazarın
+/// eklediği) tabana girmez. Sıra: satırın `sonra` sırası, ardından satırın hiç görmediği taban öğeleri.
+fn kendi_farki<T: ListeOgesi>(taban: &[T], once: &[T], sonra: &[T]) -> Vec<T> {
+    fn bul<'a, T: ListeOgesi>(l: &'a [T], k: &str) -> Option<&'a T> {
+        l.iter().find(|x| x.anahtar() == k)
+    }
+    let mut sonuc = Vec::new();
+    for y in sonra {
+        let o = bul(once, y.anahtar());
+        match bul(taban, y.anahtar()) {
+            None => {
+                if o.is_none() {
+                    sonuc.push(y.clone());
+                }
+            }
+            Some(x) => sonuc.push(if o != Some(y) { y.clone() } else { x.clone() }),
+        }
+    }
+    for x in taban {
+        if bul(sonra, x.anahtar()).is_none() && bul(once, x.anahtar()).is_none() {
+            sonuc.push(x.clone());
+        }
+    }
+    sonuc
+}
+
+/// Değişikliğin bir liste alanını tabana göre birleştirir (servis `listeleriBirlestir`; kural `kural::liste`).
+/// Döner: çıkarma bastırıldı mı (taban yok, "yalnız ekle"). Alan yoksa dokunmaz.
+fn liste_alani_birlestir<T: ListeOgesi>(alan: &mut Alan<Vec<T>>, taban: Option<&[T]>, guncel: &[T]) -> Result<bool, ListeKurali> {
+    let gelen: Vec<T> = match alan {
+        Alan::Yok => return Ok(false),
+        Alan::Kaldir => Vec::new(),
+        Alan::Deger(l) => l.clone(),
+    };
+    let b = ajanda_liste_birlesimi(taban, &gelen, guncel)?;
+    *alan = if b.liste.is_empty() { Alan::Kaldir } else { Alan::Deger(b.liste) };
+    Ok(!b.bastirilan.is_empty())
+}
+
+/// `guncelle`'nin liste alanlarını servis gibi birleştirir (`liste_birlesimi` sunulurken). Döner: çıkarması
+/// bastırılan alanlar (`korunan_alanlar`), kanonik sırada; sınır aşılırsa bozulan kural.
+fn listeleri_birlestir(
+    v3: &mut V3Degisikligi,
+    taban: Option<&(Vec<AjandaBaglanti>, Vec<AjandaEki>)>,
+    guncel: &V3Alanlari,
+) -> Result<Vec<AjandaAlani>, ListeKurali> {
+    let mut korunan = Vec::new();
+    if liste_alani_birlestir(&mut v3.baglantilar, taban.map(|t| &t.0[..]), &guncel.baglantilar)? {
+        korunan.push(AjandaAlani::Baglantilar);
+    }
+    if liste_alani_birlestir(&mut v3.ekler, taban.map(|t| &t.1[..]), &guncel.ekler)? {
+        korunan.push(AjandaAlani::Ekler);
+    }
+    Ok(korunan)
 }
 
 pub struct SahtePc {
@@ -343,7 +449,9 @@ pub struct SahtePc {
     /// birleşiminin sınır reddi.
     pub liste_reddi: Option<String>,
     /// Liste alanı taşıyan `guncelle` uygulanır ve sonucu taşıdığı liste alanlarını `korunan_alanlar`'da bildirir
-    /// (servis tabanı kuramadı, "yalnız ekle"; sahte PC yine de listeyi yazar, işaretin sınanması içindir).
+    /// (servis tabanı kuramadı, "yalnız ekle"; sahte PC listeyi yine kendi birleşimiyle yazar, bayrak yalnız işareti
+    /// zorlar). `liste_birlesimi` sunulurken sahte PC listeleri `temel_revizyon`'daki tabana göre birleştirir
+    /// (`PcDurumu::liste_tabani`); taban kurulamazsa "yalnız ekle" ve `korunan_alanlar` kendiliğinden gelir.
     pub liste_korunani: bool,
     /// `protokol_uyumsuz` reddi çerçevesiz (yalnız kapanış 1002) olsun.
     pub cercevesiz_ret: bool,
@@ -367,6 +475,7 @@ impl SahtePc {
                 gecmis_izi: BTreeMap::new(),
                 gecmis: BTreeMap::new(),
                 sonuclar: HashMap::new(),
+                liste_gecmisi: BTreeMap::new(),
             },
             zaman,
             cihaz_public_key: None,
@@ -418,6 +527,12 @@ impl SahtePc {
         k.revizyon = self.d.rev;
         k.guncelleme_ms = ts;
         k.gecerli_mi().unwrap_or_else(|h| panic!("sahte PC bozuk kayıt yazdı: {} {}", h.yol, h.neden));
+        self.d.liste_gecmisi.entry(k.kayit_id.clone()).or_default().push(ListeAni {
+            rev: self.d.rev,
+            kendi: yazar.yol == KaynakYolu::Elle && yazar.device_id.as_deref() == Some(CIHAZ),
+            baglantilar: k.v3.baglantilar.clone(),
+            ekler: k.v3.ekler.clone(),
+        });
         self.d.gecmis_izi.insert(self.d.rev, (k.kayit_id.clone(), ts));
         self.d.gecmis.entry(k.kayit_id.clone()).or_default().insert(
             0,
@@ -483,6 +598,7 @@ impl SahtePc {
         self.d.rev -= 1;
         k.revizyon = 1;
         self.d.gecmis.get_mut(kayit_id).unwrap().remove(0);
+        self.d.liste_gecmisi.get_mut(kayit_id).unwrap().pop();
         self.yaz(k, ts, ajanda_cekirdek::model::IslemTuru::Ekle, Self::arac_yazari())
     }
 
@@ -569,12 +685,27 @@ impl SahtePc {
         let Some(k) = self.d.kayitlar.get(&kayit_id).cloned() else {
             return (Sonuc::ret(Some(&kayit_id), AjandaRetNedeni::KayitBulunamadi), None);
         };
+        // Taban kurulamadığı için çıkarması bastırılan liste alanları (`korunan_alanlar`).
+        let mut korunan: Vec<AjandaAlani> = Vec::new();
         let yeni: Option<AjandaKaydi> = match islem {
             AjandaIslem::Sil { .. } => (!k.silindi).then(|| AjandaKaydi { silindi: true, ..k.clone() }),
             AjandaIslem::GeriYukle { .. } => k.silindi.then(|| AjandaKaydi { silindi: false, ..k.clone() }),
             _ if k.silindi => return (Sonuc::ret(Some(&kayit_id), AjandaRetNedeni::KayitSilinmis), None),
-            AjandaIslem::Guncelle { degisiklik, .. } => {
-                let b = ajanda_degisikligi_uygula(&k, &AlanDegisikligi::from(degisiklik.clone()), kimlik);
+            AjandaIslem::Guncelle { degisiklik, temel_revizyon, .. } => {
+                // Servis `liste_birlesimi`'ni sunuyorsa liste alanları `temel_revizyon`'daki tabana göre birleşir
+                // (`kural::liste`, TS vektörleriyle sınanmış); sunmuyorsa yerine geçer (eski servis).
+                let mut degisiklik = degisiklik.clone();
+                if self.sunulan_yetenekler.iter().any(|y| y == AJANDA_LISTE_YETENEGI) {
+                    let taban = self.d.liste_tabani(&k, *temel_revizyon);
+                    match listeleri_birlestir(&mut degisiklik.v3, taban.as_ref(), &k.v3) {
+                        Ok(l) => korunan = l,
+                        Err(kural) => {
+                            let sonuc = Sonuc { kural: Some(kural.ad().into()), ..Sonuc::ret(Some(&kayit_id), AjandaRetNedeni::TutarsizKayit) };
+                            return (sonuc, None);
+                        }
+                    }
+                }
+                let b = ajanda_degisikligi_uygula(&k, &AlanDegisikligi::from(degisiklik), kimlik);
                 (!b.uygulanan.is_empty()).then_some(b.kayit)
             }
             AjandaIslem::Durum { durum, ornek_tarihi: None, .. } => {
@@ -596,14 +727,15 @@ impl SahtePc {
             AjandaIslem::Onayla { .. } => k.taslak.then(|| AjandaKaydi { taslak: false, ..k.clone() }),
             AjandaIslem::Ekle { .. } => unreachable!(),
         };
-        let Some(yeni) = yeni else { return (Sonuc::ok(&kayit_id, None), None) };
+        let korunan_alanlar = (!korunan.is_empty()).then_some(korunan);
+        let Some(yeni) = yeni else { return (Sonuc { korunan_alanlar, ..Sonuc::ok(&kayit_id, None) }, None) };
         if yeni.gecerli_mi().is_err() {
             return (Sonuc::ret(Some(&kayit_id), AjandaRetNedeni::TutarsizKayit), None);
         }
         let ts = simdi.max(k.guncelleme_ms);
         let tur = islem.tur();
         let y = self.yaz(yeni, ts, tur, yazar);
-        (Sonuc::ok(&kayit_id, Some(y.revizyon)), Some(y))
+        (Sonuc { korunan_alanlar, ..Sonuc::ok(&kayit_id, Some(y.revizyon)) }, Some(y))
     }
 
     fn sonuc_cercevesi(islem_id: &str, s: &Sonuc, surum: Surum) -> String {

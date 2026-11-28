@@ -376,22 +376,24 @@ fn liste_birlesimi(v: &Value) -> Bolum {
     b
 }
 
-/// Tabanın geçmişten kurulumu (`ajandaListeTabani`) servisindir: istemci geçmiş tutmaz, yalnız `temel_revizyon`
-/// yollar (`kural::liste`). Bölüm tanınır, vektörleri servisin testleri sınar.
+/// Tabanın geçmişten kurulumu (`ajandaListeTabani`, TS protokolünde; servis `ajanda-ortak.ts` onu çağırır) istemcide
+/// yoktur: istemci geçmiş tutmaz, yalnız `temel_revizyon` yollar (`kural::liste`). Bölüm tanınır, vektörlerini TS
+/// protokol testleri sınar (`apps/phone/protocol/test/ajanda-liste.test.ts`).
 fn liste_tabani(v: &Value) -> Bolum {
-    let mut b = Bolum::yeni("liste.taban", "servis (ajandaListeTabani)");
-    b.devredildi = Some((dizi(v, "taban").len(), "istemci tabanı kurmaz: servis testleri (ajanda-liste.test.ts)"));
+    let mut b = Bolum::yeni("liste.taban", "TS protokol (ajandaListeTabani)");
+    b.devredildi = Some((dizi(v, "taban").len(), "istemci tabanı kurmaz: protocol/test/ajanda-liste.test.ts"));
     b
 }
 
 /// Konum kapısı (`ajandaKonumKapisi`, `ajandaBolgeTabani`) servisindir: `bolge` vermeden `bolge_konumu` veren
 /// `guncelle`'de konum yalnız güncel bölge `temel_revizyon`'daki bölgeyle aynı yerse uygulanır; bölge tabanı
-/// geçmişten kurulur (istemci geçmiş tutmaz, kuralı uygulamaz). Bölüm tanınır, vektörleri servisin testleri sınar.
+/// geçmişten kurulur (istemci geçmiş tutmaz, kuralı uygulamaz). Bölüm tanınır, vektörlerini TS protokol testleri
+/// sınar (`apps/phone/protocol/test/ajanda-konum-kapisi.test.ts`; servisin kapı yolu `server/test/` altında).
 fn konum_kapisi(v: &Value) -> Bolum {
-    let mut b = Bolum::yeni("liste.konum_kapisi", "servis (ajandaKonumKapisi)");
+    let mut b = Bolum::yeni("liste.konum_kapisi", "TS protokol (ajandaKonumKapisi)");
     let k = &v["konum_kapisi"];
     let adet = dizi(k, "durumlar").len() + dizi(k, "taban").len();
-    b.devredildi = Some((adet, "istemci konum kapısını uygulamaz: servis testleri (ajanda-konum-kapisi.test.ts)"));
+    b.devredildi = Some((adet, "istemci konum kapısını uygulamaz: protocol/test/ajanda-konum-kapisi.test.ts"));
     b
 }
 
@@ -1071,5 +1073,5 @@ fn main() {
     if tk > 0 || !tanimsiz.is_empty() {
         std::process::exit(1);
     }
-    println!("\nvektörler: {tg} geçti, {tb} bekliyor, {td} devredildi (Kotlin, servis), 0 kaldı");
+    println!("\nvektörler: {tg} geçti, {tb} bekliyor, {td} devredildi (Kotlin, TS protokol), 0 kaldı");
 }

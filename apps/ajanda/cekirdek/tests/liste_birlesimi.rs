@@ -3,7 +3,10 @@
 //! - Kuyruğa giren `guncelle`'nin `temel_revizyon`'u kullanıcının düzenlediği sunucu revizyonudur (iyimser
 //!   değil): kuyrukta art arda iki işlemin temeli aynıdır (servis ikincinin tabanına birincisini kendisi işler).
 //! - Atılan değişikliğin geri alınması birleşmiş listeyi kaydın sunucu revizyonuyla yollar; önizleme servisin
-//!   kuralıyla (`kural::liste`) hesaplanır, servis aynı kuralla yeniden birleştirdiğinde sonuç değişmez.
+//!   kuralıyla (`kural::liste`) hesaplanır, servis aynı kuralla yeniden birleştirdiğinde sonuç değişmez. Sahte PC
+//!   (`ortak`) de `liste_birlesimi`'ni sunarken listeleri `temel_revizyon`'daki tabana göre bu kuralla birleştirir.
+//! - G1: atılan liste değişikliğinin tabanı değişikliğin yapıldığı haldir: atmadan önce PC'de eklenen öğe geri
+//!   almada düşmez. Liste kapısı çakışma önizlemesinden sonra denetlenir.
 //! - Kapı: servis `liste_birlesimi`'ni sunmuyorsa bağlı kipte liste değişikliği kapalıdır (ertelenmez); tekil
 //!   alan ve yerel kip etkilenmez. İstemci `hello`'da yeteneği ister.
 //! - Gönderim kapısı: yetenekli serviste kuyruğa girmiş liste değişikliği yeteneksiz v3 serviste gitmez, ertelenir
@@ -17,7 +20,6 @@ mod ortak;
 use ajanda_cekirdek::depo::Depo;
 use ajanda_cekirdek::hata::CekirdekHatasi;
 use ajanda_cekirdek::kopru::tipler::{CalismaKipi, DuzenlemeTemeli, KayitGorunumu};
-use ajanda_cekirdek::kural::liste::ajanda_liste_birlesimi;
 use ajanda_cekirdek::model::{
     AjandaDegisiklik, AjandaEki, AjandaIslem, AjandaKaydi, Alan, GirdiYolu, KayitGovdesi, KuyrukRetNedeni, V3Alanlari,
     V3Degisikligi,
@@ -163,11 +165,81 @@ fn geri_alma_birlesmis_listeyi_sunucu_revizyonuyla_yollar() {
     let giden: Vec<AjandaEki> = kuyruk[0]["degisiklik"]["ekler"].as_array().unwrap().iter().map(|e| AjandaEki::oku(e, "").unwrap()).collect();
     assert_eq!(giden, vec![ek(2), ek(1)], "önizlemenin listesi: PC'nin eklediği kaldı, atılan arkaya girdi");
     assert_eq!(kayit(&h, &a).v3.ekler, giden);
-    // Servisin birleşimi: taban o revizyondaki liste ([2]); güncel değişmediyse sonuç gidenin kendisi, PC arada
-    // 3'ü eklediyse o da kalır.
-    let taban = [ek(2)];
-    assert_eq!(ajanda_liste_birlesimi(Some(&taban), &giden, &taban).unwrap().liste, giden);
-    assert_eq!(ajanda_liste_birlesimi(Some(&taban), &giden, &[ek(2), ek(3)]).unwrap().liste, vec![ek(2), ek(3), ek(1)]);
+    // Servisin birleşimi (sahte PC, `kural::liste`): taban o revizyondaki liste ([2]). Satır yanıtsız kaldı; PC
+    // arada 3'ü ekler, satır yeniden bağlanınca aynı kimlikle yeniden gider: PC'nin 3'ü de kalır.
+    h.pompala();
+    assert_eq!(h.pc.d.kayitlar[&a].v3.ekler, vec![ek(2)], "satır yutuldu");
+    h.pc.disaridan_degistir(&a, |k| k.v3.ekler.push(ek(3)));
+    h.kopar();
+    h.baglan();
+    assert!(h.canli_mi());
+    assert_eq!(h.pc.d.kayitlar[&a].v3.ekler, vec![ek(2), ek(3), ek(1)], "taban [2]: PC'nin 3'ü ve atılan 1 birlikte");
+    assert!(depo(&h).kuyruk().unwrap().is_empty());
+    assert_eq!(kayit(&h, &a).v3.ekler, h.pc.d.kayitlar[&a].v3.ekler);
+}
+
+/// G1: atılan liste değişikliğinin tabanı değişikliğin yapıldığı haldir, atma anının sunucu kopyası değil. Telefon
+/// ek1'i temel `r` ile ekler; yeteneksiz v3 serviste satır ertelenir. Bu arada (atmadan ÖNCE) PC ek2'yi ekler
+/// (`r2`, kopya [2]). Kullanıcı ertelenenleri atar; yetenek gelince geri alır. ek2 düşmez: sonuç [2, 1], çakışma ve
+/// çıkan öğe yok; servise giden `guncelle` de ek2'yi taşır (şimdiki sunucu revizyonuyla, yeni kimlikle). Eskiden
+/// ret satırının tabanı [2] olurdu: birleşim "değişiklik 2'yi çıkardı" sayıp [1] yazardı.
+#[test]
+fn atmadan_once_pcde_eklenen_oge_geri_almada_dusmez() {
+    let mut h = Hat::yeni("liste-g1-atma-tabani");
+    let a = kurulum(&mut h);
+    let r = h.pc.d.kayitlar[&a].revizyon;
+    yeteneksizde_baglan(&mut h, &[("i_liste", &yalniz_v3(&a, r, ekler(vec![ek(1)])))]);
+    assert_eq!(h.c.baglanti_durumu().unwrap().ertelenen_islem, 1, "liste satırı ertelendi");
+    let k = h.pc.disaridan_degistir(&a, |k| k.v3.ekler = vec![ek(2)]);
+    h.pc_degisti(k);
+    let r2 = h.pc.d.kayitlar[&a].revizyon;
+    assert!(r2 > r);
+    assert_eq!(h.c.ertelenenleri_at(Some(a.clone())).unwrap(), 1);
+    h.pompala();
+    assert_eq!(kayit(&h, &a).v3.ekler, vec![ek(2)], "atılan liste görünmez, PC'nin 2'si görünür");
+
+    h.kopar();
+    h.pc.sunulan_yetenekler = vec!["liste_birlesimi".into()];
+    h.baglan();
+    assert!(h.canli_mi());
+    let s = h.c.ertelenen_geri_al_denetimli("i_liste".into(), false).unwrap();
+    assert!(s.uygulandi && s.cakisan.is_empty() && s.cikan_ekler.is_empty() && s.birlesen == ["ekler"], "{s:?}");
+    let kuyruk = depo(&h).kuyruk().unwrap();
+    assert_eq!(kuyruk.len(), 1, "{kuyruk:?}");
+    assert_ne!(kuyruk[0].islem_id, "i_liste", "ret listesinden yeniden giriş yeni kimlikle");
+    let j: serde_json::Value = serde_json::from_str(&kuyruk[0].islem_json).unwrap();
+    assert_eq!(j["temel_revizyon"], r2, "şimdiki sunucu revizyonu: {j}");
+    let giden: Vec<AjandaEki> = j["degisiklik"]["ekler"].as_array().unwrap().iter().map(|e| AjandaEki::oku(e, "").unwrap()).collect();
+    assert_eq!(giden, vec![ek(2), ek(1)], "servise giden liste ek2'yi korur");
+    h.pompala();
+    assert_eq!(h.pc.d.kayitlar[&a].v3.ekler, vec![ek(2), ek(1)]);
+    assert_eq!(kayit(&h, &a).v3.ekler, vec![ek(2), ek(1)]);
+    assert!(depo(&h).kuyruk().unwrap().is_empty());
+    assert!(h.c.ret_listesi().unwrap().is_empty());
+}
+
+/// Liste kapısı çakışma önizlemesinden sonra (L1 izlenecek c): yeteneksiz serviste çakışmalı geri alma önce
+/// önizlemeyi (`cakisan`, `onay`) döner, kapı hatası değil; onaylı yazım kapı kapalıyken yine reddedilir, hiçbir şey
+/// yazılmaz, girdi kalır.
+#[test]
+fn liste_kapisi_cakisma_onizlemesinden_sonra_denetlenir() {
+    let mut h = Hat::yeni("liste-kapi-sirasi");
+    h.pc.sunulan_yetenekler = vec![];
+    let v3 = V3Degisikligi { simge: Alan::Deger("ev".into()), ekler: Alan::Deger(vec![ek(1)]), ..Default::default() };
+    let a = atilip_v3e_gecilen(&mut h, v3);
+    let k = h.pc.disaridan_degistir(&a, |k| k.v3.simge = Some("is".into()));
+    h.pc_degisti(k);
+    let s = h.c.ertelenen_geri_al_denetimli("i_v3".into(), false).unwrap();
+    assert!(!s.uygulandi && s.cakisan == ["simge"] && !s.onay.is_empty(), "önce önizleme: {s:?}");
+    match h.c.ertelenen_geri_al_onayli("i_v3".into(), s.onay.clone()) {
+        Err(CekirdekHatasi::GecersizDurum { mesaj }) => assert!(mesaj.contains("liste_birlesimi"), "{mesaj}"),
+        s => panic!("kapı yazımı engellemeli: {s:?}"),
+    }
+    h.pompala();
+    assert!(depo(&h).kuyruk().unwrap().is_empty(), "kuyruğa girmedi");
+    assert_eq!(h.c.ret_listesi().unwrap().len(), 1, "girdi kaldı");
+    let pc_a = &h.pc.d.kayitlar[&a];
+    assert_eq!((pc_a.v3.simge.as_deref(), pc_a.v3.ekler.is_empty()), (Some("is"), true));
 }
 
 /// Madde 6: servis `liste_birlesimi`'ni sunmuyorsa (kesişimde yok) bağlı kipte liste değişikliğinin geri alınması

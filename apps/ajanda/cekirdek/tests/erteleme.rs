@@ -55,7 +55,17 @@ fn yetenek(h: &Hat) -> BaglantiYetenekleri {
 }
 
 /// Kuyruğa doğrudan satır (v3 alanlı işlemi bugün Kotlin formu üretemez; v3 arayüzü ya da eski kuyruk gibi).
+/// `guncelle`'nin yer tutucu temeli (`guncelle` yardımcısının 1'i) kaydın o anki sunucu revizyonu olur: gerçek akışta
+/// satır kullanıcının düzenlediği (görünen) sunucu revizyonuyla girer; atma (G1, `kanal.rs` `temeli_eskimis`) ve
+/// sahte PC'nin liste birleşimi bu temele bakar.
 fn kuyruga_yaz(h: &Hat, islem_id: &str, islem: &AjandaIslem) {
+    let mut islem = islem.clone();
+    if let AjandaIslem::Guncelle { kayit_id, temel_revizyon, .. } = &mut islem
+        && *temel_revizyon == 1
+        && let Some(r) = depo(h).sunucu_revizyonu(kayit_id.as_str()).unwrap()
+    {
+        *temel_revizyon = r;
+    }
     rusqlite::Connection::open(&h.yol)
         .unwrap()
         .execute(
