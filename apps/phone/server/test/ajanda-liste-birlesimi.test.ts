@@ -39,9 +39,18 @@ afterEach(() => {
   for (const d of acik.splice(0)) d.kapat();
 });
 
+const INSAN_TURU = {
+  tur_kokeni: "insan" as const,
+  turn_id: "tur_insan",
+  mesaj_ani: { tarih: "2026-11-25", saat: "14:30", saat_dilimi: DILIM },
+  insan_metni: "listeye bağlantı ekle",
+  kaynak_msg_id: "m_0001",
+};
+
 type DepoYuzu = AjandaBagimliliklari["depo"];
 
-const kur = () => {
+/** `arac`: asistan aracı yolu (`ajanda_guncelle`, v3 yüzü, insan turu) da açılır; yalnız yarış penceresi testi kullanır. */
+const kur = (arac = false) => {
   const zaman = sahteZaman(T0);
   const gunluk = sahteGunluk();
   const depo = depoAc({ yol: ":memory:", saat: zaman.saat, gunluk });
@@ -61,7 +70,7 @@ const kur = () => {
       return typeof v === "function" ? v.bind(h) : v;
     },
   });
-  const ajanda = ajandaKur({ depo: yuz, takvim: sahteTakvim(DILIM), saat: zaman.saat, rastgele: sahteRastgele(), gunluk, turBaglami: () => null });
+  const ajanda = ajandaKur({ depo: yuz, takvim: sahteTakvim(DILIM), saat: zaman.saat, rastgele: sahteRastgele(), gunluk, turBaglami: () => (arac ? INSAN_TURU : null), ...(arac ? { aracV3: true } : {}) });
   ajanda.baslat();
   let n = 0;
   const islem = (cihaz: string, i: AjandaIslem, islem_id = `i_${++n}`): AjandaIslemSonucuGovdesi => {
@@ -646,4 +655,61 @@ describe("liste birleşimi (servis): AJANDA_LISTE_TABAN_SATIR sınırı uçtan u
       assert.ok(okunan <= AJANDA_LISTE_TABAN_SATIR + 16, `okunan ${okunan}`);
     });
   }
+});
+
+describe("geri alma yarış penceresi", () => {
+  // Telefon geri almada birleşmiş listeyi (taban: atma anı, gelen: atılan liste) kaydın o anki revizyonu R'yi
+  // `temel_revizyon` yaparak yollar. Pencere: telefonun birleşimi hesapladığı an ile servisin işlediği an.
+  const hazirla = (arac = false) => {
+    const o = kur(arac);
+    o.ekle("k1", { ekler: [X, B] });
+    return { o, r: o.kayit("k1").revizyon };
+  };
+
+  it("öteki cihaz pencerede C ekler: telefonun işlemi C'yi düşürmez, sonuç [X,B,C,A]", () => {
+    const { o, r } = hazirla();
+    // Telefon [X,B,A]'yı temel R ile hazırlar; yollamadan önce PC C ekler (R+1).
+    assert.equal(o.guncelle(PC, "k1", r, { ekler: [X, B, C] }).ok, true);
+    assert.equal(o.kayit("k1").revizyon, r + 1);
+    const s = o.guncelle(TEL, "k1", r, { ekler: [X, B, A] });
+    assert.equal(s.ok, true);
+    assert.equal(s.korunan_alanlar, undefined);
+    assert.deepEqual(o.kayit("k1").ekler, [X, B, C, A]);
+  });
+
+  it("asistan aracı pencerede bağlantı ekler (baglanti_ekle): telefonun işlemi onu düşürmez", async () => {
+    const { o, r } = hazirla(true);
+    const bagA = bag("a");
+    const bagC = bag("c");
+    // Telefon bağlantı eklenmiş hali (temel R, [] -> [a]) hazırlar; araya araç c'yi ekler.
+    const isleyici = o.ajanda.araclar.ajanda_guncelle as (g: unknown, b: unknown, s: AbortSignal) => Promise<{ ok: boolean; deger?: { sonuc?: string } }>;
+    const g = await isleyici(
+      { kayit_id: "k1", degisiklik: { baglanti_ekle: [bagC] } },
+      { rol: "ana_oturum", sohbet_id: "ana", nesil: 3 },
+      new AbortController().signal,
+    );
+    assert.ok(g.ok && g.deger?.sonuc === "guncellendi", JSON.stringify(g));
+    assert.deepEqual(o.kayit("k1").baglantilar, [bagC]);
+    assert.equal(o.guncelle(TEL, "k1", r, { baglantilar: [bagA] }).ok, true);
+    assert.deepEqual(o.kayit("k1").baglantilar, [bagC, bagA]);
+    assert.deepEqual(o.kayit("k1").ekler, [X, B], "ekler dokunulmadan kalır");
+  });
+
+  it("öteki cihaz pencerede X'i çıkarır: X çıkmış kalır, telefonun işlemi X'i geri getirmez", () => {
+    const { o, r } = hazirla();
+    assert.equal(o.guncelle(PC, "k1", r, { ekler: [B] }).ok, true);
+    // Telefon geri almada [X,B,A] yollar (X'i görmüş, değiştirmemiş).
+    const s = o.guncelle(TEL, "k1", r, { ekler: [X, B, A] });
+    assert.equal(s.ok, true);
+    assert.deepEqual(o.kayit("k1").ekler, [B, A]);
+  });
+
+  it("pencerede değişiklik yoksa sonuç telefonun birleşmiş listesinin kendisidir (önizleme ile servis örtüşür)", () => {
+    const { o, r } = hazirla();
+    const birlesmis = [X, B, A];
+    const s = o.guncelle(TEL, "k1", r, { ekler: birlesmis });
+    assert.equal(s.ok, true);
+    assert.equal(s.korunan_alanlar, undefined);
+    assert.deepEqual(o.kayit("k1").ekler, birlesmis);
+  });
 });
