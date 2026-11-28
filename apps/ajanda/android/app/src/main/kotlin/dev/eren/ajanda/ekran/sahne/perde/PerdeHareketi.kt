@@ -124,7 +124,11 @@ class Cicek internal constructor(val sira: Int, baslangic: Float) {
  * kısa bir solmadır (SAHNE.md §6: azaltılmış kipte yalnız kısa solma kalır).
  */
 @Stable
-class PerdeDurumu(private val azalt: Boolean, private val oyuncuSayisi: Int) {
+class PerdeDurumu(private val azalt: Boolean, oyuncuSayisi: Int) {
+    /** Sahnedeki oyuncu sayısı; perde açıkken değişebilir ([kadroDegisti]). */
+    private var oyuncuSayisi = oyuncuSayisi
+    /** Giriş bitti: bundan sonra gelen oyuncu yerinde belirir. */
+    private var girisBitti = azalt
     /** 1 perde inik (sahneyi örter), 0 kalkık. */
     val perde = Animatable(if (azalt) 0f else 1f)
     val perdeAlfa = Animatable(1f)
@@ -148,8 +152,13 @@ class PerdeDurumu(private val azalt: Boolean, private val oyuncuSayisi: Int) {
             delay(PerdeZamani.BEKLEME_MS.toLong())
             launch {
                 delay(PerdeZamani.GIRIS_GECIKME_MS.toLong())
-                val g = PerdeZamani.girisSuresi(oyuncuSayisi)
-                if (g > 0f) giris.animateTo(g, tween(g.toInt(), easing = LinearEasing))
+                // Giriş sürerken kadro büyürse yeni gelenler de sırayla girer.
+                var g = PerdeZamani.girisSuresi(oyuncuSayisi)
+                while (giris.value < g) {
+                    giris.animateTo(g, tween((g - giris.value).toInt(), easing = LinearEasing))
+                    g = PerdeZamani.girisSuresi(oyuncuSayisi)
+                }
+                girisBitti = true
                 delay(PerdeZamani.SELAM_ARASI_MS.toLong())
                 selamEt()
             }
@@ -167,6 +176,21 @@ class PerdeDurumu(private val azalt: Boolean, private val oyuncuSayisi: Int) {
         val s = PerdeZamani.selamSuresi(oyuncuSayisi)
         selam.snapTo(0f)
         selam.animateTo(s, tween(s.toInt(), easing = LinearEasing))
+        // Selam sürerken kadro değiştiyse dalganın sonu yeni sayıya oturur (herkes dik).
+        val son = PerdeZamani.selamSuresi(oyuncuSayisi)
+        if (selam.value != son) selam.snapTo(son)
+    }
+
+    /**
+     * Sahnedeki oyuncu sayısı değişti (perde açıkken başka cihazdan bir iş bitti ya da yeniden açıldı). Perde baştan
+     * oynamaz, inikse kalkmaz: giriş sürüyorsa yeni sayıyla sürer; bittiyse herkes yerinde ve dik durur.
+     */
+    suspend fun kadroDegisti(n: Int) {
+        if (n == oyuncuSayisi) return
+        oyuncuSayisi = n
+        if (!girisBitti) return
+        giris.snapTo(PerdeZamani.girisSuresi(n))
+        if (!selam.isRunning) selam.snapTo(PerdeZamani.selamSuresi(n))
     }
 
     /** Alkış: sahneye bir çiçek düşer, oyuncular yeniden selam verir. Perde açıkken ve sahnede biri varken. */

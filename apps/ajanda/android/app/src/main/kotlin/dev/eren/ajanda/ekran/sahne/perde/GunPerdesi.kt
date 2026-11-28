@@ -108,7 +108,9 @@ fun GunPerdesi(model: BugunModeli, saat: LocalTime, onKapat: () -> Unit, modifie
 fun GunPerdesi(ozet: PerdeOzeti, onKapat: () -> Unit, modifier: Modifier = Modifier) {
     val azalt = Sahne.hareket.azalt
     val n = ozet.sahnedekiler.size
-    val durum = remember(azalt, n) { PerdeDurumu(azalt, n) }
+    // Durum oyuncu sayısına bağlanmaz: perde açıkken başka cihazdan bir iş biterse perde baştan oynamaz, inikse kalkmaz.
+    val durum = remember(azalt) { PerdeDurumu(azalt, n) }
+    LaunchedEffect(durum, n) { durum.kadroDegisti(n) }
     LaunchedEffect(durum) { durum.ac() }
     val kapsam = rememberCoroutineScope()
     val kapat by rememberUpdatedState(onKapat)
@@ -116,7 +118,15 @@ fun GunPerdesi(ozet: PerdeOzeti, onKapat: () -> Unit, modifier: Modifier = Modif
 
     val r = perdeRenkleri()
     val ust = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    BoxWithConstraints(modifier.fillMaxSize().background(r.salon).semantics { paneTitle = PERDE_ADI }) {
+    BoxWithConstraints(
+        modifier
+            .fillMaxSize()
+            // Tam ekran katman: açıkken (kalkış, iniş ve kapanış dahil) altındakine hiçbir dokunuş geçmez. Olayı
+            // tüketmez (perdenin kendi düğmeleri, kaydırması ve alkışı çalışır); yalnız isabet buradadır.
+            .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
+            .background(r.salon)
+            .semantics { paneTitle = PERDE_ADI },
+    ) {
         val sahneBoyu = (maxHeight * SAHNE_ORANI).coerceIn(240.dp, 440.dp)
         val sacakAlti = ust + SACAK
         val yanPay = (SahneOlcusu.KENAR * 0.62f).dp + 16.dp

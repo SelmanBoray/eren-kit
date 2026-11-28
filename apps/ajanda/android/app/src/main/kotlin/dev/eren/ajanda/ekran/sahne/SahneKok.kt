@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import dev.eren.ajanda.ekran.sahne.bilesen.SahneCubugu
@@ -89,7 +90,8 @@ import java.time.ZonedDateTime
  *   önerilmez (eski görüntüler ve iskelet testleri).
  * - [spotDeposu]: Spot; Bugün'de gündüz boş anda, Tarihsizler'de çağrılınca. `null`: Spot yok.
  * - Perde: akşam Bugün'deki davetle açılır; bütün sahnenin (alt çubuk dahil) üstünde tam ekran bir katmandır, geri
- *   tuşu ve "Kapat" kaldırır. Vakti geçerse (gece yarısı) kendiliğinden kalkar. Hiçbir kaydı değiştirmez.
+ *   tuşu ve "Kapat" kaldırır. Vakti geçerse (gece yarısı) kendiliğinden kalkar. Hiçbir kaydı değiştirmez. Açıkken
+ *   altındakiler dokunuş almaz (perde tutar) ve TalkBack'e kapalıdır.
  */
 @Composable
 fun SahneKok(
@@ -119,6 +121,10 @@ fun SahneKok(
     }
     var perdeAcik by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(perdeOlur) { if (!perdeOlur) perdeAcik = false }
+    val perdeGorunur = perdeAcik && perdeOlur
+    // Gün değişince Spot'un dünkü durumu (kabul ve geri alması, dinlenme) bugüne kalmaz.
+    val gun = an?.toLocalDate()
+    LaunchedEffect(spotDeposu, gun) { if (gun != null) spotDeposu?.gunuDenetle() }
 
     SistemCubuklari(gezgin, bugunDeposu, formRengi, perde = perdeAcik)
     LaunchedEffect(acilacakKayit) {
@@ -151,6 +157,8 @@ fun SahneKok(
     Box(modifier.fillMaxSize().background(Sahne.renk.zemin)) {
         SahneGezinme(
             gezgin,
+            // Perde açıkken altındakiler TalkBack'e de kapalı (dokunuşu perdenin kendisi tutar).
+            modifier = if (perdeGorunur) Modifier.clearAndSetSemantics {} else Modifier,
             katmanUstu = { gecis ->
                 val hareket = Sahne.hareket
                 gecis.AnimatedVisibility(
@@ -227,7 +235,7 @@ fun SahneKok(
         // Günün perdesi: her şeyin (alt çubuk dahil) üstünde. Perde kapalı gelir, kendisi kalkar; inişi de kendisinin.
         val perdeHareketi = Sahne.hareket
         AnimatedVisibility(
-            visible = perdeAcik && perdeOlur,
+            visible = perdeGorunur,
             enter = fadeIn(perdeHareketi.solma(220)),
             exit = fadeOut(perdeHareketi.solma(260)),
         ) {
