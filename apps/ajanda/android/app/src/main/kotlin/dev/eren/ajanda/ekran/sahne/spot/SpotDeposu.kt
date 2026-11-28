@@ -13,6 +13,7 @@ import dev.eren.ajanda.ekran.KayitFormu
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.util.concurrent.Executor
 import java.util.concurrent.RejectedExecutionException
@@ -35,6 +36,8 @@ import kotlin.random.Random
  *   ya da tarih aldıysa ışık kendiliğinden başka işe döner (hak harcanmaz).
  * - **Geri alma** ([geriAl]): iş eski zamanına (yok ya da belirsiz söz) döner; yalnız zamanı hâlâ yazılan gibiyse.
  * - **Değişiklik** ([degisti]): ışıktaki kayıt değiştiyse hemen yeniden okunur (yukarıdaki kural).
+ * - **Kapatma** ([kapat]) yazma sürerken gelirse yazmanın sonucunu bekler: yazıldıysa sonuç ve geri alma görünür.
+ * - **Gün** ([gunuDenetle]): gün değişince dünkü durum atılır.
  *
  * Bir eylem başlayınca önceki eylemin geç gelen sonucu uygulanmaz.
  */
@@ -59,6 +62,11 @@ class SpotDeposu(
     private var kapatildi = false
     private var nesil = 0
     private var kabul: Kabul? = null
+    /** Yazan eylem (kabul, geri alma) sürüyor. Bu arada gelen [kapat] sonucu bekler ([kapatBekliyor]). */
+    private var yaziyor = false
+    private var kapatBekliyor = false
+    /** Işığın durumunun ait olduğu gün; gün değişince durum bayattır ([gunuDenetle]). `null`: dokunulmamış. */
+    private var durumGunu: LocalDate? = null
 
     /** Son kabulün geri alma bilgisi: iş [eski] zamanına döner, yalnız zamanı hâlâ [yeni] ise. */
     private class Kabul(val kayitId: String, val eski: AjandaZamani?, val yeni: AjandaZamani?)
@@ -69,10 +77,13 @@ class SpotDeposu(
 
     /**
      * [is_]'i arka iş parçacığında çalıştırır; döndürdüğü uygulayıcı ana iş parçacığında, yalnız bu arada başka bir
-     * eylem başlamadıysa çalışır. Hata [hata]'ya (kullanıcı metniyle) gider.
+     * eylem başlamadıysa çalışır. Hata [hata]'ya (kullanıcı metniyle) gider. [yazar]: eylem çekirdeğe yazar (kabul,
+     * geri alma); sonucu gelene dek [kapat] bekletilir.
      */
-    private fun arkada(hata: (String) -> Unit, is_: () -> () -> Unit) {
+    private fun arkada(hata: (String) -> Unit, yazar: Boolean = false, is_: () -> () -> Unit) {
         val n = ++nesil
+        yaziyor = yazar
+        kapatBekliyor = false
         try {
             calistirici.execute {
                 val uygula: () -> Unit = try {
@@ -83,12 +94,30 @@ class SpotDeposu(
                 } catch (_: LinkageError) {
                     sonra { hata(CEKIRDEK_YUKLENEMEDI) }
                 }
-                anaya { if (n == nesil) uygula() }
+                anaya {
+                    if (n == nesil) {
+                        yaziyor = false
+                        uygula()
+                    }
+                }
             }
         } catch (_: RejectedExecutionException) {
             // Kapanıyor.
+            yaziyor = false
         }
     }
+
+    /**
+     * Yazan eylemin sonucu. Yazıldıysa her durumda gösterilir: yazma sürerken kapatılmış olsa da kullanıcı yaptığının
+     * sonucunu görür ve geri alabilir. Yazılmadıysa ve bu arada kapatıldıysa ışık kapanır.
+     */
+    private fun sonuc(yazildi: Boolean, goster: () -> Unit) {
+        val kapansin = kapatBekliyor && !yazildi
+        kapatBekliyor = false
+        if (kapansin) kapatUygula() else goster()
+    }
+
+    private fun bugun(): LocalDate = saat().toLocalDate()
 
     private fun turuSifirla() {
         gecilenler.clear()
@@ -105,11 +134,13 @@ class SpotDeposu(
      * ve boş an yoksa ([BosAn.Dolu]) gizli kalır. Işık zaten bir işteyse ya da kabul gösteriliyorsa bir şey yapmaz.
      */
     fun uyandir(zorla: Boolean = false) {
+        gunuDenetle()
         val m = _model.value
         if (m is SpotModeli.Isikta || m is SpotModeli.Alindi) return
         if (!zorla && (kapatildi || m is SpotModeli.Dinleniyor)) return
         if (zorla) kapatildi = false
         turuSifirla()
+        durumGunu = bugun()
         arkada({ yaz(SpotModeli.Gizli(SpotModeli.Neden.UYANMADI)) }) {
             val c = yuz()
             val s = saat()
@@ -171,7 +202,7 @@ class SpotDeposu(
         val acik = m.copy(isleniyor = false, not = null, notHata = false)
         yaz(m.copy(isleniyor = true, not = null, notHata = false))
         val gecilen = gecilenler.toSet()
-        arkada({ mesaj -> yaz(acik.copy(not = mesaj, notHata = true)) }) {
+        arkada({ mesaj -> sonuc(false) { yaz(acik.copy(not = mesaj, notHata = true)) } }, yazar = true) {
             val c = yuz()
             val s = saat()
             val k = c.kayit(aday.kayitId)?.kayit
@@ -184,16 +215,20 @@ class SpotDeposu(
                         -1
                     }
                     sonra {
-                        kabul = Kabul(aday.kayitId, k.zaman, yeni)
-                        yaz(SpotModeli.Alindi(aday, kalan))
+                        sonuc(true) {
+                            // Kabulün durumu yazmanın gününe aittir (gece yarısında süren yazma dünkü sayılmasın).
+                            durumGunu = s.toLocalDate()
+                            kabul = Kabul(aday.kayitId, k.zaman, yeni)
+                            yaz(SpotModeli.Alindi(aday, kalan))
+                        }
                     }
                 }
                 SpotKurali.Durum.DEGISTI -> {
                     val yeniAday = SpotAdayi.kayittan(k!!, s.toLocalDate(), s.zone)
                     val digerVar = adaylar(c, s).any { it.kayitId != aday.kayitId && it.kayitId !in gecilen }
-                    sonra { yaz(acik.copy(aday = yeniAday, baskasiVar = digerVar, not = SpotMetinleri.DEGISTI)) }
+                    sonra { sonuc(false) { yaz(acik.copy(aday = yeniAday, baskasiVar = digerVar, not = SpotMetinleri.DEGISTI)) } }
                 }
-                else -> sonra { sonrakine(SpotMetinleri.dondu(d), acik) }
+                else -> sonra { sonuc(false) { sonrakine(SpotMetinleri.dondu(d), acik) } }
             }
         }
     }
@@ -205,12 +240,12 @@ class SpotDeposu(
         if (m.isleniyor || !m.geriAlinabilir) return
         yaz(m.copy(isleniyor = true))
         val gecilen = gecilenler.toSet()
-        arkada({ mesaj -> yaz(m.copy(isleniyor = false, geriAlinabilir = false, not = mesaj)) }) {
+        arkada({ mesaj -> sonuc(false) { yaz(m.copy(isleniyor = false, geriAlinabilir = false, not = mesaj)) } }, yazar = true) {
             val c = yuz()
             val s = saat()
             val k = c.kayit(kb.kayitId)?.kayit
             if (k == null || k.silindi || k.durum != KayitDurumu.ACIK || k.zaman != kb.yeni) {
-                sonra { yaz(m.copy(isleniyor = false, geriAlinabilir = false, not = SpotMetinleri.GERI_ALINAMADI)) }
+                sonra { sonuc(false) { yaz(m.copy(isleniyor = false, geriAlinabilir = false, not = SpotMetinleri.GERI_ALINAMADI)) } }
             } else {
                 val f = KayitFormu.kayittan(k, cihazDilimi())
                 val temel = DuzenlemeTemeli(k.revizyon, f.govde())
@@ -219,19 +254,51 @@ class SpotDeposu(
                 val geri = c.kayit(k.kayitId)?.kayit?.takeIf(SpotKurali::uygunMu)?.let { SpotAdayi.kayittan(it, s.toLocalDate(), s.zone) }
                 val digerVar = adaylar(c, s).any { it.kayitId != kb.kayitId && it.kayitId !in gecilen }
                 sonra {
-                    kabul = null
-                    if (geri != null) isiga(geri, digerVar, SpotMetinleri.GERI_ALINDI) else yaz(SpotModeli.Dinleniyor(SpotMetinleri.GERI_ALINDI))
+                    sonuc(true) {
+                        kabul = null
+                        if (geri != null) isiga(geri, digerVar, SpotMetinleri.GERI_ALINDI) else yaz(SpotModeli.Dinleniyor(SpotMetinleri.GERI_ALINDI))
+                    }
                 }
             }
         }
     }
 
-    /** Işığı bu oturum için kapatır; kendiliğinden yeniden yanmaz ([uyandir] `zorla` ile yanar). */
+    /**
+     * Işığı bugün için kapatır; kendiliğinden yeniden yanmaz ([uyandir] `zorla` ile yanar). Bir yazma (kabul, geri
+     * alma) sürüyorsa sonucu beklenir: yazıldıysa sonucu ve geri alması gösterilir (kullanıcı yeniden kapatabilir),
+     * yazılmadıysa ışık kapanır.
+     */
     fun kapat() {
+        if (yaziyor) {
+            kapatBekliyor = true
+            return
+        }
+        kapatUygula()
+    }
+
+    private fun kapatUygula() {
         nesil++
         kapatildi = true
         kabul = null
+        durumGunu = bugun()
         yaz(SpotModeli.Gizli(SpotModeli.Neden.KAPATILDI))
+    }
+
+    /**
+     * Gün değiştiyse dünkü durum (ışıktaki iş, kabul ve geri alması, dinlenme, kapatma) atılır; ışık bugün yeniden
+     * uyanabilir. Dünkü kabul "bugüne alındı" diye sunulmaz. Bir yazma sürüyorsa sonucu beklenir (sonraki denetimde).
+     * Sahne bunu günün her değişiminde çağırır; [uyandir] da önce bunu yapar.
+     */
+    fun gunuDenetle() {
+        val g = durumGunu ?: return
+        if (yaziyor || g == bugun()) return
+        nesil++
+        durumGunu = null
+        kapatildi = false
+        kapatBekliyor = false
+        bosAn = null
+        turuSifirla()
+        yaz(SpotModeli.Gizli(SpotModeli.Neden.UYANMADI))
     }
 
     /** Dinlenen ya da kabulü gösterilen ışığı yeni bir tura çıkarır (haklar yenilenir). */

@@ -351,10 +351,103 @@ class SpotDeposuTest {
         d.bugunAl()
         d.gec()
         assertEquals(1, bekleyen.size)
-        // Kullanıcı yazma sürerken kapattı: geç gelen sonuç ekranı değiştirmez.
+        // Kullanıcı yazma sürerken kapattı: yazma yine de oldu; sonucu görünür ve geri alınabilir (yutulmaz).
         d.kapat()
         bekleyen.removeFirst().run()
+        assertEquals(listOf("duzenle:a:temelli"), yazmalar())
+        assertEquals(AjandaZamani.Gun(GUN.toString(), null, dilim, null), c.kayitlar.getValue("a").zaman)
+        val a = d.m as SpotModeli.Alindi
+        assertEquals("a", a.aday.kayitId)
+        assertTrue(a.geriAlinabilir)
+        d.geriAl()
+        bekleyen.removeFirst().run()
+        assertNull(c.kayitlar.getValue("a").zaman)
+        // Sonucu gördükten sonra kapatmak kapatır.
+        d.kapat()
         assertEquals(SpotModeli.Gizli(SpotModeli.Neden.KAPATILDI), d.m)
+    }
+
+    @Test
+    fun gecerkenKapatilirsaGecGelenSonucUygulanmaz() {
+        ekle("a")
+        ekle("b")
+        val bekleyen = ArrayDeque<Runnable>()
+        val d = depo(calistirici = { bekleyen.addLast(it) })
+        d.uyandir()
+        bekleyen.removeFirst().run()
+        d.gec()
+        assertTrue(d.isik.isleniyor)
+        // Geçme yazmaz: kapatma hemen olur, geç gelen sonuç ekranı değiştirmez.
+        d.kapat()
+        assertEquals(SpotModeli.Gizli(SpotModeli.Neden.KAPATILDI), d.m)
+        bekleyen.removeFirst().run()
+        assertEquals(SpotModeli.Gizli(SpotModeli.Neden.KAPATILDI), d.m)
+        assertTrue(yazmalar().isEmpty())
+    }
+
+    @Test
+    fun geriAlirkenKapatilirsaSonucuGorunur() {
+        ekle("a")
+        val bekleyen = ArrayDeque<Runnable>()
+        val d = depo(calistirici = { bekleyen.addLast(it) })
+        d.uyandir()
+        bekleyen.removeFirst().run()
+        d.bugunAl()
+        bekleyen.removeFirst().run()
+        d.geriAl()
+        d.kapat()
+        bekleyen.removeFirst().run()
+        assertNull(c.kayitlar.getValue("a").zaman)
+        // Geri alma yazıldı: "geri alındı" görünür (iş yeniden ışıkta).
+        assertEquals(SpotMetinleri.GERI_ALINDI, d.isik.not)
+    }
+
+    @Test
+    fun kabulYazilmadanKapatilirsaIsikKapanir() {
+        ekle("a")
+        ekle("b")
+        val bekleyen = ArrayDeque<Runnable>()
+        val d = depo(calistirici = { bekleyen.addLast(it) })
+        d.uyandir()
+        bekleyen.removeFirst().run()
+        d.bugunAl()
+        d.kapat()
+        // Bu arada kayıt silindi: yazılmadı, kapatma uygulanır (ışık başka işe dönmez).
+        c.kayitlar.remove("a")
+        bekleyen.removeFirst().run()
+        assertTrue(yazmalar().isEmpty())
+        assertEquals(SpotModeli.Gizli(SpotModeli.Neden.KAPATILDI), d.m)
+        assertTrue(bekleyen.isEmpty())
+    }
+
+    @Test
+    fun gunDegisinceDunkuDurumKalmaz() {
+        ekle("a")
+        ekle("b")
+        var an = SIMDI
+        val d = SpotDeposu({ yuz }, Hemen, { it() }, { an }, IlkSecici, { dilim })
+        d.uyandir()
+        d.bugunAl()
+        assertTrue(d.m is SpotModeli.Alindi)
+        // Ertesi gün dünkü kabul "bugüne alındı" diye sunulmaz, geri alınamaz; ışık bugün yeniden yanar.
+        an = SIMDI.plusDays(1)
+        d.uyandir()
+        assertEquals("b", d.isik.aday.kayitId)
+        assertEquals(0, d.isik.tur)
+
+        // Dinlenen ışık ertesi gün dinlenmez.
+        d.gec()
+        assertTrue(d.m is SpotModeli.Dinleniyor)
+        an = SIMDI.plusDays(2)
+        d.uyandir()
+        assertEquals("b", d.isik.aday.kayitId)
+
+        // Kapatılan ışık ertesi gün yine kendiliğinden yanabilir.
+        d.kapat()
+        an = SIMDI.plusDays(3)
+        d.uyandir()
+        assertEquals("b", d.isik.aday.kayitId)
+        assertEquals(listOf("duzenle:a:temelli"), yazmalar())
     }
 
     @Test
