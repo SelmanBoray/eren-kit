@@ -1234,6 +1234,9 @@ impl Motor {
         let iz_yollandi = !self.kopya_eski()?;
         match t.tam {
             Some((depo_id, son_rev)) if yerel => {
+                // Yerel kipten (D2 başka depo da) bağlanma da tam telafidir: liste işaretleri düşer (yerel kipte
+                // zaten görünmez; onay beklense de geri gelmez, yerel kipte `islem_sonucu` yoktur).
+                self.depo.meta_yaz(LISTE_KORUNANI, None)?;
                 if !self.yerelden_baglan(o, e, &b, &depo_id, son_rev)? {
                     self.asama = Asama::Telafi(Telafi { tam: Some((depo_id, son_rev)), tampon: Vec::new() });
                     return Ok(());
