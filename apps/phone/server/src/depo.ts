@@ -2098,6 +2098,7 @@ export const depoAc = (b: DepoBagimliliklari): CihazYonetimliDepo => {
     },
     ajandaIslemSonucuYaz(device_id, islem_id, sonuc, ts_ms) {
       // Şemadan geçmeyen ya da geçici sonuç kalıcı olamaz: aynı kimliğe hep aynı (yanlış) cevap dönerdi.
+      // Gövde bütünüyle yazılır: `kural` (v3) da sonuçla birlikte kalıcıdır, tekrar aynı kuralı alır.
       const { v: _v, type: _ty, islem_id: _i, ...govde } = AjandaIslemSonucu.parse({
         ...sonuc,
         v: AJANDA_SURUMU,

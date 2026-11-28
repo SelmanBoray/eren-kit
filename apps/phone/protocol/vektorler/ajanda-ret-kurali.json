@@ -1,0 +1,114 @@
+{
+  "surum": 3,
+  "aciklama": "islem_sonucu.kural (v3): kalıcı reddin bozulan kuralının adı. Açık küme, biçim katı (desen; yetenek adınınki), isteğe bağlı, yalnız ok:false ile. Bilinmeyen ad hata değildir; istemci davranışı code ile belirler, kural'ı kullanıcıya gösterir. v2'ye uyarlamada çıkar (kalan baytlar aynı sırada). protocol/src/ajanda.ts: AjandaRetKurali, ajandaAsagiSurume. Servisin bugün doldurdukları: kurallar (code tutarsiz_kayit, guncelle'nin liste birleşimi). Rust dilim 4.",
+  "desen": "^[a-z][a-z0-9_]{1,31}$",
+  "kurallar": [
+    "ek_siniri",
+    "baglanti_siniri"
+  ],
+  "asagi": [
+    {
+      "ad": "ek_siniri",
+      "baglanti": 3,
+      "ham": "{\"v\":3,\"type\":\"islem_sonucu\",\"islem_id\":\"i_0201\",\"ok\":false,\"kayit_id\":\"k_market01\",\"code\":\"tutarsiz_kayit\",\"kural\":\"ek_siniri\"}",
+      "gecerli": true
+    },
+    {
+      "ad": "baglanti_siniri",
+      "baglanti": 3,
+      "ham": "{\"v\":3,\"type\":\"islem_sonucu\",\"islem_id\":\"i_0202\",\"ok\":false,\"kayit_id\":\"k_market01\",\"code\":\"tutarsiz_kayit\",\"kural\":\"baglanti_siniri\"}",
+      "gecerli": true
+    },
+    {
+      "ad": "bilinmeyen kural adı (açık küme)",
+      "baglanti": 3,
+      "ham": "{\"v\":3,\"type\":\"islem_sonucu\",\"islem_id\":\"i_0203\",\"ok\":false,\"kayit_id\":\"k_market01\",\"code\":\"kayit_siniri\",\"kural\":\"gelecekte_bir_kural2\"}",
+      "gecerli": true
+    },
+    {
+      "ad": "kuralsız ret",
+      "baglanti": 3,
+      "ham": "{\"v\":3,\"type\":\"islem_sonucu\",\"islem_id\":\"i_0204\",\"ok\":false,\"kayit_id\":\"k_market01\",\"code\":\"tutarsiz_kayit\"}",
+      "gecerli": true
+    },
+    {
+      "ad": "ok:true ile kural",
+      "baglanti": 3,
+      "ham": "{\"v\":3,\"type\":\"islem_sonucu\",\"islem_id\":\"i_0205\",\"ok\":true,\"kayit_id\":\"k_market01\",\"rev\":4,\"kural\":\"ek_siniri\"}",
+      "gecerli": false,
+      "kod": "gecersiz_mesaj"
+    },
+    {
+      "ad": "büyük harf",
+      "baglanti": 3,
+      "ham": "{\"v\":3,\"type\":\"islem_sonucu\",\"islem_id\":\"i_0206\",\"ok\":false,\"code\":\"tutarsiz_kayit\",\"kural\":\"Ek_siniri\"}",
+      "gecerli": false,
+      "kod": "gecersiz_mesaj"
+    },
+    {
+      "ad": "rakamla başlar",
+      "baglanti": 3,
+      "ham": "{\"v\":3,\"type\":\"islem_sonucu\",\"islem_id\":\"i_0207\",\"ok\":false,\"code\":\"tutarsiz_kayit\",\"kural\":\"1_kural\"}",
+      "gecerli": false,
+      "kod": "gecersiz_mesaj"
+    },
+    {
+      "ad": "tek harf",
+      "baglanti": 3,
+      "ham": "{\"v\":3,\"type\":\"islem_sonucu\",\"islem_id\":\"i_0208\",\"ok\":false,\"code\":\"tutarsiz_kayit\",\"kural\":\"e\"}",
+      "gecerli": false,
+      "kod": "gecersiz_mesaj"
+    },
+    {
+      "ad": "33 karakter",
+      "baglanti": 3,
+      "ham": "{\"v\":3,\"type\":\"islem_sonucu\",\"islem_id\":\"i_0209\",\"ok\":false,\"code\":\"tutarsiz_kayit\",\"kural\":\"kaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}",
+      "gecerli": false,
+      "kod": "gecersiz_mesaj"
+    },
+    {
+      "ad": "32 karakter",
+      "baglanti": 3,
+      "ham": "{\"v\":3,\"type\":\"islem_sonucu\",\"islem_id\":\"i_0210\",\"ok\":false,\"code\":\"tutarsiz_kayit\",\"kural\":\"kaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}",
+      "gecerli": true
+    },
+    {
+      "ad": "tire",
+      "baglanti": 3,
+      "ham": "{\"v\":3,\"type\":\"islem_sonucu\",\"islem_id\":\"i_0211\",\"ok\":false,\"code\":\"tutarsiz_kayit\",\"kural\":\"ek-siniri\"}",
+      "gecerli": false,
+      "kod": "gecersiz_mesaj"
+    },
+    {
+      "ad": "metin değil",
+      "baglanti": 3,
+      "ham": "{\"v\":3,\"type\":\"islem_sonucu\",\"islem_id\":\"i_0212\",\"ok\":false,\"code\":\"tutarsiz_kayit\",\"kural\":1}",
+      "gecerli": false,
+      "kod": "gecersiz_mesaj"
+    },
+    {
+      "ad": "v2 çerçevesinde kural yok",
+      "baglanti": 2,
+      "ham": "{\"v\":2,\"type\":\"islem_sonucu\",\"islem_id\":\"i_0213\",\"ok\":false,\"kayit_id\":\"k_market01\",\"code\":\"tutarsiz_kayit\",\"kural\":\"ek_siniri\"}",
+      "gecerli": false,
+      "kod": "gecersiz_mesaj"
+    }
+  ],
+  "uyarlama": [
+    {
+      "ad": "ek_siniri v2'ye: kural çıkar",
+      "v3": "{\"v\":3,\"type\":\"islem_sonucu\",\"islem_id\":\"i_0201\",\"ok\":false,\"kayit_id\":\"k_market01\",\"code\":\"tutarsiz_kayit\",\"kural\":\"ek_siniri\"}",
+      "v2": "{\"v\":2,\"type\":\"islem_sonucu\",\"islem_id\":\"i_0201\",\"ok\":false,\"kayit_id\":\"k_market01\",\"code\":\"tutarsiz_kayit\"}"
+    },
+    {
+      "ad": "baglanti_siniri v2'ye: kural çıkar",
+      "v3": "{\"v\":3,\"type\":\"islem_sonucu\",\"islem_id\":\"i_0202\",\"ok\":false,\"kayit_id\":\"k_market01\",\"code\":\"tutarsiz_kayit\",\"kural\":\"baglanti_siniri\"}",
+      "v2": "{\"v\":2,\"type\":\"islem_sonucu\",\"islem_id\":\"i_0202\",\"ok\":false,\"kayit_id\":\"k_market01\",\"code\":\"tutarsiz_kayit\"}"
+    },
+    {
+      "ad": "kuralsız ret v2'ye: yalnız v değişir",
+      "v3": "{\"v\":3,\"type\":\"islem_sonucu\",\"islem_id\":\"i_0204\",\"ok\":false,\"kayit_id\":\"k_market01\",\"code\":\"tutarsiz_kayit\"}",
+      "v2": "{\"v\":2,\"type\":\"islem_sonucu\",\"islem_id\":\"i_0204\",\"ok\":false,\"kayit_id\":\"k_market01\",\"code\":\"tutarsiz_kayit\"}"
+    }
+  ]
+}

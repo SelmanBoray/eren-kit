@@ -56,7 +56,8 @@ import type { AjandaFabrikasi, AjandaGecmisSayfasi, AjandaIslemSonucuGovdesi } f
  * Liste alanları (`ekler`, `baglantilar`, v3): telefonun `guncelle`'si bu alanlarda "yerine geç" değil
  * "tabana göre birleş" demektir (`listeleriBirlestir`, kurallar `protocol` `ajandaListeBirlesimi`). Taban
  * `temel_revizyon`'daki listedir, geçmişten geri kurulur; kurulamazsa "yalnız ekle" ve çıkarması bastırılan
- * alan `korunan_alanlar`'a girer. Birleşim sınırı aşarsa `tutarsiz_kayit` (kural adı günlükte). Asistan
+ * alan `korunan_alanlar`'a girer. Birleşim sınırı aşarsa `tutarsiz_kayit` + `kural` (`ek_siniri` /
+ * `baglanti_siniri`; v3 `islem_sonucu.kural`, tekrarsızlık kaydına da girer, v2'ye uyarlamada çıkar). Asistan
  * aracı tam listeyi yazar (araç yolu buraya girmez); v2 istemcinin `guncelle`'si liste alanı taşımaz.
  */
 
@@ -211,7 +212,7 @@ export const ajandaKur: AjandaFabrikasi = (b) => {
         const lb = listeleriBirlestir(depo, k, d, islem.temel_revizyon, device_id);
         if (!lb.ok) {
           gunluk.bilgi(MODUL, "liste_birlesimi_reddi", { kayit_id: k.kayit_id, kural: lb.kural });
-          return { ok: false, kayit_id: k.kayit_id, code: "tutarsiz_kayit" };
+          return { ok: false, kayit_id: k.kayit_id, code: "tutarsiz_kayit", kural: lb.kural };
         }
         if (lb.taban_yok !== undefined) {
           gunluk.bilgi(MODUL, "liste_tabani_yok", { kayit_id: k.kayit_id, neden: lb.taban_yok, korunan: lb.korunan.join(",") });
@@ -245,6 +246,7 @@ export const ajandaKur: AjandaFabrikasi = (b) => {
           islem: tur,
           ok: sonuc.ok,
           code: sonuc.code ?? null,
+          kural: sonuc.kural ?? null,
           kayit_id: sonuc.kayit_id ?? null,
           rev: sonuc.rev ?? null,
         });

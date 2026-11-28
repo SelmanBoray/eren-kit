@@ -379,7 +379,7 @@ describe("liste birleşimi (servis): kuyrukta art arda iki işlem", () => {
 });
 
 describe("liste birleşimi (servis): sınır", () => {
-  it("birleşim EK_ADET'i aşarsa tutarsiz_kayit (kural günlükte), kayıt değişmez, sonuç kalıcı", () => {
+  it("birleşim EK_ADET'i aşarsa tutarsiz_kayit + kural (sonuçta ve günlükte), kayıt değişmez, sonuç kalıcı", () => {
     const o = kur();
     const alti = Array.from({ length: 6 }, (_, i) => ek(`t${i}`));
     o.ekle("k1", { ekler: alti });
@@ -387,12 +387,16 @@ describe("liste birleşimi (servis): sınır", () => {
     o.guncelle(PC, "k1", r, { ekler: [...alti, C] });
     const once = o.kayit("k1");
     const s = o.guncelle(TEL, "k1", r, { ekler: [...alti, A, D] }, "i_sinir");
-    assert.deepEqual(s, { ok: false, kayit_id: "k1", code: "tutarsiz_kayit" });
+    assert.deepEqual(s, { ok: false, kayit_id: "k1", code: "tutarsiz_kayit", kural: "ek_siniri" });
     assert.deepEqual(o.kayit("k1"), once);
     const satir = o.gunluk.bul("liste_birlesimi_reddi")[0];
     assert.equal(satir?.alanlar?.kural, "ek_siniri");
     // Aynı islem_id: aynı kalıcı sonuç (ret listesine içeriğiyle düşen işlem yeniden yollansa da).
     assert.deepEqual(o.guncelle(TEL, "k1", r, { ekler: [...alti, A, D] }, "i_sinir"), s);
+    // Kural tekrarsızlık kaydının kendisindedir (yeniden hesaplanmaz): depodan okunan gövde aynı.
+    assert.deepEqual(o.depo.ajandaIslemSonucuBul(TEL, "i_sinir"), s);
+    // Tekrar başka gövdeyle gelse de (sınır artık aşılmasa da) aynı kalıcı sonuç, aynı kural.
+    assert.deepEqual(o.guncelle(TEL, "k1", r, { ekler: [A] }, "i_sinir"), s);
   });
   it("bağlantı sınırı: baglanti_siniri", () => {
     const o = kur();
@@ -402,6 +406,7 @@ describe("liste birleşimi (servis): sınır", () => {
     o.guncelle(PC, "k1", r, { baglantilar: [...bes, ...Array.from({ length: 3 }, (_, i) => bag(`p${i}`))] });
     const s = o.guncelle(TEL, "k1", r, { baglantilar: [...bes, ...Array.from({ length: 3 }, (_, i) => bag(`q${i}`))] });
     assert.equal(s.code, "tutarsiz_kayit");
+    assert.equal(s.kural, "baglanti_siniri");
     assert.equal(o.gunluk.bul("liste_birlesimi_reddi")[0]?.alanlar?.kural, "baglanti_siniri");
   });
 });

@@ -201,8 +201,9 @@ async function kur() {
   await bosalt();
 
   /** Kimlik + telafi; `esitlendi` gelmiş istemci. */
-  const giris = async (v: 2 | 3, hello: object = {}): Promise<Istemci> => {
-    const [device_id, a, ip] = v === 2 ? ["aj-v2", V2_ANAHTAR, IP_V2] : ["aj-v3", V3_ANAHTAR, IP_V3];
+  /** `cihaz`: hangi eşleşmiş cihaz (varsayılan sürümün cihazı); aynı cihaz başka sürümle de bağlanabilir. */
+  const giris = async (v: 2 | 3, hello: object = {}, cihaz: 2 | 3 = v): Promise<Istemci> => {
+    const [device_id, a, ip] = cihaz === 2 ? ["aj-v2", V2_ANAHTAR, IP_V2] : ["aj-v3", V3_ANAHTAR, IP_V3];
     const ist = new Istemci(ws.baglan("/ajanda", ip), v);
     await ist.gonder({ v, type: "hello", device_id, son_rev: 0, client_nonce: NONCE, ...hello });
     const ch = ist.tur("auth_challenge")[0];
@@ -412,5 +413,64 @@ describe("ajanda v3: koordinat gizliliği", () => {
     const gunlukMetni = JSON.stringify(o.gunluk.girdiler);
     for (const x of KONUM_ISARETLERI) assert.ok(!gunlukMetni.includes(x), `koordinat günlüğe girdi: ${x}`);
     for (const x of [BOLGE, URL, EK.ozet]) assert.ok(!gunlukMetni.includes(x), `kayıt içeriği günlüğe girdi: ${x}`);
+  });
+});
+
+describe("ajanda v3: kalıcı reddin kuralı (islem_sonucu.kural)", () => {
+  const ek = (no: number) => {
+    const { kapak: _k, ...geri } = EK;
+    return { ...geri, ek_id: `ek_k${no}`, ozet: no.toString(16).padStart(2, "0").repeat(32) };
+  };
+  /**
+   * Yedi ekli kayıt; aynı temelden iki cihazın `guncelle`'si: başka cihaz (PC) sekize çıkarır, telefonun
+   * kendi sekizlisi (yedi + başka bir ek) birleşimde dokuz eder, `EK_ADET`'i aşar. Dönen: telefonun işlemi.
+   */
+  const sinirAsimi = async (o: Awaited<ReturnType<typeof kur>>, v3: Istemci): Promise<Msg> => {
+    const yedi = Array.from({ length: 7 }, (_, i) => ek(i + 1));
+    assert.equal((await v3.islem("i-ekle", { ...v3Ekle("k1"), ekler: yedi })).ok, true);
+    const r = o.kayit("k1").revizyon;
+    const pc = o.ajanda.islemUygula("cihaz_pc", "i-pc", { islem: "guncelle", kayit_id: "k1", temel_revizyon: r, degisiklik: { ekler: [...yedi, ek(8)] } });
+    assert.equal(pc.ok, true);
+    await bosalt();
+    return { islem: "guncelle", kayit_id: "k1", temel_revizyon: r, degisiklik: { ekler: [...yedi, ek(9)] } };
+  };
+
+  it("v3 bağlantıda sınır aşımı: tutarsiz_kayit + kural:ek_siniri (alan en sonda); kayıt değişmez; aynı islem_id aynı kuralı alır", async () => {
+    const o = await kur();
+    const v3 = await o.giris(3);
+    const islem = await sinirAsimi(o, v3);
+    const once = o.kayit("k1");
+    await v3.islem("i-sinir", islem);
+    const beklenen = '{"v":3,"type":"islem_sonucu","islem_id":"i-sinir","ok":false,"kayit_id":"k1","code":"tutarsiz_kayit","kural":"ek_siniri"}';
+    assert.equal(v3.c.gonderilenler.at(-1), beklenen);
+    assert.deepEqual(o.kayit("k1"), once);
+    // Tekrar (başka gövdeyle bile): ikinci kez uygulanmaz, kalıcı kayıttan aynı sonuç, aynı kural.
+    await v3.islem("i-sinir", { islem: "sil", kayit_id: "k1" });
+    assert.equal(v3.c.gonderilenler.at(-1), beklenen);
+    assert.deepEqual(o.kayit("k1"), once);
+    assert.equal(o.gunluk.bul("islem_tekrari").length, 1);
+  });
+
+  it("aynı cihaz v2 ile bağlanıp aynı islem_id'yi yollarsa: kalıcı sonuç kuralsız, baytlar v2'nin", async () => {
+    const o = await kur();
+    const v3 = await o.giris(3);
+    const islem = await sinirAsimi(o, v3);
+    await v3.islem("i-sinir", islem);
+    assert.equal(JSON.parse(v3.c.gonderilenler.at(-1)!).kural, "ek_siniri");
+    v3.c.istemciKopar();
+    await bosalt();
+    const v2 = await o.giris(2, {}, 3);
+    await v2.islem("i-sinir", { islem: "sil", kayit_id: "k1" });
+    assert.equal(v2.c.gonderilenler.at(-1), '{"v":2,"type":"islem_sonucu","islem_id":"i-sinir","ok":false,"kayit_id":"k1","code":"tutarsiz_kayit"}');
+    assert.equal(o.kayit("k1").silindi, false);
+  });
+
+  it("kural yalnız kalıcı retle: başarılı ve kuralsız ret sonuçlarında alan yok", async () => {
+    const o = await kur();
+    const v3 = await o.giris(3);
+    await sinirAsimi(o, v3);
+    for (const s of v3.tur("islem_sonucu")) assert.equal("kural" in s, false, JSON.stringify(s));
+    const yok = await v3.islem("i-yok", { islem: "sil", kayit_id: "k_yok" });
+    assert.deepEqual([yok.code, "kural" in yok], ["kayit_bulunamadi", false]);
   });
 });
