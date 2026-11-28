@@ -304,6 +304,9 @@ const KURAL_METNI: Readonly<Record<AjandaAracKurali, string>> = {
     " Bu kaydın tekrarını kullanıcı kendisi kurmuş; asistan onu değiştiremez ve kaldıramaz. Tekrara dokunmadan " +
     "yeniden çağır (varış ve bölge tekrara dokunmadan kaldırılabilir); tekrarın değişmesi gerekiyorsa kullanıcıya " +
     "bunu telefondaki ajanda uygulamasından yapmasını söyle.",
+  baglanti_siniri:
+    ` Bir kayıtta en çok ${AJANDA_SINIRLARI.KAYIT_BAGLANTI_ADET} bağlantı olur; kayıt değişmedi. Kullanıcıya söyle; ` +
+    "yalnız kullanıcı hangilerinin kalkacağını söylerse onları ajanda_guncelle'de baglanti_cikar ile kaldır.",
 };
 
 function retMetni(fiil: string, eylem: string, neden: string, an: AjandaYerelAn, ayniTur = false, kural?: AjandaAracKurali): string {

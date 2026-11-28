@@ -10,6 +10,7 @@ import { afterEach, describe, it } from "node:test";
 import {
   AJANDA_ARACLARI,
   AJANDA_BORU_ADI,
+  AJANDA_SINIRLARI,
   PROTOKOL_SURUMU,
   type AjandaFiili,
   type AjandaIslem,
@@ -217,7 +218,7 @@ describe("ajanda araçları v3: yazma", () => {
     const v = await o.guncelle({ kayit_id: id, degisiklik: { varis: {} } });
     assert.ok(v.sonuc === "ret" && v.kural === "varis_bolge_ister");
     // Hepsi birlikte: olur.
-    const g = await o.guncelle({ kayit_id: id, degisiklik: { bolge: "iş yeri", varis: {}, tekrar: { siklik: "gunluk" }, simge: "is", baglantilar: [{ url: "http://a.b" }] } });
+    const g = await o.guncelle({ kayit_id: id, degisiklik: { bolge: "iş yeri", varis: {}, tekrar: { siklik: "gunluk" }, simge: "is", baglanti_ekle: [{ url: "http://a.b" }] } });
     assert.equal(g.sonuc, "guncellendi");
     assert.ok(g.sonuc === "guncellendi" && g.bolge_yeni === true);
     assert.deepEqual(o.kayit(id).tekrar, { siklik: "gunluk", aralik: 1 });
@@ -311,6 +312,110 @@ describe("ajanda araçları v3: varışlı kayıtta varsayılan hatırlatma kayd
     const s2 = await o.ekle({ ...saatli, varis: {} });
     assert.ok(s2.sonuc === "zaten_var" && s2.uygulanan_alanlar.join() === "varis", JSON.stringify(s2));
     assert.deepEqual(o.kayit(sid).hatirlatmalar, VARSAYILAN);
+  });
+});
+
+describe("ajanda araçları v3: bağlantı ekle/çıkar (L1 dilim 3)", () => {
+  const A = { url: "https://a.com", baslik: "A" };
+  const B = { url: "https://b.com" };
+  const C = { url: "https://c.com", baslik: "C" };
+  const NOT = { tur: "not" as const, baslik: "Okunacaklar" };
+  const dolu = () => Array.from({ length: AJANDA_SINIRLARI.KAYIT_BAGLANTI_ADET }, (_, i) => ({ url: `https://d.com/${i}` }));
+
+  it("model var olanları vermese de düşmez; telefonun araya yazdığı bağlantı da kalır", async () => {
+    const o = kur();
+    const id = kimlik(await o.ekle({ ...NOT, baglantilar: [A] }));
+    // Telefon (kanal) kayda bağlantı ekler; araç bunu görmeden yalnız yenisini verir.
+    o.islem({ islem: "guncelle", kayit_id: id, temel_revizyon: o.kayit(id).revizyon, degisiklik: { baglantilar: [A, B] } });
+    const g = await o.guncelle({ kayit_id: id, degisiklik: { baglanti_ekle: [C] } });
+    assert.equal(g.sonuc, "guncellendi", JSON.stringify(g));
+    assert.deepEqual(o.kayit(id).baglantilar, [A, B, C]);
+    assert.deepEqual(o.depo.ajandaGecmisi({ kayit_id: id, adet: 1 })[0]?.sonraki, { baglantilar: [A, B, C] });
+  });
+
+  it("aynı url: başlık verildiyse değişir, verilmediyse kalır (degismedi); yeni öğe açılmaz", async () => {
+    const o = kur();
+    const id = kimlik(await o.ekle({ ...NOT, baglantilar: [A, B] }));
+    const ayni = await o.guncelle({ kayit_id: id, degisiklik: { baglanti_ekle: [{ url: A.url }] } });
+    assert.equal(ayni.sonuc, "degismedi", JSON.stringify(ayni));
+    const g = await o.guncelle({ kayit_id: id, degisiklik: { baglanti_ekle: [{ url: B.url, baslik: "Bee" }] } });
+    assert.equal(g.sonuc, "guncellendi");
+    assert.deepEqual(o.kayit(id).baglantilar, [A, { url: B.url, baslik: "Bee" }]);
+  });
+
+  it("çıkar: var olan düşer; kayıtta olmayan url etkisizdir (ret değil); sonuncusu çıkınca alan kalkar", async () => {
+    const o = kur();
+    const id = kimlik(await o.ekle({ ...NOT, baglantilar: [A, B] }));
+    const yok = await o.guncelle({ kayit_id: id, degisiklik: { baglanti_cikar: ["https://yok.com"] } });
+    assert.equal(yok.sonuc, "degismedi", JSON.stringify(yok));
+    assert.equal((await o.guncelle({ kayit_id: id, degisiklik: { baglanti_cikar: [A.url] } })).sonuc, "guncellendi");
+    assert.deepEqual(o.kayit(id).baglantilar, [B]);
+    assert.equal((await o.guncelle({ kayit_id: id, degisiklik: { baglanti_cikar: [B.url, "https://yok.com"] } })).sonuc, "guncellendi");
+    assert.equal(o.kayit(id).baglantilar, undefined);
+  });
+
+  it("aynı url hem ekle hem çıkar: yerinde kalır, öğe ekle'dekidir (başlıksızsa başlık kalkar); kayıtta yoksa eklenir", async () => {
+    const o = kur();
+    const id = kimlik(await o.ekle({ ...NOT, baglantilar: [A, B] }));
+    const g = await o.guncelle({ kayit_id: id, degisiklik: { baglanti_ekle: [{ url: A.url }], baglanti_cikar: [A.url] } });
+    assert.equal(g.sonuc, "guncellendi", JSON.stringify(g));
+    assert.deepEqual(o.kayit(id).baglantilar, [{ url: A.url }, B]);
+    await o.guncelle({ kayit_id: id, degisiklik: { baglanti_ekle: [C], baglanti_cikar: [C.url] } });
+    assert.deepEqual(o.kayit(id).baglantilar, [{ url: A.url }, B, C]);
+  });
+
+  it("null hepsini kaldırır; null ile ekle listeyi verilenle değiştirir", async () => {
+    const o = kur();
+    const id = kimlik(await o.ekle({ ...NOT, baglantilar: [A, B] }));
+    await o.guncelle({ kayit_id: id, degisiklik: { baglantilar: null, baglanti_ekle: [C] } });
+    assert.deepEqual(o.kayit(id).baglantilar, [C]);
+    await o.guncelle({ kayit_id: id, degisiklik: { baglantilar: null } });
+    assert.equal(o.kayit(id).baglantilar, undefined);
+  });
+
+  it("sınır: KAYIT_BAGLANTI_ADET aşılırsa tutarsiz_kayit + baglanti_siniri, kayıt değişmez; çıkarıp eklemek olur", async () => {
+    const o = kur();
+    const id = kimlik(await o.ekle({ ...NOT, baglantilar: dolu() }));
+    const once = o.kayit(id);
+    const r = await o.guncelle({ kayit_id: id, degisiklik: { baglanti_ekle: [C], simge: "kitap" } });
+    assert.deepEqual(r, { sonuc: "ret", mesaj_ani: MESAJ_ANI, neden: "tutarsiz_kayit", kural: "baglanti_siniri" });
+    assert.match(ajandaGuncelleMetni(r), /en çok 10 bağlantı/);
+    assert.deepEqual(o.kayit(id), once);
+    // Var olanın başlığını değiştirmek sınırı aşmaz.
+    assert.equal((await o.guncelle({ kayit_id: id, degisiklik: { baglanti_ekle: [{ url: "https://d.com/0", baslik: "S" }] } })).sonuc, "guncellendi");
+    const g = await o.guncelle({ kayit_id: id, degisiklik: { baglanti_cikar: ["https://d.com/1"], baglanti_ekle: [C] } });
+    assert.equal(g.sonuc, "guncellendi", JSON.stringify(g));
+    assert.equal(o.kayit(id).baglantilar?.length, AJANDA_SINIRLARI.KAYIT_BAGLANTI_ADET);
+    assert.deepEqual(o.kayit(id).baglantilar?.at(-1), C);
+  });
+
+  it("sentetik turda kullanıcının bağlantıları korunur; sınır aşan değişiklik de ret değil korunan olur", async () => {
+    const o = kur();
+    o.durum.tur = sentetikTur();
+    const id = kimlik(await o.ekle({ ...NOT, baglantilar: [A] }));
+    o.islem({ islem: "guncelle", kayit_id: id, temel_revizyon: o.kayit(id).revizyon, degisiklik: { baglantilar: dolu() } });
+    const r = await o.guncelle({ kayit_id: id, degisiklik: { baglanti_ekle: [C] } });
+    assert.equal(r.sonuc, "degismedi", JSON.stringify(r));
+    assert.ok(r.sonuc === "degismedi" && r.korunan_alanlar.includes("baglantilar"));
+    assert.deepEqual(o.kayit(id).baglantilar, dolu());
+  });
+
+  it("eşe eklemede aynı anlam: bağlantılar eşin listesine katılır, eşinkiler düşmez; sınır aşılırsa ret", async () => {
+    const o = kur();
+    const id = kimlik(await o.ekle({ ...NOT, baglantilar: [A, B] }));
+    const c = await o.ekle({ ...NOT, baglantilar: [{ url: A.url, baslik: "A2" }, C] });
+    assert.equal(c.sonuc, "zaten_var", JSON.stringify(c));
+    assert.ok(c.sonuc === "zaten_var" && c.uygulanan_alanlar.includes("baglantilar"));
+    assert.deepEqual(o.kayit(id).baglantilar, [{ url: A.url, baslik: "A2" }, B, C]);
+    // Eşte zaten olan bağlantıyı söylemek değişiklik değildir.
+    const ayni = await o.ekle({ ...NOT, baglantilar: [B] });
+    assert.ok(ayni.sonuc === "zaten_var" && ayni.uygulanan_alanlar.length === 0, JSON.stringify(ayni));
+    const o2 = kur();
+    const id2 = kimlik(await o2.ekle({ ...NOT, baglantilar: dolu() }));
+    const once = o2.kayit(id2);
+    const r = await o2.ekle({ ...NOT, baglantilar: [C] });
+    assert.deepEqual(r, { sonuc: "ret", mesaj_ani: MESAJ_ANI, neden: "tutarsiz_kayit", kural: "baglanti_siniri" });
+    assert.deepEqual(o2.kayit(id2), once);
   });
 });
 
