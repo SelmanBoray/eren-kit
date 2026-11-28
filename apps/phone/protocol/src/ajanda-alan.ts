@@ -365,8 +365,12 @@ export function v3AlanKurallari(
 export const YETENEK_DESENI = /^[a-z][a-z0-9_]{1,31}$/;
 export const AjandaYetenekAdi = z.string().max(AJANDA_SINIRLARI.YETENEK_ADI).regex(YETENEK_DESENI);
 
-/** Bilinen yetenek adları (ASCII sırasıyla). Doğrulama değildir: liste açıktır. */
-export const AJANDA_YETENEKLERI = ["ek_yedegi", "eslesme_birak", "ice_aktar"] as const;
+/**
+ * Bilinen yetenek adları (ASCII sırasıyla). Doğrulama değildir: liste açıktır. `liste_birlesimi`: servis
+ * `guncelle`'nin liste alanlarını tabana göre birleştirir (`ajanda-liste.ts`; vektörü
+ * `ajanda-liste-birlesimi.json` `yetenek`, `ajanda-v3.json` `yetenekler`'e dilim 4'te taşınır).
+ */
+export const AJANDA_YETENEKLERI = ["ek_yedegi", "eslesme_birak", "ice_aktar", "liste_birlesimi"] as const;
 
 /** Yetenek listesi: kesin artan ASCII sırası (tekil ve kanonik), en çok `YETENEK_ADET`. */
 export const AjandaYetenekler = z

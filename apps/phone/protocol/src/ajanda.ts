@@ -496,7 +496,10 @@ function ajandaGovdeSemalari<A extends readonly [string, ...string[]], G extends
         zamanKurallari(girdi, ctx);
         v3AlanKurallari(girdi, ctx);
       }),
-    /** `temel_revizyon`: kullanıcının düzenlediği hal. Reddetmez (varış sırası kazanır), geçmişe yazılır. */
+    /**
+     * `temel_revizyon`: kullanıcının düzenlediği hal. Reddetmez (tekil alanlarda varış sırası kazanır), geçmişe
+     * yazılır. Liste alanlarında (`ekler`, `baglantilar`) birleşimin tabanıdır (`ajandaListeBirlesimi`).
+     */
     z.strictObject({
       islem: z.literal("guncelle"),
       kayit_id: KayitId,
@@ -542,7 +545,7 @@ function ajandaGovdeSemalari<A extends readonly [string, ...string[]], G extends
     yazar: AjandaYazar,
     /** `guncelle`'de kullanıcının düzenlediği hal. */
     temel_revizyon: Revizyon.optional(),
-    /** Otomasyonun değiştiremediği alanlar. */
+    /** Otomasyonun değiştiremediği alanlar; ya da tabanı kurulamayan liste birleşiminde çıkarması uygulanmayan liste alanları. */
     korunan_alanlar: AlanListesi.optional(),
     ornek_tarihi: Tarih.optional(),
     onceki: Parca,
@@ -684,7 +687,8 @@ function ajandaCerceveSemalari<
   const Esitlendi = mesaj("esitlendi", { rev: SonRevizyon });
   /**
    * `islem`'in sonucu. `ok` ve `rev`: değişikliğin revizyonu; yan etkisiz `ok`'ta (aynı değer, zaten
-   * silinmiş) `rev` yok. `korunan_alanlar` yalnız emir olmayan otomasyonda dolabilir, uygulamaya hep boş/yok.
+   * silinmiş) `rev` yok. `korunan_alanlar` emir olmayan otomasyonda (uygulanmayan alanlar) ya da `guncelle`'nin
+   * tabanı kurulamayınca (`ajandaListeTabani`; çıkarması uygulanmayan liste alanları, `ok` ile) dolar.
    * Uygulamanın kuyruktaki işlemle ne yapacağı `ajandaKuyrukKarari`'dır (geçici ret ve kopmada deneme
    * sınırı, kalıcı retle ret listesi).
    */

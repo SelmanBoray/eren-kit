@@ -1,6 +1,18 @@
 import {
   AJANDA_ALANLARI,
+  AJANDA_LISTE_ALANLARI,
+  AJANDA_LISTE_ANAHTARLARI,
+  AJANDA_LISTE_TABAN_SATIR,
+  type AjandaAlanDegisikligi,
   type AjandaAlani,
+  type AjandaBaglanti,
+  type AjandaEki,
+  type AjandaGecmisGirdisi,
+  type AjandaListeKurali,
+  type AjandaListeTabaniSonucu,
+  type AjandaListeTabaniYokNedeni,
+  ajandaListeBirlesimi,
+  ajandaListeTabani,
   AjandaKaydi,
   type AjandaKayitOzeti,
   type AjandaParca,
@@ -149,4 +161,101 @@ export function kayitOzeti(k: AjandaKaydi, simdiMs: number, takvim: TakvimPortu)
   // v3: varış kuralı (pencere, çıkış bayrağı); bölge adı ve konum özete girmez.
   if (k.varis !== undefined) ozet.varis = k.varis;
   return ozet;
+}
+
+// Liste birleşimi (telefonun `guncelle`'si; `protocol` `ajanda-liste.ts`)
+
+/** Taban kurulumunda geçmişin okunduğu en büyük sayfa (sayfa, temele kalan revizyon sayısıyla da sınırlıdır). */
+const TABAN_SAYFA = 16;
+
+/**
+ * `temel_revizyon`'daki listeler (`ajandaListeTabani`): kaydın geçmişi en yeniden geriye sayfa sayfa, temel
+ * satırına, temelden eski bir satıra, geçmişin başına ya da `AJANDA_LISTE_TABAN_SATIR` aşılana kadar okunur.
+ * `okunan`: depodan okunan satır sayısı (en çok `AJANDA_LISTE_TABAN_SATIR + TABAN_SAYFA`; temel güncelse 1).
+ * Temel güncelden büyükse hiç okunmaz.
+ */
+export function listeTabaniOku(
+  depo: Pick<AjandaDeposu, "ajandaGecmisi">,
+  k: AjandaKaydi,
+  temel: number,
+  kendi: string,
+): { sonuc: AjandaListeTabaniSonucu; okunan: number } {
+  const satirlar: AjandaGecmisGirdisi[] = [];
+  let okunan = 0;
+  if (temel <= k.revizyon) {
+    let once: number | undefined;
+    for (;;) {
+      // Revizyonlar tek sayaçtandır: `[temel, once)` aralığında kaydın en çok `once - temel` satırı vardır.
+      const adet = Math.min(TABAN_SAYFA, (once ?? k.revizyon + 1) - temel);
+      if (adet <= 0) break;
+      const sayfa = depo.ajandaGecmisi({ kayit_id: k.kayit_id, adet, ...(once === undefined ? {} : { once_rev: once }) });
+      okunan += sayfa.length;
+      let bitti = sayfa.length < adet;
+      for (const s of sayfa) {
+        if (s.rev < temel) {
+          bitti = true;
+          break;
+        }
+        satirlar.push(s);
+        if (s.rev === temel) {
+          bitti = true;
+          break;
+        }
+      }
+      if (bitti || satirlar.length > AJANDA_LISTE_TABAN_SATIR) break;
+      once = sayfa[sayfa.length - 1]!.rev;
+    }
+  }
+  return { sonuc: ajandaListeTabani({ temel, guncel: k, satirlar, kendi }), okunan };
+}
+
+export type ListeBirlesimi =
+  | {
+      ok: true;
+      /** Liste alanları birleşmiş değişiklik (boş liste `null`: alan kalkar). */
+      degisiklik: AjandaAlanDegisikligi;
+      /** Taban kurulamadığı için çıkarmaları uygulanmayan liste alanları (`korunan_alanlar`), kanonik sırada. */
+      korunan: AjandaAlani[];
+      /** Taban kurulamadıysa nedeni (günlük); liste alanı yoksa ya da taban kurulduysa yok. */
+      taban_yok?: AjandaListeTabaniYokNedeni;
+      /** Taban için okunan geçmiş satırı (ölçüm). */
+      okunan: number;
+    }
+  | { ok: false; kural: AjandaListeKurali };
+
+/**
+ * Telefonun `guncelle`'sindeki liste alanlarını (`ekler`, `baglantilar`) tabana göre birleştirir
+ * (`ajandaListeBirlesimi`); öteki alanlar aynen geçer. Değişiklik liste alanı taşımıyorsa (v2 istemci ya da
+ * yalnız tekil alan) geçmiş okunmaz, değişiklik aynen döner. Taban kurulamazsa "yalnız ekle": hiçbir öğe
+ * çıkarılmaz; çıkarması bastırılan alan `korunan`'a girer (işlem sonucu ve geçmiş satırı `korunan_alanlar`).
+ * Sonuç sınırı aşarsa `{ok:false, kural}` (çağıran `tutarsiz_kayit` döner). Asistan aracının yolu buraya
+ * girmez: araç tam listeyi verir.
+ */
+export function listeleriBirlestir(
+  depo: Pick<AjandaDeposu, "ajandaGecmisi">,
+  k: AjandaKaydi,
+  d: AjandaAlanDegisikligi,
+  temel: number,
+  kendi: string,
+): ListeBirlesimi {
+  const alanlar = AJANDA_LISTE_ALANLARI.filter((a) => d[a] !== undefined);
+  if (alanlar.length === 0) return { ok: true, degisiklik: d, korunan: [], okunan: 0 };
+  const { sonuc, okunan } = listeTabaniOku(depo, k, temel, kendi);
+  const yeni: Record<string, unknown> = { ...d };
+  const korunan: AjandaAlani[] = [];
+  for (const alan of alanlar) {
+    const b =
+      alan === "ekler"
+        ? ajandaListeBirlesimi<"ek_id">(sonuc.ok ? sonuc.taban.ekler : null, d.ekler ?? [], k.ekler ?? [], AJANDA_LISTE_ANAHTARLARI.ekler)
+        : ajandaListeBirlesimi<"url">(
+            sonuc.ok ? sonuc.taban.baglantilar : null,
+            d.baglantilar ?? [],
+            k.baglantilar ?? [],
+            AJANDA_LISTE_ANAHTARLARI.baglantilar,
+          );
+    if (!b.ok) return { ok: false, kural: b.kural };
+    if (b.bastirilan.length > 0) korunan.push(alan);
+    yeni[alan] = b.liste.length === 0 ? null : (b.liste as AjandaEki[] | AjandaBaglanti[]);
+  }
+  return { ok: true, degisiklik: yeni as AjandaAlanDegisikligi, korunan, ...(sonuc.ok ? {} : { taban_yok: sonuc.neden }), okunan };
 }
