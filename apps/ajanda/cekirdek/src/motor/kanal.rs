@@ -280,29 +280,134 @@ pub(super) fn ertelenen_atildi_mi(neden: &str) -> bool {
 /// bununla bulur. Bu sürümden önce atılanlarda yoktur (boş sayılır).
 pub(super) const ATMA_TABANI: &str = "atma_tabani";
 
-/// Atılan değişikliğin ret satırı metni: işlemin JSON'u ve `ATMA_TABANI`.
-fn atilan_json(islem: &AjandaIslem, taban: &V3Alanlari) -> String {
+/// Ret satırındaki ikinci ek anahtar (L7): kaydın atma bittikten sonraki (aynı çağrıda atılan öteki satırları da
+/// düşmüş) görünen halinin v3 alanları. Aynı kayda birden çok satır atıldıysa sonrakinin tabanı öncekinin değerini
+/// taşır; şimdiki değer bununla aynıysa alan atmadan beri değişmemiştir (sahte çakışma yok). Yalnız tekil alanlarda
+/// kullanılır. Bu sürümden önce atılanlarda yoktur.
+pub(super) const ATMA_SONRASI: &str = "atma_sonrasi";
+
+/// Atılan değişikliğin ret satırı metni: işlemin JSON'u, `ATMA_TABANI` ve `ATMA_SONRASI`.
+fn atilan_json(islem: &AjandaIslem, taban: &V3Alanlari, sonrasi: &V3Alanlari) -> String {
     let mut j = islem.json();
     if let serde_json::Value::Object(n) = &mut j {
         n.insert(ATMA_TABANI.into(), taban.alanlari_yaz(Yazici::yeni(), Surum::EN_YENI).bitir());
+        n.insert(ATMA_SONRASI.into(), sonrasi.alanlari_yaz(Yazici::yeni(), Surum::EN_YENI).bitir());
     }
     j.to_string()
 }
 
-/// Ret satırının işlemi ve (varsa) atma anındaki tabanı. `ATMA_TABANI`'sız metin (öteki retler, eski girdiler)
-/// `islem_coz` gibi okunur. Okunamayan işlem `None`; okunamayan taban yok sayılır (boş taban: tekil alanda şimdiki
-/// her değer çakışma, listede şimdiki öğelerin hepsi kalır).
-pub(super) fn atilan_coz(json: &str) -> Option<(AjandaIslem, Option<V3Alanlari>)> {
+fn v3_alanlari_coz(v: &serde_json::Value, yol: &str) -> Option<V3Alanlari> {
+    let mut n = Nesne::ac(v, yol).ok()?;
+    let a = V3Alanlari::alanlari_oku(&mut n, Surum::EN_YENI).ok()?;
+    n.bitir().ok()?;
+    Some(a)
+}
+
+/// Ret satırının işlemi, (varsa) atma anındaki tabanı ve atma sonrası hali. Ek anahtarsız metin (öteki retler,
+/// eski girdiler) `islem_coz` gibi okunur. Okunamayan işlem `None`; okunamayan taban ya da sonrası yok sayılır
+/// (boş taban: tekil alanda şimdiki her değer çakışma; listede birleşim yapılamaz, `geri_alma_plani`).
+pub(super) fn atilan_coz(json: &str) -> Option<(AjandaIslem, Option<V3Alanlari>, Option<V3Alanlari>)> {
     let mut v: serde_json::Value = serde_json::from_str(json).ok()?;
     let taban = v.as_object_mut().and_then(|n| n.remove(ATMA_TABANI));
+    let sonrasi = v.as_object_mut().and_then(|n| n.remove(ATMA_SONRASI));
     let islem = AjandaIslem::oku(&v, "").ok()?;
-    let taban = taban.and_then(|t| {
-        let mut n = Nesne::ac(&t, ATMA_TABANI).ok()?;
-        let a = V3Alanlari::alanlari_oku(&mut n, Surum::EN_YENI).ok()?;
-        n.bitir().ok()?;
-        Some(a)
-    });
-    Some((islem, taban))
+    let taban = taban.and_then(|t| v3_alanlari_coz(&t, ATMA_TABANI));
+    let sonrasi = sonrasi.and_then(|t| v3_alanlari_coz(&t, ATMA_SONRASI));
+    Some((islem, taban, sonrasi))
+}
+
+/// Ret satırının geri almaya giren atma izi.
+#[derive(Debug, Clone, Default)]
+struct AtmaIzi {
+    /// `ATMA_TABANI`; `None`: eski girdi.
+    taban: Option<V3Alanlari>,
+    /// `ATMA_SONRASI`.
+    sonrasi: Option<V3Alanlari>,
+    /// `ERTELENEN_ATILDI_YOLLANMIS` (L5): servis değişikliği uygulamış olabilir; taban gönderimden önceki haldir.
+    ulasmis: bool,
+}
+
+/// Onayın kapsadığı alanlar: çakışanlar ve (`bolge_konumu` çakışıyorsa) `bolge` (konum bölgeye bağlıdır: bölge
+/// yeniden değişirse onay geçmemeli). Kanonik sırada.
+fn onay_alanlari(cakisan: &[AjandaAlani]) -> Vec<AjandaAlani> {
+    let mut l = cakisan.to_vec();
+    if l.contains(&AjandaAlani::BolgeKonumu) && !l.contains(&AjandaAlani::Bolge) {
+        l.push(AjandaAlani::Bolge);
+    }
+    l.sort_by_key(|a| v3_alanlari().iter().position(|x| x == a));
+    l
+}
+
+/// Halin yalnız `alanlar`'ı (ötekiler boş).
+fn v3_secili(v: &V3Alanlari, alanlar: &[AjandaAlani]) -> V3Alanlari {
+    let var = |a: AjandaAlani| alanlar.contains(&a);
+    V3Alanlari {
+        simge: if var(AjandaAlani::Simge) { v.simge.clone() } else { None },
+        bolge: if var(AjandaAlani::Bolge) { v.bolge.clone() } else { None },
+        bolge_konumu: if var(AjandaAlani::BolgeKonumu) { v.bolge_konumu } else { None },
+        varis: if var(AjandaAlani::Varis) { v.varis.clone() } else { None },
+        baglantilar: if var(AjandaAlani::Baglantilar) { v.baglantilar.clone() } else { Vec::new() },
+        ekler: if var(AjandaAlani::Ekler) { v.ekler.clone() } else { Vec::new() },
+    }
+}
+
+/// Çakışmanın onay anahtarı (L2; `ErtelenenGeriAlma.onay`): onay alanlarının adları ve kaydın şimdiki halindeki
+/// değerleri (`{"alanlar":[..],"hal":{..}}`). Çakışma yoksa boş.
+fn onay_anahtari(simdiki: &V3Alanlari, cakisan: &[AjandaAlani]) -> String {
+    if cakisan.is_empty() {
+        return String::new();
+    }
+    let alanlar = onay_alanlari(cakisan);
+    serde_json::json!({
+        "alanlar": alan_adlari(&alanlar),
+        "hal": v3_secili(simdiki, &alanlar).alanlari_yaz(Yazici::yeni(), Surum::EN_YENI).bitir(),
+    })
+    .to_string()
+}
+
+/// Onay anahtarının çözümü: onaylanan alanlar ve o andaki değerleri. Boş anahtar: onay yok (`None`); bozuk:
+/// `GecersizGirdi{alan:"onay"}`.
+fn onay_coz(anahtar: &str) -> Result<Option<(Vec<AjandaAlani>, V3Alanlari)>, CekirdekHatasi> {
+    if anahtar.is_empty() {
+        return Ok(None);
+    }
+    let bozuk = || CekirdekHatasi::GecersizGirdi { alan: "onay".into(), neden: "onay anahtarı okunamıyor".into() };
+    let v: serde_json::Value = serde_json::from_str(anahtar).map_err(|_| bozuk())?;
+    let n = v.as_object().filter(|n| n.len() == 2).ok_or_else(bozuk)?;
+    let alanlar = n
+        .get("alanlar")
+        .and_then(|a| a.as_array())
+        .ok_or_else(bozuk)?
+        .iter()
+        .map(|a| a.as_str().and_then(AjandaAlani::coz).filter(|a| v3_alanlari().contains(a)))
+        .collect::<Option<Vec<_>>>()
+        .ok_or_else(bozuk)?;
+    let hal = n.get("hal").and_then(|h| v3_alanlari_coz(h, "onay")).ok_or_else(bozuk)?;
+    Ok(Some((alanlar, hal)))
+}
+
+/// Onay şimdiki çakışmayı kapsıyor mu: şimdiki her onay alanı onaylanmış ve değeri onay anındakiyle aynı (küme
+/// büyüdüyse ya da çakışan alan yeniden değiştiyse geçmez; küçüldüyse geçer).
+fn onay_kapsar(onay: &(Vec<AjandaAlani>, V3Alanlari), simdiki: &V3Alanlari, cakisan: &[AjandaAlani]) -> bool {
+    onay_alanlari(cakisan).iter().all(|a| onay.0.contains(a) && v3_alani_ayni(simdiki, &onay.1, *a))
+}
+
+/// Liste öğelerinin birleşim anahtarları.
+fn baglanti_anahtari(x: &crate::model::AjandaBaglanti) -> &str {
+    x.url.as_str()
+}
+
+fn ek_anahtari(x: &crate::model::AjandaEki) -> &str {
+    x.ek_id.as_str()
+}
+
+/// `simdiki` listede olup `yeni`'de olmayan öğelerin anahtarları (L8).
+fn cikanlar<T>(simdiki: &[T], yeni: &[T], anahtar: impl Fn(&T) -> &str) -> Vec<String> {
+    simdiki
+        .iter()
+        .filter(|x| !yeni.iter().any(|y| anahtar(y) == anahtar(x)))
+        .map(|x| anahtar(x).to_string())
+        .collect()
 }
 
 /// v3 alanları, kanonik sırada.
@@ -425,30 +530,71 @@ fn liste_birlestir<T: Clone + PartialEq>(
 struct GeriAlmaPlani {
     /// Yazılacak değişiklik: yalnız `degisen` alanlar (listeler birleşmiş halleriyle).
     degisiklik: V3Degisikligi,
+    /// Yazımdan sonraki v3 alanları (engel varken şimdiki hal).
+    yeni: V3Alanlari,
     /// Kanonik sırada (üçü de).
     degisen: Vec<AjandaAlani>,
     cakisan: Vec<AjandaAlani>,
     birlesen: Vec<AjandaAlani>,
+    /// Birleşen halin geçersizlik nedenleri (L3; `ErtelenenGeriAlma.engeller`). Doluysa yazılacak bir şey yoktur.
+    engeller: Vec<&'static str>,
 }
 
-/// Atılan v3 değişikliğinin (`istenen`) kaydın şimdiki haline (`kayit`) güvenle uygulanması (C1; `taban`: atma
-/// anındaki v3 alanları). Listeler `liste_birlestir` ile birleşir; birleşmiş değişiklik kayda servis
+/// Birleşen listelerin sınır ve kapak denetimi (L3): servis kuralı (`islem_uygula`) bunları adsız
+/// `tutarsiz_kayit` ile reddeder; kullanıcıya neden adıyla gösterilir.
+fn liste_engelleri(v3: &V3Degisikligi) -> Vec<&'static str> {
+    use crate::model::sinirlar::ajanda::{EK_ADET, KAYIT_BAGLANTI_ADET};
+    let mut l = Vec::new();
+    if let Alan::Deger(ekler) = &v3.ekler {
+        if ekler.iter().filter(|e| e.kapak).count() > 1 {
+            l.push("kapak_cakismasi");
+        }
+        if ekler.len() > EK_ADET {
+            l.push("ek_siniri");
+        }
+    }
+    if let Alan::Deger(b) = &v3.baglantilar
+        && b.len() > KAYIT_BAGLANTI_ADET
+    {
+        l.push("baglanti_siniri");
+    }
+    l
+}
+
+/// Atılan v3 değişikliğinin (`istenen`) kaydın şimdiki haline (`kayit`) güvenle uygulanması (C1; `iz`: ret
+/// satırındaki atma izi). Listeler `liste_birlestir` ile birleşir; birleşmiş değişiklik kayda servis
 /// kurallarıyla (`islem_uygula`; bölge değişince konumun düşmesi dahil) uygulanır. Değeri değişecek tekil alan
-/// atma anındaki değerinden farklıysa çakışmadır (atıldıktan sonra değişti: PC'de ya da kuyrukta). Birleşen hal
-/// geçersizse (ör. iki kapak, ek sınırı) `GecersizDurum`.
+/// atıldıktan sonra değiştiyse (şimdiki değer ne atma anındakine ne atma sonrasındakine eşit; PC'de ya da
+/// kuyrukta) çakışmadır; `bolge_konumu` ayrıca `bolge` atıldıktan sonra değiştiyse çakışır (L4: konum bölgeye
+/// bağlıdır). `ulasmis_olabilir` girdisinde (L5) değişecek her alan çakışmadır: taban gönderimden önceki haldir,
+/// servis değişikliği uygulamış ve PC değeri geri çekmiş olabilir. Tabanı olmayan eski girdide (L6) liste
+/// birleşemez: şimdiki listede değişikliğin listesinde olmayan öğe varsa (sonradan eklenmiş de, değişikliğin
+/// çıkardığı da olabilir) çakışmadır ve `zorla` değişikliğin listesini olduğu gibi yazar (düşenler
+/// `ErtelenenGeriAlma.cikan_*`'da görünür). Birleşen liste sınırı ya da kapak kuralını bozuyorsa `engeller`
+/// (L3); öteki geçersizlikler `GecersizDurum`.
 fn geri_alma_plani(
     kayit: &AjandaKaydi,
     istenen: &V3Degisikligi,
-    taban: &V3Alanlari,
+    iz: &AtmaIzi,
     zorla: bool,
     b: &IyimserBaglam,
 ) -> Result<GeriAlmaPlani, CekirdekHatasi> {
     let simdiki = &kayit.v3;
+    let bos = V3Alanlari::default();
+    let taban = iz.taban.as_ref().unwrap_or(&bos);
+    let tabansiz = iz.taban.is_none();
     let mut cakisan = Vec::new();
     let mut birlesen = Vec::new();
     let mut birlesik = istenen.clone();
     if let Some(d) = istenen_liste(&istenen.baglantilar) {
-        let (l, c) = liste_birlestir(&taban.baglantilar, d, &simdiki.baglantilar, |x| x.url.as_str(), zorla);
+        let k = baglanti_anahtari;
+        let (mut l, mut c) = liste_birlestir(&taban.baglantilar, d, &simdiki.baglantilar, k, zorla);
+        if tabansiz && simdiki.baglantilar.iter().any(|x| !d.iter().any(|y| k(y) == k(x))) {
+            c = true;
+            if zorla {
+                l = d.to_vec();
+            }
+        }
         if c {
             cakisan.push(AjandaAlani::Baglantilar);
         }
@@ -458,7 +604,14 @@ fn geri_alma_plani(
         birlesik.baglantilar = liste_alani(l);
     }
     if let Some(d) = istenen_liste(&istenen.ekler) {
-        let (l, c) = liste_birlestir(&taban.ekler, d, &simdiki.ekler, |x| x.ek_id.as_str(), zorla);
+        let k = ek_anahtari;
+        let (mut l, mut c) = liste_birlestir(&taban.ekler, d, &simdiki.ekler, k, zorla);
+        if tabansiz && simdiki.ekler.iter().any(|x| !d.iter().any(|y| k(y) == k(x))) {
+            c = true;
+            if zorla {
+                l = d.to_vec();
+            }
+        }
         if c {
             cakisan.push(AjandaAlani::Ekler);
         }
@@ -466,6 +619,17 @@ fn geri_alma_plani(
             birlesen.push(AjandaAlani::Ekler);
         }
         birlesik.ekler = liste_alani(l);
+    }
+    let engeller = liste_engelleri(&birlesik);
+    if !engeller.is_empty() {
+        return Ok(GeriAlmaPlani {
+            degisiklik: V3Degisikligi::default(),
+            yeni: simdiki.clone(),
+            degisen: Vec::new(),
+            cakisan,
+            birlesen,
+            engeller,
+        });
     }
     let uygula = |v3: &V3Degisikligi| -> Result<V3Alanlari, CekirdekHatasi> {
         let islem = AjandaIslem::Guncelle {
@@ -483,9 +647,16 @@ fn geri_alma_plani(
     };
     let yeni = uygula(&birlesik)?;
     let degisen: Vec<AjandaAlani> = v3_alanlari().iter().copied().filter(|a| !v3_alani_ayni(&yeni, simdiki, *a)).collect();
+    // Atıldıktan sonra değişti mi: şimdiki değer ne atma anındakine ne (varsa) atma sonrasındakine eşit.
+    let degisti = |a: AjandaAlani| {
+        !v3_alani_ayni(simdiki, taban, a) && iz.sonrasi.as_ref().is_none_or(|s| !v3_alani_ayni(simdiki, s, a))
+    };
     for a in &degisen {
         let liste = matches!(a, AjandaAlani::Baglantilar | AjandaAlani::Ekler);
-        if !liste && !v3_alani_ayni(simdiki, taban, *a) && !cakisan.contains(a) {
+        let c = iz.ulasmis
+            || (!liste && degisti(*a))
+            || (*a == AjandaAlani::BolgeKonumu && degisti(AjandaAlani::Bolge));
+        if c && !cakisan.contains(a) {
             cakisan.push(*a);
         }
     }
@@ -496,10 +667,10 @@ fn geri_alma_plani(
     if uygula(&degisiklik)? != yeni {
         degisiklik = birlesik;
     }
-    Ok(GeriAlmaPlani { degisiklik, degisen, cakisan, birlesen })
+    Ok(GeriAlmaPlani { degisiklik, yeni, degisen, cakisan, birlesen, engeller })
 }
 
-/// Geçmiş isteğinin yanıtının en uzun beklenişi (A5, C5): servis geçmişi tek okumayla yanıtlar; bundan eski istek
+// Geçmiş isteğinin yanıtının en uzun beklenişi (A5, C5): servis geçmişi tek okumayla yanıtlar; bundan eski istek
 /// (yaş `gecmis_yasi`) yanıtsız sayılır, sayfası `ic_hata` ile biter, yukarı denemede bağlantıyı açık tutmaz (yanıt
 /// hiç gelmezse ya da kayıt kimliği uymazsa yukarı deneme o bağlantı boyunca hiç yapılmazdı). Her sürümde geçerli:
 /// v3 bağlantıda kaybolan yanıt da sayfayı süresiz "yükleniyor"da bırakmaz (`gecmis_beklemesi`).
@@ -1552,22 +1723,31 @@ impl Motor {
                 let neden = if s.deneme > 0 { ERTELENEN_ATILDI_YOLLANMIS } else { ERTELENEN_ATILDI };
                 // Atma anındaki taban (C1): kaydın bu satırdan önceki halinin v3 alanları.
                 let taban = iyimser_hal(d, &b, &s.kayit_id, Some(s.sira - 1))?.0.map(|k| k.v3).unwrap_or_default();
-                retler.push(RetSatiri {
+                let r = RetSatiri {
                     islem_id,
                     kayit_id: s.kayit_id.clone(),
-                    islem_json: atilan_json(ret_islemi, &taban),
+                    islem_json: String::new(),
                     neden: neden.to_string(),
                     ts_ms,
                     govde_json,
                     sira: s.sira,
-                });
+                };
+                retler.push((r, ret_islemi, taban));
             }
-            for ((s, _, bolum, _), r) in atilacak.iter().zip(&retler) {
-                d.ret_ekle(r)?;
+            for (s, _, bolum, _) in &atilacak {
                 match &bolum.gidecek {
                     Some(gidecek) => d.kuyruk_islemini_yaz(s.sira, &gidecek.json().to_string())?,
                     None => d.kuyruk_sil(s.sira)?,
                 }
+            }
+            // Atma sonrası hal (L7): kuyruk değiştikten sonra, kayıt başına bir kez.
+            let mut sonrasi = BTreeMap::new();
+            for kayit_id in &kayitlar {
+                sonrasi.insert(kayit_id.as_str(), iyimser_hal(d, &b, kayit_id, None)?.0.map(|k| k.v3).unwrap_or_default());
+            }
+            for (mut r, ret_islemi, taban) in retler {
+                r.islem_json = atilan_json(ret_islemi, &taban, &sonrasi[r.kayit_id.as_str()]);
+                d.ret_ekle(&r)?;
             }
             let mut degisen = Vec::new();
             for kayit_id in &kayitlar {
@@ -1591,18 +1771,22 @@ impl Motor {
         Ok(i32::try_from(atilacak.len()).unwrap_or(i32::MAX))
     }
 
-    /// Atılmış ertelenen v3 değişikliğini yeniden uygular (köprü `ertelenen_geri_al` ve
-    /// `ertelenen_geri_al_denetimli`; "Serbest bırakma"). Yalnız `ertelenen_atildi_mi` girdisi (servisin reddettiği
-    /// işlemin yolu düzeltme formudur: `GecersizGirdi`). Kayıt görünen kopyada yoksa `KayitYok`, mezar taşıysa
-    /// `GecersizDurum` (önce geri yükle; `islem.rs` kuralı); girdi kalır. İşlemin `kayit_id`'si ret satırınınkiyle
-    /// aynı olmalı (C6; değilse `GecersizDurum`).
+    /// Atılmış ertelenen v3 değişikliğini yeniden uygular (köprü `ertelenen_geri_al`,
+    /// `ertelenen_geri_al_denetimli` ve `ertelenen_geri_al_onayli`; "Serbest bırakma"). Yalnız `ertelenen_atildi_mi`
+    /// girdisi (servisin reddettiği işlemin yolu düzeltme formudur: `GecersizGirdi`). Kayıt görünen kopyada yoksa
+    /// `KayitYok`, mezar taşıysa `GecersizDurum` (önce geri yükle; `islem.rs` kuralı); girdi kalır. İşlemin
+    /// `kayit_id`'si ret satırınınkiyle aynı olmalı (C6; değilse `GecersizDurum`).
     ///
     /// Atıldıktan sonra değişmiş alanı sessizce ezmez (C1, `geri_alma_plani`): değişiklik kaydın şimdiki haline
     /// (bağlı kipte görünen kopya: PC'nin bilinen hali ve kuyruktaki gönderilmemiş değişiklikler; yerel kipte
-    /// yerel gerçek) uygulanır ve atma anındaki tabanla (ret satırında, `ATMA_TABANI`) karşılaştırılır. Çakışmada
-    /// `zorla` yanlışsa hiçbir şey değişmez. Bağlı kipte PC'nin v3 hali bilinmiyorsa (`v3_hali_bilinmiyor`) ya da
-    /// bağlantı canlı değilse karşılaştırma güvenilir değildir: `GecersizDurum`, girdi kalır. Yalnız değişecek alanlar yazılır; hiçbiri değişmiyorsa
-    /// (değişiklik zaten duruyor) girdi yalnızca silinir.
+    /// yerel gerçek) uygulanır ve ret satırındaki atma iziyle (`ATMA_TABANI`, `ATMA_SONRASI`) karşılaştırılır.
+    /// Çakışmada yalnız `onay` (`onay_anahtari`, önceki sonucun `onay`'ı) şimdiki çakışmayı kapsıyorsa (L2,
+    /// `onay_kapsar`) çakışan alanlara değişikliğin değeri yazılır; kapsamıyorsa hiçbir şey değişmez, sonuç şimdiki
+    /// çakışmayı ve yeni anahtarı taşır (`onay` verilmişse `onay_eskidi`). Bozuk anahtar `GecersizGirdi{alan:"onay"}`.
+    /// Birleşen hal liste kuralını bozuyorsa (L3) `engeller` dolar, hiçbir şey değişmez (onay da çözmez). Çakışmalı
+    /// sonuçta `birlesen` ve `cikan_*` onayın yapacağı yazımı anlatır. Bağlı kipte PC'nin v3 hali bilinmiyorsa
+    /// (`v3_hali_bilinmiyor`) ya da bağlantı canlı değilse karşılaştırma güvenilir değildir: `GecersizDurum`, girdi
+    /// kalır. Yalnız değişecek alanlar yazılır; hiçbiri değişmiyorsa (değişiklik zaten duruyor) girdi yalnızca silinir.
     /// - bağlı kipte tek işlemde girdi silinir, değişiklik yeni bir `islem_id`'yle (eski kimlik servisin
     ///   önbelleğinden dönüp uygulanmadan geçebilirdi) şimdiki anla kuyruğun sonuna girer, görünen kopya yeniden
     ///   hesaplanır;
@@ -1618,11 +1802,12 @@ impl Motor {
         o: &Ortam,
         e: &mut Etkiler,
         islem_id: &str,
-        zorla: bool,
+        onay: &str,
     ) -> Result<ErtelenenGeriAlma, CekirdekHatasi> {
         if !opak_id_mi(islem_id) {
             return Err(CekirdekHatasi::GecersizGirdi { alan: "islem_id".into(), neden: "geçersiz kimlik".into() });
         }
+        let onay = onay_coz(onay)?;
         let Some(r) = self.depo.ret_girdisi(islem_id)? else { return Ok(ErtelenenGeriAlma::default()) };
         if !ertelenen_atildi_mi(&r.neden) {
             return Err(CekirdekHatasi::GecersizGirdi {
@@ -1631,7 +1816,7 @@ impl Motor {
             });
         }
         let okunamiyor = || CekirdekHatasi::GecersizDurum { mesaj: "atılan değişiklik okunamıyor".into() };
-        let (islem, taban) = atilan_coz(&r.islem_json).ok_or_else(okunamiyor)?;
+        let (islem, taban, sonrasi) = atilan_coz(&r.islem_json).ok_or_else(okunamiyor)?;
         // Atılan hep yalnız v3 alanı değiştiren `guncelle`'dir (`ertelenenleri_at`).
         let AjandaIslem::Guncelle { kayit_id, degisiklik, .. } = &islem else { return Err(okunamiyor()) };
         if *kayit_id != r.kayit_id {
@@ -1662,17 +1847,30 @@ impl Motor {
         }
         let cevirici = o.cevirici();
         let b = self.iyimser_baglam(o, &cevirici)?;
-        // Eski sürümün girdisinde taban yok: boş sayılır (tekil alanda şimdiki her değer çakışmadır; listede
-        // şimdiki öğelerin hepsi kalır).
-        let plan = geri_alma_plani(&kayit, &degisiklik.v3, &taban.unwrap_or_default(), zorla, &b)?;
+        let iz = AtmaIzi { taban, sonrasi, ulasmis: r.neden == ERTELENEN_ATILDI_YOLLANMIS };
+        let mut plan = geri_alma_plani(&kayit, &degisiklik.v3, &iz, false, &b)?;
+        if !plan.cakisan.is_empty() && plan.engeller.is_empty() {
+            // Onayın yapacağı yazım (çakışan alanlarda değişikliğin değeri). Çakışma kümesi `zorla`'dan bağımsızdır.
+            plan = geri_alma_plani(&kayit, &degisiklik.v3, &iz, true, &b)?;
+        }
         let mut sonuc = ErtelenenGeriAlma {
             bulundu: true,
             uygulandi: false,
             degisen: Vec::new(),
             cakisan: alan_adlari(&plan.cakisan),
             birlesen: alan_adlari(&plan.birlesen),
+            engeller: plan.engeller.iter().map(|s| s.to_string()).collect(),
+            onay: String::new(),
+            onay_eskidi: false,
+            cikan_ekler: cikanlar(&kayit.v3.ekler, &plan.yeni.ekler, ek_anahtari),
+            cikan_baglantilar: cikanlar(&kayit.v3.baglantilar, &plan.yeni.baglantilar, baglanti_anahtari),
         };
-        if !plan.cakisan.is_empty() && !zorla {
+        if !plan.engeller.is_empty() {
+            return Ok(sonuc);
+        }
+        if !plan.cakisan.is_empty() && !onay.as_ref().is_some_and(|k| onay_kapsar(k, &kayit.v3, &plan.cakisan)) {
+            sonuc.onay = onay_anahtari(&kayit.v3, &plan.cakisan);
+            sonuc.onay_eskidi = onay.is_some();
             return Ok(sonuc);
         }
         let gidecek = (!plan.degisen.is_empty()).then(|| AjandaIslem::Guncelle {
@@ -1926,13 +2124,36 @@ mod testler {
             degisiklik: AjandaDegisiklik { v3: V3Degisikligi { simge: Alan::Deger("ev".into()), ..Default::default() }, ..Default::default() },
         };
         let taban = V3Alanlari { simge: Some("is".into()), ..Default::default() };
-        let j = atilan_json(&islem, &taban);
-        assert!(j.contains(ATMA_TABANI));
+        let sonrasi = V3Alanlari { simge: Some("okul".into()), ..Default::default() };
+        let j = atilan_json(&islem, &taban, &sonrasi);
+        assert!(j.contains(ATMA_TABANI) && j.contains(ATMA_SONRASI));
         assert!(islem_coz(&j).is_none(), "işlem okuyucusu katıdır: taban yalnız `atilan_coz` ile");
-        assert_eq!(atilan_coz(&j), Some((islem.clone(), Some(taban))));
-        assert_eq!(atilan_coz(&islem.json().to_string()), Some((islem.clone(), None)));
+        assert_eq!(atilan_coz(&j), Some((islem.clone(), Some(taban), Some(sonrasi.clone()))));
+        assert_eq!(atilan_coz(&islem.json().to_string()), Some((islem.clone(), None, None)));
         let bozuk = j.replace("\"is\"", "7");
-        assert_eq!(atilan_coz(&bozuk), Some((islem, None)), "okunamayan taban yok sayılır");
+        assert_eq!(atilan_coz(&bozuk), Some((islem, None, Some(sonrasi))), "okunamayan taban yok sayılır");
+    }
+
+    /// L2: onay anahtarı onay alanlarını ve değerlerini taşır; `bolge_konumu` çakışmasında `bolge` de girer.
+    /// Küme büyürse ya da değer değişirse kapsamaz, küçülürse kapsar; bozuk anahtar `GecersizGirdi`.
+    #[test]
+    fn onay_anahtari_kumeyi_ve_degerleri_kapsar() {
+        use crate::model::AjandaBolgeKonumu;
+        let konum = AjandaBolgeKonumu { enlem_e6: 1, boylam_e6: 2, yaricap_m: 150 };
+        let hal = V3Alanlari { simge: Some("is".into()), bolge: Some("İş".into()), bolge_konumu: None, ..Default::default() };
+        let a = onay_anahtari(&hal, &[AjandaAlani::BolgeKonumu]);
+        let o = onay_coz(&a).unwrap().unwrap();
+        assert_eq!(o.0, [AjandaAlani::Bolge, AjandaAlani::BolgeKonumu]);
+        assert!(onay_kapsar(&o, &hal, &[AjandaAlani::BolgeKonumu]));
+        assert!(!onay_kapsar(&o, &V3Alanlari { bolge: Some("Okul".into()), ..hal.clone() }, &[AjandaAlani::BolgeKonumu]));
+        assert!(!onay_kapsar(&o, &V3Alanlari { bolge_konumu: Some(konum), ..hal.clone() }, &[AjandaAlani::BolgeKonumu]));
+        assert!(!onay_kapsar(&o, &hal, &[AjandaAlani::Simge, AjandaAlani::BolgeKonumu]), "küme büyüdü");
+        assert!(onay_kapsar(&o, &hal, &[]), "çakışma kalmadı");
+        assert_eq!(onay_anahtari(&hal, &[]), "");
+        assert_eq!(onay_coz("").unwrap(), None);
+        for bozuk in ["{", "[]", r#"{"alanlar":["baslik"],"hal":{}}"#, r#"{"alanlar":[],"hal":{"x":1}}"#, r#"{"alanlar":[]}"#] {
+            assert!(matches!(onay_coz(bozuk), Err(CekirdekHatasi::GecersizGirdi { .. })), "{bozuk}");
+        }
     }
 
     #[test]

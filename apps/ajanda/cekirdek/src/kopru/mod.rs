@@ -483,38 +483,72 @@ impl Cekirdek {
     /// `ret_listesi`, `baglanti`, kaydın `kayitlar`'ı.
     ///
     /// Atıldıktan sonra değişmiş alanı sessizce ezmez (C1; kural `ertelenen_geri_al_denetimli`'de): çakışmada
-    /// hiçbir şey yapmadan `GecersizDurum` döner (mesaj çakışan alanları adlarıyla söyler; ayrıntı ve zorlama
-    /// için `ertelenen_geri_al_denetimli`). Bağlı kipte bağlantı canlı değilse ya da PC'nin v3 hali bilinmiyorsa
-    /// (servis eski ya da v3 eşitlemesi bitmedi) de `GecersizDurum`.
+    /// hiçbir şey yapmadan `GecersizDurum` döner (mesaj çakışan alanları adlarıyla söyler; ayrıntı ve onay için
+    /// `ertelenen_geri_al_denetimli` ve `ertelenen_geri_al_onayli`). Birleşen hal geçersizse (L3) de
+    /// `GecersizDurum`, mesaj nedeni adıyla söyler (`ErtelenenGeriAlma.engeller`). Bağlı kipte bağlantı canlı
+    /// değilse ya da PC'nin v3 hali bilinmiyorsa (servis eski ya da v3 eşitlemesi bitmedi) de `GecersizDurum`.
     pub fn ertelenen_geri_al(&self, islem_id: String) -> Result<bool, CekirdekHatasi> {
-        let s = self.calistir(|m, o, e| m.ertelenen_geri_al(o, e, &islem_id, false))?;
+        let s = self.calistir(|m, o, e| m.ertelenen_geri_al(o, e, &islem_id, ""))?;
         if s.bulundu && !s.uygulandi {
-            return Err(CekirdekHatasi::GecersizDurum {
-                mesaj: format!("atıldıktan sonra değişti: {}", s.cakisan.join(", ")),
-            });
+            let mesaj = if s.engeller.is_empty() {
+                format!("atıldıktan sonra değişti: {}", s.cakisan.join(", "))
+            } else {
+                format!("birleşen hal geçersiz: {} (kayıttaki listeyi düzeltip yeniden dene ya da girdiyi at)", s.engeller.join(", "))
+            };
+            return Err(CekirdekHatasi::GecersizDurum { mesaj });
         }
         Ok(s.bulundu)
     }
 
     /// `ertelenen_geri_al`'ın çakışmayı açıkça bildiren biçimi (C1). Değişiklik kaydın şimdiki haline (bağlı
     /// kipte görünen kopya: PC'nin bilinen hali ve gönderilmemiş değişiklikler) uygulanır:
-    /// - tekil alan (`simge`, `bolge`, `bolge_konumu`, `varis`) atma anındaki değerinden (ret satırında saklı)
-    ///   farklıysa ve değişiklik onu değiştirecekse çakışmadır;
+    /// - tekil alan (`simge`, `bolge`, `bolge_konumu`, `varis`) atıldıktan sonra değiştiyse (şimdiki değer ne atma
+    ///   anındakine ne atma bittikten sonrakine eşit; ikisi de ret satırında saklı: aynı kayda atılan öteki
+    ///   satırlar sahte çakışma doğurmaz) ve değişiklik onu değiştirecekse çakışmadır; `bolge_konumu` ayrıca
+    ///   `bolge` atıldıktan sonra değiştiyse çakışır (konum bölgeye bağlıdır);
     /// - listeler (`baglantilar` `url`'ye, `ekler` `ek_id`'ye göre) birleşir: atıldıktan sonra eklenen öğeler
     ///   kalır, değişikliğin eklediği arkalarına girer, çıkardığı çıkar; değişikliğin değiştirdiği ya da
     ///   çıkardığı öğe o andan beri değiştiyse çakışmadır;
+    /// - `RetGirdisi.ulasmis_olabilir` girdisinde değişecek her alan çakışmadır (servis uygulamış, PC değeri geri
+    ///   çekmiş olabilir);
+    /// - bu sürümden önce atılmış (tabanı saklanmamış) girdide şimdiki listede değişikliğin listesinde olmayan öğe
+    ///   varsa liste çakışır (sonradan eklenmiş de, değişikliğin çıkardığı da olabilir); onay değişikliğin
+    ///   listesini olduğu gibi yazar, düşecek öğeler `cikan_*`'da;
     /// - değişiklik zaten duruyorsa hiçbir şey yazılmaz (yeniden denemek güvenlidir).
     ///
-    /// Çakışma varken `zorla` yanlışsa hiçbir şey değişmez (`uygulandi` yanlış, girdi kalır, `cakisan` dolu);
-    /// doğruysa çakışan alanlara değişikliğin değeri yazılır (listelerde yine hiçbir yeni öğe düşmez). Yalnız
-    /// değişecek alanlar gider. Hata (girdi kalır): `ertelenen_geri_al`'ınkiler; `GecersizDurum` ayrıca girdi
-    /// tutarsızsa (işlemin kaydı satırınkinden farklı), birleşen hal geçersizse (ör. iki kapak, ek sınırı) ve
+    /// Çakışma varken hiçbir şey değişmez (`uygulandi` yanlış, girdi kalır, `cakisan` ve `onay` dolu; `birlesen`
+    /// ve `cikan_*` onayın yapacağı yazımı anlatır); kullanıcı onaylarsa `ertelenen_geri_al_onayli`. Birleşen hal
+    /// geçersizse (iki kapak, ek ya da bağlantı sınırı) `engeller` dolar, hiçbir şey değişmez. Yalnız değişecek
+    /// alanlar gider. Hata (girdi kalır): `ertelenen_geri_al`'ınkiler; `GecersizDurum` ayrıca girdi tutarsızsa
+    /// (işlemin kaydı satırınkinden farklı), birleşen hal başka bir nedenle geçersizse ve
     /// bağlı kipte bağlantı canlı değilse (telefonun bildiği hal eskimiş olabilir, değişiklik bağlanana dek
     /// beklerken PC'de değişen alanı ezebilirdi) ya da PC'nin v3 hali bilinmiyorsa (bilinen servis v2 ya da
     /// sunucu kopyası v3 ile dolmadı; servis güncellenip v3'te eşitlenince yeniden denenir). Döner: `bulundu` yanlışsa
     /// listede bu `islem_id` yok. Gözlemciye (uygulandıysa) `ret_listesi`, `baglanti`, kaydın `kayitlar`'ı.
+    ///
+    /// `zorla` doğru verilemez (L2): onaysız zorlama, çakışmayı gösterdikten sonra arada değişen ya da yeni çakışan
+    /// alanları da ezerdi. Çakışmayı yazmak için `ertelenen_geri_al_onayli` (bu sonucun `onay`'ıyla) kullanılır;
+    /// `zorla` doğruysa hiçbir şey yapmadan `GecersizGirdi{alan:"zorla"}`.
     pub fn ertelenen_geri_al_denetimli(&self, islem_id: String, zorla: bool) -> Result<ErtelenenGeriAlma, CekirdekHatasi> {
-        self.calistir(|m, o, e| m.ertelenen_geri_al(o, e, &islem_id, zorla))
+        if zorla {
+            return Err(CekirdekHatasi::GecersizGirdi {
+                alan: "zorla".into(),
+                neden: "onaysız zorlama yok: ertelenen_geri_al_onayli'ya sonucun onay anahtarını ver".into(),
+            });
+        }
+        self.calistir(|m, o, e| m.ertelenen_geri_al(o, e, &islem_id, ""))
+    }
+
+    /// `ertelenen_geri_al_denetimli`'nin kullanıcı çakışmayı onayladıktan sonraki çağrısı (L2). `onay`: önceki
+    /// sonucun `ErtelenenGeriAlma.onay`'ı (opak; boşsa onay yok, `ertelenen_geri_al_denetimli(.., false)` gibi).
+    /// Onay yalnız onaylanan çakışmayı kapsar: o andan beri çakışmaya yeni alan girdiyse ya da çakışan alan (ya da
+    /// `bolge_konumu` çakışmasında `bolge`) yeniden değiştiyse hiçbir şey yapılmaz (`uygulandi` yanlış,
+    /// `onay_eskidi` doğru; `cakisan` ve `onay` şimdiki hal, kullanıcıya yeniden sorulur). Çakışma küçüldüyse ya da
+    /// kalmadıysa uygulanır. Kapsıyorsa çakışan alanlara değişikliğin değeri yazılır (listelerde atıldıktan sonra
+    /// eklenen öğe yine düşmez; düşenler `cikan_*`'da). Engel (`engeller`) varken onay da uygulamaz. Hata:
+    /// `ertelenen_geri_al_denetimli`'ninkiler; ayrıca bozuk anahtar `GecersizGirdi{alan:"onay"}`.
+    pub fn ertelenen_geri_al_onayli(&self, islem_id: String, onay: String) -> Result<ErtelenenGeriAlma, CekirdekHatasi> {
+        self.calistir(|m, o, e| m.ertelenen_geri_al(o, e, &islem_id, &onay))
     }
 
     // Dışa ve içe aktarma (D3; biçim ve kurallar `motor/aktarma.rs` başında, kap `aktarma_bicimi`)

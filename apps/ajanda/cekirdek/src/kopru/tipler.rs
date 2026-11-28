@@ -178,6 +178,30 @@ pub struct ErtelenenGeriAlma {
     /// öğeler korundu (listeden hiçbir öğe `zorla` ile de sessizce düşmez; yalnız değişikliğin çıkardığı düşer).
     #[uniffi(default)]
     pub birlesen: Vec<String>,
+    /// Değişikliğin uygulanamama nedenleri (L3; doluysa hiçbir şey yapılmadı, girdi kalır, onay da çözmez):
+    /// `kapak_cakismasi` (birleşen ek listesinde birden çok kapak), `ek_siniri` (`EK_ADET`'ten çok ek),
+    /// `baglanti_siniri` (`KAYIT_BAGLANTI_ADET`'ten çok bağlantı). Çözüm: kayıttaki listeyi düzeltip (kapağı
+    /// kaldır, ek ya da bağlantı çıkar) yeniden dene; ya da girdiyi at (`ret_at`) ve değişikliği elle yeniden yap.
+    /// Engel varken `cakisan` yalnız listelerin çakışmasını içerir (tekil alanlar engel kalkınca bildirilir).
+    #[uniffi(default)]
+    pub engeller: Vec<String>,
+    /// Çakışmanın onay anahtarı (L2): `cakisan` doluyken (ve `engeller` boşken) uygulanmadıysa dolu, öteki
+    /// hallerde boş. Kullanıcı çakışmayı onaylarsa `Cekirdek::ertelenen_geri_al_onayli`'ya olduğu gibi verilir
+    /// (opak; çakışan alanların bu andaki değerlerini taşır). Arada çakışma büyür ya da çakışan bir alan yeniden
+    /// değişirse o çağrı uygulamaz (`onay_eskidi`), yeni anahtarı döner.
+    #[uniffi(default)]
+    pub onay: String,
+    /// `ertelenen_geri_al_onayli`'ya verilen onay artık geçmiyor (onaydan sonra çakışma büyüdü ya da çakışan alan
+    /// yeniden değişti): hiçbir şey yapılmadı; `cakisan` ve `onay` şimdiki haldir, kullanıcıya yeniden sorulur.
+    #[uniffi(default)]
+    pub onay_eskidi: bool,
+    /// Yazımın (ya da `cakisan` doluyken onayın yapacağı yazımın) kayıttan çıkaracağı ekler (`ek_id`), şimdiki
+    /// listedeki sırayla (L8). Uygulandıysa çıkanlar.
+    #[uniffi(default)]
+    pub cikan_ekler: Vec<String>,
+    /// `cikan_ekler` gibi, bağlantılar için (`url`).
+    #[uniffi(default)]
+    pub cikan_baglantilar: Vec<String>,
 }
 
 /// Geçmişin bir satırı (servisin `gecmis` çerçevesinden).

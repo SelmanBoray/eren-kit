@@ -126,7 +126,7 @@ pub(crate) fn ret_listesi(d: &Depo) -> Result<Vec<RetGirdisi>, CekirdekHatasi> {
                 Some(g)
             });
             let ertelenen_atildi = ertelenen_atildi_mi(&r.neden);
-            let v3_degisikligi = atilan_coz(&r.islem_json).and_then(|(i, _)| v3_ozeti(&i));
+            let v3_degisikligi = atilan_coz(&r.islem_json).and_then(|(i, ..)| v3_ozeti(&i));
             let neden = if ertelenen_atildi {
                 KuyrukRetNedeni::TeslimEdilemedi
             } else {
