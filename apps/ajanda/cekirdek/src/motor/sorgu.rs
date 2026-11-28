@@ -13,7 +13,7 @@
 //! çalıştırabilir (`kopru::Cekirdek`), böylece uzun bir telafi yazması arayüzü bekletmez.
 
 use super::kanal::{
-    ERTELENEN_ATILDI_YOLLANMIS, SatirErtelemesi, atilan_coz, ertelenen_atildi_mi, erteleme_surumu, kuyruk_ertelemeleri,
+    ERTELENEN_ATILDI_YOLLANMIS, Olcu, SatirErtelemesi, atilan_coz, ertelenen_atildi_mi, erteleme_olcusu, kuyruk_ertelemeleri,
     liste_korunani_oku, ret_kurali_coz,
 };
 use std::collections::BTreeMap;
@@ -22,7 +22,7 @@ use crate::depo::{Depo, GorunenSuzgec};
 use crate::hata::CekirdekHatasi;
 use crate::kopru::tipler::{GecmisSayfasi, KayitGorunumu, ListeSorgusu, RetGirdisi, Sekme, V3DegisiklikOzeti};
 use crate::model::metin::opak_id_mi;
-use crate::model::{AjandaIslem, AjandaKaydi, AjandaYukari, Alan, IslemTuru, KayitGovdesi, KuyrukRetNedeni, Surum, V3Alanlari};
+use crate::model::{AjandaIslem, AjandaKaydi, AjandaYukari, Alan, IslemTuru, KayitGovdesi, KuyrukRetNedeni, V3Alanlari};
 
 fn suzgec(sorgu: &ListeSorgusu) -> GorunenSuzgec {
     let k = sorgu.kapalilar_dahil;
@@ -41,14 +41,14 @@ fn suzgec(sorgu: &ListeSorgusu) -> GorunenSuzgec {
 /// kayıtlar için okunur. `cikarma_uygulanmadi` kanalın liste işaretidir (`kanal::LISTE_KORUNANI`): yalnız işaretin
 /// revizyonu kaydın revizyonundan küçük değilken.
 pub(crate) struct Gorunumcu {
-    surum: Option<Surum>,
+    surum: Option<Olcu>,
     korunan: BTreeMap<String, (i64, Vec<String>)>,
 }
 
 impl Gorunumcu {
     pub(crate) fn ac(d: &Depo) -> Result<Self, CekirdekHatasi> {
         let korunan = if d.yerel_kip_mi()? { BTreeMap::new() } else { liste_korunani_oku(d)? };
-        Ok(Gorunumcu { surum: erteleme_surumu(d)?, korunan })
+        Ok(Gorunumcu { surum: erteleme_olcusu(d)?, korunan })
     }
 
     pub(crate) fn gorunum(&self, d: &Depo, kayit: AjandaKaydi, bekleyen: bool) -> Result<KayitGorunumu, CekirdekHatasi> {

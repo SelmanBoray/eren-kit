@@ -6,6 +6,9 @@
 //!   kuralıyla (`kural::liste`) hesaplanır, servis aynı kuralla yeniden birleştirdiğinde sonuç değişmez.
 //! - Kapı: servis `liste_birlesimi`'ni sunmuyorsa bağlı kipte liste değişikliği kapalıdır (ertelenmez); tekil
 //!   alan ve yerel kip etkilenmez. İstemci `hello`'da yeteneği ister.
+//! - Gönderim kapısı: yetenekli serviste kuyruğa girmiş liste değişikliği yeteneksiz v3 serviste gitmez, ertelenir
+//!   (karma satırın liste dışı kısmı bölünüp gider, arkasındaki `sil` öne geçmez); servis yetenek kazanınca gider,
+//!   kullanıcı atabilir. Listeli `ekle` gider. Bilinen yetenekler yeniden başlatmada korunur (`servis_yetenekleri`).
 //! - `islem_sonucu.kural` ret listesine geçer (bilinmeyen ad da olduğu gibi); `korunan_alanlar`'daki liste alanı
 //!   kayıt görünümünde "çıkarma uygulanmadı" işaretidir, kayıt yeniden değişince kalkar.
 
@@ -16,7 +19,8 @@ use ajanda_cekirdek::hata::CekirdekHatasi;
 use ajanda_cekirdek::kopru::tipler::{CalismaKipi, DuzenlemeTemeli, KayitGorunumu};
 use ajanda_cekirdek::kural::liste::ajanda_liste_birlesimi;
 use ajanda_cekirdek::model::{
-    AjandaDegisiklik, AjandaEki, AjandaIslem, AjandaKaydi, Alan, GirdiYolu, KayitGovdesi, KuyrukRetNedeni, V3Degisikligi,
+    AjandaDegisiklik, AjandaEki, AjandaIslem, AjandaKaydi, Alan, GirdiYolu, KayitGovdesi, KuyrukRetNedeni, V3Alanlari,
+    V3Degisikligi,
 };
 use ortak::*;
 
@@ -301,4 +305,185 @@ fn cikarma_uygulanmadi_isareti() {
     h.baglan();
     assert_eq!(h.pc.son_welcome_tam, Some(true));
     assert!(gorunum(&h, &a).cikarma_uygulanmadi.is_empty());
+}
+
+/// Gönderim kapısının kurulumu: bağlantı yetenekli serviste kopar, `satirlar` kuyruğa girer (yetenekli serviste
+/// kuyruğa girmiş gibi; süreç yeniden açılır, bilinen servis yetenekli: hiçbiri ertelenmiş değil). Servis yeteneği
+/// bırakır (v3, `liste_birlesimi` kesişimde yok), yeniden bağlanılır. Döner: bağlanmadan önceki uygulanan sayısı.
+fn yeteneksizde_baglan(h: &mut Hat, satirlar: &[(&str, &AjandaIslem)]) -> usize {
+    h.kopar();
+    for (islem_id, islem) in satirlar {
+        kuyruga_yaz(h, islem_id, islem);
+    }
+    h.sureci_oldur_ve_ac();
+    let d = h.c.baglanti_durumu().unwrap();
+    assert_eq!((d.kuyrukta, d.ertelenen_islem), (satirlar.len() as i32, 0), "bilinen servis yetenekli");
+    h.pc.sunulan_yetenekler = vec![];
+    let once = h.pc.uygulanan.len();
+    h.baglan();
+    assert!(h.canli_mi());
+    assert_eq!(h.pc.acilislar.last(), Some(&("hello", 3)));
+    once
+}
+
+/// Gönderim kapısı: yetenekli serviste kuyruğa girmiş liste değişikliği (`ekler`) servis v3 ama `liste_birlesimi`'ni
+/// sunmuyorken gitmez ("yerine geç" olurdu), ertelenir: kuyrukta kalır, yollanmaz, denemesi artmaz, ret listesine
+/// gitmez; `ertelenen_islem`, `baglanti_yetenekleri().ertelenen` ve kayıt işareti onu sayar, yeniden başlatmada da
+/// (`meta.servis_yetenekleri`). Arkasındaki aynı kaydın `sil`'i öne geçmez (R2); başka kaydın işlemi gider. Servis
+/// yetenek kazanınca kaydın satırları özgün sırayla, aynı kimlikle gider.
+#[test]
+fn yeteneksiz_v3_serviste_liste_guncellemesi_tutulur_yetenek_gelince_gider() {
+    let mut h = Hat::yeni("liste-gonderim-tutulur");
+    let a = kurulum(&mut h);
+    let b = h.c.ekle(govde("B", None), GirdiYolu::Elle).unwrap();
+    h.pompala();
+    let (ra, rb) = (h.pc.d.kayitlar[&a].revizyon, h.pc.d.kayitlar[&b].revizyon);
+    assert_eq!(depo(&h).meta_oku("servis_yetenekleri").unwrap().as_deref(), Some(r#"["liste_birlesimi"]"#));
+    let liste = yalniz_v3(&a, ra, ekler(vec![ek(1)]));
+    let sil = AjandaIslem::Sil { kayit_id: a.clone() };
+    let baslik = AjandaIslem::Guncelle {
+        kayit_id: b.clone(),
+        temel_revizyon: rb,
+        degisiklik: AjandaDegisiklik { baslik: Some("B2".into()), ..Default::default() },
+    };
+    let once = yeteneksizde_baglan(&mut h, &[("i_liste", &liste), ("i_sil", &sil), ("i_b", &baslik)]);
+    assert_eq!(h.pc.uygulanan[once..], ["i_b"], "yalnız başka kaydın işlemi gitti");
+    let pc_a = &h.pc.d.kayitlar[&a];
+    assert!(pc_a.v3.ekler.is_empty() && !pc_a.silindi, "liste ve arkasındaki sil gitmedi");
+    assert_eq!(h.pc.d.kayitlar[&b].baslik, "B2");
+    let kuyruk = depo(&h).kuyruk().unwrap();
+    assert_eq!(kuyruk.iter().map(|s| s.islem_id.as_str()).collect::<Vec<_>>(), ["i_liste", "i_sil"]);
+    assert!(kuyruk.iter().all(|s| s.deneme == 0 && !s.yollandi), "yollanmadı, denemesiz");
+    let d = h.c.baglanti_durumu().unwrap();
+    assert_eq!((d.kuyrukta, d.ertelenen_islem, d.ret_listesinde), (0, 2, 0), "kuyruk boş görünür; ikisi ertelenen");
+    assert_eq!(h.c.baglanti_yetenekleri().unwrap().ertelenen, 1, "liste değişikliği taşıyan bir işlem");
+    let g = gorunum(&h, &a);
+    assert_eq!((g.kayit.v3.ekler.clone(), g.kayit.silindi, g.bekleyen, g.ertelenen), (vec![ek(1)], true, false, true), "iyimser hal");
+    assert_eq!(depo(&h).meta_oku("servis_yetenekleri").unwrap().as_deref(), Some("[]"));
+
+    // Yeniden başlatma: bilinen yetenekler meta'da; sayılar ve işaret aynı, yeteneksiz serviste yine gitmez.
+    h.kopar();
+    h.sureci_oldur_ve_ac();
+    let d = h.c.baglanti_durumu().unwrap();
+    assert_eq!((d.kuyrukta, d.ertelenen_islem), (0, 2));
+    assert!(gorunum(&h, &a).ertelenen);
+    let once = h.pc.uygulanan.len();
+    h.baglan();
+    assert!(h.canli_mi());
+    assert_eq!(h.pc.uygulanan.len(), once);
+
+    // Servis yetenek kazandı: sırayla, aynı kimlikle gider.
+    h.kopar();
+    h.pc.sunulan_yetenekler = vec!["liste_birlesimi".into()];
+    h.baglan();
+    assert!(h.canli_mi());
+    assert_eq!(h.pc.uygulanan[once..], ["i_liste", "i_sil"]);
+    let pc_a = &h.pc.d.kayitlar[&a];
+    assert_eq!((pc_a.v3.ekler.clone(), pc_a.silindi), (vec![ek(1)], true));
+    let d = h.c.baglanti_durumu().unwrap();
+    assert_eq!((d.kuyrukta, d.ertelenen_islem, d.ret_listesinde), (0, 0, 0));
+    assert!(!gorunum(&h, &a).ertelenen);
+    assert_eq!(depo(&h).meta_oku("servis_yetenekleri").unwrap().as_deref(), Some(r#"["liste_birlesimi"]"#));
+}
+
+/// Gönderim kapısında karma satır bölünür: liste dışı kısmı (başlık ve tekil v3 alanı) aynı `islem_id`'yle yerinde
+/// gider, liste kalanı aynı `temel_revizyon`'la yeni kimlikle arkasında ertelenir; kayıt iki değişikliğiyle görünür.
+/// Servis yetenek kazanınca kalan da gider.
+#[test]
+fn yeteneksiz_v3_serviste_karma_guncellemenin_liste_disi_kismi_bolunup_gider() {
+    let mut h = Hat::yeni("liste-gonderim-bolme");
+    let a = kurulum(&mut h);
+    let r = h.pc.d.kayitlar[&a].revizyon;
+    let karma = AjandaIslem::Guncelle {
+        kayit_id: a.clone(),
+        temel_revizyon: r,
+        degisiklik: AjandaDegisiklik {
+            baslik: Some("A2".into()),
+            v3: V3Degisikligi { simge: Alan::Deger("ev".into()), ekler: Alan::Deger(vec![ek(1)]), ..Default::default() },
+            ..Default::default()
+        },
+    };
+    let once = yeteneksizde_baglan(&mut h, &[("i_karma", &karma)]);
+    assert_eq!(h.pc.uygulanan[once..], ["i_karma"], "liste dışı kısım aynı kimlikle gitti");
+    let pc_a = &h.pc.d.kayitlar[&a];
+    assert_eq!((pc_a.baslik.as_str(), pc_a.v3.simge.as_deref()), ("A2", Some("ev")));
+    assert!(pc_a.v3.ekler.is_empty(), "liste gitmedi");
+    let kuyruk = depo(&h).kuyruk().unwrap();
+    assert_eq!(kuyruk.len(), 1, "{kuyruk:?}");
+    let kalan_id = kuyruk[0].islem_id.clone();
+    assert_ne!(kalan_id, "i_karma");
+    assert_eq!((kuyruk[0].deneme, kuyruk[0].yollandi), (0, false));
+    let kalan: serde_json::Value = serde_json::from_str(&kuyruk[0].islem_json).unwrap();
+    assert_eq!((kalan["islem"].as_str(), kalan["temel_revizyon"].as_i64()), (Some("guncelle"), Some(r)), "{kalan}");
+    let alanlar: Vec<&String> = kalan["degisiklik"].as_object().unwrap().keys().collect();
+    assert_eq!(alanlar, ["ekler"], "kalan yalnız liste");
+    let d = h.c.baglanti_durumu().unwrap();
+    assert_eq!((d.kuyrukta, d.ertelenen_islem, d.ret_listesinde), (0, 1, 0));
+    let g = gorunum(&h, &a);
+    assert_eq!(
+        (g.kayit.baslik.as_str(), g.kayit.v3.simge.as_deref(), g.kayit.v3.ekler.clone(), g.bekleyen, g.ertelenen),
+        ("A2", Some("ev"), vec![ek(1)], false, true)
+    );
+
+    h.kopar();
+    h.pc.sunulan_yetenekler = vec!["liste_birlesimi".into()];
+    let once = h.pc.uygulanan.len();
+    h.baglan();
+    assert_eq!(h.pc.uygulanan[once..], [kalan_id]);
+    let pc_a = &h.pc.d.kayitlar[&a];
+    assert_eq!((pc_a.baslik.as_str(), pc_a.v3.simge.as_deref(), pc_a.v3.ekler.clone()), ("A2", Some("ev"), vec![ek(1)]));
+    assert!(depo(&h).kuyruk().unwrap().is_empty());
+    assert_eq!(&kayit(&h, &a), pc_a);
+}
+
+/// Gönderim kapısında tutulan liste değişikliğini kullanıcı atar (`ertelenenleri_at`): ret listesine işaretli geçer
+/// (sessizce kaybolmaz), arkasında sırası tutulan `sil` bu serviste hemen gider, liste servise hiç gitmez.
+#[test]
+fn yeteneksiz_v3_serviste_ertelenen_liste_degisikligi_atilir() {
+    let mut h = Hat::yeni("liste-gonderim-at");
+    let a = kurulum(&mut h);
+    let liste = yalniz_v3(&a, h.pc.d.kayitlar[&a].revizyon, ekler(vec![ek(1)]));
+    let sil = AjandaIslem::Sil { kayit_id: a.clone() };
+    yeteneksizde_baglan(&mut h, &[("i_liste", &liste), ("i_sil", &sil)]);
+    let d = h.c.baglanti_durumu().unwrap();
+    assert_eq!((d.kuyrukta, d.ertelenen_islem), (0, 2));
+    assert!(!h.pc.d.kayitlar[&a].silindi);
+
+    assert_eq!(h.c.ertelenenleri_at(Some(a.clone())).unwrap(), 1);
+    h.pompala();
+    let ret = h.c.ret_listesi().unwrap();
+    assert_eq!(ret.len(), 1, "{ret:?}");
+    assert_eq!(ret[0].islem_id, "i_liste");
+    assert_eq!(ret[0].neden, KuyrukRetNedeni::TeslimEdilemedi);
+    assert!(ret[0].ertelenen_atildi && !ret[0].ulasmis_olabilir);
+    assert_eq!(ret[0].v3_degisikligi.as_ref().map(|o| o.konan.ekler.clone()), Some(vec![ek(1)]));
+    let pc_a = &h.pc.d.kayitlar[&a];
+    assert!(pc_a.silindi, "serbest kalan sil gitti");
+    assert!(pc_a.v3.ekler.is_empty(), "atılan liste servise gitmedi");
+    let d = h.c.baglanti_durumu().unwrap();
+    assert_eq!((d.kuyrukta, d.ertelenen_islem, d.ret_listesinde), (0, 0, 1));
+    assert_eq!(h.c.baglanti_yetenekleri().unwrap().ertelenen, 0);
+    assert!(depo(&h).kuyruk().unwrap().is_empty());
+}
+
+/// `ekle` gönderim kapısından geçer: yeni kaydın tam halidir (tabanı yok; servisin birleştireceği eşzamanlı
+/// değişiklik olamaz, kayıt PC'de varsa `kimlik_cakisiyor`), listeleriyle bütün ve aynı kimlikle gider.
+#[test]
+fn yeteneksiz_v3_serviste_listeli_ekle_gider() {
+    let mut h = Hat::yeni("liste-gonderim-ekle");
+    kurulum(&mut h);
+    let ekle = AjandaIslem::Ekle {
+        kayit_id: "k_liste".into(),
+        govde: govde("Listeli", None),
+        v3: V3Alanlari { ekler: vec![ek(1)], ..Default::default() },
+        girdi_yolu: GirdiYolu::Elle,
+    };
+    let once = yeteneksizde_baglan(&mut h, &[("i_ekle", &ekle)]);
+    assert_eq!(h.pc.uygulanan[once..], ["i_ekle"], "bütün, aynı kimlikle");
+    assert_eq!(h.pc.d.kayitlar["k_liste"].v3.ekler, vec![ek(1)]);
+    assert!(depo(&h).kuyruk().unwrap().is_empty());
+    let d = h.c.baglanti_durumu().unwrap();
+    assert_eq!((d.kuyrukta, d.ertelenen_islem, d.ret_listesinde), (0, 0, 0));
+    let g = gorunum(&h, "k_liste");
+    assert_eq!((g.kayit.v3.ekler.clone(), g.bekleyen, g.ertelenen), (vec![ek(1)], false, false));
 }

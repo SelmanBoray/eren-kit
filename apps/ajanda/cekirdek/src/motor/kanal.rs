@@ -93,6 +93,16 @@
 //!   kuyrukla atılır; değerleri görünen kopyada (artık yerel gerçek) kalır, `KoparmaSonucu.gonderilmeyen_*`
 //!   onları sayar (`gonderilmeyen_islem` = koparma anındaki `kuyrukta + ertelenen_islem`).
 //!
+//! Liste ertelemesi (v3 servis, `liste_birlesimi` yok; ölçü `Olcu::Liste`). Böyle bir servis `guncelle`'nin
+//! `ekler`/`baglantilar`'ını tabana göre birleştirmez, yerine koyar: başka cihazın eklediği öğe düşer, eski kayıp
+//! geri gelir. Giriş kapısı (`liste_kapisi`) yeni liste değişikliğini reddeder; yetenekli serviste kuyruğa girmiş
+//! olanı gönderim anı tutar: yukarıdaki erteleme düzeniyle aynı (bölme, sıra, sayılar, `ertelenenleri_at`), yalnız
+//! ertelenen kısım v3 alanlarının hepsi değil, liste alanlarıdır (`liste_bol`). `ekle` gider: yeni kaydın tam
+//! halidir, tabanı ve birleştirilecek eşzamanlı değişikliği yoktur. Bilinen yetenekler `meta.servis_yetenekleri`'dir
+//! (`SERVIS_YETENEKLERI`, `welcome`'da `servis_surumu` ile birlikte yazılır; yoksa bilinmiyor: liste ertelemesi
+//! yok); ölçü `erteleme_olcusu`, gönderimde bağlantının kendisinden (`baglanti_olcusu`). Ret yerine erteleme:
+//! değişiklik kullanıcı atmadıkça kaybolmaz, servis yeteneği kazanınca kendiliğinden gider.
+//!
 //! Telafi (`kural::esitleme` ile aynı anlam, SQLite'ta: `depo/kopya.rs`):
 //! - `welcome{tam:false}`: `depo_id` yazılır; gelen `kayit`'ler sunucu kopyasına (yalnız büyük revizyon)
 //!   ve görünen kopyaya `TELAFI_TAMPONU`'luk işlemlerle yazılır, `son_rev` her işlemde ilerler (kesilen
@@ -167,6 +177,85 @@ pub(super) const KOPYA_SURUMU: &str = "kopya_surumu";
 /// erteleme yok (bu sürümden önceki kurulum ilk `welcome`'a dek eskisi gibi sayar).
 const SERVIS_SURUMU: &str = "servis_surumu";
 
+/// `meta` anahtarı: bilinen servis yetenekleri, son `welcome`'un `yetenekler`'i (istenenlerle sunulanların
+/// kesişimi; v2 bağlantıda boş) JSON metin dizisi olarak, ör. `["liste_birlesimi"]` ("Liste ertelemesi"). Yoksa
+/// ya da okunamıyorsa bilinmiyor: liste ertelemesi yok (bu sürümden önceki kurulum ilk `welcome`'a dek eskisi gibi).
+const SERVIS_YETENEKLERI: &str = "servis_yetenekleri";
+
+/// Ertelemenin ölçüsü: bilinen servisin neyi taşıyamadığı ("Erteleme", "Liste ertelemesi").
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Olcu {
+    /// Alt sürümlü servis: o sürümün taşıyamadığı v3 alanları ertelenir (`AjandaIslem::surume_bol`).
+    Surum(Surum),
+    /// v3 servis, `liste_birlesimi` yok: `guncelle`'nin liste alanları ertelenir (`liste_bol`).
+    Liste,
+}
+
+impl Olcu {
+    /// Servis sürümü ve `liste_birlesimi`'nin sunulup sunulmadığından ölçü; ertelenecek bir şey yoksa `None`.
+    fn sec(s: Surum, liste_birlesimi: bool) -> Option<Olcu> {
+        if !s.v3_mu() {
+            Some(Olcu::Surum(s))
+        } else if !liste_birlesimi {
+            Some(Olcu::Liste)
+        } else {
+            None
+        }
+    }
+
+    /// İşlemin bu ölçüde gidecek kısmı ve ertelenecek kalanı.
+    fn bol(self, islem: &AjandaIslem) -> SurumBolumu {
+        match self {
+            Olcu::Surum(s) => islem.surume_bol(s),
+            Olcu::Liste => liste_bol(islem),
+        }
+    }
+}
+
+/// `Olcu::Liste`'nin bölümü: liste alanı taşıyan `guncelle`'nin liste dışı kısmı (v3 tekil alanları dahil) gider
+/// (yoksa `None`), liste alanları aynı `kayit_id` ve `temel_revizyon`'la ayrı bir `guncelle` kalanına çıkar (servis
+/// onu sonra o tabana göre birleştirir; araya giren kısım listeye dokunmaz). Öteki işlemler olduğu gibi gider:
+/// `ekle` yeni kaydın tam halidir (tabanı yok; kayıt PC'de varsa servis `kimlik_cakisiyor` ile reddeder).
+fn liste_bol(islem: &AjandaIslem) -> SurumBolumu {
+    let butun = || SurumBolumu { gidecek: Some(islem.clone()), kalan: None };
+    let AjandaIslem::Guncelle { kayit_id, temel_revizyon, degisiklik } = islem else { return butun() };
+    if !liste_tasir(&degisiklik.v3) {
+        return butun();
+    }
+    let mut gidecek = degisiklik.clone();
+    let liste = V3Degisikligi {
+        baglantilar: std::mem::take(&mut gidecek.v3.baglantilar),
+        ekler: std::mem::take(&mut gidecek.v3.ekler),
+        ..Default::default()
+    };
+    let guncelle =
+        |degisiklik: AjandaDegisiklik| AjandaIslem::Guncelle { kayit_id: kayit_id.clone(), temel_revizyon: *temel_revizyon, degisiklik };
+    SurumBolumu {
+        gidecek: (!gidecek.bos_mu()).then(|| guncelle(gidecek)),
+        kalan: Some(guncelle(AjandaDegisiklik { v3: liste, ..Default::default() })),
+    }
+}
+
+/// Bilinen servis yetenekleri (`SERVIS_YETENEKLERI`); yoksa ya da okunamıyorsa `None` (bilinmiyor).
+fn servis_yetenekleri(d: &crate::depo::Depo) -> Result<Option<Vec<String>>, CekirdekHatasi> {
+    Ok(d.meta_oku(SERVIS_YETENEKLERI)?.and_then(|m| serde_json::from_str::<Vec<String>>(&m).ok()))
+}
+
+/// Ertelemenin ölçüsü `meta`'dan (bilinen servis sürümü ve yetenekleri: yeniden başlatmada korunur): bağlı kipte
+/// bilinen servis alt sürümlüyse `Surum`, v3 ama bilinen yetenekleri `liste_birlesimi`'ni içermiyorsa `Liste`;
+/// yerel kipte, bilinmeyen sürümde ya da bilinmeyen yetenekte `None`. Gönderimde aynı ölçü bağlantının kendisinden
+/// kurulur (`Motor::baglanti_olcusu`; `welcome` ikisini de yazar). Yalnız `Depo` okur (sorgular da çağırır).
+pub(super) fn erteleme_olcusu(d: &crate::depo::Depo) -> Result<Option<Olcu>, CekirdekHatasi> {
+    if d.yerel_kip_mi()? {
+        return Ok(None);
+    }
+    let Some(s) = d.meta_oku(SERVIS_SURUMU)?.and_then(|m| m.parse::<i64>().ok()).and_then(Surum::coz) else {
+        return Ok(None);
+    };
+    let liste = servis_yetenekleri(d)?.is_none_or(|y| y.iter().any(|a| a == AJANDA_LISTE_YETENEGI));
+    Ok(Olcu::sec(s, liste))
+}
+
 /// Bir kuyruk satırının ertelemedeki hali (`satir_ertelemesi`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum SatirErtelemesi {
@@ -179,7 +268,8 @@ pub(super) enum SatirErtelemesi {
 }
 
 /// Ertelemenin sürümü: bağlı kipte bilinen servis sürümü v3'ten küçükse o, değilse (yerel kip, v3 servis,
-/// bilinmeyen sürüm) `None`. Yalnız `Depo` okur (sorgular okuma bağlantısında da çağırır).
+/// bilinmeyen sürüm) `None`. Yalnız `Depo` okur. Liste ertelemesini de kapsayan ölçü `erteleme_olcusu`'dur; bu
+/// yalnız PC'nin v3 halinin bilinip bilinmediğine bakanlar içindir.
 pub(super) fn erteleme_surumu(d: &crate::depo::Depo) -> Result<Option<Surum>, CekirdekHatasi> {
     if d.yerel_kip_mi()? {
         return Ok(None);
@@ -202,9 +292,10 @@ pub(super) fn erteleme_surumu(d: &crate::depo::Depo) -> Result<Option<Surum>, Ce
 ///   satırlarından ya da yukarıdaki karma satırdan sonraki bütün satırları (kaydın sırası tutulur).
 ///
 /// Ertelenmiş satırın arkasındaki öteki alan işlemleri (`guncelle`, `durum`, `onayla`) öne geçer: ertelenen
-/// yalnız v3 alanlarına dokunur, onlar yalnız v2 alanlarına (karma olan bölünür).
-pub(super) fn kuyruk_ertelemeleri(satirlar: &[KuyrukSatiri], surum: Option<Surum>) -> Vec<SatirErtelemesi> {
-    let Some(surum) = surum else { return vec![SatirErtelemesi::Yok; satirlar.len()] };
+/// yalnız v3 alanlarına dokunur, onlar yalnız v2 alanlarına (karma olan bölünür). `Olcu::Liste`'de aynı kurallar
+/// liste alanlarıyla işler (`liste_bol`; "v3 alanı" yerine "liste alanı").
+pub(super) fn kuyruk_ertelemeleri(satirlar: &[KuyrukSatiri], olcu: Option<Olcu>) -> Vec<SatirErtelemesi> {
+    let Some(olcu) = olcu else { return vec![SatirErtelemesi::Yok; satirlar.len()] };
     // Bütünüyle ertelenmiş (yalnız v3) satırı olan kayıtlar ve sırası tutulan (bütün satırları bekleyen) kayıtlar.
     let mut ertelenmis: BTreeSet<&str> = BTreeSet::new();
     let mut tutulan: BTreeSet<&str> = BTreeSet::new();
@@ -224,7 +315,7 @@ pub(super) fn kuyruk_ertelemeleri(satirlar: &[KuyrukSatiri], surum: Option<Surum
             if tutulan.contains(k) {
                 return SatirErtelemesi::Tam;
             }
-            match islem.surume_bol(surum) {
+            match olcu.bol(&islem) {
                 SurumBolumu { gidecek: None, .. } => {
                     ertelenmis.insert(k);
                     SatirErtelemesi::Tam
@@ -745,7 +836,7 @@ pub(crate) struct KanalSurumu {
     /// Bu bağlantının `welcome.yetenekler`'i (v3; istenenlerle sunulanların kesişimi). Bağlantı açılınca ve
     /// kapanınca boşalır.
     yetenekler: Vec<String>,
-    /// Alt sürümlü bağlantıda `kuyruk_ilerlet`'in atlama önbelleği (`Atlama`). Bağlantı açılınca ve kapanınca,
+    /// Ertelemeli bağlantıda (`baglanti_olcusu`) `kuyruk_ilerlet`'in atlama önbelleği (`Atlama`). Bağlantı açılınca ve kapanınca,
     /// kuyruğun önekini değiştiren her yazımda (ertelenenleri atma) boşalır; izi tutmazsa kendiliğinden atılır.
     atlama: Option<Atlama>,
 }
@@ -1288,59 +1379,71 @@ impl Motor {
         self.kuyruk_ilerlet(o, e)
     }
 
-    /// Bilinen servis sürümünü yazar (`welcome`, `SERVIS_SURUMU`). Erteleme hali değiştiyse (v2 servis
-    /// güncellendi ya da geri alındı): `Degisim.baglanti` (sayılar) ve v3 değişikliği taşıyan bekleyen
-    /// satırların kayıtları `Degisim.kayitlar`'a (kayıt işareti).
+    /// Bilinen servis sürümünü ve yeteneklerini yazar (`welcome`, `SERVIS_SURUMU`, `SERVIS_YETENEKLERI`: bu
+    /// bağlantının `yetenekler`'i, önceden `self.surum.yetenekler`'e yazılmış). Erteleme ölçüsü değiştiyse (servis
+    /// güncellendi, geri alındı ya da yetenek kazandı/bıraktı): `Degisim.baglanti` (sayılar) ve iki ölçüden birinde
+    /// ertelenen bekleyen satırların kayıtları `Degisim.kayitlar`'a (kayıt işareti).
     fn servis_surumunu_yaz(&mut self, e: &mut Etkiler, s: Surum) -> Result<(), CekirdekHatasi> {
         let yeni = s.no().to_string();
-        if self.depo.meta_oku(SERVIS_SURUMU)?.as_deref() == Some(yeni.as_str()) {
+        let yetenekler = serde_json::Value::from(self.surum.yetenekler.clone()).to_string();
+        if self.depo.meta_oku(SERVIS_SURUMU)?.as_deref() == Some(yeni.as_str())
+            && self.depo.meta_oku(SERVIS_YETENEKLERI)?.as_deref() == Some(yetenekler.as_str())
+        {
             return Ok(());
         }
-        let once = erteleme_surumu(&self.depo)?;
+        let once = erteleme_olcusu(&self.depo)?;
         self.depo.meta_yaz(SERVIS_SURUMU, Some(&yeni))?;
-        let sonra = erteleme_surumu(&self.depo)?;
+        self.depo.meta_yaz(SERVIS_YETENEKLERI, Some(&yetenekler))?;
+        let sonra = erteleme_olcusu(&self.depo)?;
         if once == sonra {
             return Ok(());
         }
         e.degisim.baglanti = true;
-        let olcu = once.or(sonra);
         let kuyruk = erteleme_adaylari(&self.depo)?;
-        for (satir, hal) in kuyruk.iter().zip(kuyruk_ertelemeleri(&kuyruk, olcu)) {
-            if hal != SatirErtelemesi::Yok {
-                e.kayit_degisti(&satir.kayit_id);
+        for olcu in [once, sonra] {
+            for (satir, hal) in kuyruk.iter().zip(kuyruk_ertelemeleri(&kuyruk, olcu)) {
+                if hal != SatirErtelemesi::Yok {
+                    e.kayit_degisti(&satir.kayit_id);
+                }
             }
         }
         Ok(())
     }
 
+    /// Bu bağlantının ertelemesi (gönderim anı, "Liste ertelemesi"): sürümü ve `welcome.yetenekler`'i.
+    fn baglanti_olcusu(&self) -> Option<Olcu> {
+        Olcu::sec(self.surum.baglanti, self.kanal_yetenegi(AJANDA_LISTE_YETENEGI))
+    }
+
     /// Canlıysa ve yolda işlem yoksa kuyruğun sıradaki satırını bağlantının sürümüyle yollar. Çözülemeyen
-    /// satır ret listesine geçer. Bağlantının taşıyamadığı alanları olan işlem ertelenir ("Erteleme"):
-    /// gidecek kısmı yoksa yerinde kalır ve atlanır; varsa bölünür (`v3_kalanini_ertele`) ve gidecek kısmı
-    /// yollanır.
+    /// satır ret listesine geçer. Bağlantının taşıyamadığı alanları olan işlem ertelenir ("Erteleme"; v3'te
+    /// `liste_birlesimi` yoksa liste alanları, "Liste ertelemesi"; ölçü `baglanti_olcusu`): gidecek kısmı yoksa
+    /// yerinde kalır ve atlanır; varsa bölünür (`v3_kalanini_ertele`) ve gidecek kısmı yollanır.
     pub(crate) fn kuyruk_ilerlet(&mut self, o: &Ortam, e: &mut Etkiler) -> Result<(), CekirdekHatasi> {
         if self.tur() != Tur::Canli || !self.depo.kuyruk_yollananlar()?.is_empty() {
             return Ok(());
         }
         let surum = self.surum.baglanti;
+        let olcu = self.baglanti_olcusu();
         'bastan: loop {
-            // v3'te her satır olduğu gibi gider: yalnız baş okunur. Alt sürümde kuyruk baştan birer satır, ilk
-            // ertelenmemiş satıra dek yürünür; her satırın hali kendi kaydının satırlarıyla hesaplanır (hal kayıt
+            // Erteleme yokken her satır olduğu gibi gider: yalnız baş okunur. Ertelemede kuyruk baştan birer satır,
+            // ilk ertelenmemiş satıra dek yürünür; her satırın hali kendi kaydının satırlarıyla hesaplanır (hal kayıt
             // başınadır; kayıt dizinle okunur). Uzun kuyruğun boşalması her gönderimde bütün kuyruğu okumaz (R6);
             // baştaki ertelenmiş önek de her gönderimde yeniden yürünüp çözülmez (`Atlama`, bulgu 3).
             let mut kayit_halleri: BTreeMap<String, BTreeMap<i64, SatirErtelemesi>> = BTreeMap::new();
-            let mut atlama = if surum.v3_mu() { None } else { self.gecerli_atlama()? };
+            let mut atlama = if olcu.is_none() { None } else { self.gecerli_atlama()? };
             let mut siradaki = match atlama {
                 Some(a) => self.depo.kuyruk_sonraki(a.son)?,
                 None => self.depo.kuyruk_basi()?,
             };
             let mut bas = None;
             while let Some(s) = siradaki {
-                let hal = if surum.v3_mu() {
+                let hal = if olcu.is_none() {
                     SatirErtelemesi::Yok
                 } else {
                     if !kayit_halleri.contains_key(&s.kayit_id) {
                         let kaydin = self.depo.kuyruk_kaydin(&s.kayit_id)?;
-                        let haller = kuyruk_ertelemeleri(&kaydin, Some(surum));
+                        let haller = kuyruk_ertelemeleri(&kaydin, olcu);
                         kayit_halleri.insert(s.kayit_id.clone(), kaydin.iter().map(|k| k.sira).zip(haller).collect());
                     }
                     kayit_halleri[&s.kayit_id].get(&s.sira).copied().unwrap_or(SatirErtelemesi::Yok)
@@ -1355,7 +1458,7 @@ impl Motor {
                 atlama = Some(Atlama { son: s.sira, iz });
                 siradaki = self.depo.kuyruk_sonraki(s.sira)?;
             }
-            if !surum.v3_mu() {
+            if olcu.is_some() {
                 self.surum.atlama = atlama;
             }
             let Some(bas) = bas else { return Ok(()) };
@@ -1363,7 +1466,11 @@ impl Motor {
                 self.ret_listesine_tasi(o, e, &bas, KuyrukRetNedeni::GecersizIslem, None)?;
                 continue 'bastan;
             };
-            match islem.surume_bol(surum) {
+            let bolum = match olcu {
+                Some(olcu) => olcu.bol(&islem),
+                None => islem.surume_bol(surum),
+            };
+            match bolum {
                 SurumBolumu { gidecek: Some(gidecek), kalan: None } => {
                     self.depo.kuyruk_yollandi_yaz(bas.sira, true)?;
                     e.gonderilecek.push(AjandaYukari::Islem { islem_id: bas.islem_id, islem: gidecek }.kodla_surum(surum));
@@ -1390,8 +1497,8 @@ impl Motor {
         Ok(None)
     }
 
-    /// Alt sürümlü bağlantıda karma kuyruk satırını böler, tek işlemde: satır yerinde gidecek kısmına döner
-    /// (`islem_id`, deneme, an aynı), kalan (`kalan`, v3 alanlarının `guncelle`'si) yeni bir `islem_id`'yle,
+    /// Ertelemeli bağlantıda karma kuyruk satırını böler, tek işlemde: satır yerinde gidecek kısmına döner
+    /// (`islem_id`, deneme, an aynı), kalan (`kalan`, v3 ya da liste alanlarının `guncelle`'si) yeni bir `islem_id`'yle,
     /// denemesiz ve aynı anla hemen arkasına girer; arkasındakiler aynı sırayla yeniden dizilir (satırın
     /// işlemini yerinde yazmak `kuyruk_islemini_yaz` ile olur ama kalanın araya girmesi olmaz: `sira`
     /// `AUTOINCREMENT`'tır, yeni satır yalnız sona girer; yolda satır yokken çağrılır, onaylanmışların
@@ -1689,17 +1796,17 @@ impl Motor {
     /// sırası tutulan v2 satırlarını (ör. bekleyen `sil`) da sayar (gönderilmemiş iş), birincisi saymaz (bulgu 4:
     /// `BaglantiYetenekleri.ertelenen` "v3 değişikliği taşıyan işlem sayısı"dır, `ertelenenleri_at`'ın sayısı).
     fn ertelenenler(&self) -> Result<(i64, i64), CekirdekHatasi> {
-        let Some(surum) = erteleme_surumu(&self.depo)? else { return Ok((0, 0)) };
+        let Some(olcu) = erteleme_olcusu(&self.depo)? else { return Ok((0, 0)) };
         let (mut ertelenen, mut tam) = (0, 0);
         let adaylar = erteleme_adaylari(&self.depo)?;
-        for (s, hal) in adaylar.iter().zip(kuyruk_ertelemeleri(&adaylar, Some(surum))) {
+        for (s, hal) in adaylar.iter().zip(kuyruk_ertelemeleri(&adaylar, Some(olcu))) {
             if hal == SatirErtelemesi::Yok {
                 continue;
             }
             if hal == SatirErtelemesi::Tam {
                 tam += 1;
             }
-            if islem_coz(&s.islem_json).is_some_and(|i| v3_degisikligi_var(&i.surume_bol(surum))) {
+            if islem_coz(&s.islem_json).is_some_and(|i| v3_degisikligi_var(&olcu.bol(&i))) {
                 ertelenen += 1;
             }
         }
@@ -1707,8 +1814,8 @@ impl Motor {
     }
 
     /// Ertelenen v3 değişikliklerini atar, kayıtları serbest bırakır ("Serbest bırakma"; köprü
-    /// `ertelenenleri_at`). `kayit_id`: yalnız o kayıt; `None`: bütün kayıtlar. Erteleme yokken (v3 ya da
-    /// bilinmeyen servis, yerel kip) hiçbir şey yapmaz. Tek işlemde, kaydın her ertelenmiş satırı için
+    /// `ertelenenleri_at`). `kayit_id`: yalnız o kayıt; `None`: bütün kayıtlar. Erteleme yokken (`liste_birlesimi`'li
+    /// v3 ya da bilinmeyen servis, yerel kip) hiçbir şey yapmaz; liste ertelemesinde atılan liste alanlarıdır. Tek işlemde, kaydın her ertelenmiş satırı için
     /// (`kuyruk_ertelemeleri` `Tam`/`Kismen`):
     /// - yalnız v3 alanı değiştiren satır bütünüyle ret listesine geçer (aynı `islem_id`);
     /// - karma satır (`ekle` ya da `guncelle`) yerinde v2 kısmına döner (aynı `islem_id`, sıra, deneme, an), v3
@@ -1725,12 +1832,12 @@ impl Motor {
         if kayit_id.is_some_and(|k| !opak_id_mi(k)) {
             return Err(CekirdekHatasi::GecersizGirdi { alan: "kayit_id".into(), neden: "geçersiz kimlik".into() });
         }
-        let Some(surum) = erteleme_surumu(&self.depo)? else { return Ok(0) };
+        let Some(olcu) = erteleme_olcusu(&self.depo)? else { return Ok(0) };
         let adaylar = match kayit_id {
             Some(k) => self.depo.kuyruk_kaydin(k)?,
             None => erteleme_adaylari(&self.depo)?,
         };
-        let haller = kuyruk_ertelemeleri(&adaylar, Some(surum));
+        let haller = kuyruk_ertelemeleri(&adaylar, Some(olcu));
         // (satır, işlemi, bölümü, v3 kalanının ret kimliği). Yalnız v3 değişikliği olanlar: sırası tutulan v2
         // satırı yerinde kalır (önündeki v3 değişikliği gidince hali kendiliğinden `Yok` olur).
         let mut atilacak = Vec::new();
@@ -1739,7 +1846,7 @@ impl Motor {
                 continue;
             }
             let Some(islem) = islem_coz(&s.islem_json) else { continue };
-            let bolum = islem.surume_bol(surum);
+            let bolum = olcu.bol(&islem);
             if !v3_degisikligi_var(&bolum) {
                 continue;
             }
@@ -1970,7 +2077,8 @@ impl Motor {
     /// servis listeyi yerine koyar (eski davranış), telefonun görmediği eşzamanlı ekleme düşerdi. Kapalıyken açık
     /// nedenle `GecersizDurum`; değişiklik kuyruğa girmez, ertelenmez. Bağlantı canlı değilken (yetenek bilinmez)
     /// de kapalıdır. Yerel kipte çağrılmaz (tek yazar, kısıt yok). Köprüden liste değişikliği getiren her yol
-    /// (bugün `ertelenen_geri_al`) kuyruğa koymadan önce çağırır.
+    /// (bugün `ertelenen_geri_al`) kuyruğa koymadan önce çağırır. Yetenekli serviste kuyruğa önceden girmiş liste
+    /// değişikliğini gönderim anı tutar ("Liste ertelemesi").
     pub(crate) fn liste_kapisi(&self) -> Result<(), CekirdekHatasi> {
         if self.canli_mi() && self.kanal_yetenegi(AJANDA_LISTE_YETENEGI) {
             return Ok(());
@@ -2099,15 +2207,83 @@ mod testler {
             satir(7, gun("c", Some("C3"), V3Degisikligi::default()), 0),
             satir(8, AjandaIslem::Sil { kayit_id: "b".into() }, 0),
         ];
-        let haller = kuyruk_ertelemeleri(&kuyruk, Some(Surum::V2));
+        let v2 = Some(Olcu::Surum(Surum::V2));
+        let haller = kuyruk_ertelemeleri(&kuyruk, v2);
         assert_eq!(haller, [Tam, Yok, Kismen, Tam, Tam, Tam, Tam, Yok]);
-        assert_eq!(kuyruk_ertelemeleri(&kuyruk, Some(Surum::V3)), [Yok; 8]);
+        assert_eq!(kuyruk_ertelemeleri(&kuyruk, Some(Olcu::Surum(Surum::V3))), [Yok; 8]);
+        assert_eq!(kuyruk_ertelemeleri(&kuyruk, Some(Olcu::Liste)), [Yok; 8], "liste alanı yok");
         assert_eq!(kuyruk_ertelemeleri(&kuyruk, None), [Yok; 8]);
         for k in ["a", "b", "c"] {
             let (satirlar, beklenen): (Vec<KuyrukSatiri>, Vec<SatirErtelemesi>) =
                 kuyruk.iter().cloned().zip(haller.iter().copied()).filter(|(s, _)| s.kayit_id == k).unzip();
-            assert_eq!(kuyruk_ertelemeleri(&satirlar, Some(Surum::V2)), beklenen, "{k}");
+            assert_eq!(kuyruk_ertelemeleri(&satirlar, v2), beklenen, "{k}");
         }
+    }
+
+    /// Liste ertelemesi (`Olcu::Liste`: v3 servis, `liste_birlesimi` yok): yalnız liste alanı değiştiren `guncelle`
+    /// bütünüyle, karma olan kısmen ertelenir; tekil v3 alanı ve listeli `ekle` gider; ertelenmiş satırın arkasındaki
+    /// `sil` tutulur (R2), alan işlemi öne geçer. Bölme: liste dışı kısım (tekil v3 alanı dahil) gider, liste kalanı
+    /// aynı tabanla. Ölçünün seçimi.
+    #[test]
+    fn kuyruk_ertelemeleri_liste_olcusu() {
+        use crate::model::{AjandaBaglanti, GirdiYolu, KayitGovdesi, KayitTuru};
+        use SatirErtelemesi::{Kismen, Tam, Yok};
+        let baglanti = || vec![AjandaBaglanti { url: "https://ornek.example/a".into(), baslik: None }];
+        let liste = || V3Degisikligi { baglantilar: Alan::Deger(baglanti()), ..Default::default() };
+        let simge = || V3Degisikligi { simge: Alan::Deger("ev".into()), ..Default::default() };
+        let gun = |k: &str, baslik: Option<&str>, v3: V3Degisikligi| AjandaIslem::Guncelle {
+            kayit_id: k.into(),
+            temel_revizyon: 4,
+            degisiklik: AjandaDegisiklik { baslik: baslik.map(Into::into), v3, ..Default::default() },
+        };
+        let satir = |sira: i64, islem: AjandaIslem| KuyrukSatiri {
+            sira,
+            islem_id: format!("i_{sira}"),
+            kayit_id: islem.kayit_id().to_string(),
+            islem_json: islem.json().to_string(),
+            deneme: 0,
+            yollandi: false,
+            olusturma_ms: 0,
+            bekledigi_rev: None,
+        };
+        let ekle = AjandaIslem::Ekle {
+            kayit_id: "c".into(),
+            govde: KayitGovdesi {
+                tur: KayitTuru::Gorev,
+                baslik: "C".into(),
+                aciklama: None,
+                zaman: None,
+                hatirlatmalar: vec![],
+                tekrar: None,
+            },
+            v3: V3Alanlari { baglantilar: baglanti(), ..Default::default() },
+            girdi_yolu: GirdiYolu::Elle,
+        };
+        let kuyruk = vec![
+            satir(1, gun("a", None, liste())),
+            satir(2, gun("a", Some("A2"), V3Degisikligi::default())),
+            satir(3, AjandaIslem::Sil { kayit_id: "a".into() }),
+            satir(4, gun("b", Some("B2"), V3Degisikligi { ekler: Alan::Kaldir, ..Default::default() })),
+            satir(5, gun("b", None, simge())),
+            satir(6, ekle),
+        ];
+        assert_eq!(kuyruk_ertelemeleri(&kuyruk, Some(Olcu::Liste)), [Tam, Yok, Tam, Kismen, Yok, Yok]);
+
+        let karma = gun("b", Some("B2"), V3Degisikligi { ekler: Alan::Kaldir, ..simge() });
+        let b = Olcu::Liste.bol(&karma);
+        assert_eq!(b.gidecek, Some(gun("b", Some("B2"), simge())));
+        assert_eq!(b.kalan, Some(gun("b", None, V3Degisikligi { ekler: Alan::Kaldir, ..Default::default() })));
+        let yalniz = gun("a", None, liste());
+        let b = Olcu::Liste.bol(&yalniz);
+        assert_eq!(b, SurumBolumu { gidecek: None, kalan: Some(yalniz) });
+        let duz = gun("a", Some("A3"), simge());
+        let b = Olcu::Liste.bol(&duz);
+        assert_eq!(b, SurumBolumu { gidecek: Some(duz), kalan: None });
+
+        assert_eq!(Olcu::sec(Surum::V3, true), None);
+        assert_eq!(Olcu::sec(Surum::V3, false), Some(Olcu::Liste));
+        assert_eq!(Olcu::sec(Surum::V2, true), Some(Olcu::Surum(Surum::V2)));
+        assert_eq!(Olcu::sec(Surum::V2, false), Some(Olcu::Surum(Surum::V2)));
     }
 
     /// Atlama önbelleği (bulgu 3) önekin izi değişince atılır: önekte satır silinmesi ya da yerinde yazım; önekin
