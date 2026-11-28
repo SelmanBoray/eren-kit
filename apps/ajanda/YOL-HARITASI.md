@@ -7,7 +7,7 @@ tek yerde toplar. Bir kol, bu dosya ile `apps/phone/docs/AJANDA.md` (ürün söz
 
 Kod bu belgeyle çelişirse kod ve sözleşme kazanır; çelişkiyi koordinatöre bildirin, belge düzeltilir.
 
-Son güncelleme: 2026-11-28 (akşam; ana dal ucu `bdab410`).
+Son güncelleme: 2026-11-28 (akşam; bu belge commit'inden önceki ana dal ucu `8ea518d`).
 
 ## İçindekiler
 
@@ -33,13 +33,13 @@ Son güncelleme: 2026-11-28 (akşam; ana dal ucu `bdab410`).
 | Takvim: çekirdek sorguları (`takvimAyi`, `takvimGunu`) | Ana dalda. Sözleşme ve yerel şema (3) değişmedi |
 | Takvim: Kotlin ekranı (üçüncü sekme) | Ana dalda; bu telefonda kurulu (takvim sekmeli sürüm) |
 | Ana dalda (`17f7fc2`), canlıya ve telefona kurulmadı | D5'in servis dilimi (çok sürümlü çözücü, bağlantı başına sürüm, aşağı uyarlama) ve gözden geçirme düzeltmeleri; D1 (yerel kip: göç 4, yerel yazar, yerel geçmiş, koparma, yerelden bağlanma); D2 (eşleşmeyi kaldırma artık koparmadır, başka servise geçiş veri düşürmez); harness H2 (kurulum soyutlaması); 27-28 Kasım gecesi girenler: H1 (`5c6759f`, harness'tan bağımsız tasdik çerçevesi), T5 süreç eşitliği (`d7bf303`; tasdikin süreç kimliği köprünün ebeveyn süreciyle eşitse tüketilir, bağlantılar arası "bağ" makinesi kalktı, kalıcı kilit yolu kapandı), sözleşme v3 (`3600780`; ayrıntı, bağlantılar, simge, ekler, bölge/varış, ek yedeği servis dilimi, Rust'ta sürüm pazarlığı ve erteleme) ve düzeltme turları (`ad8cb2d`, `b9b5da0`, `17f7fc2`), Codex "yalnız taslak" uyarlayıcısı (`ab3fdd1`), köprü düzeltmeleri ve H4.0 altın kayıtlar (`f9c9952`, `052b147`), Sahne arayüzü (`03766ed`) |
-| 28 Kasım gündüz ve akşam ana dala girenler (hepsi origin'de; canlıya ve telefona kurulmadı) | Kol B R1b (`aee56dd`): geçmiş yoklaması gerçek çekirdekte, ret satırında geri alınabilir/atıldı bayrağı ve v3 özeti, v2'de bölünen eklemenin reddi, silinecek kaydın v3'ü, eski yedekte v3 yokluğu "bilinmiyor", gövdesiz düzeltme reddi. Kol C L1 (`85f5dcd`): liste birleşimi (serviste ve Rust'ta üç yönlü birleşim, `liste_birlesimi` yeteneği ve gönderim anı kapısı, `baglanti_ekle` / `baglanti_cikar`, geri almanın servis birleşimine dayanması) ve `bolge` / `bolge_konumu`'nun serviste tek çift olması. Kol U U3 (`41071a2`): Sahne'de fotoğraf hattı, mezura, ayrıntı ve form çekirdeğe bağlı, izin anı, H1-H9, gözden geçirme düzeltmeleri (katmanın iki kez kapanması, "Bugün"ün gün değişiminde yenilenmesi) ve geçiş kartı (çekirdeğe yazmıyor). Mezura düzeltmesi (`bdab410`): adım dışı saat yazarak giriş alanı değiştirilmeden kapanınca kaymıyor |
+| 28 Kasım gündüz ve akşam ana dala girenler (hepsi origin'de; canlıya ve telefona kurulmadı) | Kol B R1b (`aee56dd`): geçmiş yoklaması gerçek çekirdekte, ret satırında geri alınabilir/atıldı bayrağı ve v3 özeti, v2'de bölünen eklemenin reddi, silinecek kaydın v3'ü, eski yedekte v3 yokluğu "bilinmiyor", gövdesiz düzeltme reddi. Kol C L1 (`85f5dcd`): liste birleşimi (serviste ve Rust'ta üç yönlü birleşim, `liste_birlesimi` yeteneği ve gönderim anı kapısı, `baglanti_ekle` / `baglanti_cikar`, geri almanın servis birleşimine dayanması) ve `bolge` / `bolge_konumu`'nun serviste tek çift olması. Kol U U3 (`41071a2`): Sahne'de fotoğraf hattı, mezura, ayrıntı ve form çekirdeğe bağlı, izin anı, H1-H9, gözden geçirme düzeltmeleri (katmanın iki kez kapanması, "Bugün"ün gün değişiminde yenilenmesi) ve geçiş kartı (çekirdeğe yazmıyor). Mezura düzeltmesi (`bdab410`): adım dışı saat yazarak giriş alanı değiştirilmeden kapanınca kaymıyor. Kol C geri alma düzeltmesi (L1 G2, birleştirme `8ea518d`): eskimiş temelde atıp geri almada PC'nin atmadan önceki değer değişikliği korunur, PC'nin çıkardığı öğe geri gelmez; doğmamış kaydın liste satırında taban doğum halinden yakalanır; tabansız girdide tekil alan atma sonrasıyla denetlenir. Telefon tabanı meta `liste_temelleri` içinde saklar; göç yok, kablo biçimi ve köprü yüzeyi değişmedi. Kapı 4 bununla kapandı |
 | v3 durumu | Ana dalda; servis bağlantı başına sürüm konuşur. Asistan araçlarındaki v3 alanları `ajanda_arac_v3` ayarıyla açılır, varsayılan kapalı. Açılması için aşağıdaki "v3 kapısı" kapanmalı |
 | Codex uyarlayıcısı | Ana dalda (`ab3fdd1`): ikinci harness Codex CLI; köprü `--uyarlayici codex`, her kayıt taslak doğar; kurulum yalnız yönerge gösterir. Köprü hello "merdiveni"nin düşüşü daraltıldı |
 | Sahne arayüzü (Kol U) | Ana dalda (`03766ed`), yalnız debug derlemesindeki ikinci başlatıcıdan ("Ajanda Sahne") açılır; release'te etkinlik dışa kapalı. Compose zemini, 29 çizimlik takım ve başlıktan çizim önerisi, gerçek veriye bağlı Bugün, Takvim ve Tarihsizler ekranları. U3 ile (`41071a2`) ayrıntı, form, mezura ve fotoğraf hattı da çekirdeğe bağlı; ayarlar yer tutucu. Kapı koşulları gözden geçirmede doğrulandı: Sahne yalnız debug başlatıcısında; v3'e yazan yüz ve "Bekleyen değişikliği at / Yeniden uygula" bağlı değil (`FormKapisi.V3_YAZMA_ACIK` ve `V3_YOLU_BAGLI` kapalı); fotoğraf ekleme kapalı |
 | Canlı servis ve telefon sürümleri | DEĞİŞMEDİ: canlı servis hâlâ PC oturumu yolunun kurulduğu sürümde; telefondaki uygulama takvim sekmeli v2 sürümde. Sonraki canlı kurulum sözleşme v3 ile birlikte planlanıyor |
-| Telefona gönderilen deneme APK'ları | Telegram'dan, koordinatör: 28.11 gece `cfb0687` (ilk Sahne), ardından `60ca53d` (çizimli; tamamlama dokunuş anında, tekrarlı işte seri korunur). İkisi de v3 ÖNCESİ çekirdekle derlendi; yerel şema göçü 4'ü (yerel kip) getirir. Takvim'li APK, Kol U'nun üç düzeltmesi (yanlış örnek, art arda işlem, süresi dolan geri al) kapanınca gönderilecek. Telefon gözlemleri bekleniyor. Sahne dalı artık v3 çekirdeğini içerdiği için sıradaki APK v3 çekirdeğiyle gelir; v3 çekirdeğinin gerçek telefonda canlı v2 servisle ilk çalışması ayrı ve kullanıcıya açıkça söylenen bir adımdır. 28.11 akşamı: ana dal + geri alma düzeltmesi dalından derlenmiş bir debug APK hazır, gönderilmedi; bu ilk çalışma kullanıcı onayını bekliyor |
-| Dallarda süren işler | Kol C: kapı 4'ün geri alma düzeltmesi (`ajanda-surum-uyumu`, `C:\eren-kit-surum`), gözden geçirme düzeltmesi sürüyor. Kol B: E1 (`ajanda-yerel-e1`; tasarım kararları ve derlenmemiş, sınanmamış çekirdek ara commit'i `c91926a`) ve `C:\eren-kit-yerel` ağacında (dal `ajanda-yerel-r1c`) commit'lenmemiş 12 dosyalık yarım iş; devralınması kullanıcı teyidini bekliyor. Kapı 1'in kalan kısmı başlamadı. Kol H: onay bekleyen işler. Ayrıntı: bölüm 7.1 |
+| Telefona gönderilen deneme APK'ları | Telegram'dan, koordinatör: 28.11 gece `cfb0687` (ilk Sahne), ardından `60ca53d` (çizimli; tamamlama dokunuş anında, tekrarlı işte seri korunur). İkisi de v3 ÖNCESİ çekirdekle derlendi; yerel şema göçü 4'ü (yerel kip) getirir. Takvim'li APK, Kol U'nun üç düzeltmesi (yanlış örnek, art arda işlem, süresi dolan geri al) kapanınca gönderilecek. Telefon gözlemleri bekleniyor. Sahne dalı artık v3 çekirdeğini içerdiği için sıradaki APK v3 çekirdeğiyle gelir; v3 çekirdeğinin gerçek telefonda canlı v2 servisle ilk çalışması ayrı ve kullanıcıya açıkça söylenen bir adımdır. 28.11 akşamı: ana dalın `8ea518d` haliyle aynı ağaçtan derlenmiş bir debug APK hazır, gönderilmedi; bu ilk çalışma kullanıcı onayını bekliyor |
+| Dallarda süren işler | Kol C: kapı 4'ün geri alma düzeltmesi ana dala girdi (`8ea518d`); dalda süren iş yok, sırada D8. Kol B: E1 (`ajanda-yerel-e1`; tasarım kararları ve derlenmemiş, sınanmamış çekirdek ara commit'i `c91926a`) ve `C:\eren-kit-yerel` ağacında (dal `ajanda-yerel-r1c`) commit'lenmemiş 12 dosyalık yarım iş; devralınması kullanıcı teyidini bekliyor. Kapı 1'in kalan kısmı başlamadı. Kol H: onay bekleyen işler. Ayrıntı: bölüm 7.1 |
 | Arayüz yönü | Üç yönlü prototipten kullanıcı "Sahne"yi seçti (bölüm 4A); Sahne ve U3 ana dalda (yukarıda); Kol U'da sırada R1 yüzlerinin bağlanması ve U4 |
 | Bölge ölçüm uygulaması (`apps/ajanda-bolge-olcum`) | Ana dalda; telefonda kurulu (kullanıcı 2026-11-28'de teyit etti; 4 günlük kısa plan), rapor bekleniyor |
 | Alarm ölçüm uygulaması (`apps/ajanda-olcum`) | Telefonda kurulu; günlüğü bekleniyor |
@@ -51,9 +51,10 @@ Son güncelleme: 2026-11-28 (akşam; ana dal ucu `bdab410`).
 v3'e yazan her yüzey için geçerli; hepsi kapanmadan `ajanda_arac_v3` açılmaz, v3 düzenleme ekranı ve
 "Bekleyen değişikliği at / Yeniden uygula" ekranı çekirdeğe bağlanmaz.
 
-Durum özeti (2026-11-28 akşamı): madde 3 kapalı (L1 ana dalda); madde 1 kısmen (R1 ve R1b ana dalda,
-kalan kısım başlamadı); madde 4 açık (L1'deki alt maddeler ana dalda, geri alma düzeltmesi dalda);
-madde 5 açık (E1 dalda, yarım). Madde 2'nin kapanıp kapanmadığı ayrıca doğrulanmadı.
+Durum özeti (2026-11-28 akşamı): madde 3 kapalı (L1 ana dalda); madde 4 kapalı (L1'deki alt maddeler ve
+geri alma düzeltmesi ana dalda, `8ea518d`); madde 1 kısmen (R1 ve R1b ana dalda; telefon tarafının kalan
+kısmı başlamadı); madde 5 açık (E1 dalda, yarım; devralınmayı bekliyor). Madde 2'nin kapanıp kapanmadığı
+ayrıca doğrulanmadı. Kalan iş: madde 1'in telefon tarafı ve madde 5.
 
 1. R1 (Kol B): v3 alanlarının yerel yazarda ve kurtarma/bağlanma yollarında taşınması (bugün düşüyorlar);
    Kol C'nin üç `#[ignore]` testi bunun kabul testi. Aynı teslimde: Kol C'nin v3 ret alanlarının yedekten
@@ -80,19 +81,21 @@ madde 5 açık (E1 dalda, yarım). Madde 2'nin kapanıp kapanmadığı ayrıca d
 4. Geri almada `zorla`'nın onaylanan çakışma kümesini doğrulaması; iki kapak ya da ek sınırı aşımında
    nedenin gösterilmesi; `bolge_konumu`'nun bölge değişmişken çakışma bildirmesi (Kol C). Ayrıntı:
    `bolge_konumu`, `temel_revizyon`'daki bölge şimdikinden farklıysa uygulanmaz ve bu açıkça bildirilir.
-   Durum: açık. Üç alt madde L1 teslimiyle ana dala girdi (commit iletileri ve `MIMARI.md` /
+   Durum: kapalı. Üç alt madde L1 teslimiyle ana dala girdi (commit iletileri ve `MIMARI.md` /
    `AJANDA.md` ile doğrulandı): `zorla` yerine onay anahtarı (`ertelenen_geri_al_onayli`; onaydan sonra
    küme büyürse ya da onaylanan alan yeniden değişirse yazılmaz, `zorla=true` reddedilir; `a2aa11d`);
    neden adıyla bildirim (`engeller`: `kapak_cakismasi`, `ek_siniri`, `baglanti_siniri`; çekirdek ve
    servis tarafı, ekranda gösterimi "Yeniden uygula" yüzü bağlanınca); `bolge` ile `bolge_konumu`
    serviste tek çift (`14d8ba5`; bölgesiz konum yalnız temel bölgesi şimdikiyle aynıysa uygulanır, değilse
-   `korunan_alanlar`'a girer; geri almada bölge değiştiyse `bolge_konumu` çakışır). Kapıyı açık tutan:
-   `ajanda-surum-uyumu` dalındaki (`C:\eren-kit-surum`) geri alma düzeltmesi. Kapattığı iki açık:
-   eskimiş temelde atıp geri almada PC'nin atmadan önceki değer değişikliğinin (kapak, bağlantı başlığı)
-   sessizce geri alınması ve PC'nin çıkardığı ekin geri gelmesi. Yöntem: telefon bekleyen liste
-   değişikliğinin dayandığı listeyi saklıyor (göç yok, kablo biçimi aynı). İlk gözden geçirme
-   "düzeltmeyle alınabilir" dedi (yeni kaydın liste kalanında sahte çakışma); düzeltmesi sürüyor. Madde
-   bu ana dala girene kadar açık.
+   `korunan_alanlar`'a girer; geri almada bölge değiştiyse `bolge_konumu` çakışır). Son parça, geri alma
+   düzeltmesi (L1 G2), ana dalda (`8ea518d`). Kapattığı iki açık: eskimiş temelde atıp geri almada PC'nin
+   atmadan önceki değer değişikliğinin (kapak, bağlantı başlığı) sessizce geri alınması ve PC'nin çıkardığı
+   öğenin geri gelmesi; artık değer değişikliği korunur, çıkarılan öğe geri gelmez. Ayrıca doğmamış
+   kaydın liste satırında taban doğum halinden yakalanır (ilk gözden geçirmenin bulduğu sahte çakışma
+   kapandı); tabansız girdide tekil alan atma sonrasıyla denetlenir. Yöntem: telefon bekleyen liste
+   değişikliğinin dayandığı listeyi meta `liste_temelleri` içinde saklar; göç yok, kablo biçimi ve köprü
+   yüzeyi değişmedi. İki tur bağımsız gözden geçirme "alınabilir" dedi. Doğrulama: cargo 387 geçti / 0
+   ignore, clippy temiz, Kotlin 999 / 1 atlanan. Bilinen küçük bedeller bölüm 8'de.
 5. Yedeğin ekleri taşıması (E1, Kol B; tasarım `tasarim/E1-EK-YEDEGI.md`). Selman 2026-11-28'de onayladı.
    Otomatik yedek her seferinde bütün ekleri içerir (seçenek a); ek varken saklama sayısının disk maliyeti
    gösterilir. Silinmiş kayıtların eklerinde yalnız üstveri yedeğe girer. Fotoğraf ekleme çekirdeğe ancak
@@ -102,8 +105,8 @@ madde 5 açık (E1 dalda, yarım). Madde 2'nin kapanıp kapanmadığı ayrıca d
    (`c91926a`) var; ayrıca `C:\eren-kit-yerel` ağacında (dal `ajanda-yerel-r1c`) commit'lenmemiş 12
    dosyalık yarım iş duruyor. Devralınması kullanıcı teyidini bekliyor.
 
-Sıradaki işler, sırayla: (1) geri alma düzeltmesinin ana dala girmesi (kapı 4); (2) kapı 1'in kalan
-kısmı; (3) E1 (kapı 5); (4) Kol U'da R1 yüzlerinin bağlanması, StateFlow kilidi, NavigationBackHandler,
+Sıradaki işler, sırayla: (1) kapı 1'in telefon tarafındaki kalan kısmı (yerel birleşme ve yedekten
+dönüşte öğe öğe liste birleşimi); (2) E1 (kapı 5); (3) Kol U'da R1 yüzlerinin bağlanması, StateFlow kilidi, NavigationBackHandler,
 AnchoredDraggable, U4. Kullanıcı onayı bekleyenler aynen duruyor: H4.1 ve sonrası, duman `--evet`, APK
 gönderimi (v3 çekirdeğinin telefonda canlı v2 servisle ilk çalışması).
 
@@ -675,7 +678,7 @@ not geçer.
 |---|---|---|
 | **A – koordinatör** | Birleştirme, ana dala gönderme, canlı servise kurulum, telefona APK; takvim ekranı; PC oturumu yolunun izlenmesi; sonra yayın hazırlığı (D7). Her faz için taze alt agent açar, teslimi kendi testleri ve tek seferlik bağımsız gözden geçiriciyle alır. Oturum adı `claude-e7` (28.11 akşamı; önceki `claude-ba`, ondan önce `claude-e6`); doğrulama ağacı `C:\eren-kit-ara` | Sürekli |
 | **B – bağımsız kip** (`ajanda-yerel-kip`, `C:\eren-kit-yerel`) | D3-D6, R1 ve R1b (`aee56dd`) ana dalda. Sırada kapı 1'in kalan kısmı (yerel birleşme ve yedekten dönüşte liste ve bölge/konum çiftinin öğe öğe birleşmesi; L1 ana dalda olduğu için başlayabilir, başlamadı), sonra E1 kodu (onaylı; `ajanda-yerel-e1` dalında tasarım kararları ve derlenmemiş, sınanmamış ara commit `c91926a`; `C:\eren-kit-yerel` ağacında, dal `ajanda-yerel-r1c`, commit'lenmemiş 12 dosyalık yarım iş; devralınması kullanıcı teyidini bekliyor). E4-E8 sonra. Ekran işi U'ya geçti: B mantığı, köprü yüzeyini ve denetleyici düzeyinde sınanabilir arayüzü teslim eder, gereken ekranı U'ya tarif eder | Kapı 1 kalanı; sonra E1 |
-| **C – sürüm uyumu** (`ajanda-surum-uyumu`, `C:\eren-kit-surum`) | D5 servis dilimi, sözleşme v3 ve L1 (`85f5dcd`; liste birleşimi, kapı 3 ve kapı 4'ün üç alt maddesi) ana dalda. Dalda: kapı 4'ün geri alma düzeltmesi (bekleyen liste değişikliğinin dayandığı liste saklanır); ilk gözden geçirme "düzeltmeyle alınabilir", düzeltmesi sürüyor. Sonra D8 | Geri alma düzeltmesi |
+| **C – sürüm uyumu** (`ajanda-surum-uyumu`, `C:\eren-kit-surum`) | D5 servis dilimi, sözleşme v3 ve L1 (`85f5dcd`; liste birleşimi, kapı 3 ve kapı 4'ün üç alt maddesi) ana dalda. Kapı 4'ün geri alma düzeltmesi (L1 G2; bekleyen liste değişikliğinin dayandığı liste meta `liste_temelleri` içinde saklanır) ana dalda (`8ea518d`); iki tur bağımsız gözden geçirme "alınabilir" dedi. Kapı 4 kapandı. Sırada D8 | D8 |
 | **U – arayüz** (`ajanda-arayuz`, `C:\eren-kit-arayuz`) | Sahne, H1-H9 ve U3 ana dalda (`41071a2`; fotoğraf hattı, mezura, ayrıntı, form, bağlamalar, izin anı, gözden geçirme düzeltmeleri, geçiş kartı) ve mezura düzeltmesi (`bdab410`). Sırada: R1 yüzlerinin bağlanması (ret yüzleri dahil), StateFlow kilidi, NavigationBackHandler, AnchoredDraggable, U4. Ek temizliği fotoğraf bayrağı açılmadan önce yapılacak; sonra B'nin teslim ettiği mantık için ekranlar (ayarlar, ilk açılış, dışa/içe aktarma, birleştirme önizlemesi, geçmiş) | B ve C ile paralel |
 | **H – harness bağımsızlığı** (`eren-harness`, `C:\eren-kit-harness`) | H1, T5, Codex uyarlayıcısı, H4.0, duman aracı düzeltmeleri, köprü metinleri ve H5.0 altın kaydı ana dalda; H4.1 ve sonrası, duman `--evet` ve H5 metinler planı kullanıcı onayını bekliyor; H3 ölçümü yapıldı (`HARNESS-H3-OLCUM.md`) | Bağımsız |
 
@@ -764,7 +767,7 @@ eşleşmiş telefon, bağlı kip) davranışı değişmediği testle gösterilmi
 | Protokol | `apps/phone/protocol` | `npm test`, `npm run typecheck` | Son sayı: 580/580 |
 | Servis | `apps/phone/server` | `npm test`, `npm run typecheck` | Son sayı: 2962/2963. Bilinen, işle ilgisiz tek kırmızı: `dis-dunya › tekilKilit.al` (canlı servis makine geneli kilidi tutarken). Tek başına ~1 dk; birkaç oturum aynı anda çalıştırınca takılabildi |
 | Kurulum | `apps/phone` | `node --disable-warning=ExperimentalWarning --test "kurulum/test/**/*.test.ts"` | Son sayı: 136/136 |
-| Rust çekirdek | `apps/ajanda/cekirdek` | `cargo test`, `cargo clippy --all-targets` | Son sayı: toplam 379 geçti, 0 ignore; clippy temiz (geri alma düzeltmesi girince 384+) |
+| Rust çekirdek | `apps/ajanda/cekirdek` | `cargo test`, `cargo clippy --all-targets` | Son sayı: toplam 387 geçti, 0 ignore; clippy temiz |
 | Kotlin | `apps/ajanda/android` | `gradlew.bat testDebugUnitTest assembleDebug` (önbelleksiz: `--rerun-tasks`) | Son sayı: 999 / 1 atlanan. `ANDROID_HOME` ayarlı olmalı. Kotlin bağlamaları git'te durmaz, Gradle her derlemede üretir. Derleme kilidi için bölüm 7'nin başındaki nota bakın |
 | Bölge ölçüm | `apps/ajanda-bolge-olcum` | `gradlew.bat --offline testDebugUnitTest assembleDebug` | 27 test |
 
@@ -863,6 +866,11 @@ bölüm 7'nin başındaki nottadır. Öteki kurallar geçerlidir.
 - Geçiş kartı "Tamam"dan sonra bir kez daha çıkabiliyor (`GecisDeposu`'nda yarış; kozmetik).
 - Mezurada kullanıcı aynı adım dışı saati yeniden yazarsa (ör. "2359") yeni giriş sayılıp yuvarlanıyor.
 - Yoldaki satırın liste tabanı yakalanmıyor (güvenli yönde: onay isteniyor).
+- Geri alma liste tabanının (L1 G2, `8ea518d`) bilinen bedelleri; ikisi de güvenli yönde, yalnız fazladan
+  onay sorusu doğurur: (a) doğum kaydı geldikten sonra, doğumdan önce açılmış formdan kaydedilen liste
+  satırı tabansız kalır ve geri almada onay ister; (b) aynı kayıtta tabansız bir girdi ile aynı tekil alana
+  dokunan ikinci girdi birlikte atılıp önce ikincisi geri alınırsa, tabansız girdide o alan sahte çakışma
+  verir.
 
 **Takvim**
 
