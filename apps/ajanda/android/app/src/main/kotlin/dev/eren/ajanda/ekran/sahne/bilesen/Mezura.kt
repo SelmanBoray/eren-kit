@@ -151,15 +151,23 @@ fun MezuraSaatSecici(
     var yaziyor by remember { mutableStateOf(false) }
     var alan by remember { mutableStateOf(TextFieldValue()) }
     var hata by remember { mutableStateOf(false) }
+    // Alan açılırken içine konan metin: değiştirilmeden onaylanırsa değer korunur (çözümleme 5'e yuvarlar;
+    // 23:59 → 23:45, 10:03 → 10:05 sessizce kaymasın). "Bitti", odak kaybı ve TalkBack "Yazarak gir" hep buradan.
+    var acilan by remember { mutableStateOf("") }
     val ac = {
         val m = if (secili) MezuraHesap.bicim(goster) else ""
         alan = TextFieldValue(m, TextRange(0, m.length))
+        acilan = m
         hata = false
         yaziyor = true
     }
     val onayla: () -> Boolean = {
         val t = MezuraHesap.cozumle(alan.text)
-        if (t == null) {
+        if (acilan.isNotEmpty() && alan.text == acilan) {
+            hata = false
+            yaziyor = false
+            true
+        } else if (t == null) {
             hata = true
             false
         } else {
