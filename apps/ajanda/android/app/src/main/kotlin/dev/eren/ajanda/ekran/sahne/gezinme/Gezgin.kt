@@ -82,10 +82,19 @@ sealed interface Hedef {
         override val anahtar = "ayarlar"
     }
 
+    /**
+     * Kulis (KULIS.md §4): günün gerçeği; sekme değil katman. [gun] `null`: bugün. Anahtar `kulis` / `kulis@2026-11-24`.
+     */
+    data class Kulis(val gun: java.time.LocalDate? = null) : Hedef {
+        override val anahtar get() = if (gun == null) "kulis" else "kulis@$gun"
+    }
+
     companion object {
         fun coz(a: String): Hedef? {
             Sekme.entries.firstOrNull { it.anahtar == a }?.let { return it }
             if (a == Ayarlar.anahtar) return Ayarlar
+            if (a == "kulis") return Kulis()
+            if (a.startsWith("kulis@")) return runCatching { java.time.LocalDate.parse(a.removePrefix("kulis@")) }.getOrNull()?.let { Kulis(it) }
             val (tur, deger) = a.split(':', limit = 2).let { if (it.size == 2) it[0] to it[1] else return null }
             return when (tur) {
                 "ayrinti" -> if (deger.isEmpty()) null else Ayrinti(deger)

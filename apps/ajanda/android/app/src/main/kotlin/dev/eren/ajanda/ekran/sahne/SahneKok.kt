@@ -55,6 +55,8 @@ import dev.eren.ajanda.ekran.sahne.gezinme.Hedef
 import dev.eren.ajanda.ekran.sahne.gezinme.SahneGezinme
 import dev.eren.ajanda.ekran.sahne.gezinme.rememberGezgin
 import dev.eren.ajanda.ekran.sahne.isik.Isik
+import dev.eren.ajanda.ekran.sahne.kulis.KulisEkrani
+import dev.eren.ajanda.ekran.sahne.kulis.KulisKaynagi
 import dev.eren.ajanda.ekran.sahne.isik.rememberDakikaAni
 import dev.eren.ajanda.ekran.sahne.isik.rememberGunIsigi
 import dev.eren.ajanda.ekran.sahne.perde.GunPerdesi
@@ -107,6 +109,8 @@ fun SahneKok(
     onKaydedildi: (FormSonucu.Kaydedildi) -> Unit = {},
     saat: (() -> ZonedDateTime)? = null,
     spotDeposu: SpotDeposu? = null,
+    /** Kulis'in verisi (`Hedef.Kulis`); `null`: Kulis açılırsa "Yükleniyor"da kalır (henüz bağlanmadı). */
+    kulisKaynagi: KulisKaynagi? = null,
 ) {
     // Formun zemininin takımı (sistem çubukları için) ve hangi form hedefine ait olduğu.
     var formRengi by remember { mutableStateOf<Pair<String, LevhaRengi>?>(null) }
@@ -230,6 +234,7 @@ fun SahneKok(
                     onTakimRengi = { formRengi = h.anahtar to it },
                 )
                 Hedef.Ayarlar -> AyarlarYerTutucu(onKapat = { gezgin.kapat(h) })
+                is Hedef.Kulis -> KulisEkrani(kulisKaynagi, bugun, onKapat = { gezgin.kapat(h) }, gun = h.gun)
             }
         }
         // Günün perdesi: her şeyin (alt çubuk dahil) üstünde. Perde kapalı gelir, kendisi kalkar; inişi de kendisinin.

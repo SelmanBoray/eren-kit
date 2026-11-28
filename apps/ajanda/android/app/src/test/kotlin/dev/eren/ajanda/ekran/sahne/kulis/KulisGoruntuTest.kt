@@ -1,0 +1,249 @@
+package dev.eren.ajanda.ekran.sahne.kulis
+
+import android.app.Application
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.unit.dp
+import com.github.takahirom.roborazzi.captureRoboImage
+import dev.eren.ajanda.ekran.sahne.SahneKosucusu
+import dev.eren.ajanda.ekran.sahne.TELEFON
+import dev.eren.ajanda.ekran.sahne.TestEtkinligi
+import dev.eren.ajanda.ekran.sahne.tema.Metin
+import dev.eren.ajanda.ekran.sahne.tema.Sahne
+import dev.eren.ajanda.ekran.sahne.tema.SahneHareket
+import dev.eren.ajanda.ekran.sahne.tema.SahneTema
+import dev.eren.ajanda.ekran.sahne.tema.kulisRenk
+import dev.eren.ajanda.gozlem.Ogrenme
+import dev.eren.ajanda.gozlem.OrnekGozlem
+import dev.eren.ajanda.gozlem.OrnekSenaryo
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDate
+
+/**
+ * Kulis iskeletinin cihazsız görüntüleri (uydurma örnek veri, saat Perşembe 21:30): dolu (açık, koyu, aşağı
+ * kaydırılmış, dün), izin yok, öğreniyor, boş gün (az veri), büyük yazı, yükleniyor, izin hatası, girişin ortası,
+ * hareketi azalt; bir de malzeme takımı (kart, yırtık kenar, koçan, damga, izin notu).
+ *
+ * Kaydet:  gradlew recordRoborazziDebug --tests "*kulis.KulisGoruntuTest*"
+ */
+@RunWith(SahneKosucusu::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], application = Application::class, qualifiers = TELEFON)
+class KulisGoruntuTest {
+    private val etkinlik = TestEtkinligi()
+
+    @get:Rule
+    val kurallar = etkinlik.zincir
+    private val kural get() = etkinlik.compose
+
+    private val bugun: LocalDate = OrnekGozlem.VARSAYILAN_SIMDI.toLocalDate()
+
+    private fun hal(s: OrnekSenaryo): KulisHali = KulisEsleyici.yukle(MotorKulisKaynagi(OrnekGozlem.motor(s), toplasin = false))
+
+    private fun kur(
+        hal: KulisHali,
+        koyu: Boolean = false,
+        hareket: SahneHareket = SahneHareket.Tam,
+        giris: Boolean = false,
+        gun: LocalDate? = null,
+        sonra: Long = 1_000,
+        yuvalar: KulisYuvalari = YER_TUTUCULAR,
+    ) {
+        kural.mainClock.autoAdvance = false
+        kural.setContent {
+            SahneTema(koyu = koyu, hareket = hareket) {
+                KulisSahnesi(hal, bugun, onKapat = {}, gun = gun, yuvalar = yuvalar, girisHareketi = giris)
+            }
+        }
+        ilerle(sonra)
+    }
+
+    private fun ilerle(ms: Long) {
+        kural.mainClock.advanceTimeBy(ms)
+        kural.mainClock.advanceTimeByFrame()
+    }
+
+    /** Günün kâğıdını [dp] kadar aşağı kaydırır. */
+    private fun kaydir(tarih: LocalDate, dp: Float) {
+        val px = dp * kural.density.density
+        kural.onNodeWithTag(kagitEtiketi(tarih)).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, px) }
+        ilerle(1_200)
+    }
+
+    private fun kare(ad: String) = kural.onRoot().captureRoboImage("src/test/screenshots/kulis/kulis_$ad.png")
+
+    @Test fun doluAcik() { kur(hal(OrnekSenaryo.DOLU)); kare("dolu_acik") }
+
+    @Config(qualifiers = "+night")
+    @Test fun doluKoyu() { kur(hal(OrnekSenaryo.DOLU), koyu = true); kare("dolu_koyu") }
+
+    /** Kâğıt üst çubuğa değdi: çubuk kâğıt zeminli, yazı mürekkep; hikâyenin sonu ve kenar notu. */
+    @Test
+    fun doluAsagi() {
+        kur(hal(OrnekSenaryo.DOLU))
+        kaydir(bugun, 300f)
+        kare("dolu_asagi")
+    }
+
+    @Config(qualifiers = "+night")
+    @Test
+    fun doluKoyuAsagi() {
+        kur(hal(OrnekSenaryo.DOLU), koyu = true)
+        kaydir(bugun, 300f)
+        kare("dolu_koyu_asagi")
+    }
+
+    /** Dün (Çarşamba kapağı), kenar notlu bir gün. */
+    @Test
+    fun gecmisGun() {
+        val d = bugun.minusDays(2)
+        kur(hal(OrnekSenaryo.DOLU), gun = d)
+        kare("gecmis_gun")
+        kaydir(d, 340f)
+        kare("gecmis_gun_asagi")
+    }
+
+    @Test
+    fun izinYok() {
+        kur(hal(OrnekSenaryo.IZIN_YOK))
+        kare("izin_yok")
+        kaydir(bugun, 320f)
+        kare("izin_yok_asagi")
+    }
+
+    @Test
+    fun ogreniyor() {
+        kur(hal(OrnekSenaryo.OGRENIYOR))
+        kare("ogreniyor")
+        kaydir(bugun, 1_750f)
+        kare("ogreniyor_asagi")
+    }
+
+    @Test fun bosGun() { kur(hal(OrnekSenaryo.BOS_GUN)); kare("bos_gun") }
+
+    @Test fun yeniKurulum() { kur(hal(OrnekSenaryo.YENI)); kare("yeni_kurulum") }
+
+    @Config(fontScale = 1.5f)
+    @Test
+    fun buyukYazi() {
+        kur(hal(OrnekSenaryo.DOLU))
+        kare("buyuk_yazi")
+        kaydir(bugun, 400f)
+        kare("buyuk_yazi_asagi")
+    }
+
+    @Config(fontScale = 1.5f)
+    @Test
+    fun buyukYaziOgreniyor() {
+        kur(hal(OrnekSenaryo.OGRENIYOR))
+        kaydir(bugun, 2_250f)
+        kare("buyuk_yazi_ogreniyor")
+    }
+
+    @Test fun yukleniyor() { kur(KulisHali.Yukleniyor, sonra = 400); kare("yukleniyor") }
+
+    @Test fun hataIzin() { kur(KulisHali.Hata(HataTuru.IZIN)); kare("hata_izin") }
+
+    @Config(qualifiers = "+night")
+    @Test fun hataOkumaKoyu() { kur(KulisHali.Hata(HataTuru.OKUMA), koyu = true); kare("hata_okuma_koyu") }
+
+    /** Girişin 560. ms'si: başlık belirmiş, hikâyenin ilk satırları açılıyor (mürekkep mavi). */
+    @Test
+    fun girisOrtasi() {
+        kur(hal(OrnekSenaryo.DOLU), giris = true, sonra = 560)
+        kare("giris_ortasi")
+    }
+
+    /** Hareketi azalt: ilk karede her şey son hâlinde (giriş istense de). */
+    @Test
+    fun azalt() {
+        kur(hal(OrnekSenaryo.DOLU), hareket = SahneHareket.Azaltilmis, giris = true, sonra = 0)
+        kare("azalt")
+    }
+
+    /** Malzeme takımı: kâğıt kart, yırtık kenar, koçan kenarı, damga, izin notu, öğreniyor kartı. */
+    @Test
+    fun malzeme() {
+        kural.mainClock.autoAdvance = false
+        kural.setContent {
+            SahneTema(koyu = false, hareket = SahneHareket.Tam) { MalzemeTakimi() }
+        }
+        ilerle(500)
+        kare("malzeme")
+    }
+
+    @Config(qualifiers = "+night")
+    @Test
+    fun malzemeKoyu() {
+        kural.mainClock.autoAdvance = false
+        kural.setContent {
+            SahneTema(koyu = true, hareket = SahneHareket.Tam) { MalzemeTakimi() }
+        }
+        ilerle(500)
+        kare("malzeme_koyu")
+    }
+}
+
+@androidx.compose.runtime.Composable
+private fun MalzemeTakimi() {
+    val r = Sahne.kulisRenk
+    Column(Modifier.fillMaxSize().kagitDokusu().padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.size(154.dp, 104.dp)) {
+                KocanKenari(Modifier.width(14.dp).fillMaxHeight())
+                KagitKart(Modifier.fillMaxSize()) {
+                    Column(Modifier.padding(12.dp).align(Alignment.BottomStart)) {
+                        Metin("6.480", stil = Sahne.kulisYazi.kocanSayi, renk = r.murekkep)
+                        Metin("adım", stil = Sahne.kulisYazi.kocanAd, renk = r.kursun)
+                    }
+                }
+            }
+            Damga("rekor", deger = "14.210", alt = "en çok adım")
+        }
+        Box(Modifier.fillMaxWidth().height(90.dp).background(r.murekkep)) {
+            YirtikKenar(Modifier.fillMaxWidth().height(48.dp).align(Alignment.BottomCenter))
+        }
+        IzinNotu(onIzinVer = {})
+        OgreniyorKarti(Ogrenme(eldekiGun = 7, gerekenGun = 14))
+    }
+}
+
+/** Henüz yazılmamış bölümlerin yer tutucuları: iskeletteki yerleri ve aralıkları görünsün (yalnız testte). */
+private fun yerTutucu(ad: String, yukseklik: Int): KulisYuvasi = {
+    KulisBolumu(ad) {
+        Box(Modifier.fillMaxWidth().height(yukseklik.dp)) {
+            Metin("yuva", stil = Sahne.kulisYazi.kucuk, renk = Sahne.kulisRenk.kursun)
+        }
+    }
+}
+
+private val YER_TUTUCULAR = KulisYuvalari(
+    halka = yerTutucu("Gün halkası", 348),
+    kocanlar = yerTutucu("Koçanlar", 218),
+    planVeGercek = yerTutucu(KulisMetin.PLAN_VE_GERCEK, 160),
+    kadro = yerTutucu(KulisMetin.KADRO, 200),
+    suflorunNotlari = yerTutucu(KulisMetin.SUFLORUN_NOTLARI, 160),
+    rekorlar = yerTutucu(KulisMetin.REKORLAR_VE_SERILER, 112),
+    afisKarti = yerTutucu(KulisMetin.HAFTANIN_AFISI, 168),
+    kaynaklar = yerTutucu(KulisMetin.KULISIN_KAYNAKLARI, 300),
+)
