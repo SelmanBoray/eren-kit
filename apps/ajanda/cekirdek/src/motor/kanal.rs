@@ -449,7 +449,7 @@ pub(super) fn atilan_coz(json: &str) -> Option<(AjandaIslem, Option<V3Alanlari>,
 /// Ret satırının geri almaya giren atma izi.
 #[derive(Debug, Clone, Default)]
 struct AtmaIzi {
-    /// `ATMA_TABANI`; `None`: eski girdi.
+    /// `ATMA_TABANI`; `None`: eski girdi (L6) ya da liste tabanı yakalanamamış satır (G2; `sonrasi` vardır).
     taban: Option<V3Alanlari>,
     /// `ATMA_SONRASI`.
     sonrasi: Option<V3Alanlari>,
@@ -621,8 +621,9 @@ pub(crate) fn liste_tasir(v3: &V3Degisikligi) -> bool {
 /// (sunucu kopyası artı önceki satırlar) değişikliğin yapıldığı hal değildir: arada PC'de (ya da telefonun daha önce
 /// onaylanmış kendi satırıyla) değişmiştir. Telefon geçmiş tutmaz: `temel_revizyon`'daki liste ancak kopya o
 /// revizyonu geçmeden yakalandıysa bilinir (`liste_temeli`, G2). `ekle` (yeni kaydın tam hali) hiç eskimez.
-/// Bölünmüş `ekle`'nin kalanı ise ayrı bir `guncelle{temel_revizyon:1}` satırıdır (`ekle` gidip onaylanınca kopya
-/// 1'dedir): kayıt PC'de yeniden yazılırsa o da eskir ve öteki satırlar gibi işlenir.
+/// Bölünmüş `ekle`'nin kalanı ve doğmamış kayda yapılan `guncelle` ise `temel_revizyon`'u 1 olan satırlardır; servisin
+/// revizyonu depo geneli tek sayaç olduğundan kayıt N'de doğar, kopya hiç 1'de olmaz: doğduğu anda eskir. Tabanları
+/// doğumdan önce kuyruktaki doğum halinden yakalanır (`liste_temeli`, "Doğmamış kayıt").
 fn temeli_eskimis(d: &crate::depo::Depo, s: &KuyrukSatiri, islem: &AjandaIslem) -> Result<bool, CekirdekHatasi> {
     let AjandaIslem::Guncelle { temel_revizyon, .. } = islem else { return Ok(false) };
     Ok(d.sunucu_revizyonu(&s.kayit_id)?.is_some_and(|r| r > *temel_revizyon))
@@ -750,11 +751,14 @@ fn geri_alma_plani(kayit: &AjandaKaydi, istenen: &V3Degisikligi, iz: &AtmaIzi, b
     let yeni = uygula(&birlesik)?;
     let degisen: Vec<AjandaAlani> = v3_alanlari().iter().copied().filter(|a| !v3_alani_ayni(&yeni, simdiki, *a)).collect();
     // Atıldıktan sonra değişti mi: şimdiki değer ne atma anındakine (tabansız eski girdide boş hal) ne (varsa) atma
-    // sonrasındakine eşit.
+    // sonrasındakine eşit. Liste tabanı yakalanamamış girdide (G2: atma sonrası var, taban yok) tekil alanın atma
+    // anındaki değeri de yazılmadı: yalnız atma sonrasıyla karşılaştırılır (boş hal yerine geçseydi PC'nin atmadan
+    // sonra sildiği değer çakışmasız ezilirdi). Bedeli güvenli yöndedir: şimdiki değer atma anındakine dönmüşse de
+    // (ör. aynı kaydın önceki girdisi geri alındı) çakışma sayılır.
     let bos = V3Alanlari::default();
-    let taban_hali = taban.unwrap_or(&bos);
-    let degisti = |a: AjandaAlani| {
-        !v3_alani_ayni(simdiki, taban_hali, a) && iz.sonrasi.as_ref().is_none_or(|s| !v3_alani_ayni(simdiki, s, a))
+    let degisti = |a: AjandaAlani| match (taban, iz.sonrasi.as_ref()) {
+        (None, Some(s)) => !v3_alani_ayni(simdiki, s, a),
+        (t, s) => !v3_alani_ayni(simdiki, t.unwrap_or(&bos), a) && s.is_none_or(|s| !v3_alani_ayni(simdiki, s, a)),
     };
     for a in &degisen {
         let liste = matches!(a, AjandaAlani::Baglantilar | AjandaAlani::Ekler);
@@ -2450,6 +2454,38 @@ mod testler {
         let cok: Vec<&str> = cok.iter().map(String::as_str).collect();
         assert_eq!(liste_plani(Some(&[]), &l(&cok[..6]), &l(&cok[6..])), Err(ListeKurali::BaglantiSiniri));
         assert_eq!(liste_plani(None, &l(&cok), &[]), Err(ListeKurali::BaglantiSiniri));
+    }
+
+    /// G2: liste tabanı yakalanamamış girdide (atma tabanı yok, atma sonrası var) tekil alan atma sonrasıyla denetlenir.
+    /// Atma sonrası simge "is"; PC sonra simgeyi siler; geri alma "ev" yazacak: çakışmadır (boş hal taban sayılsaydı
+    /// kaçardı, PC'nin silmesi sessizce ezilirdi). Şimdiki atma sonrasına eşitse çakışma yok. Eski girdi (L6, ikisi de
+    /// yok) eskisi gibi: boş şimdiki değişmemiş sayılır. (Liste alanları `liste_plani`'nın işidir, burada yok.)
+    #[test]
+    fn tabansiz_girdide_tekil_alan_atma_sonrasiyla_denetlenir() {
+        use crate::kural::SabitOfsetCevirici;
+        use crate::model::{Alan, V3Degisikligi};
+        let kayit = |simge: Option<&str>| {
+            let mut v = serde_json::json!({
+                "kayit_id": "k_a", "revizyon": 7, "tur": "gorev", "baslik": "A", "hatirlatmalar": [], "ornekler": [],
+                "durum": "acik", "taslak": false, "silindi": false, "elle_alanlar": [],
+                "kaynak": {"yol": "elle", "tur_kokeni": "insan", "device_id": "cihaz1"},
+                "olusturma_ms": 1_795_000_000_000_i64, "guncelleme_ms": 1_795_000_000_000_i64
+            });
+            if let Some(s) = simge {
+                v["simge"] = s.into();
+            }
+            AjandaKaydi::oku(&v, "").unwrap()
+        };
+        let cevirici = SabitOfsetCevirici::yeni([("Europe/Istanbul", 180)]);
+        let b = IyimserBaglam { device_id: "cihaz1".into(), simdi_ms: 1_795_000_100_000, cihaz_dilimi: "Europe/Istanbul".into(), cevirici: &cevirici };
+        let istenen = V3Degisikligi { simge: Alan::Deger("ev".into()), ..Default::default() };
+        let iz = AtmaIzi { taban: None, sonrasi: Some(V3Alanlari { simge: Some("is".into()), ..Default::default() }), ulasmis: false };
+        let p = geri_alma_plani(&kayit(None), &istenen, &iz, &b).unwrap();
+        assert_eq!((p.degisen.clone(), p.cakisan.clone()), (vec![AjandaAlani::Simge], vec![AjandaAlani::Simge]), "{p:?}");
+        let p = geri_alma_plani(&kayit(Some("is")), &istenen, &iz, &b).unwrap();
+        assert!(p.degisen == [AjandaAlani::Simge] && p.cakisan.is_empty(), "{p:?}");
+        let p = geri_alma_plani(&kayit(None), &istenen, &AtmaIzi::default(), &b).unwrap();
+        assert!(p.cakisan.is_empty(), "{p:?}");
     }
 
     /// Ret satırındaki kural (`RET_KURALI`) işlem okuyucusunu bozmaz: `atilan_coz` atlar, `ret_kurali_coz` okur.

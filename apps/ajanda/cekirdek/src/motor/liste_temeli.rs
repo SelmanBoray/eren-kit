@@ -15,6 +15,14 @@
 //! sözleşme biçiminde (`V3Alanlari`; boş liste yazılmaz). Kuyrukta olmayan satırın girdisi her yazımda budanır;
 //! bölünen satırın kalanı girdiyi devralır (`tasi`). Yedeğe girmez (kuyruk da girmez).
 //!
+//! Doğmamış kayıt: `ekle`'si kuyruktayken kaydın aldığı `guncelle` (görünen revizyon iyimser doğumunki, 1) ve
+//! bölünmüş `ekle`'nin kalanı (`temel_revizyon` 1) servisin hiçbir revizyonunu temel almaz: servisin revizyonu kayıt
+//! başına değil depo geneli tek sayaçtır, kayıt N'de doğar (servis temeli "doğumdan önce" bulur, "yalnız ekle"
+//! yapar). Kopya hiçbir an 1'de olmadığından yukarıdaki koşul tutmaz. Bu satırların tabanı kuyruktaki doğum halidir
+//! (önündeki `ekle` ve satırlar; kopya yok): kopya ilk kez yazılmadan önce, kopyası olmayan kayıtta, `temel_revizyon`'u
+//! `DOGMAMIS_TEMEL` olan satır için yakalanır (doğumun `kayit`'i gelirken `ekle` satırı, yolda ya da onaylanmış,
+//! henüz kuyruktadır; kopya yazıldıktan sonra silinir). Önünde `ekle` yoksa iyimser hal yoktur, yakalanmaz.
+//!
 //! Yakalanamayan taban (satır doğduğunda temeli zaten eskiydi, ör. eski bir formun revizyonu; bu sürümden önce
 //! kuyruğa girip eskimiş satır): değişikliğin tabanı bilinmez, `ertelenenleri_at` atma tabanını yazmaz (tabansız
 //! girdi, L6; geri alma onay ister).
@@ -30,6 +38,10 @@ use crate::model::{AjandaIslem, Surum, V3Alanlari, V3Degisikligi};
 
 /// `meta` anahtarı: kuyruk satırı başına yakalanmış liste tabanı (modülün belgesi).
 pub(crate) const LISTE_TEMELLERI: &str = "liste_temelleri";
+
+/// Doğmamış kaydın (`ekle`'si kuyrukta, kopyası yok) `guncelle`'sinin `temel_revizyon`'u: iyimser doğum revizyonu
+/// (`iyimser.rs` `eklenen_kayit`) ve bölünmüş `ekle` kalanınınki (`AjandaIslem::surume_bol`).
+const DOGMAMIS_TEMEL: i64 = 1;
 
 /// Liste alanlarının JSON anahtarı olarak yazımı (`Depo::kuyruk_parcali_kayitlar` ön süzgeci).
 const LISTE_ANAHTARLARI: [&str; 2] = ["\"baglantilar\"", "\"ekler\""];
@@ -66,8 +78,8 @@ pub(super) fn yaz(d: &Depo, mut t: Temeller) -> Result<(), CekirdekHatasi> {
     Ok(())
 }
 
-/// Tabanların yakalanması (modülün belgesi). `kayitlar`: sunucu kopyası yazılacak kayıtlar (`None`: hepsi, tam
-/// telafinin geçişi). Açık bir `Depo::yazma` içinde, kopyaya yazmadan önce çağrılır.
+/// Tabanların yakalanması (modülün belgesi; doğmamış kayıt dahil). `kayitlar`: sunucu kopyası yazılacak kayıtlar
+/// (`None`: hepsi, tam telafinin geçişi). Açık bir `Depo::yazma` içinde, kopyaya yazmadan önce çağrılır.
 pub(super) fn yakala(d: &Depo, b: &IyimserBaglam, kayitlar: Option<&BTreeSet<&str>>) -> Result<(), CekirdekHatasi> {
     let satirlar = d.kuyruk_parcali_kayitlar(&LISTE_ANAHTARLARI)?;
     if satirlar.is_empty() {
@@ -86,8 +98,14 @@ pub(super) fn yakala(d: &Depo, b: &IyimserBaglam, kayitlar: Option<&BTreeSet<&st
             continue;
         }
         let Some(AjandaIslem::Guncelle { temel_revizyon, degisiklik, .. }) = islem_coz(&s.islem_json) else { continue };
-        if !liste_tasir(&degisiklik.v3) || d.sunucu_revizyonu(&s.kayit_id)? != Some(temel_revizyon) {
+        if !liste_tasir(&degisiklik.v3) {
             continue;
+        }
+        match d.sunucu_revizyonu(&s.kayit_id)? {
+            Some(r) if r == temel_revizyon => {}
+            // Doğmamış kayıt (modülün belgesi): taban kuyruktaki doğum halidir; ilk kopya yazımından önce.
+            None if temel_revizyon == DOGMAMIS_TEMEL => {}
+            _ => continue,
         }
         let Some(onceki) = iyimser_hal(d, b, &s.kayit_id, Some(s.sira - 1))?.0 else { continue };
         t.insert(s.islem_id.clone(), dokunulanlar(onceki.v3, &degisiklik.v3));
