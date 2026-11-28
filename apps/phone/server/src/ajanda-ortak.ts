@@ -11,6 +11,9 @@ import {
   type AjandaListeKurali,
   type AjandaListeTabaniSonucu,
   type AjandaListeTabaniYokNedeni,
+  type AjandaKonumKapisiNedeni,
+  ajandaBolgeTabani,
+  ajandaKonumKapisi,
   ajandaListeBirlesimi,
   ajandaListeTabani,
   AjandaKaydi,
@@ -168,18 +171,16 @@ export function kayitOzeti(k: AjandaKaydi, simdiMs: number, takvim: TakvimPortu)
 /** Taban kurulumunda geçmişin okunduğu en büyük sayfa (sayfa, temele kalan revizyon sayısıyla da sınırlıdır). */
 const TABAN_SAYFA = 16;
 
+/** Taban kurulumu için okunan geçmiş: satırlar (en yeniden temele) ve depodan okunan satır sayısı. */
+export type TabanSatirlari = { satirlar: AjandaGecmisGirdisi[]; okunan: number };
+
 /**
- * `temel_revizyon`'daki listeler (`ajandaListeTabani`): kaydın geçmişi en yeniden geriye sayfa sayfa, temel
- * satırına, temelden eski bir satıra, geçmişin başına ya da `AJANDA_LISTE_TABAN_SATIR` aşılana kadar okunur.
- * `okunan`: depodan okunan satır sayısı (en çok `AJANDA_LISTE_TABAN_SATIR + TABAN_SAYFA`; temel güncelse 1).
- * Temel güncelden büyükse hiç okunmaz.
+ * Taban kurulumunun geçmişi: kaydın geçmişi en yeniden geriye sayfa sayfa, temel satırına, temelden eski bir
+ * satıra, geçmişin başına ya da `AJANDA_LISTE_TABAN_SATIR` aşılana kadar okunur. `okunan`: depodan okunan satır
+ * sayısı (en çok `AJANDA_LISTE_TABAN_SATIR + TABAN_SAYFA`; temel güncelse 1). Temel güncelden büyükse hiç okunmaz.
+ * Liste tabanı (`ajandaListeTabani`) ve bölge tabanı (`ajandaBolgeTabani`) aynı okumayı paylaşır (`tabanOkuyucu`).
  */
-export function listeTabaniOku(
-  depo: Pick<AjandaDeposu, "ajandaGecmisi">,
-  k: AjandaKaydi,
-  temel: number,
-  kendi: string,
-): { sonuc: AjandaListeTabaniSonucu; okunan: number } {
+export function tabanSatirlariOku(depo: Pick<AjandaDeposu, "ajandaGecmisi">, k: AjandaKaydi, temel: number): TabanSatirlari {
   const satirlar: AjandaGecmisGirdisi[] = [];
   let okunan = 0;
   if (temel <= k.revizyon) {
@@ -206,6 +207,24 @@ export function listeTabaniOku(
       once = sayfa[sayfa.length - 1]!.rev;
     }
   }
+  return { satirlar, okunan };
+}
+
+/** Geçmişi ilk istekte bir kez okuyan okuyucu (`guncelle`'de liste ve bölge tabanı aynı okumayı paylaşır). */
+export function tabanOkuyucu(depo: Pick<AjandaDeposu, "ajandaGecmisi">, k: AjandaKaydi, temel: number): () => TabanSatirlari {
+  let okunmus: TabanSatirlari | undefined;
+  return () => (okunmus ??= tabanSatirlariOku(depo, k, temel));
+}
+
+/** `temel_revizyon`'daki listeler (`ajandaListeTabani`); okuma `tabanSatirlariOku`'dur. */
+export function listeTabaniOku(
+  depo: Pick<AjandaDeposu, "ajandaGecmisi">,
+  k: AjandaKaydi,
+  temel: number,
+  kendi: string,
+  oku: () => TabanSatirlari = tabanOkuyucu(depo, k, temel),
+): { sonuc: AjandaListeTabaniSonucu; okunan: number } {
+  const { satirlar, okunan } = oku();
   return { sonuc: ajandaListeTabani({ temel, guncel: k, satirlar, kendi }), okunan };
 }
 
@@ -237,10 +256,11 @@ export function listeleriBirlestir(
   d: AjandaAlanDegisikligi,
   temel: number,
   kendi: string,
+  oku: () => TabanSatirlari = tabanOkuyucu(depo, k, temel),
 ): ListeBirlesimi {
   const alanlar = AJANDA_LISTE_ALANLARI.filter((a) => d[a] !== undefined);
   if (alanlar.length === 0) return { ok: true, degisiklik: d, korunan: [], okunan: 0 };
-  const { sonuc, okunan } = listeTabaniOku(depo, k, temel, kendi);
+  const { sonuc, okunan } = listeTabaniOku(depo, k, temel, kendi, oku);
   const yeni: Record<string, unknown> = { ...d };
   const korunan: AjandaAlani[] = [];
   for (const alan of alanlar) {
@@ -258,4 +278,37 @@ export function listeleriBirlestir(
     yeni[alan] = b.liste.length === 0 ? null : (b.liste as AjandaEki[] | AjandaBaglanti[]);
   }
   return { ok: true, degisiklik: yeni as AjandaAlanDegisikligi, korunan, ...(sonuc.ok ? {} : { taban_yok: sonuc.neden }), okunan };
+}
+
+// Bölge ve konum çifti (telefonun `guncelle`'si; `protocol` `ajandaKonumKapisi`)
+
+export type KonumKapisi = {
+  /** Konumu kapıdan geçmezse `bolge_konumu`'su çıkarılmış değişiklik; geçerse aynen. */
+  degisiklik: AjandaAlanDegisikligi;
+  /** Kapı kapandıysa nedeni (günlük; `korunan_alanlar`'a `bolge_konumu` girer). */
+  neden?: AjandaKonumKapisiNedeni;
+  /** Taban kurulamadıysa nedeni (günlük). */
+  taban_yok?: AjandaListeTabaniYokNedeni;
+};
+
+/**
+ * `bolge` ile `bolge_konumu` tek çifttir. Telefonun `guncelle`'si `bolge_konumu` verip `bolge` vermiyorsa konum,
+ * yalnız kaydın güncel bölgesi `temel_revizyon`'daki bölgeyle (`ajandaBolgeTabani`, liste tabanıyla aynı geçmiş
+ * ve `kendi` ölçütü) aynı yerse uygulanır; değilse ya da taban kurulamazsa konum değişiklikten çıkarılır, kalan
+ * değişiklik uygulanır ve çağıran `bolge_konumu`'yu `korunan_alanlar`'a koyar. Değişiklik konum taşımıyorsa
+ * (v2 istemci, asistan aracı: araçta `bolge_konumu` yok) ya da çifti birlikte veriyorsa geçmiş okunmaz.
+ */
+export function konumKapisi(
+  k: AjandaKaydi,
+  d: AjandaAlanDegisikligi,
+  temel: number,
+  kendi: string,
+  oku: () => TabanSatirlari,
+): KonumKapisi {
+  if (d.bolge_konumu === undefined || d.bolge !== undefined) return { degisiklik: d };
+  const t = ajandaBolgeTabani({ temel, guncel: k, satirlar: oku().satirlar, kendi });
+  const kapi = ajandaKonumKapisi({ degisiklik: d, guncel: k, taban: t.ok ? t.taban : null });
+  if (kapi.uygula) return { degisiklik: d };
+  const { bolge_konumu: _k, ...geri } = d;
+  return { degisiklik: geri, neden: kapi.neden, ...(t.ok ? {} : { taban_yok: t.neden }) };
 }

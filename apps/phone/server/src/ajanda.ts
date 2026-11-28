@@ -1,4 +1,5 @@
 import {
+  AJANDA_ALANLARI,
   AJANDA_AZAMI_CERCEVE,
   AJANDA_LISTE_YETENEGI,
   type AjandaAlani,
@@ -26,9 +27,11 @@ import {
   fark,
   govde,
   kayitDilimi,
+  konumKapisi,
   listeleriBirlestir,
   MODUL,
   reddet,
+  tabanOkuyucu,
   verilenAlanlar,
   type YeniHal,
 } from "./ajanda-ortak.ts";
@@ -59,6 +62,12 @@ import type { AjandaFabrikasi, AjandaGecmisSayfasi, AjandaIslemSonucuGovdesi } f
  * alan `korunan_alanlar`'a girer. Birleşim sınırı aşarsa `tutarsiz_kayit` + `kural` (`ek_siniri` /
  * `baglanti_siniri`; v3 `islem_sonucu.kural`, tekrarsızlık kaydına da girer, v2'ye uyarlamada çıkar). Asistan
  * aracı tam listeyi yazar (araç yolu buraya girmez); v2 istemcinin `guncelle`'si liste alanı taşımaz.
+ *
+ * Bölge ve konum (v3) tek çifttir (`konumKapisi`, kural `protocol` `ajandaKonumKapisi`): telefonun `guncelle`'si
+ * `bolge_konumu` verip `bolge` vermiyorsa konum ancak kaydın güncel bölgesi `temel_revizyon`'daki bölgeyle aynı
+ * yerse uygulanır. Değilse ya da taban kurulamazsa konum uygulanmaz, değişikliğin geri kalanı uygulanır ve
+ * `bolge_konumu` `korunan_alanlar`'a girer (ret değil: telefonun öteki alanları kaybolmaz). Asistan aracı konum
+ * yazamaz (araçta `bolge_konumu` yok); v2 istemci v3 alanı taşımaz.
  */
 
 /**
@@ -209,7 +218,9 @@ export const ajandaKur: AjandaFabrikasi = (b) => {
         const zaman = d.zaman ?? undefined;
         if (!dilimlerBilinir(takvim, zaman, d.hatirlatmalar)) return { ok: false, kayit_id: k.kayit_id, code: "saat_dilimi_bilinmiyor" };
         // Liste alanları tabana göre birleşir; tekil alanlarda son yazan kazanır (`ajandaDegisikligiUygula`).
-        const lb = listeleriBirlestir(depo, k, d, islem.temel_revizyon, device_id);
+        // Liste ve bölge tabanı aynı geçmiş okumasını paylaşır (en çok bir kez, yalnız gerekirse).
+        const oku = tabanOkuyucu(depo, k, islem.temel_revizyon);
+        const lb = listeleriBirlestir(depo, k, d, islem.temel_revizyon, device_id, oku);
         if (!lb.ok) {
           gunluk.bilgi(MODUL, "liste_birlesimi_reddi", { kayit_id: k.kayit_id, kural: lb.kural });
           return { ok: false, kayit_id: k.kayit_id, code: "tutarsiz_kayit", kural: lb.kural };
@@ -217,9 +228,16 @@ export const ajandaKur: AjandaFabrikasi = (b) => {
         if (lb.taban_yok !== undefined) {
           gunluk.bilgi(MODUL, "liste_tabani_yok", { kayit_id: k.kayit_id, neden: lb.taban_yok, korunan: lb.korunan.join(",") });
         }
-        const bir = ajandaDegisikligiUygula(k, lb.degisiklik, yazar);
-        if (bir.uygulanan.length === 0) return basarili(k.kayit_id, undefined, lb.korunan);
-        return degistir(k, govde(bir.kayit), yazar, "guncelle", simdi, { temel_revizyon: islem.temel_revizyon, korunan: lb.korunan });
+        // `bolge` ile `bolge_konumu` tek çift: dayandığı bölge değişmişse ya da bilinmiyorsa konum uygulanmaz.
+        const kk = konumKapisi(k, lb.degisiklik, islem.temel_revizyon, device_id, oku);
+        const korunan: AjandaAlani[] = kk.neden === undefined ? lb.korunan : [...lb.korunan, "bolge_konumu"];
+        korunan.sort((a, b) => AJANDA_ALANLARI.indexOf(a) - AJANDA_ALANLARI.indexOf(b));
+        if (kk.neden !== undefined) {
+          gunluk.bilgi(MODUL, "konum_uygulanmadi", { kayit_id: k.kayit_id, neden: kk.neden, taban_yok: kk.taban_yok ?? null });
+        }
+        const bir = ajandaDegisikligiUygula(k, kk.degisiklik, yazar);
+        if (bir.uygulanan.length === 0) return basarili(k.kayit_id, undefined, korunan);
+        return degistir(k, govde(bir.kayit), yazar, "guncelle", simdi, { temel_revizyon: islem.temel_revizyon, korunan });
       }
       case "durum":
         return durumUygula(k, islem.durum, islem.ornek_tarihi, yazar, simdi);

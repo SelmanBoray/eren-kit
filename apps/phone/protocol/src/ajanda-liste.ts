@@ -1,4 +1,4 @@
-import type { AjandaBaglanti, AjandaEki } from "./ajanda-alan.ts";
+import { type AjandaBaglanti, type AjandaBolgeKonumu, type AjandaEki, ajandaBolgeAnahtari } from "./ajanda-alan.ts";
 import type { AjandaGecmisGirdisi } from "./ajanda.ts";
 import { kanonikJson } from "./kanonik.ts";
 import { AJANDA_SINIRLARI } from "./sinirlar.ts";
@@ -14,6 +14,8 @@ import { AJANDA_SINIRLARI } from "./sinirlar.ts";
  * İki saf işlev, ikisi de vektörlü (`vektorler/ajanda-liste-birlesimi.json`; Rust aynı dosyayla yazar):
  * - `ajandaListeBirlesimi(taban, gelen, guncel, anahtar)`: kuralların kendisi.
  * - `ajandaListeTabani(...)`: tabanın geçmişten geri kurulumu (servis kullanır).
+ * Aynı taban yolu `bolge` ile `bolge_konumu`'nun çift sayılmasında da kullanılır (`ajandaKonumKapisi`,
+ * `ajandaBolgeTabani`; dosyanın sonu).
  */
 
 /** Üç yönlü birleşen liste alanları ve öğe anahtarları. */
@@ -206,18 +208,10 @@ export function ajandaListeTabani(g: {
   satirlar: readonly AjandaListeTabanSatiri[];
   kendi?: string | undefined;
 }): AjandaListeTabaniSonucu {
-  const { temel, guncel } = g;
-  if (temel > guncel.revizyon) return { ok: false, neden: "temel_ileride" };
-  const satirlar = g.satirlar.filter((s) => s.rev >= temel);
-  for (let i = 1; i < satirlar.length; i++) if (!(satirlar[i - 1]!.rev > satirlar[i]!.rev)) return { ok: false, neden: "gecmis_tutarsiz" };
-  const sonraki = satirlar.filter((s) => s.rev > temel);
-  if (sonraki.length > AJANDA_LISTE_TABAN_SATIR) return { ok: false, neden: "gecmis_cok_uzun" };
-  const temelSatiri = satirlar[satirlar.length - 1];
-  if (temelSatiri === undefined || temelSatiri.rev !== temel) {
-    const enEski = sonraki[sonraki.length - 1];
-    return { ok: false, neden: enEski !== undefined && enEski.islem === "ekle" ? "temel_dogumdan_once" : "temel_kaydin_degil" };
-  }
-  if (satirlar[0]!.rev !== guncel.revizyon) return { ok: false, neden: "gecmis_tutarsiz" };
+  const { guncel } = g;
+  const yol = temeldenSonrakiSatirlar(g);
+  if (!yol.ok) return yol;
+  const { sonraki } = yol;
   const taban: Record<AjandaListeAlani, Oge[]> = { baglantilar: liste(guncel.baglantilar), ekler: liste(guncel.ekler) };
   for (const s of sonraki) {
     const o = s.onceki as Record<string, unknown>;
@@ -244,6 +238,31 @@ export function ajandaListeTabani(g: {
   return { ok: true, taban: { baglantilar: taban.baglantilar as AjandaBaglanti[], ekler: taban.ekler as AjandaEki[] } };
 }
 
+/**
+ * Taban kurulumunun ortak ilk adımı (`ajandaListeTabani`, `ajandaBolgeTabani`): satırları temelden süzer, sırayı,
+ * uzunluğu, temel satırını ve en yeni satırın güncel revizyon olduğunu denetler; temelden yeni satırları (azalan)
+ * verir.
+ */
+function temeldenSonrakiSatirlar(g: {
+  temel: number;
+  guncel: { revizyon: number };
+  satirlar: readonly AjandaListeTabanSatiri[];
+}): { ok: true; sonraki: AjandaListeTabanSatiri[] } | { ok: false; neden: AjandaListeTabaniYokNedeni } {
+  const { temel, guncel } = g;
+  if (temel > guncel.revizyon) return { ok: false, neden: "temel_ileride" };
+  const satirlar = g.satirlar.filter((s) => s.rev >= temel);
+  for (let i = 1; i < satirlar.length; i++) if (!(satirlar[i - 1]!.rev > satirlar[i]!.rev)) return { ok: false, neden: "gecmis_tutarsiz" };
+  const sonraki = satirlar.filter((s) => s.rev > temel);
+  if (sonraki.length > AJANDA_LISTE_TABAN_SATIR) return { ok: false, neden: "gecmis_cok_uzun" };
+  const temelSatiri = satirlar[satirlar.length - 1];
+  if (temelSatiri === undefined || temelSatiri.rev !== temel) {
+    const enEski = sonraki[sonraki.length - 1];
+    return { ok: false, neden: enEski !== undefined && enEski.islem === "ekle" ? "temel_dogumdan_once" : "temel_kaydin_degil" };
+  }
+  if (satirlar[0]!.rev !== guncel.revizyon) return { ok: false, neden: "gecmis_tutarsiz" };
+  return { ok: true, sonraki };
+}
+
 /** Bir satırın `onceki`→`sonraki` öğe farkını tabana işler (`ajandaListeTabani`, `kendi`). */
 function kendiFarkiniIsle(taban: Oge[], once: Oge[], sonra: Oge[], a: AjandaListeAnahtari): Oge[] {
   const O = new Map(once.map((x) => [anahtarOku(x, a), x] as const));
@@ -259,4 +278,89 @@ function kendiFarkiniIsle(taban: Oge[], once: Oge[], sonra: Oge[], a: AjandaList
   }
   for (const [k, x] of S) if (!O.has(k) && !gorulen.has(k)) sonuc.push(x);
   return sonuc;
+}
+
+// Bölge ve konum çifti (telefonun `guncelle`'si)
+
+/**
+ * `bolge` ile `bolge_konumu` tek çifttir: konum, dayandığı bölgenin koordinatıdır. Tekil alanlarda "son yazan
+ * kazanır" iki alanı ayrı ayrı uygularsa yarışta çift bozulur (telefon Market'in konumunu K2 yapar, PC aynı arada
+ * bölgeyi Bakkal yapar: sonuç Bakkal + Market'in koordinatı). Bu yüzden telefonun `guncelle`'si `bolge_konumu`
+ * verip `bolge` vermiyorsa konum, ancak kaydın güncel bölgesi değişikliğin dayandığı bölgeyle (`temel_revizyon`'daki
+ * bölge, `ajandaBolgeTabani`) aynı yerse uygulanır. Uygulanmazsa servis değişikliğin geri kalanını uygular,
+ * `bolge_konumu`'yu `korunan_alanlar`'a koyar (işlem sonucu ve geçmiş satırı), güncel konum kalır.
+ *
+ * Nedenler (günlük ve test içindir, kabloda alanı yok):
+ * - `bolge_degisti`: güncel bölge tabandakinden başka bir yer (`ajandaBolgeAnahtari` farklı ya da biri yok).
+ * - `taban_yok`: taban kurulamadı (`AJANDA_LISTE_TABANI_YOK_NEDENLERI`); güvenli taraf konumu uygulamamaktır.
+ */
+export const AJANDA_KONUM_KAPISI_NEDENLERI = ["bolge_degisti", "taban_yok"] as const;
+export type AjandaKonumKapisiNedeni = (typeof AJANDA_KONUM_KAPISI_NEDENLERI)[number];
+
+export type AjandaKonumKapisiSonucu = { uygula: true } | { uygula: false; neden: AjandaKonumKapisiNedeni };
+
+/** İki bölge adı aynı yer mi: ikisi de yok, ya da ikisi de var ve eşleşme anahtarları (`ajandaBolgeAnahtari`) eşit. */
+function ayniYer(a: string | undefined, b: string | undefined): boolean {
+  if (a === undefined || b === undefined) return a === b;
+  return ajandaBolgeAnahtari(a) === ajandaBolgeAnahtari(b);
+}
+
+/**
+ * Konum kapısı (saf; vektör `ajanda-liste-birlesimi.json` `konum_kapisi.durumlar`). Kurallar sırayla:
+ * 1. Değişiklik `bolge_konumu` vermiyorsa ya da `bolge`'yi de veriyorsa (`null` dahil) kapı açıktır: çift birlikte
+ *    gelmiştir, son yazan kazanır; bölge başka yere değişince konumun düşmesi `ajandaDegisikligiUygula`'dadır.
+ * 2. Verilen konum güncel konumla aynıysa (`null` ve kayıtta konum yok dahil) açıktır: değişiklik yoktur.
+ * 3. Taban yoksa (`taban === null`) kapalıdır: `taban_yok`.
+ * 4. Güncel bölge tabandaki bölgeyle aynı yerse (`ayniYer`; yalnız yazılışı değişen ad aynı yerdir) açıktır,
+ *    değilse kapalıdır: `bolge_degisti`. Kaldırma (`bolge_konumu: null`) da konum ifadesidir, aynı kurala girer.
+ */
+export function ajandaKonumKapisi(g: {
+  degisiklik: { bolge?: string | null | undefined; bolge_konumu?: AjandaBolgeKonumu | null | undefined };
+  guncel: { bolge?: string | undefined; bolge_konumu?: AjandaBolgeKonumu | undefined };
+  taban: { bolge?: string | undefined } | null;
+}): AjandaKonumKapisiSonucu {
+  const { degisiklik: d, guncel, taban } = g;
+  if (d.bolge_konumu === undefined || d.bolge !== undefined) return { uygula: true };
+  if (ayni(d.bolge_konumu, guncel.bolge_konumu ?? null)) return { uygula: true };
+  if (taban === null) return { uygula: false, neden: "taban_yok" };
+  return ayniYer(taban.bolge, guncel.bolge) ? { uygula: true } : { uygula: false, neden: "bolge_degisti" };
+}
+
+export type AjandaBolgeTabaniSonucu = { ok: true; taban: { bolge?: string } } | { ok: false; neden: AjandaListeTabaniYokNedeni };
+
+/**
+ * `temel_revizyon`'daki bölge, liste tabanıyla aynı geçmişten ve aynı yöntemle (`ajandaListeTabani`; girdi,
+ * denetimler ve `kendi` ölçütü aynıdır; vektör `konum_kapisi.taban`). Güncel bölgeden başlanır, `rev > temel`
+ * satırları azalan sırayla geri alınır: `sonraki`'de `bolge` varsa geri yürünen değere eşit olmalıdır (`null` =
+ * bölge yok), değer `onceki`'deki olur; alan yalnız bir parçada varsa `gecmis_tutarsiz`. Sonra işlemi yollayan
+ * cihazın temelden sonraki kendi `elle` satırları artan sırayla işlenir: `bolge` yazan satırın `sonraki` değeri
+ * tabana geçer (telefonun kuyrukta bekleyen işlemi o bölgeyi görmüştür).
+ */
+export function ajandaBolgeTabani(g: {
+  temel: number;
+  guncel: { revizyon: number; bolge?: string | undefined };
+  satirlar: readonly AjandaListeTabanSatiri[];
+  kendi?: string | undefined;
+}): AjandaBolgeTabaniSonucu {
+  const yol = temeldenSonrakiSatirlar(g);
+  if (!yol.ok) return yol;
+  const { sonraki } = yol;
+  const oku = (p: unknown): string | null | undefined => (p as Record<string, unknown>).bolge as string | null | undefined;
+  let bolge: string | null = g.guncel.bolge ?? null;
+  for (const s of sonraki) {
+    const o = oku(s.onceki);
+    const y = oku(s.sonraki);
+    if ((o !== undefined) !== (y !== undefined)) return { ok: false, neden: "gecmis_tutarsiz" };
+    if (y === undefined) continue;
+    if (y !== bolge) return { ok: false, neden: "gecmis_tutarsiz" };
+    bolge = o ?? null;
+  }
+  if (g.kendi !== undefined) {
+    for (const s of [...sonraki].reverse()) {
+      if (s.yazar.yol !== "elle" || s.yazar.device_id !== g.kendi) continue;
+      const y = oku(s.sonraki);
+      if (y !== undefined) bolge = y;
+    }
+  }
+  return { ok: true, taban: bolge === null ? {} : { bolge } };
 }

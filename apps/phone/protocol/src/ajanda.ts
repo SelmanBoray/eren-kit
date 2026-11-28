@@ -1165,7 +1165,8 @@ export function kullaniciEmriMi(yazar: { yol: KaynakYolu; tur_kokeni: TurKokeni 
  * aynı yerdir, konum kalır. Emir olmayan otomasyonda `bolge_konumu` korunuyorsa (`elle_alanlar`) ve kayıtta
  * konum varsa, konumu düşürecek `bolge` değişikliği de korunur: kullanıcının koyduğu konum otomasyonla
  * kaybolmaz. `varis` bölgeye bağlıdır ama kendiliğinden kalkmaz: `bolge` kaldırılıp `varis` bırakılırsa
- * sonuç `tutarsiz_kayit`'tır.
+ * sonuç `tutarsiz_kayit`'tır. Bölgesiz gelen `bolge_konumu`'nun dayandığı bölge burada denetlenmez: telefonun
+ * `guncelle`'sinde servis onu önce `ajandaKonumKapisi`'ndan geçirir (`ajanda-liste.ts`).
  *
  * Silinmiş kayıt, sentetik tur ve revizyon kararları çağıranındır; sonuç `AjandaKaydi` ile doğrulanmalıdır.
  * Vektörler: `ajanda-kurallar.json` `birlestirme`, `ajanda-v3.json` `bolge_konumu`.
