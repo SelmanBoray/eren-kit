@@ -20,7 +20,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import dev.eren.ajanda.ekran.sahne.TELEFON
@@ -304,7 +304,9 @@ class FormEkranTest {
         }
         kural.waitForIdle()
         baslik().performTextInput("Vize")
-        kural.onNode(hasScrollToIndexAction().and(hasAnyDescendant(hasText("Yarın")))).performScrollToNode(hasText("Başka gün…"))
+        // Gün şeridi "Yarın"ıyla bulunur, ama kaydırma onu ekrandan (ağaçtan) çıkarır: düğümü her adımda yeniden arayan
+        // performScrollToNode o zaman şeridi kaybeder. performScrollToKey şeridi bir kez arar ve doğrudan son öğeye kayar.
+        kural.onNode(hasScrollToIndexAction().and(hasAnyDescendant(hasText("Yarın")))).performScrollToKey("baska")
         val baskaGun = kural.onNodeWithText("Başka gün…").performScrollTo()
         baskaGun.performClick()
         baskaGun.performClick()

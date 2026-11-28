@@ -17,6 +17,9 @@ internal object MezuraHesap {
     const val EN_AZ_DK = 0
     const val EN_COK_DK = 23 * 60 + 45
 
+    /** Günün son dakikası (23:59): şeritte yok, yalnız dışarıdan gelen değerin okunması için. */
+    const val GUN_SON_DK = 23 * 60 + 59
+
     /** Şeritteki adım sayısı (00:00 ve 23:45 dahil): 286. */
     const val ADIM_SAYISI = (EN_COK_DK - EN_AZ_DK) / ADIM_DK + 1
 
@@ -61,8 +64,12 @@ internal object MezuraHesap {
     /** Adım adım ilerleme (klavye, TalkBack): [fark] dakika, sonuç aralıkta kalır. */
     fun adimla(dk: Int, fark: Int): Int = oturt((dk + fark).toFloat())
 
+    /**
+     * Okuma ve TalkBack metni. Günün içinde sınırlanır (00:00–23:59), şeridin ucuna (23:45) değil: uç dışındaki
+     * korunan değer ([ucDisiKorunur], ör. 23:59) olduğu gibi okunur; 23:45'e sınırlamak onu yanlış gösterirdi.
+     */
     fun bicim(dk: Int): String {
-        val d = dk.coerceIn(EN_AZ_DK, EN_COK_DK)
+        val d = dk.coerceIn(EN_AZ_DK, GUN_SON_DK)
         return "%02d:%02d".format(d / 60, d % 60)
     }
 

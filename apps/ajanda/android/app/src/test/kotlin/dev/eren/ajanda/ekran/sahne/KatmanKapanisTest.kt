@@ -215,9 +215,19 @@ class KatmanKapanisTest {
         kural.mainClock.autoAdvance = false
         try {
             kural.onNodeWithText("Ekle").performClick()
-            kare()
+            // Sonuç (Hemen: kaydetme dokunuşun içinde biter) forma DisposableEffect ile, bir yeniden oluşturmada gelir. Saat
+            // dururken dokunuşun durum yazısı yeniden oluşturucuya kendiliğinden bildirilmez (bildirim eşitlemede gider):
+            // her kareden önce eşitlenir. Kapanış birkaç karede olmalı; dairenin kapanışı (380 ms) çok daha uzun sürer.
+            var kareler = 0
+            while (gezgin.ust != Hedef.Sekme.BUGUN && kareler < 3) {
+                kural.waitForIdle()
+                kare()
+                kareler++
+            }
             assertEquals(Hedef.Sekme.BUGUN, gezgin.ust)
             kural.mainClock.advanceTimeBy(100)
+            // Eski form hâlâ kapanıyor (ekranda, eski içeriğiyle): artıya kapanış sürerken basılıyor.
+            assertEquals("Kitap al", baslikMetni())
             kural.onNodeWithContentDescription("Yeni kayıt").performClick()
             kare()
         } finally {
