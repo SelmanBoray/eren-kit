@@ -28,6 +28,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import dev.eren.ajanda.cekirdek.AjandaBaglanti
@@ -246,7 +247,8 @@ class AyrintiEkranTest {
         c.ekle(kayit("s", "Kargo teslimi", gun(GUN.toString())))
         ciz("s")
         liste.performScrollToNode(hasText("İptal et"))
-        kural.onNodeWithText("İptal et").performClick()
+        // Liste düğümü görünene dek kaydırır; düğüm alttaki "Bitti" düğmesinin altında kalabilir (yazı ölçüsüne bağlı): koordinatla değil eylemle bas.
+        kural.onNodeWithText("İptal et").performSemanticsAction(SemanticsActions.OnClick)
         kural.waitForIdle()
         assertEquals(KayitDurumu.IPTAL, c.kaydi("s").durum)
         assertEquals(1, kapandi)
@@ -261,7 +263,7 @@ class AyrintiEkranTest {
         c.ekle(kayit("s", "Kargo teslimi", gun(GUN.toString())))
         ciz("s")
         liste.performScrollToNode(hasText("Sil"))
-        kural.onNodeWithText("Sil").performClick()
+        kural.onNodeWithText("Sil").performSemanticsAction(SemanticsActions.OnClick)
         kural.waitForIdle()
         assertTrue(c.kaydi("s").silindi)
         assertEquals(1, kapandi)

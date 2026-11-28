@@ -144,5 +144,9 @@ Bu bileşenler değiştirilmeden kullanıldı. Kaynak kodları aşağıdaki adre
 
 6. SIL Open Font License 1.1
 
-  Bricolage Grotesque, Copyright 2022 The Bricolage Grotesque Project Authors
-  (https://github.com/ateliertriay/bricolage); metni en sonda.
+  Besley ve Besley Italic, Copyright 2020 The Besley Project Authors
+  (https://github.com/indestructible-type/Besley)
+  Ysabeau Office, Copyright 2023 The Ysabeau Project Authors
+  (https://github.com/CatharsisFonts/Ysabeau)
+  Kalam, Copyright (c) 2014, Indian Type Foundry (info@indiantypefoundry.com)
+  Üçünün lisans metni en sonda, bu sırayla.

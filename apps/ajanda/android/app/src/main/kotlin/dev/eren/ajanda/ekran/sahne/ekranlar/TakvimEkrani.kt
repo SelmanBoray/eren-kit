@@ -294,6 +294,8 @@ private fun AyBasi(secim: TakvimDurumu, kumanda: TakvimKumandasi, modifier: Modi
                     ayAdi(ay),
                     stil = if (buyukYazi) Sahne.yazi.gunBasligi else Sahne.yazi.ayBasligi,
                     satirSiniri = 1,
+                    // Besley geniş: uzun ay adı ("Ağustos") dar ekranda kesilmesin, gerekirse küçülsün.
+                    enKucukOran = 0.6f,
                     modifier = Modifier.weight(1f, fill = false),
                 )
                 Metin(

@@ -10,16 +10,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import dev.eren.ajanda.ekran.sahne.tema.Bricolage
 import dev.eren.ajanda.ekran.sahne.tema.LevhaTakimi
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
+import dev.eren.ajanda.ekran.sahne.tema.Yazi
+import dev.eren.ajanda.ekran.sahne.tema.yaziStili
 import kotlin.math.ceil
 import kotlin.math.floor
 
@@ -53,15 +53,9 @@ internal object MezuraOlcu {
     val KENAR_SOLMASI = 28.dp
 }
 
-/** Şeritteki saat numaraları: 18 sp, 700, eşit genişlikli rakam. */
-internal val MezuraRakamStili = TextStyle(
-    fontFamily = Bricolage.Ara,
-    fontWeight = FontWeight.Bold,
-    fontSize = 18.sp,
-    lineHeight = 1.0.em,
-    fontFeatureSettings = "tnum",
-    lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
-)
+/** Şeritteki saat numaraları: Ysabeau Office 18 sp, 700, eşit genişlikli rakam (KULIS.md §2.3 rakam kuralı). */
+internal val MezuraRakamStili = yaziStili(Yazi.Ysabeau, FontWeight.Bold, 18.sp, 1.0.em, rakam = "tnum")
+    .copy(lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both))
 
 /**
  * Şeridi çizer. [konum] ibrenin altındaki dakika (kesirli); [pxDk] bir dakikanın piksel genişliği.

@@ -62,7 +62,7 @@ fun AyarlarYerTutucu(onKapat: () -> Unit, modifier: Modifier = Modifier) {
             Metin("Ayarlar", stil = Sahne.yazi.ayrintiBasligi, modifier = Modifier.padding(start = 2.dp, bottom = 14.dp).semantics { heading() })
             AyarSatiri("Eşleştirme", "Bilgisayarla bağlantı", onClick = {})
             AyarSatiri("Bildirimler", "Hatırlatmalar ve izinler", onClick = {})
-            AyarSatiri("Açık kaynak lisansları", "Kullanılan kitaplıklar ve yazı tipi", onClick = { lisans = !lisans })
+            AyarSatiri("Açık kaynak lisansları", "Kullanılan kitaplıklar ve yazı tipleri", onClick = { lisans = !lisans })
             for (metin in metinler) {
                 Metin(metin, stil = Sahne.yazi.kucuk, renk = Sahne.renk.soluk, modifier = Modifier.padding(horizontal = 2.dp, vertical = 8.dp))
             }
@@ -84,7 +84,9 @@ internal val LISANS_METINLERI = listOf(
     R.raw.lisans_apache_2_0,
     R.raw.lisans_mpl_2_0,
     R.raw.lisans_mit_zlib,
-    R.raw.ofl_bricolage_grotesque,
+    R.raw.ofl_besley,
+    R.raw.ofl_ysabeau_office,
+    R.raw.ofl_kalam,
 )
 
 /**
