@@ -247,6 +247,7 @@ fn ayni_servise_yeniden_baglanma_uc_yollu_birlesir_silinmis_kayit_ret_listesine_
         rev: Some(k.revizyon),
         korunan_alanlar: None,
         code: None,
+        kural: None,
     };
     let nesil = h.baglanti.as_ref().unwrap().nesil;
     h.c.cerceve_geldi(nesil, sonuc.kodla_surum(ajanda_cekirdek::model::Surum::V3)).unwrap();

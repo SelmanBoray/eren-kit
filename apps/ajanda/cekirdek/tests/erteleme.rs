@@ -55,7 +55,17 @@ fn yetenek(h: &Hat) -> BaglantiYetenekleri {
 }
 
 /// Kuyruğa doğrudan satır (v3 alanlı işlemi bugün Kotlin formu üretemez; v3 arayüzü ya da eski kuyruk gibi).
+/// `guncelle`'nin yer tutucu temeli (`guncelle` yardımcısının 1'i) kaydın o anki sunucu revizyonu olur: gerçek akışta
+/// satır kullanıcının düzenlediği (görünen) sunucu revizyonuyla girer; atma (G1, `kanal.rs` `temeli_eskimis`) ve
+/// sahte PC'nin liste birleşimi bu temele bakar.
 fn kuyruga_yaz(h: &Hat, islem_id: &str, islem: &AjandaIslem) {
+    let mut islem = islem.clone();
+    if let AjandaIslem::Guncelle { kayit_id, temel_revizyon, .. } = &mut islem
+        && *temel_revizyon == 1
+        && let Some(r) = depo(h).sunucu_revizyonu(kayit_id.as_str()).unwrap()
+    {
+        *temel_revizyon = r;
+    }
     rusqlite::Connection::open(&h.yol)
         .unwrap()
         .execute(
@@ -195,7 +205,13 @@ fn v2_serviste_v3_degisiklikleri_ertelenir_v3e_gecince_gider() {
     assert_eq!((d.kuyrukta, d.ret_listesinde), (0, 0));
     assert_eq!(
         yetenek(&h),
-        BaglantiYetenekleri { kip: BaglantiKipi::Bagli, surum: Some(3), v3_alanlari: true, yetenekler: vec![], ertelenen: 0 }
+        BaglantiYetenekleri {
+            kip: BaglantiKipi::Bagli,
+            surum: Some(3),
+            v3_alanlari: true,
+            yetenekler: vec!["liste_birlesimi".into()],
+            ertelenen: 0
+        }
     );
     let degisimler = h.gozlemci.al();
     assert!(degisimler.iter().any(|d| d.baglanti), "yetenekler değişti: Degisim.baglanti");
@@ -772,7 +788,7 @@ fn atilan_ertelenen_degisiklik_gorunur_ve_yeniden_uygulanir() {
     // Eski serviste yeniden uygulanmaz (C1): telefon PC'nin v3 halini bilmez, değişiklik kuyrukta beklerken
     // PC'de sonradan değişen alanı görmeden ezebilirdi. Girdi kalır, hiçbir şey değişmez.
     assert!(matches!(h.c.ertelenen_geri_al("i_v3".into()), Err(CekirdekHatasi::GecersizDurum { .. })));
-    assert!(matches!(h.c.ertelenen_geri_al_denetimli("i_v3".into(), true), Err(CekirdekHatasi::GecersizDurum { .. })));
+    assert!(matches!(h.c.ertelenen_geri_al_onayli("i_v3".into(), String::new()), Err(CekirdekHatasi::GecersizDurum { .. })));
     assert_eq!(h.c.ret_listesi().unwrap().len(), 1);
     assert!(depo(&h).kuyruk().unwrap().is_empty());
     assert!(kayit(&h, &a).v3.bos_mu());
@@ -791,6 +807,7 @@ fn atilan_ertelenen_degisiklik_gorunur_ve_yeniden_uygulanir() {
             degisen: adlar(&["bolge", "bolge_konumu", "ekler"]),
             cakisan: vec![],
             birlesen: vec![],
+            ..Default::default()
         },
         "varış zaten yoktu: kaldırılması değişen sayılmaz"
     );
@@ -1060,12 +1077,15 @@ fn atilan_ertelenen_degisiklik_yedekten_gecer_ve_geri_alinir() {
     assert!(b.c.ret_listesi().unwrap().is_empty());
 }
 
-/// Kol C ile R1 kesişimi: atılan girdinin atma anındaki tabanı (`islem_json`'daki `atma_tabani`) yedekten
-/// bütünüyle geçer ve yeni telefonda geri almada kullanılır. Kayıtta iki simge değişikliği ertelenip atılır
-/// (`is`, sonra `ev`): ikincisinin tabanı `is`'tir. Yeni telefonda kaydın simgesi yok (atılanlar PC'ye hiç
-/// gitmedi): ikinci girdi tabanı taşıdığı için çakışma bildirir (taban yitseydi sessizce yazardı); birinci
-/// uygulanınca ikincisi çakışmasız uygulanır. İki kipte de: yeni (yerel kipteki) telefonda ve v3 servise
-/// eşleşmiş (bağlı, canlı) telefonda.
+/// Kol C ile R1 kesişimi: atılan girdinin atma izi (`islem_json`'daki `atma_tabani` ve `atma_sonrasi`, L7)
+/// yedekten bütünüyle geçer ve yeni telefonda geri almada kullanılır. Kayıtta iki simge değişikliği ertelenip
+/// aynı çağrıda atılır (`is`, sonra `ev`): ikincisinin tabanı `is`'tir, ikisinin atma sonrası hali simgesizdir.
+/// Yeni telefonda kaydın simgesi yok (atılanlar PC'ye hiç gitmedi).
+/// - Yerel kipteki telefonda önce ikincisi: şimdiki simge atma sonrasıyla aynı (atmadan beri değişmedi), sahte
+///   çakışma yok, uygulanır (atma sonrası yitseydi taban `is` ile çakışırdı). Sonra birincisi atıldıktan sonra
+///   değişmiş alana (`ev`) yazardı: çakışma, hiçbir şey yazılmaz.
+/// - v3 servise eşleşmiş (bağlı, canlı) telefonda önce birincisi, sonra ikincisi: ikincinin tabanı (`is`) şimdiki
+///   değerdir, çakışmasız uygulanır (taban yitseydi `is` atıldıktan sonra değişmiş sayılır, çakışırdı).
 #[test]
 fn ice_aktarilan_atilan_girdinin_tabani_geri_almada_kullanilir() {
     let mut h = Hat::yeni("erteleme-yedek-taban");
@@ -1084,17 +1104,18 @@ fn ice_aktarilan_atilan_girdinin_tabani_geri_almada_kullanilir() {
     let ev_metni = ret_metni(&d.belge, "i_ev");
     let ev: serde_json::Value = serde_json::from_str(&ev_metni).unwrap();
     assert_eq!(ev["atma_tabani"]["simge"], "is", "{ev_metni}");
+    assert!(ev["atma_sonrasi"].is_object() && ev["atma_sonrasi"].get("simge").is_none(), "{ev_metni}");
 
-    // Yeni telefon (yerel kip): taban yerel gerçekte de kullanılır; çakışmada hiçbir şey yazılmaz.
+    // Yeni telefon (yerel kip): atma izi yerel gerçekte de kullanılır; çakışmada hiçbir şey yazılmaz.
     let c = Hat::yeni("erteleme-yedek-taban-c");
     assert_eq!(c.c.kip().unwrap(), CalismaKipi::Yerel);
     assert!(c.ice_aktar_onayla(&d.belge).uygulandi);
-    cakisma_hatasi(c.c.ertelenen_geri_al("i_ev".into()), "simge");
-    assert!(kayit(&c, &a).v3.simge.is_none());
-    assert!(c.c.ertelenen_geri_al("i_is".into()).unwrap());
-    assert!(c.c.ertelenen_geri_al("i_ev".into()).unwrap());
+    assert!(c.c.ertelenen_geri_al("i_ev".into()).unwrap(), "atma sonrası yedekten geçti: sahte çakışma yok");
     assert_eq!(kayit(&c, &a).v3.simge.as_deref(), Some("ev"));
-    assert!(c.c.ret_listesi().unwrap().is_empty());
+    cakisma_hatasi(c.c.ertelenen_geri_al("i_is".into()), "simge");
+    assert_eq!(kayit(&c, &a).v3.simge.as_deref(), Some("ev"), "çakışmada hiçbir şey yazılmadı");
+    let kalan: Vec<String> = c.c.ret_listesi().unwrap().into_iter().map(|r| r.islem_id).collect();
+    assert_eq!(kalan, ["i_is"]);
 
     let mut b = Hat::yeni("erteleme-yedek-taban-b");
     b.eslestir();
@@ -1111,12 +1132,6 @@ fn ice_aktarilan_atilan_girdinin_tabani_geri_almada_kullanilir() {
     assert_eq!(ret_metni(&yeniden.belge, "i_ev"), ev_metni, "taban bayt bayt taşındı");
     assert!(kayit(&b, &a).v3.simge.is_none());
 
-    let s = b.c.ertelenen_geri_al_denetimli("i_ev".into(), false).unwrap();
-    assert_eq!(
-        s,
-        ErtelenenGeriAlma { bulundu: true, uygulandi: false, degisen: vec![], cakisan: vec!["simge".into()], birlesen: vec![] },
-        "taban `is`, şimdiki simge yok: çakışma"
-    );
     let s = b.c.ertelenen_geri_al_denetimli("i_is".into(), false).unwrap();
     assert_eq!((s.uygulandi, s.degisen.clone(), s.cakisan.is_empty()), (true, vec!["simge".to_string()], true), "{s:?}");
     b.pompala();
@@ -1302,12 +1317,19 @@ fn denetimli_geri_alma_cakismayi_bildirir_zorla_yazar() {
     let s = h.c.ertelenen_geri_al_denetimli("i_v3".into(), false).unwrap();
     assert_eq!(
         s,
-        ErtelenenGeriAlma { bulundu: true, uygulandi: false, degisen: vec![], cakisan: vec!["simge".into()], birlesen: vec![] }
+        ErtelenenGeriAlma {
+            bulundu: true,
+            uygulandi: false,
+            cakisan: vec!["simge".into()],
+            onay: s.onay.clone(),
+            ..Default::default()
+        }
     );
+    assert!(!s.onay.is_empty());
     assert!(h.gozlemci.al().is_empty(), "hiçbir şey değişmedi");
     assert_eq!(h.c.ret_listesi().unwrap().len(), 1);
 
-    let s = h.c.ertelenen_geri_al_denetimli("i_v3".into(), true).unwrap();
+    let s = h.c.ertelenen_geri_al_onayli("i_v3".into(), s.onay).unwrap();
     assert_eq!((s.uygulandi, s.degisen, s.cakisan), (true, vec!["simge".to_string()], vec!["simge".to_string()]));
     h.pompala();
     assert_eq!(h.pc.d.kayitlar[&a].v3.simge.as_deref(), Some("ev"), "kullanıcı bile bile yazdı");
@@ -1343,7 +1365,7 @@ fn listede_degisiklik_tabana_gore_birlesir() {
     let s = h.c.ertelenen_geri_al_denetimli("i_v3".into(), false).unwrap();
     assert_eq!((s.uygulandi, s.cakisan.clone(), s.birlesen.clone()), (false, vec!["ekler".to_string()], vec!["ekler".to_string()]));
     assert!(matches!(h.c.ertelenen_geri_al("i_v3".into()), Err(CekirdekHatasi::GecersizDurum { .. })));
-    let s = h.c.ertelenen_geri_al_denetimli("i_v3".into(), true).unwrap();
+    let s = h.c.ertelenen_geri_al_onayli("i_v3".into(), s.onay).unwrap();
     assert!(s.uygulandi && s.degisen == ["ekler"], "{s:?}");
     h.pompala();
     assert_eq!(h.pc.d.kayitlar[&a].v3.ekler, vec![foto_b()], "X çıktı, B kaldı");
@@ -1514,6 +1536,329 @@ fn saat_geri_gidince_gecmis_istegi_hemen_dusmez() {
     assert_eq!(h.c.baglanti_durumu().unwrap().asama, BaglantiAsamasi::Kopuk, "istek düştü, yukarı deneme yapıldı");
     let sayfa = h.c.gecmis(a.clone()).unwrap().expect("sayfa");
     assert_eq!((sayfa.yukleniyor, sayfa.hata), (false, Some(AjandaRetNedeni::IcHata)));
+}
+
+// -------------------------------------------------------------------------------------------------
+// Yeniden uygulamada onay, engel ve atma izi (beşinci tur L2-L8)
+// -------------------------------------------------------------------------------------------------
+
+fn adlar(l: &[&str]) -> Vec<String> {
+    l.iter().map(|s| s.to_string()).collect()
+}
+
+fn onayla(h: &Hat, islem_id: &str, onay: &str) -> ErtelenenGeriAlma {
+    h.c.ertelenen_geri_al_onayli(islem_id.into(), onay.into()).unwrap()
+}
+
+fn on_izle(h: &Hat, islem_id: &str) -> ErtelenenGeriAlma {
+    h.c.ertelenen_geri_al_denetimli(islem_id.into(), false).unwrap()
+}
+
+/// Kapaksız, birbirinden ayrı ek (`i` kimlikte ve özette).
+fn ek(i: u32) -> AjandaEki {
+    AjandaEki { ek_id: format!("ek_{i:02}"), ozet: format!("{i:064x}"), kapak: false, ..foto() }
+}
+
+/// L2: kullanıcı `cakisan=[simge]`'yi görüp onaylar; arada PC'de `bolge` da değişir. Onay yalnız onaylanan
+/// çakışmayı (o andaki değeriyle) kapsar: büyümüş çakışma uygulanmaz (`onay_eskidi`, yeni anahtar), PC'deki
+/// değerler durur. Yeni onayla uygulanır. Onaylanan alan yeniden değişirse de onay geçmez. Onaysız zorlama
+/// (`ertelenen_geri_al_denetimli(.., true)`) yoktur; bozuk anahtar reddedilir.
+#[test]
+fn onay_sonrasi_buyuyen_cakisma_uygulanmaz() {
+    let kur = |ad: &str| {
+        let mut h = Hat::yeni(ad);
+        let v3 = V3Degisikligi { simge: Alan::Deger("ev".into()), bolge: Alan::Deger("Ev".into()), ..Default::default() };
+        let a = atilip_v3e_gecilen(&mut h, v3);
+        let k = h.pc.disaridan_degistir(&a, |k| k.v3.simge = Some("is".into()));
+        h.pc_degisti(k);
+        let s = on_izle(&h, "i_v3");
+        assert_eq!((s.uygulandi, s.cakisan.clone(), s.onay_eskidi), (false, adlar(&["simge"]), false), "{s:?}");
+        assert!(!s.onay.is_empty());
+        (h, a, s.onay)
+    };
+
+    // Çakışma büyüdü: bolge da değişti.
+    let (mut h, a, onay) = kur("geri-al-onay-buyudu");
+    assert!(matches!(
+        h.c.ertelenen_geri_al_denetimli("i_v3".into(), true),
+        Err(CekirdekHatasi::GecersizGirdi { alan, .. }) if alan == "zorla"
+    ));
+    assert!(matches!(
+        h.c.ertelenen_geri_al_onayli("i_v3".into(), "bozuk".into()),
+        Err(CekirdekHatasi::GecersizGirdi { alan, .. }) if alan == "onay"
+    ));
+    let k = h.pc.disaridan_degistir(&a, |k| k.v3.bolge = Some("İş".into()));
+    h.pc_degisti(k);
+    let uygulanan = h.pc.uygulanan.len();
+    let s = onayla(&h, "i_v3", &onay);
+    assert_eq!((s.uygulandi, s.onay_eskidi, s.cakisan.clone()), (false, true, adlar(&["simge", "bolge"])), "{s:?}");
+    assert!(!s.onay.is_empty() && s.onay != onay);
+    h.pompala();
+    assert_eq!(h.pc.uygulanan.len(), uygulanan, "hiçbir işlem gitmedi");
+    let pc = &h.pc.d.kayitlar[&a];
+    assert_eq!((pc.v3.simge.as_deref(), pc.v3.bolge.as_deref()), (Some("is"), Some("İş")));
+    assert_eq!(h.c.ret_listesi().unwrap().len(), 1, "girdi kaldı");
+    // Yeni onayla uygulanır.
+    let s = onayla(&h, "i_v3", &s.onay);
+    assert_eq!((s.uygulandi, s.degisen.clone(), s.onay.as_str()), (true, adlar(&["simge", "bolge"]), ""), "{s:?}");
+    h.pompala();
+    let pc = &h.pc.d.kayitlar[&a];
+    assert_eq!((pc.v3.simge.as_deref(), pc.v3.bolge.as_deref()), (Some("ev"), Some("Ev")));
+    assert!(h.c.ret_listesi().unwrap().is_empty());
+
+    // Onaylanan alan yeniden değişti: küme aynı ama değer başka.
+    let (mut h, a, onay) = kur("geri-al-onay-deger");
+    let k = h.pc.disaridan_degistir(&a, |k| k.v3.simge = Some("okul".into()));
+    h.pc_degisti(k);
+    let s = onayla(&h, "i_v3", &onay);
+    assert_eq!((s.uygulandi, s.onay_eskidi, s.cakisan.clone()), (false, true, adlar(&["simge"])), "{s:?}");
+    h.pompala();
+    assert_eq!(h.pc.d.kayitlar[&a].v3.simge.as_deref(), Some("okul"));
+
+    // Çakışma değişmedi: onay geçer.
+    let (mut h, a, onay) = kur("geri-al-onay-ayni");
+    let s = onayla(&h, "i_v3", &onay);
+    assert_eq!((s.uygulandi, s.onay_eskidi, s.degisen.clone()), (true, false, adlar(&["simge", "bolge"])), "{s:?}");
+    h.pompala();
+    assert_eq!(h.pc.d.kayitlar[&a].v3.simge.as_deref(), Some("ev"));
+}
+
+/// L2: çakışma onaydan sonra küçüldüyse (iki alandan biri atma anındaki değerine döndü) onay geçer: kalan çakışma
+/// onaylanmıştı.
+#[test]
+fn onay_sonrasi_kuculen_cakisma_uygulanir() {
+    let mut h = Hat::yeni("geri-al-onay-kuculdu");
+    let v3 = V3Degisikligi { simge: Alan::Deger("ev".into()), bolge: Alan::Deger("Ev".into()), ..Default::default() };
+    let a = atilip_v3e_gecilen(&mut h, v3);
+    let k = h.pc.disaridan_degistir(&a, |k| {
+        k.v3.simge = Some("is".into());
+        k.v3.bolge = Some("İş".into());
+    });
+    h.pc_degisti(k);
+    let s = on_izle(&h, "i_v3");
+    assert_eq!(s.cakisan, adlar(&["simge", "bolge"]));
+    let k = h.pc.disaridan_degistir(&a, |k| k.v3.bolge = None);
+    h.pc_degisti(k);
+    let s = onayla(&h, "i_v3", &s.onay);
+    assert_eq!((s.uygulandi, s.onay_eskidi, s.cakisan.clone()), (true, false, adlar(&["simge"])), "{s:?}");
+    h.pompala();
+    let pc = &h.pc.d.kayitlar[&a];
+    assert_eq!((pc.v3.simge.as_deref(), pc.v3.bolge.as_deref()), (Some("ev"), Some("Ev")));
+}
+
+/// L3: birleşen hal geçersizse (ek sınırı) neden sonuçta adıyla bildirilir (`engeller`), hiçbir şey değişmez,
+/// onay verilmez. İki tarafın farklı kapağı engel değildir: servisin kuralıyla değişikliğin kapağı kazanır, PC'nin
+/// kapağı düşer; bu, atıldıktan sonra konmuş kapağı ezdiği için çakışmadır (onaysız yazılmaz). Kayıttaki liste
+/// düzeltilince yeniden uygulanır.
+#[test]
+fn birlesen_gecersizse_neden_adiyla_bildirilir() {
+    // Taban [], atılan [A (kapak)], şimdiki [B (kapak)].
+    let mut h = Hat::yeni("geri-al-kapak");
+    let a = atilip_v3e_gecilen(&mut h, ekler(vec![foto()]));
+    let b_kapak = AjandaEki { kapak: true, ..foto_b() };
+    let k = h.pc.disaridan_degistir(&a, |k| k.v3.ekler = vec![b_kapak.clone()]);
+    h.pc_degisti(k);
+    let s = on_izle(&h, "i_v3");
+    assert_eq!(
+        (s.bulundu, s.uygulandi, s.engeller.clone(), s.cakisan.clone(), s.birlesen.clone()),
+        (true, false, vec![], adlar(&["ekler"]), adlar(&["ekler"])),
+        "{s:?}"
+    );
+    assert!(!s.onay.is_empty());
+    cakisma_hatasi(h.c.ertelenen_geri_al("i_v3".into()), "ekler");
+    h.pompala();
+    assert_eq!(h.pc.d.kayitlar[&a].v3.ekler, vec![b_kapak]);
+    assert_eq!(h.c.ret_listesi().unwrap().len(), 1, "girdi kaldı");
+    // Onaylanırsa değişikliğin kapağı kalır, B kapaksız durur.
+    let s = onayla(&h, "i_v3", &s.onay);
+    assert!(s.uygulandi, "{s:?}");
+    h.pompala();
+    assert_eq!(h.pc.d.kayitlar[&a].v3.ekler, vec![foto_b(), foto()]);
+
+    // 5 ek atıldı, şimdikinde başka 4 ek var: 9 > `EK_ADET`.
+    let mut h = Hat::yeni("geri-al-ek-siniri");
+    let a = atilip_v3e_gecilen(&mut h, ekler((1..=5).map(ek).collect()));
+    let k = h.pc.disaridan_degistir(&a, |k| k.v3.ekler = (11..=14).map(ek).collect());
+    h.pc_degisti(k);
+    let s = on_izle(&h, "i_v3");
+    assert_eq!((s.uygulandi, s.engeller.clone()), (false, adlar(&["ek_siniri"])), "{s:?}");
+    assert_eq!(h.c.ertelenen_geri_al_onayli("i_v3".into(), String::new()).unwrap().engeller, adlar(&["ek_siniri"]));
+    assert_eq!(h.c.ret_listesi().unwrap().len(), 1);
+    // Çözüm: PC'de bir ek çıkarılır (8 olur).
+    let k = h.pc.disaridan_degistir(&a, |k| k.v3.ekler = (11..=13).map(ek).collect());
+    h.pc_degisti(k);
+    let s = on_izle(&h, "i_v3");
+    assert!(s.uygulandi && s.engeller.is_empty(), "{s:?}");
+    h.pompala();
+    assert_eq!(h.pc.d.kayitlar[&a].v3.ekler.len(), 8);
+}
+
+/// L4: bölge konumu bölgeye bağlıdır. Taban {bolge: "Ev", konum yok}, atılan {konum: Ev'in konumu}; atıldıktan
+/// sonra PC'de bölge "İş" olur: Ev'in konumu İş'e sessizce yazılmaz (`bolge_konumu` çakışır). Bölge
+/// değişmediyse çakışma yoktur.
+#[test]
+fn bolge_degistiyse_konum_cakisir() {
+    let kur = |ad: &str| {
+        let mut h = Hat::yeni(ad);
+        h.eslestir();
+        let a = h.c.ekle(govde("A", None), GirdiYolu::Elle).unwrap();
+        h.pompala();
+        let k = h.pc.disaridan_degistir(&a, |k| k.v3.bolge = Some("Ev".into()));
+        h.pc_degisti(k);
+        h.kopar();
+        h.pc.surum_kumesi(&[2]);
+        kuyruga_yaz(&h, "i_v3", &yalniz_v3(&a, V3Degisikligi { bolge_konumu: Alan::Deger(konum()), ..Default::default() }));
+        v2de_baglan(&mut h);
+        assert_eq!(h.c.ertelenenleri_at(None).unwrap(), 1);
+        v3e_gec(&mut h);
+        (h, a)
+    };
+    let (mut h, a) = kur("geri-al-bolge");
+    let k = h.pc.disaridan_degistir(&a, |k| k.v3.bolge = Some("İş".into()));
+    h.pc_degisti(k);
+    let s = on_izle(&h, "i_v3");
+    assert_eq!((s.uygulandi, s.cakisan.clone()), (false, adlar(&["bolge_konumu"])), "{s:?}");
+    h.pompala();
+    assert_eq!(h.pc.d.kayitlar[&a].v3.bolge_konumu, None);
+    // Onaylanırsa yazılır.
+    let s = onayla(&h, "i_v3", &s.onay);
+    assert!(s.uygulandi, "{s:?}");
+
+    let (h, _) = kur("geri-al-bolge-ayni");
+    let s = on_izle(&h, "i_v3");
+    assert_eq!((s.uygulandi, s.cakisan.clone(), s.degisen.clone()), (true, vec![], adlar(&["bolge_konumu"])), "{s:?}");
+}
+
+/// L5: `ulasmis_olabilir` girdisinde taban gönderimden önceki haldir: servis değişikliği uygulamış, PC sonradan
+/// değeri tabana geri çekmiş olabilir. Değişecek her alan çakışma sayılır (sessizce yeniden uygulanmaz).
+#[test]
+fn ulasmis_olabilir_girdisinde_tabana_donen_alan_cakisir() {
+    let mut h = Hat::yeni("geri-al-ulasmis-geri-cekildi");
+    h.eslestir();
+    let a = h.c.ekle(govde("A", None), GirdiYolu::Elle).unwrap();
+    h.pompala();
+    h.kopar();
+    kuyruga_yaz(&h, "i_karma", &guncelle(&a, AjandaDegisiklik { baslik: Some("A2".into()), v3: simge("ev"), ..Default::default() }));
+    h.sureci_oldur_ve_ac();
+    h.pc.yanitsiz_kopar = 1;
+    h.baglan();
+    assert_eq!(h.pc.d.kayitlar[&a].v3.simge.as_deref(), Some("ev"));
+    h.pc.surum_kumesi(&[2]);
+    h.baglan();
+    h.baglan();
+    assert_eq!(h.c.ertelenenleri_at(Some(a.clone())).unwrap(), 1);
+    h.pompala();
+    let ret = h.c.ret_listesi().unwrap();
+    assert!(ret[0].ulasmis_olabilir);
+    let id = ret[0].islem_id.clone();
+    v3e_gec(&mut h);
+    // PC'de simge kaldırıldı (tabana döndü).
+    let k = h.pc.disaridan_degistir(&a, |k| k.v3.simge = None);
+    h.pc_degisti(k);
+    let s = on_izle(&h, &id);
+    assert_eq!((s.uygulandi, s.cakisan.clone()), (false, adlar(&["simge"])), "{s:?}");
+    cakisma_hatasi(h.c.ertelenen_geri_al(id), "simge");
+    h.pompala();
+    assert_eq!(h.pc.d.kayitlar[&a].v3.simge, None);
+}
+
+/// L6: tabanı olmayan (bu sürümden önce atılmış) girdide yalnız öğe çıkaran değişiklik sessizce yutulmaz: atılan
+/// [Y] (X'i çıkarıyor), şimdiki [X, Y]. X sonradan eklenmiş de olabilir: çakışmadır, girdi kalır, onayın
+/// çıkaracağı öğe adıyla söylenir (`cikan_ekler`); onaylanırsa değişikliğin listesi yazılır.
+#[test]
+fn tabansiz_girdide_cikarma_yutulmaz() {
+    let mut h = Hat::yeni("geri-al-tabansiz-cikarma");
+    h.eslestir();
+    let a = h.c.ekle(govde("A", None), GirdiYolu::Elle).unwrap();
+    h.pompala();
+    let k = h.pc.disaridan_degistir(&a, |k| k.v3.ekler = vec![foto(), foto_b()]);
+    h.pc_degisti(k);
+    let islem = yalniz_v3(&a, ekler(vec![foto_b()])).json().to_string();
+    rusqlite::Connection::open(&h.yol)
+        .unwrap()
+        .execute(
+            "INSERT INTO ret_listesi (islem_id, kayit_id, islem_json, neden, ts_ms) VALUES ('i_eski', ?1, ?2, 'ertelenen_atildi', ?3)",
+            rusqlite::params![a, islem, SIMDI],
+        )
+        .unwrap();
+    let s = on_izle(&h, "i_eski");
+    assert_eq!(
+        (s.uygulandi, s.cakisan.clone(), s.cikan_ekler.clone()),
+        (false, adlar(&["ekler"]), adlar(&["ek_01"])),
+        "{s:?}"
+    );
+    assert_eq!(h.c.ret_listesi().unwrap().len(), 1, "girdi kaldı");
+    let s = onayla(&h, "i_eski", &s.onay);
+    assert_eq!((s.uygulandi, s.degisen.clone(), s.cikan_ekler.clone()), (true, adlar(&["ekler"]), adlar(&["ek_01"])), "{s:?}");
+    h.pompala();
+    assert_eq!(h.pc.d.kayitlar[&a].v3.ekler, vec![foto_b()]);
+}
+
+/// L7: aynı kayda birden çok atılmış satır: A1 simge="ev", A2 simge="is". A2 önce geri alınırsa A1'in de atılmış
+/// olması sahte çakışma doğurmaz (atma anından beri alan değişmedi). Sırayla (A1, A2) geri almak da çakışmasızdır.
+#[test]
+fn ayni_kayda_atilan_satirlar_sahte_cakisma_dogurmaz() {
+    let kur = |ad: &str| {
+        let mut h = Hat::yeni(ad);
+        let a = v2ye_inen_kurulum(&mut h);
+        kuyruga_yaz(&h, "i_a1", &yalniz_v3(&a, simge("ev")));
+        kuyruga_yaz(&h, "i_a2", &yalniz_v3(&a, simge("is")));
+        v2de_baglan(&mut h);
+        assert_eq!(h.c.ertelenenleri_at(None).unwrap(), 2);
+        v3e_gec(&mut h);
+        (h, a)
+    };
+    let (mut h, a) = kur("geri-al-iki-satir");
+    let s = on_izle(&h, "i_a2");
+    assert_eq!((s.uygulandi, s.cakisan.clone()), (true, vec![]), "{s:?}");
+    h.pompala();
+    assert_eq!(h.pc.d.kayitlar[&a].v3.simge.as_deref(), Some("is"));
+    // A1'i şimdi uygulamak yeni değeri (A2) ezerdi: gerçek çakışma.
+    assert_eq!(on_izle(&h, "i_a1").cakisan, adlar(&["simge"]));
+
+    let (mut h, a) = kur("geri-al-iki-satir-sirayla");
+    assert!(on_izle(&h, "i_a1").uygulandi);
+    let s = on_izle(&h, "i_a2");
+    assert_eq!((s.uygulandi, s.cakisan.clone()), (true, vec![]), "{s:?}");
+    h.pompala();
+    assert_eq!(h.pc.d.kayitlar[&a].v3.simge.as_deref(), Some("is"));
+}
+
+/// L8: atılan değişiklik öğe çıkarıyorsa hangisinin çıktığı söylenir: uygulanınca çıkanlar, çakışmada onayın
+/// çıkaracakları.
+#[test]
+fn cikan_ogeler_adiyla_soylenir() {
+    let kur = |ad: &str| {
+        let mut h = Hat::yeni(ad);
+        h.eslestir();
+        let a = h.c.ekle(govde("A", None), GirdiYolu::Elle).unwrap();
+        h.pompala();
+        let k = h.pc.disaridan_degistir(&a, |k| k.v3.ekler = vec![foto()]);
+        h.pc_degisti(k);
+        h.kopar();
+        h.pc.surum_kumesi(&[2]);
+        kuyruga_yaz(&h, "i_v3", &yalniz_v3(&a, V3Degisikligi { ekler: Alan::Kaldir, ..Default::default() }));
+        v2de_baglan(&mut h);
+        assert_eq!(h.c.ertelenenleri_at(None).unwrap(), 1);
+        v3e_gec(&mut h);
+        (h, a)
+    };
+    // X değişmeden B eklendi: X çıkar.
+    let (mut h, a) = kur("geri-al-cikan");
+    let k = h.pc.disaridan_degistir(&a, |k| k.v3.ekler = vec![foto(), foto_b()]);
+    h.pc_degisti(k);
+    let s = on_izle(&h, "i_v3");
+    assert_eq!((s.uygulandi, s.cikan_ekler.clone(), s.cikan_baglantilar.clone()), (true, adlar(&["ek_01"]), vec![]), "{s:?}");
+
+    // X değişti: çakışma; onay X'i çıkaracak.
+    let (mut h, a) = kur("geri-al-cikan-cakisma");
+    let x_degisti = AjandaEki { genislik: Some(800), yukseklik: Some(600), ..foto() };
+    let k = h.pc.disaridan_degistir(&a, |k| k.v3.ekler = vec![x_degisti, foto_b()]);
+    h.pc_degisti(k);
+    let s = on_izle(&h, "i_v3");
+    assert_eq!((s.uygulandi, s.cakisan.clone(), s.cikan_ekler.clone()), (false, adlar(&["ekler"]), adlar(&["ek_01"])), "{s:?}");
+    let s = onayla(&h, "i_v3", &s.onay);
+    assert_eq!((s.uygulandi, s.cikan_ekler.clone()), (true, adlar(&["ek_01"])), "{s:?}");
 }
 
 /// R3: v2 serviste bölünen `ekle`'nin v2 kısmı reddedilirse v3 kalanı servisin hiç doğurmadığı kayda bağlı

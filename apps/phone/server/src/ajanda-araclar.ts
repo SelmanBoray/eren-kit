@@ -16,10 +16,12 @@ import {
   ajandaAraclari,
   ajandaAracTekrari,
   ajandaAracVarsayilanHatirlatmalari,
+  ajandaBaglantiDegisikligi,
   ajandaBildirimYokMu,
   ajandaBolgeAnahtari,
   AJANDA_ARAC_BOLGE_ADET,
   ajandaDegisikligiUygula,
+  ajandaEsBaskaBaglamdanMi,
   ajandaTekilAnahtari,
   ajandaTekilKarari,
   ajandaZamanDegisikligiCoz,
@@ -102,6 +104,11 @@ import type {
  *   Bir bölge adı veren başarılı çağrıda konumlu, silinmemiş, aynı eşleşme
  *   anahtarlı hiçbir kayıt yoksa `bolge_yeni:true` (`bolgeYeniMi`). Sentetik turdaki varışlı ekleme de
  *   taslak doğar (kural değişmedi).
+ *   Bağlantı (L1 dilim 3): güncellemede tam liste yoktur; `baglanti_ekle`/`baglanti_cikar` (ve hepsini kaldıran
+ *   `baglantilar:null`) bu işlemin içinde güncel kayda uygulanır (`ajandaBaglantiDegisikligi`), model var olanları
+ *   vermese de düşmez. Eklemede `baglantilar` tam listedir (yeni kayıt); emirle açık eşe işlenirken aynı ekleme
+ *   anlamıyla eşin listesine katılır (başka bağlamın taslağında taşınmaz: liste verilen listedir). Sonuç
+ *   `KAYIT_BAGLANTI_ADET`'i aşarsa `tutarsiz_kayit` + `baglanti_siniri`, kayıt değişmez.
  * - Gizlilik: liste kayıtları YALNIZ `ajandaAracKaydi`'dan geçerek döner (konum düşer, ekler sayıya iner);
  *   boru sınırı (`ajanda-kopru-sunucu.ts`) çıktıyı katı `AJANDA_ARACLARI[fiil].cikti` ile denetler, süzgeci
  *   atlayan kayıt `ic_hata` olur, sızmaz. Günlüğe kayıt alanı (bölge adı, konum) girmez.
@@ -178,6 +185,9 @@ function aracKuraliBozuk(
   }
   return null;
 }
+
+/** Birleşmiş kayıtta `KAYIT_BAGLANTI_ADET`'ten çok bağlantı var mı (`baglanti_siniri`). */
+const baglantiSiniriAsilir = (k: AjandaKaydi): boolean => (k.baglantilar?.length ?? 0) > AJANDA_SINIRLARI.KAYIT_BAGLANTI_ADET;
 
 /** Büyük/küçük harf duyarsız arama katlaması (Türkçe I/İ/ı dahil). */
 const katla = (s: string): string => s.normalize("NFC").toLocaleLowerCase("tr").replaceAll("ı", "i");
@@ -439,7 +449,14 @@ export function ajandaAraclariKur(b: AjandaBagimliliklari, pc?: PcDefteri): Ajan
       // Kullanıcının bu turda söylediği eşe işlenir (v3 alanları dahil; bölge anahtarda: aynı yer). Eş başka
       // bir konuşma bağlamının taslağıysa (PC'de başka oturum) taslağın alanları taşınmaz: kayıt insanın
       // çağrısının doğuracağı haldir (`ajandaAracEsBirlesimi`); varsayılan hatırlatma iki yolda da aynı kural.
-      const bir = ajandaAracEsBirlesimi(es, verilen, yazar);
+      // Bağlantılar eşe güncellemedeki ekleme anlamıyla katılır (eşin bağlantıları düşmez; aynı url'de başlık
+      // güncellenir ya da kalır). Başka bağlamın taslağında taşınmaz: sonuç insanın çağrısının doğuracağı listedir.
+      const esVerilen =
+        g.baglantilar !== undefined && !ajandaEsBaskaBaglamdanMi(es, yazar)
+          ? { ...verilen, baglantilar: ajandaBaglantiDegisikligi(es.baglantilar, { baglanti_ekle: g.baglantilar }) }
+          : verilen;
+      const bir = ajandaAracEsBirlesimi(es, esVerilen, yazar);
+      if (baglantiSiniriAsilir(bir.kayit)) return ret("tutarsiz_kayit", "baglanti_siniri");
       // Asistanın kurmadığı tekrar eşe eklemeyle de değişmez (aynı tekrarı söylemek değişiklik değildir).
       if (g.tekrar !== undefined && es.tekrar !== undefined && bir.uygulanan.includes("tekrar") && !tekrarAracinMi(es)) {
         return ret("tutarsiz_kayit", "tekrar_kullanicinin");
@@ -540,10 +557,14 @@ export function ajandaAraclariKur(b: AjandaBagimliliklari, pc?: PcDefteri): Ajan
     if (d.simge !== undefined) degisiklik.simge = d.simge;
     if (d.bolge !== undefined) degisiklik.bolge = d.bolge;
     if (d.varis !== undefined) degisiklik.varis = d.varis;
-    if (d.baglantilar !== undefined) degisiklik.baglantilar = d.baglantilar;
+    // Bağlantı: ekle ve çıkar güncel kayda bu işlemin içinde uygulanır (yarış yok); boş sonuç alanı kaldırır.
+    const baglantilar = ajandaBaglantiDegisikligi(k.baglantilar, d);
+    if (baglantilar !== undefined) degisiklik.baglantilar = baglantilar.length === 0 ? null : baglantilar;
     if (!dilimlerBilinir(takvim, degisiklik.zaman, degisiklik.hatirlatmalar)) return ret("saat_dilimi_bilinmiyor");
 
     const bir = ajandaDegisikligiUygula(k, degisiklik, yazar);
+    // Sınır birleşmiş kayıtta: korunan (`elle_alanlar`, sentetik tur) liste değişmez, ret de olmaz.
+    if (baglantiSiniriAsilir(bir.kayit)) return ret("tutarsiz_kayit", "baglanti_siniri");
     let aracin: boolean | undefined;
     const kural = aracKuraliBozuk(k, bir.kayit, bir.uygulanan, () => (aracin ??= tekrarAracinMi(k)));
     if (kural !== null) return ret("tutarsiz_kayit", kural);

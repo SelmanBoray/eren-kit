@@ -1,5 +1,8 @@
 import {
+  AJANDA_ALANLARI,
   AJANDA_AZAMI_CERCEVE,
+  AJANDA_LISTE_YETENEGI,
+  type AjandaAlani,
   AJANDA_SINIRLARI,
   AJANDA_SURUMU,
   type AjandaGecmisGirdisi,
@@ -24,8 +27,11 @@ import {
   fark,
   govde,
   kayitDilimi,
+  konumKapisi,
+  listeleriBirlestir,
   MODUL,
   reddet,
+  tabanOkuyucu,
   verilenAlanlar,
   type YeniHal,
 } from "./ajanda-ortak.ts";
@@ -50,14 +56,36 @@ import type { AjandaFabrikasi, AjandaGecmisSayfasi, AjandaIslemSonucuGovdesi } f
  */
 
 /**
- * Servisin bugün sunduğu yetenekler (`ana` bağlar). Boş: `ek_yedegi` ek saklama dilimiyle gelir. Yetenek
- * yalnız davranışı uygulandığında eklenir; hiçbiri asistan motoruna bağlı değildir.
+ * Liste alanları (`ekler`, `baglantilar`, v3): telefonun `guncelle`'si bu alanlarda "yerine geç" değil
+ * "tabana göre birleş" demektir (`listeleriBirlestir`, kurallar `protocol` `ajandaListeBirlesimi`). Taban
+ * `temel_revizyon`'daki listedir, geçmişten geri kurulur; kurulamazsa "yalnız ekle" ve çıkarması bastırılan
+ * alan `korunan_alanlar`'a girer. Birleşim sınırı aşarsa `tutarsiz_kayit` + `kural` (`ek_siniri` /
+ * `baglanti_siniri`; v3 `islem_sonucu.kural`, tekrarsızlık kaydına da girer, v2'ye uyarlamada çıkar). Araç yolu
+ * buraya girmez: araç `ekler` yazamaz, `baglantilar`'ı `baglanti_ekle`/`baglanti_cikar` ile güncel kayda uygular
+ * (`ajanda-araclar.ts`); v2 istemcinin `guncelle`'si liste alanı taşımaz.
+ *
+ * Bölge ve konum (v3) tek çifttir (`konumKapisi`, kural `protocol` `ajandaKonumKapisi`): telefonun `guncelle`'si
+ * `bolge_konumu` verip `bolge` vermiyorsa konum ancak kaydın güncel bölgesi `temel_revizyon`'daki bölgeyle aynı
+ * yerse uygulanır. Değilse ya da taban kurulamazsa konum uygulanmaz, değişikliğin geri kalanı uygulanır ve
+ * `bolge_konumu` `korunan_alanlar`'a girer (ret değil: telefonun öteki alanları kaybolmaz). Asistan aracı konum
+ * yazamaz (araçta `bolge_konumu` yok); v2 istemci v3 alanı taşımaz.
  */
-export const AJANDA_SUNULAN_YETENEKLER: readonly string[] = [];
+
+/**
+ * Servisin bugün sunduğu yetenekler (`ana` bağlar; `ek_yedegi` ek saklama modülüyle `ana`'da eklenir).
+ * Yetenek yalnız davranışı uygulandığında eklenir; hiçbiri asistan motoruna bağlı değildir.
+ * `liste_birlesimi`: `guncelle`'nin liste alanları tabana göre birleşir.
+ */
+export const AJANDA_SUNULAN_YETENEKLER: readonly string[] = [AJANDA_LISTE_YETENEGI];
 
 type Sonuc = AjandaIslemSonucuGovdesi;
 
-const basarili = (kayit_id: string, rev?: number): Sonuc => (rev === undefined ? { ok: true, kayit_id } : { ok: true, kayit_id, rev });
+const basarili = (kayit_id: string, rev?: number, korunan: readonly AjandaAlani[] = []): Sonuc => ({
+  ok: true,
+  kayit_id,
+  ...(rev === undefined ? {} : { rev }),
+  ...(korunan.length === 0 ? {} : { korunan_alanlar: [...korunan] }),
+});
 
 export const ajandaKur: AjandaFabrikasi = (b) => {
   const { depo, takvim, saat, rastgele, gunluk } = b;
@@ -75,8 +103,8 @@ export const ajandaKur: AjandaFabrikasi = (b) => {
     return { ok: true, deger: k };
   };
 
-  const sonucaCevir = (kayit_id: string, a: Adim<AjandaKaydi>): Sonuc =>
-    a.ok ? basarili(kayit_id, a.deger.revizyon) : { ok: false, kayit_id, code: a.neden };
+  const sonucaCevir = (kayit_id: string, a: Adim<AjandaKaydi>, korunan: readonly AjandaAlani[] = []): Sonuc =>
+    a.ok ? basarili(kayit_id, a.deger.revizyon, korunan) : { ok: false, kayit_id, code: a.neden };
 
   /** Mevcut kayda değişiklik: doğrula, yaz. `girdi` parçaları `fark`'tan. */
   const degistir = (
@@ -85,12 +113,20 @@ export const ajandaKur: AjandaFabrikasi = (b) => {
     yazar: AjandaYazar,
     islem: "guncelle" | "durum" | "onayla" | "sil" | "geri_yukle",
     simdi: number,
-    ek: { temel_revizyon?: number } = {},
+    ek: { temel_revizyon?: number; korunan?: readonly AjandaAlani[] } = {},
   ): Sonuc => {
     const ts = degisiklikAni(simdi, onceki);
     const { onceki: o, sonraki: s } = fark(govde(onceki), yeni);
-    const girdi = { islem, yazar, onceki: o, sonraki: s, ...(ek.temel_revizyon === undefined ? {} : { temel_revizyon: ek.temel_revizyon }) };
-    return sonucaCevir(onceki.kayit_id, dogrulaVeYaz(depo, yeni, onceki.revizyon, girdi, ts));
+    const korunan = ek.korunan ?? [];
+    const girdi = {
+      islem,
+      yazar,
+      onceki: o,
+      sonraki: s,
+      ...(ek.temel_revizyon === undefined ? {} : { temel_revizyon: ek.temel_revizyon }),
+      ...(korunan.length === 0 ? {} : { korunan_alanlar: [...korunan] }),
+    };
+    return sonucaCevir(onceki.kayit_id, dogrulaVeYaz(depo, yeni, onceki.revizyon, girdi, ts), korunan);
   };
 
   const ekle = (islem: Extract<AjandaIslem, { islem: "ekle" }>, yazar: AjandaYazar, device_id: string, simdi: number): Sonuc => {
@@ -182,9 +218,27 @@ export const ajandaKur: AjandaFabrikasi = (b) => {
         const d = islem.degisiklik;
         const zaman = d.zaman ?? undefined;
         if (!dilimlerBilinir(takvim, zaman, d.hatirlatmalar)) return { ok: false, kayit_id: k.kayit_id, code: "saat_dilimi_bilinmiyor" };
-        const bir = ajandaDegisikligiUygula(k, d, yazar);
-        if (bir.uygulanan.length === 0) return basarili(k.kayit_id);
-        return degistir(k, govde(bir.kayit), yazar, "guncelle", simdi, { temel_revizyon: islem.temel_revizyon });
+        // Liste alanları tabana göre birleşir; tekil alanlarda son yazan kazanır (`ajandaDegisikligiUygula`).
+        // Liste ve bölge tabanı aynı geçmiş okumasını paylaşır (en çok bir kez, yalnız gerekirse).
+        const oku = tabanOkuyucu(depo, k, islem.temel_revizyon);
+        const lb = listeleriBirlestir(depo, k, d, islem.temel_revizyon, device_id, oku);
+        if (!lb.ok) {
+          gunluk.bilgi(MODUL, "liste_birlesimi_reddi", { kayit_id: k.kayit_id, kural: lb.kural });
+          return { ok: false, kayit_id: k.kayit_id, code: "tutarsiz_kayit", kural: lb.kural };
+        }
+        if (lb.taban_yok !== undefined) {
+          gunluk.bilgi(MODUL, "liste_tabani_yok", { kayit_id: k.kayit_id, neden: lb.taban_yok, korunan: lb.korunan.join(",") });
+        }
+        // `bolge` ile `bolge_konumu` tek çift: dayandığı bölge değişmişse ya da bilinmiyorsa konum uygulanmaz.
+        const kk = konumKapisi(k, lb.degisiklik, islem.temel_revizyon, device_id, oku);
+        const korunan: AjandaAlani[] = kk.neden === undefined ? lb.korunan : [...lb.korunan, "bolge_konumu"];
+        korunan.sort((a, b) => AJANDA_ALANLARI.indexOf(a) - AJANDA_ALANLARI.indexOf(b));
+        if (kk.neden !== undefined) {
+          gunluk.bilgi(MODUL, "konum_uygulanmadi", { kayit_id: k.kayit_id, neden: kk.neden, taban_yok: kk.taban_yok ?? null });
+        }
+        const bir = ajandaDegisikligiUygula(k, kk.degisiklik, yazar);
+        if (bir.uygulanan.length === 0) return basarili(k.kayit_id, undefined, korunan);
+        return degistir(k, govde(bir.kayit), yazar, "guncelle", simdi, { temel_revizyon: islem.temel_revizyon, korunan });
       }
       case "durum":
         return durumUygula(k, islem.durum, islem.ornek_tarihi, yazar, simdi);
@@ -211,6 +265,7 @@ export const ajandaKur: AjandaFabrikasi = (b) => {
           islem: tur,
           ok: sonuc.ok,
           code: sonuc.code ?? null,
+          kural: sonuc.kural ?? null,
           kayit_id: sonuc.kayit_id ?? null,
           rev: sonuc.rev ?? null,
         });

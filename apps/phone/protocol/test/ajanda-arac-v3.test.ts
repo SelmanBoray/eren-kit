@@ -19,6 +19,7 @@ import {
   AjandaAracKaydi,
   ajandaAracKaydi,
   ajandaAracTekrari,
+  ajandaBaglantiDegisikligi,
   ajandaEkleMetni,
   ajandaGuncelleMetni,
   AjandaKaydi,
@@ -164,6 +165,72 @@ test("ajanda_guncelle: v3 alanları null ile kaldırılır; aynı değişiklikte
   assert.equal(ok({ bolge_konumu: KONUM }), false);
   assert.equal(ok({ ekler: null }), false);
   assert.equal(ok({ tekrar: { siklik: "aylik", aralik: 1 } }), false);
+});
+
+test("ajanda_guncelle (L1 dilim 3): bağlantı tam liste değil ekle/çıkar; baglantilar yalnız null", () => {
+  const g = AJANDA_ARACLARI.ajanda_guncelle.girdi;
+  const ok = (d: Record<string, unknown>) => g.safeParse({ kayit_id: "k1", degisiklik: d }).success;
+  assert.equal(ok({ baglanti_ekle: [{ url: "https://a.com", baslik: "A" }] }), true);
+  assert.equal(ok({ baglanti_cikar: ["https://a.com"] }), true);
+  assert.equal(ok({ baglanti_ekle: [{ url: "https://a.com" }], baglanti_cikar: ["https://a.com"] }), true, "aynı url ikisinde: yerine koyma");
+  assert.equal(ok({ baglantilar: null, baglanti_ekle: [{ url: "https://a.com" }] }), true);
+  assert.equal(ok({ baglantilar: [{ url: "https://a.com" }] }), false, "tam liste yok");
+  assert.equal(ok({ baglanti_ekle: [] }), false, "boş ekleme yok");
+  assert.equal(ok({ baglanti_cikar: [] }), false, "boş çıkarma yok");
+  assert.equal(ok({ baglanti_cikar: ["https://a.com", "https://a.com"] }), false, "çıkarılan url tekil");
+  assert.equal(ok({ baglanti_ekle: [{ url: "https://a.com" }, { url: "https://a.com", baslik: "B" }] }), false, "eklenen url tekil");
+  assert.equal(ok({ baglanti_cikar: ["javascript:alert(1)"] }), false, "url kuralı");
+  const fazla = Array.from({ length: AJANDA_SINIRLARI.KAYIT_BAGLANTI_ADET + 1 }, (_, i) => `https://a.com/${i}`);
+  assert.equal(ok({ baglanti_cikar: fazla }), false);
+  const props = (jsonSemasi(g) as { properties: { degisiklik: { properties: Record<string, { description?: string }> } } }).properties.degisiklik
+    .properties;
+  assert.ok("baglanti_ekle" in props && "baglanti_cikar" in props);
+  for (const [ad, p] of Object.entries(props)) assert.doesNotMatch(p.description ?? "", /var olanları da ver/, ad);
+  assert.match(props.baglanti_ekle!.description ?? "", /var olan bağlantıları kendiliğinden kalır/);
+  assert.match(props.baglanti_cikar!.description ?? "", /olmayan url yok sayılır/);
+  assert.match(props.baglantilar!.description ?? "", /bütün bağlantılarını kaldırır/);
+  assert.match(AJANDA_ARAC_ACIKLAMALARI.ajanda_guncelle, /baglanti_ekle, kaldırılacak için baglanti_cikar/);
+  // Eklemede tam liste kalır (yeni kayıt: düşecek var olan yoktur).
+  assert.equal(AJANDA_ARACLARI.ajanda_ekle.girdi.safeParse({ tur: "not", baslik: "x", baglantilar: [{ url: "https://a.com" }] }).success, true);
+  assert.equal(AJANDA_ARACLARI.ajanda_ekle.girdi.safeParse({ tur: "not", baslik: "x", baglanti_ekle: [{ url: "https://a.com" }] }).success, false);
+});
+
+test("ajandaBaglantiDegisikligi: url'ye göre tekil ekleme, etkisiz çıkarma, ekle ve çıkar çakışması, null", () => {
+  const A = { url: "https://a.com", baslik: "A" };
+  const B = { url: "https://b.com" };
+  const C = { url: "https://c.com", baslik: "C" };
+  const f = ajandaBaglantiDegisikligi;
+  assert.equal(f([A], {}), undefined, "bağlantıya dokunmayan değişiklik");
+  // Var olanlar verilmese de kalır; yeni sona eklenir.
+  assert.deepEqual(f([A, B], { baglanti_ekle: [C] }), [A, B, C]);
+  assert.deepEqual(f(undefined, { baglanti_ekle: [C] }), [C]);
+  // Aynı url: yeni öğe açılmaz; başlık verildiyse değişir, verilmediyse eskisi kalır; yer değişmez.
+  assert.deepEqual(f([A, B], { baglanti_ekle: [{ url: A.url, baslik: "Yeni" }] }), [{ url: A.url, baslik: "Yeni" }, B]);
+  assert.deepEqual(f([A, B], { baglanti_ekle: [{ url: A.url }] }), [A, B]);
+  // Çıkarma; kayıtta olmayan url etkisizdir.
+  assert.deepEqual(f([A, B], { baglanti_cikar: [A.url] }), [B]);
+  assert.deepEqual(f([A, B], { baglanti_cikar: ["https://yok.com"] }), [A, B]);
+  assert.deepEqual(f([A], { baglanti_cikar: [A.url] }), []);
+  // Aynı url ikisinde: yerinde kalır, öğe ekle'dekidir (başlıksızsa başlık kalkar); kayıtta yoksa eklenir.
+  assert.deepEqual(f([A, B], { baglanti_ekle: [{ url: A.url }], baglanti_cikar: [A.url] }), [{ url: A.url }, B]);
+  assert.deepEqual(f([A, B], { baglanti_ekle: [{ url: B.url, baslik: "B2" }], baglanti_cikar: [B.url, A.url] }), [{ url: B.url, baslik: "B2" }]);
+  assert.deepEqual(f([A], { baglanti_ekle: [C], baglanti_cikar: [C.url] }), [A, C]);
+  // null önce hepsini kaldırır, sonra ekleme.
+  assert.deepEqual(f([A, B], { baglantilar: null }), []);
+  assert.deepEqual(f([A, B], { baglantilar: null, baglanti_ekle: [C] }), [C]);
+  // Sınır çağıranındır: sonuç aşabilir.
+  const dolu = Array.from({ length: AJANDA_SINIRLARI.KAYIT_BAGLANTI_ADET }, (_, i) => ({ url: `https://a.com/${i}` }));
+  assert.equal(f(dolu, { baglanti_ekle: [C] })!.length, AJANDA_SINIRLARI.KAYIT_BAGLANTI_ADET + 1);
+  // Girdi listeleri değişmez.
+  const mevcut = [A, B];
+  f(mevcut, { baglanti_ekle: [{ url: A.url, baslik: "Z" }], baglanti_cikar: [B.url] });
+  assert.deepEqual(mevcut, [A, B]);
+});
+
+test("baglanti_siniri ret metni: sınırı ve kaydın değişmediğini söyler", () => {
+  const m = ajandaGuncelleMetni({ sonuc: "ret", mesaj_ani: AN, neden: "tutarsiz_kayit", kural: "baglanti_siniri" });
+  assert.match(m, new RegExp(`en çok ${AJANDA_SINIRLARI.KAYIT_BAGLANTI_ADET} bağlantı`));
+  assert.match(m, /baglanti_cikar/);
 });
 
 test("araç girdi şemaları (MCP): konum ve ek alanı yok; simge önerilen kümeyi, açıklamalar kuralı söyler", () => {

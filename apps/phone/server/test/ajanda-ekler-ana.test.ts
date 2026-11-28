@@ -41,7 +41,7 @@ describe("ana: ek yedeği bağlaması", () => {
     const s = servisKur({ dunya: d.dunya, ayar, depoYolu: ":memory:", ajanda: { sistemDilimi: () => "Europe/Istanbul" }, ajandaEkDiski: sd.disk });
     try {
       assert.ok(s.ajandaEkleri !== null);
-      assert.deepEqual(s.ajanda!.yetenekler, ["ek_yedegi"]);
+      assert.deepEqual(s.ajanda!.yetenekler, [...AJANDA_SUNULAN_YETENEKLER, "ek_yedegi"].sort());
       s.ajandaEkleri.baslat();
       await s.ajandaEkleri.bekle();
       assert.ok(sd.cagrilar.includes("tamListesi"));

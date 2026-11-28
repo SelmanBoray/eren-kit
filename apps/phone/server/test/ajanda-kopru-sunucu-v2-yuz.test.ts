@@ -232,7 +232,7 @@ describe("Z2 girdi: ayar açıkken girdi şeması da bağlantının yüzünden",
       ["ajanda_ekle", { tur: "gorev", baslik: "Süt al", bolge: "market", varis: {} }],
       ["ajanda_ekle", { tur: "gorev", baslik: "Süt al", simge: "alisveris" }],
       ["ajanda_guncelle", { kayit_id: "k_tam", degisiklik: { bolge: "market" } }],
-      ["ajanda_guncelle", { kayit_id: "k_tam", degisiklik: { baglantilar: [{ url: "https://ornek.com/yeni" }] } }],
+      ["ajanda_guncelle", { kayit_id: "k_tam", degisiklik: { baglanti_ekle: [{ url: "https://ornek.com/yeni" }] } }],
       ["ajanda_listele", { bolge: "iş yeri" }],
     ] as const) {
       const { v3, yanit } = await o.hamCagir(false, fiil, girdi);

@@ -12,13 +12,17 @@
 //! Bu sorgular yalnız `Depo` okur: köprü onları motor kilidini almadan ayrı bir okuma bağlantısında da
 //! çalıştırabilir (`kopru::Cekirdek`), böylece uzun bir telafi yazması arayüzü bekletmez.
 
-use super::kanal::{ERTELENEN_ATILDI_YOLLANMIS, SatirErtelemesi, atilan_coz, ertelenen_atildi_mi, erteleme_surumu, kuyruk_ertelemeleri};
+use super::kanal::{
+    ERTELENEN_ATILDI_YOLLANMIS, Olcu, SatirErtelemesi, atilan_coz, ertelenen_atildi_mi, erteleme_olcusu, kuyruk_ertelemeleri,
+    liste_korunani_oku, ret_kurali_coz,
+};
+use std::collections::BTreeMap;
 use super::{Etkiler, Motor, Ortam};
 use crate::depo::{Depo, GorunenSuzgec};
 use crate::hata::CekirdekHatasi;
 use crate::kopru::tipler::{GecmisSayfasi, KayitGorunumu, ListeSorgusu, RetGirdisi, Sekme, V3DegisiklikOzeti};
 use crate::model::metin::opak_id_mi;
-use crate::model::{AjandaIslem, AjandaKaydi, AjandaYukari, Alan, IslemTuru, KayitGovdesi, KuyrukRetNedeni, Surum, V3Alanlari};
+use crate::model::{AjandaIslem, AjandaKaydi, AjandaYukari, Alan, IslemTuru, KayitGovdesi, KuyrukRetNedeni, V3Alanlari};
 
 fn suzgec(sorgu: &ListeSorgusu) -> GorunenSuzgec {
     let k = sorgu.kapalilar_dahil;
@@ -34,28 +38,37 @@ fn suzgec(sorgu: &ListeSorgusu) -> GorunenSuzgec {
 /// `kanal.rs`) kayıt başına `ertelenen` (bu serviste gitmeyen bekleyen satırı var: v3 değişikliği ya da
 /// arkasında sırası tutulan, `kuyruk_ertelemeleri`) ve `bekleyen` (bu serviste gidecek bekleyen satırı var).
 /// Erteleme yokken ya da kaydın bekleyen satırı yokken saklı `bekleyen` olduğu gibidir; kuyruk yalnız bekleyen
-/// kayıtlar için okunur.
-pub(crate) struct Gorunumcu(Option<Surum>);
+/// kayıtlar için okunur. `cikarma_uygulanmadi` kanalın liste işaretidir (`kanal::LISTE_KORUNANI`): yalnız işaretin
+/// revizyonu kaydın revizyonundan küçük değilken.
+pub(crate) struct Gorunumcu {
+    surum: Option<Olcu>,
+    korunan: BTreeMap<String, (i64, Vec<String>)>,
+}
 
 impl Gorunumcu {
     pub(crate) fn ac(d: &Depo) -> Result<Self, CekirdekHatasi> {
-        Ok(Gorunumcu(erteleme_surumu(d)?))
+        let korunan = if d.yerel_kip_mi()? { BTreeMap::new() } else { liste_korunani_oku(d)? };
+        Ok(Gorunumcu { surum: erteleme_olcusu(d)?, korunan })
     }
 
     pub(crate) fn gorunum(&self, d: &Depo, kayit: AjandaKaydi, bekleyen: bool) -> Result<KayitGorunumu, CekirdekHatasi> {
-        if self.0.is_none() || !bekleyen {
-            return Ok(KayitGorunumu { kayit, bekleyen, ertelenen: false });
+        let cikarma_uygulanmadi = match self.korunan.get(&kayit.kayit_id) {
+            Some((rev, alanlar)) if *rev >= kayit.revizyon => alanlar.clone(),
+            _ => Vec::new(),
+        };
+        if self.surum.is_none() || !bekleyen {
+            return Ok(KayitGorunumu { kayit, bekleyen, ertelenen: false, cikarma_uygulanmadi });
         }
         let (mut gidecek, mut ertelenen) = (false, false);
         let satirlar = d.kuyruk_kaydin(&kayit.kayit_id)?;
-        for (s, hal) in satirlar.iter().zip(kuyruk_ertelemeleri(&satirlar, self.0)) {
+        for (s, hal) in satirlar.iter().zip(kuyruk_ertelemeleri(&satirlar, self.surum)) {
             match hal {
                 SatirErtelemesi::Tam => ertelenen = true,
                 SatirErtelemesi::Kismen => (gidecek, ertelenen) = (true, true),
                 SatirErtelemesi::Yok => gidecek |= s.bekledigi_rev.is_none(),
             }
         }
-        Ok(KayitGorunumu { kayit, bekleyen: gidecek, ertelenen })
+        Ok(KayitGorunumu { kayit, bekleyen: gidecek, ertelenen, cikarma_uygulanmadi })
     }
 }
 
@@ -106,7 +119,7 @@ pub(crate) fn v3_ozeti(islem: &AjandaIslem) -> Option<V3DegisiklikOzeti> {
 /// türü okunamazsa `guncelle`, nedeni okunamazsa `gecersiz_islem` sayılır, gövdesi ve v3 özeti yoktur. Kullanıcının
 /// attığı ertelenen v3 değişikliği (`ERTELENEN_ATILDI`, daha önce yollanmışsa `ERTELENEN_ATILDI_YOLLANMIS`)
 /// `teslim_edilemedi` ve `ertelenen_atildi` ile (ikincisi `ulasmis_olabilir` ile de) gelir. Her girdinin v3
-/// değişikliği `v3_degisikligi`'ndedir (`v3_ozeti`).
+/// değişikliği `v3_degisikligi`'ndedir (`v3_ozeti`); servisin bildirdiği bozulan kural `kural`'dadır (`RET_KURALI`).
 pub(crate) fn ret_listesi(d: &Depo) -> Result<Vec<RetGirdisi>, CekirdekHatasi> {
     // İçe aktarmanın "kayıt sonra değişti" işaretleri (`Depo::ret_sonra_degisenler`).
     let sonra_degisen = d.ret_sonra_degisenler()?;
@@ -128,7 +141,7 @@ pub(crate) fn ret_listesi(d: &Depo) -> Result<Vec<RetGirdisi>, CekirdekHatasi> {
                 Some(g)
             });
             let ertelenen_atildi = ertelenen_atildi_mi(&r.neden);
-            let v3_degisikligi = atilan_coz(&r.islem_json).and_then(|(i, _)| v3_ozeti(&i));
+            let v3_degisikligi = atilan_coz(&r.islem_json).and_then(|(i, ..)| v3_ozeti(&i));
             let neden = if ertelenen_atildi {
                 KuyrukRetNedeni::TeslimEdilemedi
             } else {
@@ -145,6 +158,7 @@ pub(crate) fn ret_listesi(d: &Depo) -> Result<Vec<RetGirdisi>, CekirdekHatasi> {
                 ertelenen_atildi,
                 v3_degisikligi,
                 ulasmis_olabilir: r.neden == ERTELENEN_ATILDI_YOLLANMIS,
+                kural: ret_kurali_coz(&r.islem_json),
                 kayit_sonra_degisti,
             }
         })

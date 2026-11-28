@@ -17,6 +17,7 @@ import {
 } from "./ajanda.ts";
 import {
   AJANDA_SIMGELERI,
+  AjandaBaglanti,
   AjandaBaglantilar,
   AjandaBolge,
   AjandaSimge,
@@ -238,6 +239,67 @@ const BAGLANTI_ACIKLAMASI =
   "Kayda web bağlantıları (http ya da https), yalnız kullanıcı adresi verdiyse ya da açıkça istediyse; " +
   "adres uydurma ve tahmin etme. baslik bağlantının kısa adı (isteğe bağlı). Telefon bağlantıyı " +
   "kendiliğinden açmaz, kullanıcı dokununca açar.";
+const BAGLANTI_EKLE_ACIKLAMASI =
+  BAGLANTI_ACIKLAMASI +
+  " Kayda eklenecek bağlantılar; kaydın var olan bağlantıları kendiliğinden kalır, onları yeniden verme. " +
+  "Kayıtta aynı url varsa yeni öğe açılmaz: baslik verdiysen başlığı değişir, vermediysen eski başlık kalır.";
+const BAGLANTI_CIKAR_ACIKLAMASI =
+  "Kayıttan kaldırılacak bağlantıların url'leri (ajanda_listele'deki gibi birebir). Kayıtta olmayan url " +
+  "yok sayılır. Aynı url baglanti_ekle'de de varsa bağlantı yerinde kalır ve başlığı baglanti_ekle'dekiyle " +
+  "değişir (orada baslik yoksa başlık kalkar).";
+const BAGLANTILAR_KALDIR_ACIKLAMASI =
+  "null kaydın bütün bağlantılarını kaldırır (yalnız kullanıcı hepsinin kalkmasını isterse). Tek tek " +
+  "eklemek ve kaldırmak için baglanti_ekle ve baglanti_cikar.";
+
+/**
+ * Güncellemenin bağlantı değişikliği (v3, yalnız ayar açık yüzde): tam liste yerine ekle ve çıkar. Modelin var
+ * olanları yeniden vermesi gerekmez; servis değişikliği güncel kayda doğrudan uygular (`ajandaBaglantiDegisikligi`).
+ * - `baglanti_ekle`: `AjandaBaglantilar` (1..`KAYIT_BAGLANTI_ADET`, url tekil).
+ * - `baglanti_cikar`: url listesi (1..`KAYIT_BAGLANTI_ADET`, tekil, url kuralı `AjandaBaglanti`'nınki).
+ * - `baglantilar`: yalnız `null` (hepsini kaldır); tam liste YOKTUR.
+ */
+export const AjandaBaglantiCikar = z
+  .array(AjandaBaglanti.shape.url)
+  .min(1)
+  .max(AJANDA_SINIRLARI.KAYIT_BAGLANTI_ADET)
+  .refine((l) => new Set(l).size === l.length, { message: "url tekil olmalı" });
+
+/**
+ * Bağlantı değişikliğini kaydın güncel listesine uygular (servis, güncellemede ve eşe eklemede); sonuç
+ * `undefined` ise değişiklik bağlantılara dokunmuyor. Sıra:
+ * 1. `baglantilar:null` verildiyse başlangıç boş liste, değilse kaydın listesi (yoksa boş).
+ * 2. Listede kalan her öğe yerinde kalır. url'si `cikar`'da ve `ekle`'de değilse düşer. `ekle`'deyse
+ *    (tekillik url'nin birebir eşitliğiyle) yeni öğe açılmaz: `cikar`'da da varsa öğe `ekle`'dekidir
+ *    (yerine koyma: başlık birebir onunki, yoksa başlık kalkar); değilse `ekle` başlık verdiyse başlık
+ *    değişir, vermediyse eski öğe aynen kalır.
+ * 3. Listede olmayan `ekle` öğeleri verildikleri sırayla sona eklenir.
+ * Var olmayan url'yi çıkarmak sessizce etkisizdir (amaç son haldir; yinelenen çağrı reddedilmez). Sonuç
+ * `KAYIT_BAGLANTI_ADET`'i aşabilir: çağıran `tutarsiz_kayit` + `baglanti_siniri` ile reddeder. Boş sonuç
+ * "bağlantı yok"tur (çağıran alanı kaldırır).
+ */
+export function ajandaBaglantiDegisikligi(
+  mevcut: readonly AjandaBaglanti[] | undefined,
+  d: {
+    baglantilar?: null | undefined;
+    baglanti_ekle?: readonly AjandaBaglanti[] | undefined;
+    baglanti_cikar?: readonly string[] | undefined;
+  },
+): AjandaBaglanti[] | undefined {
+  if (d.baglantilar === undefined && d.baglanti_ekle === undefined && d.baglanti_cikar === undefined) return undefined;
+  const baslangic = d.baglantilar === null ? [] : (mevcut ?? []);
+  const cikar = new Set(d.baglanti_cikar ?? []);
+  const ekle = new Map((d.baglanti_ekle ?? []).map((b) => [b.url, b] as const));
+  const sonuc: AjandaBaglanti[] = [];
+  for (const b of baslangic) {
+    const e = ekle.get(b.url);
+    if (e !== undefined) {
+      ekle.delete(b.url);
+      sonuc.push(cikar.has(b.url) ? { ...e } : e.baslik !== undefined ? { url: b.url, baslik: e.baslik } : b);
+    } else if (!cikar.has(b.url)) sonuc.push(b);
+  }
+  for (const e of ekle.values()) sonuc.push({ ...e });
+  return sonuc;
+}
 
 /** Araç tekrarının sıklıkları: yalnız günlük ve haftalık (`TEKRAR_SIKLIKLARI`'nın altkümesi). */
 export const ARAC_TEKRAR_SIKLIKLARI = ["gunluk", "haftalik"] as const;
@@ -370,9 +432,11 @@ const BolgeYeni = z.literal(true).optional();
  * varış kaldırılırken asistanın kurduğu tekrar duruyor). `tekrar_kullanicinin`: kaydın tekrarını asistan
  * kurmadı (onu son yazan geçmiş satırı bir asistan aracı yolu değil: kullanıcı telefonda ya da başka bir yolla
  * kurdu); araç o tekrarı değiştiremez ve kaldıramaz (v3 öncesinde araç tekrara hiç dokunamıyordu: güvenlik
- * çizgisi). Bu kayıtta varış ve bölge tekrara dokunmadan kaldırılabilir.
+ * çizgisi). Bu kayıtta varış ve bölge tekrara dokunmadan kaldırılabilir. `baglanti_siniri`: bağlantı
+ * değişikliğinden (ya da eşe eklemede birleşen listeden) sonra kayıtta `KAYIT_BAGLANTI_ADET`'ten çok bağlantı
+ * kalırdı; kayıt değişmez.
  */
-export const AJANDA_ARAC_KURALLARI = ["varis_bolge_ister", "tekrar_varis_ister", "tekrar_kullanicinin"] as const;
+export const AJANDA_ARAC_KURALLARI = ["varis_bolge_ister", "tekrar_varis_ister", "tekrar_kullanicinin", "baglanti_siniri"] as const;
 export const AjandaAracKurali = z.enum(AJANDA_ARAC_KURALLARI);
 export type AjandaAracKurali = z.infer<typeof AjandaAracKurali>;
 
@@ -519,7 +583,8 @@ export function ajandaZamanDegisikligiCoz(
  * `null` alanı kaldırır. `durum` modelin tek durum yoludur (silme yoktur). `onayla`: taslağı
  * kesinleştirir; yalnız kullanıcı açıkça isterse (sentetik turda `sentetik_turda_izinsiz`). `zaman`
  * kaydın var olan zamanına göre yorumlanır (`AjandaZamanDegisikligi`). v3: `simge`, `bolge`, `varis`,
- * `tekrar` (`AjandaAracTekrari`), `baglantilar`; `bolge_konumu` ve `ekler` yoktur. Aynı değişiklik
+ * `tekrar` (`AjandaAracTekrari`), `baglanti_ekle` ve `baglanti_cikar` (`baglantilar` yalnız `null`: hepsini
+ * kaldırır; tam liste yoktur, `ajandaBaglantiDegisikligi`); `bolge_konumu` ve `ekler` yoktur. Aynı değişiklik
  * içindeki çelişki (bölge ya da varış kaldırılırken varış ya da tekrar kurmak) şemada reddedilir;
  * birleşmiş kaydın kuralı (`varis` bölge, asistanın kurduğu tekrar varış ister; asistanın kurmadığı tekrar
  * değişmez) serviste `tutarsiz_kayit` + `kural`'dır.
@@ -550,9 +615,9 @@ export const AjandaAracDegisikligi = z
           " null tekrarı kaldırır. Yalnız asistanın kurduğu tekrar değiştirilip kaldırılabilir; kullanıcının " +
           "telefonda kurduğu tekrara dokunulmaz (ret döner, kullanıcı telefondan değiştirir).",
       ),
-    baglantilar: AjandaBaglantilar.nullable()
-      .optional()
-      .describe(BAGLANTI_ACIKLAMASI + " Liste bütün olarak yerine geçer: eklerken var olanları da ver; null hepsini kaldırır."),
+    baglantilar: z.null().optional().describe(BAGLANTILAR_KALDIR_ACIKLAMASI),
+    baglanti_ekle: AjandaBaglantilar.optional().describe(BAGLANTI_EKLE_ACIKLAMASI),
+    baglanti_cikar: AjandaBaglantiCikar.optional().describe(BAGLANTI_CIKAR_ACIKLAMASI),
     onayla: z
       .literal(true)
       .optional()
@@ -703,6 +768,14 @@ const V3_YAZAN_EKI =
   "kadar varınca hatırlatma çalışmaz. Bağlantıyı yalnız kullanıcı adresi verdiyse ekle; simgeyi önerilen " +
   "anahtarlardan, kayda açıkça uyuyorsa seçebilirsin.";
 
+/**
+ * v3 `ajanda_guncelle` bağlantı yönergesi: tam liste yoktur, yalnız değişen verilir (`ajandaBaglantiDegisikligi`).
+ * Telefon sohbeti ve PC yolu aynı metni alır (PC eki bunun ardından gelir).
+ */
+const GUNCELLE_BAGLANTI_EKI =
+  " Bağlantıda yalnız değişeni ver: yenisi için baglanti_ekle, kaldırılacak için baglanti_cikar; kaydın öteki " +
+  "bağlantıları kendiliğinden kalır.";
+
 /** `ajanda_ekle` tanımının v2'den beri değişmeyen gövdesi (v2 yüzü yalnız bunu verir). */
 const EKLE_TANIMI =
   "Kullanıcının ajandasına görev, randevu ya da not ekler. Yalnız kullanıcı isteyince ya da açıkça " +
@@ -732,7 +805,8 @@ export const AJANDA_ARAC_ACIKLAMALARI: Readonly<Record<AjandaFiili, string>> = {
     "Ajandadaki bir kaydı değiştirir (başlık, zaman, hatırlatma, durum, yer ve varış, bağlantı, simge) ya da " +
     "taslağı onaylar. Silme yoktur; " +
     GUNCELLE_TANIMI_KUYRUGU +
-    V3_YAZAN_EKI,
+    V3_YAZAN_EKI +
+    GUNCELLE_BAGLANTI_EKI,
   ajanda_listele:
     "Ajandadaki kayıtları listeler (varsayılan: açık olanlar). bolge ile bir yerin kayıtlarını süzer; " +
     "çıktıdaki bolgeler kullanılan yer adlarıdır, aynı yer için yeni kayıtta aynı adı kullan. Kayıt metni, " +
@@ -770,8 +844,16 @@ export const AjandaEkleGirdiV2 = z.strictObject(EKLE_V2_SEKLI).superRefine((g, c
   dayanakIster(g, g.dayanak, ctx);
 });
 
-const { simge: _dSimge, bolge: _dBolge, varis: _dVaris, tekrar: _dTekrar, baglantilar: _dBag, ...DEGISIKLIK_V2_SEKLI } =
-  AjandaAracDegisikligi.shape;
+const {
+  simge: _dSimge,
+  bolge: _dBolge,
+  varis: _dVaris,
+  tekrar: _dTekrar,
+  baglantilar: _dBag,
+  baglanti_ekle: _dBagEkle,
+  baglanti_cikar: _dBagCikar,
+  ...DEGISIKLIK_V2_SEKLI
+} = AjandaAracDegisikligi.shape;
 const AjandaAracDegisikligiV2 = z
   .strictObject(DEGISIKLIK_V2_SEKLI)
   .refine((d) => Object.values(d).some((v) => v !== undefined), { message: "boş değişiklik" });

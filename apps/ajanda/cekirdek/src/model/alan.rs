@@ -516,7 +516,7 @@ pub fn v3_alan_kurallari(bolge: bool, bolge_konumu: bool, varis: bool) -> Result
 // Yetenekler
 
 /// Bilinen yetenek adları (`AJANDA_YETENEKLERI`, ASCII sırasıyla). Doğrulama değildir: liste açıktır.
-pub const AJANDA_YETENEKLERI: [&str; 3] = ["ek_yedegi", "eslesme_birak", "ice_aktar"];
+pub const AJANDA_YETENEKLERI: [&str; 4] = ["ek_yedegi", "eslesme_birak", "ice_aktar", "liste_birlesimi"];
 
 /// `AjandaYetenekler`: en çok `YETENEK_ADET` ad (`^[a-z][a-z0-9_]{1,31}$`), kesin artan ASCII sırası.
 pub fn yetenekler_oku(v: &Value, yol: &str) -> Sonuc<Vec<String>> {
@@ -525,6 +525,13 @@ pub fn yetenekler_oku(v: &Value, yol: &str) -> Sonuc<Vec<String>> {
             .and_then(|s| if kucuk_ad_mi(&s, 2, YETENEK_ADI) { Ok(s) } else { hata(y, "desene uymuyor") })
     })?;
     if l.windows(2).all(|w| w[0] < w[1]) { Ok(l) } else { hata(yol, "yetenekler artan sırada ve tekil") }
+}
+
+/// `AjandaRetKurali` (v3 `islem_sonucu.kural`): kalıcı reddin bozulan kuralının adı, yetenek adının deseniyle
+/// (`^[a-z][a-z0-9_]{1,31}$`). Açık küme: bilinmeyen ad hata değildir (bilinenler `kural::liste::ListeKurali`).
+pub fn ret_kurali_oku(v: &Value, yol: &str) -> Sonuc<String> {
+    let s = metin(v, yol)?;
+    if kucuk_ad_mi(s, 2, YETENEK_ADI) { Ok(s.to_string()) } else { hata(yol, "kural deseni değil") }
 }
 
 pub fn yetenekler_yaz(l: &[String]) -> Value {

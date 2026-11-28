@@ -1,6 +1,7 @@
 //! Dil bağımsız vektör düzeneği (`harness = false`): `apps/phone/protocol/vektorler/` altındaki
-//! `ajanda-mesaj.json`, `ajanda-mesaj-v3.json`, `ajanda-kurallar.json`, `ajanda-surum.json` ve
-//! `ajanda-v3.json`'ın HER bölümünü Rust uygulamasına karşı çalıştırır. Dosyalar kopyalanmaz; yol
+//! `ajanda-mesaj.json`, `ajanda-mesaj-v3.json`, `ajanda-kurallar.json`, `ajanda-surum.json`, `ajanda-v3.json`,
+//! `ajanda-liste-birlesimi.json` ve `ajanda-ret-kurali.json`'ın HER bölümünü Rust uygulamasına karşı çalıştırır
+//! (servisin işi olan bölümler, `liste.taban` ve `liste.konum_kapisi`, tanınır ve devredilmiş sayılır). Dosyalar kopyalanmaz; yol
 //! `AJANDA_VEKTOR_DIZINI` ile değiştirilebilir.
 //!
 //! Sürüm denetimi dosya başınadır: her dosyanın `surum`'u `AJANDA_SURUMLERI`'nde olmalı; mesaj
@@ -13,6 +14,7 @@
 //! Sözleşmeye bölüm eklenince (v2: `gun_hatirlatmasi`, `gece_teyidi`) düzenek de eklenir; tanınmayan bölüm
 //! çıkışı 1 yapar, bölüm sessizce atlanmaz.
 
+use ajanda_cekirdek::kural::liste::{AJANDA_LISTE_YETENEGI, ListeKurali, ListeOgesi, ajanda_liste_birlesimi};
 use ajanda_cekirdek::kural::{self, AnCevirici, SabitOfsetCevirici, Yazilmadi};
 use ajanda_cekirdek::model::{
     self, AjandaAlani, AjandaAsagi, AjandaEslestirmeQr, AjandaKaydi, AjandaOrnegi, AjandaRetNedeni, AjandaZamani,
@@ -317,6 +319,143 @@ fn asagi_uyarlama(v: &Value) -> Bolum {
                 (Ok(c), Value::Null) => Err(format!("uyarlandı: {c}")),
                 (Ok(c), beklenen) => esit("çıktı", &c, beklenen),
             }
+        });
+    }
+    b
+}
+
+// Bölümler: liste birleşimi (`ajanda-liste-birlesimi.json`) ve ret kuralı (`ajanda-ret-kurali.json`)
+
+fn liste_oku<T>(v: &Value, oku: fn(&Value, &str) -> model::json::Sonuc<T>) -> Vec<T> {
+    v.as_array()
+        .unwrap_or_else(|| panic!("vektörde liste yok: {v}"))
+        .iter()
+        .map(|o| oku(o, "").unwrap_or_else(|h| panic!("vektör öğesi şemadan geçmedi: {} {}", h.yol, h.neden)))
+        .collect()
+}
+
+/// `ajandaListeBirlesimi(taban, gelen, guncel)` tek alan için: `{liste, bastirilan, kapaksiz_kalan}` ya da `{kural}`.
+fn liste_birlesimi_json<T: ListeOgesi>(o: &Value, oku: fn(&Value, &str) -> model::json::Sonuc<T>, yaz: fn(&T) -> Value) -> Value {
+    let taban = (!o["taban"].is_null()).then(|| liste_oku(&o["taban"], oku));
+    match ajanda_liste_birlesimi(taban.as_deref(), &liste_oku(&o["gelen"], oku), &liste_oku(&o["guncel"], oku)) {
+        Ok(b) => json!({
+            "liste": b.liste.iter().map(yaz).collect::<Vec<_>>(),
+            "bastirilan": b.bastirilan,
+            "kapaksiz_kalan": b.kapaksiz_kalan,
+        }),
+        Err(k) => json!({ "kural": k.ad() }),
+    }
+}
+
+/// Anahtarına göre (`ek_id`: ekler, `url`: bağlantılar).
+fn liste_birlesimi_anahtarla(o: &Value, anahtar: &str) -> Value {
+    match anahtar {
+        "ek_id" => liste_birlesimi_json(o, model::AjandaEki::oku, model::AjandaEki::json),
+        "url" => liste_birlesimi_json(o, model::AjandaBaglanti::oku, model::AjandaBaglanti::json),
+        a => panic!("bilinmeyen anahtar: {a}"),
+    }
+}
+
+fn liste_sabitleri(v: &Value) -> Bolum {
+    use model::sinirlar::ajanda as s;
+    let mut b = Bolum::yeni("liste.sabitler", "L1 dilim 4 (kural)");
+    b.dene("yetenek", || esit("yetenek", AJANDA_LISTE_YETENEGI, metin(v, "yetenek")));
+    b.dene("sinirlar", || {
+        esit("EK_ADET", Some(s::EK_ADET as i64), v["sinirlar"]["EK_ADET"].as_i64())?;
+        esit("KAYIT_BAGLANTI_ADET", Some(s::KAYIT_BAGLANTI_ADET as i64), v["sinirlar"]["KAYIT_BAGLANTI_ADET"].as_i64())
+    });
+    b.dene("kurallar", || esit("kurallar", json!(ListeKurali::HEPSI.map(ListeKurali::ad)), v["kurallar"].clone()));
+    b
+}
+
+fn liste_birlesimi(v: &Value) -> Bolum {
+    let mut b = Bolum::yeni("liste.birlesim", "L1 dilim 4 (kural)");
+    for o in dizi(v, "birlesim") {
+        b.dene(&ad(&o), || esit("birleşim", liste_birlesimi_anahtarla(&o, metin(&o, "anahtar")), o["beklenen"].clone()));
+    }
+    b
+}
+
+/// Tabanın geçmişten kurulumu (`ajandaListeTabani`, TS protokolünde; servis `ajanda-ortak.ts` onu çağırır) istemcide
+/// yoktur: istemci geçmiş tutmaz, yalnız `temel_revizyon` yollar (`kural::liste`). Bölüm tanınır, vektörlerini TS
+/// protokol testleri sınar (`apps/phone/protocol/test/ajanda-liste.test.ts`).
+fn liste_tabani(v: &Value) -> Bolum {
+    let mut b = Bolum::yeni("liste.taban", "TS protokol (ajandaListeTabani)");
+    b.devredildi = Some((dizi(v, "taban").len(), "istemci tabanı kurmaz: protocol/test/ajanda-liste.test.ts"));
+    b
+}
+
+/// Konum kapısı (`ajandaKonumKapisi`, `ajandaBolgeTabani`) servisindir: `bolge` vermeden `bolge_konumu` veren
+/// `guncelle`'de konum yalnız güncel bölge `temel_revizyon`'daki bölgeyle aynı yerse uygulanır; bölge tabanı
+/// geçmişten kurulur (istemci geçmiş tutmaz, kuralı uygulamaz). Bölüm tanınır, vektörlerini TS protokol testleri
+/// sınar (`apps/phone/protocol/test/ajanda-konum-kapisi.test.ts`; servisin kapı yolu `server/test/` altında).
+fn konum_kapisi(v: &Value) -> Bolum {
+    let mut b = Bolum::yeni("liste.konum_kapisi", "TS protokol (ajandaKonumKapisi)");
+    let k = &v["konum_kapisi"];
+    let adet = dizi(k, "durumlar").len() + dizi(k, "taban").len();
+    b.devredildi = Some((adet, "istemci konum kapısını uygulamaz: protocol/test/ajanda-konum-kapisi.test.ts"));
+    b
+}
+
+/// `korunan_alanlar`'ın genişleyen anlamı: taban yokken çıkarması bastırılan liste alanı bildirilir (kanonik
+/// sırada); v2'ye uyarlamada liste alanı adları düşer.
+fn liste_korunan_alanlar(v: &Value) -> Bolum {
+    let mut b = Bolum::yeni("liste.korunan_alanlar", "L1 dilim 4 (kural)");
+    let k = &v["korunan_alanlar"];
+    let alanlar = [(AjandaAlani::Baglantilar, "url"), (AjandaAlani::Ekler, "ek_id")];
+    b.dene("liste_alanlari", || esit("liste alanları", json!(alanlar.map(|(a, _)| a.ad())), k["liste_alanlari"].clone()));
+    for o in dizi(k, "durumlar") {
+        b.dene(&ad(&o), || {
+            let mut korunan = Vec::new();
+            for (alan, anahtar) in alanlar {
+                let g = &o[alan.ad()];
+                if g.is_null() {
+                    continue;
+                }
+                let s = liste_birlesimi_anahtarla(g, anahtar);
+                let bastirilan = s["bastirilan"].as_array().ok_or_else(|| format!("{}: birleşim reddedildi: {s}", alan.ad()))?;
+                if !bastirilan.is_empty() {
+                    korunan.push(alan.ad());
+                }
+            }
+            esit("korunan", json!(korunan), o["beklenen"].clone())
+        });
+    }
+    for o in dizi(k, "v2_uyarlama") {
+        b.dene(&format!("v2_uyarlama/{}", ad(&o)), || {
+            let m = AjandaAsagi::oku(&o["v3"], Surum::V3).map_err(|h| format!("v3 şemadan geçmedi: {} {}", h.yol, h.neden))?;
+            esit("v3", model::ajanda_asagi_surume(&m, Surum::V3).map_err(|h| h.kod.ad().to_string())?, o["v3"].clone())?;
+            esit("v2", model::ajanda_asagi_surume(&m, Surum::V2).map_err(|h| h.kod.ad().to_string())?, o["v2"].clone())
+        });
+    }
+    b
+}
+
+fn ret_kurali(v: &Value) -> Bolum {
+    let mut b = Bolum::yeni("ret_kurali", "L1 dilim 4 (model)");
+    b.dene("desen", || esit("desen", "^[a-z][a-z0-9_]{1,31}$", metin(v, "desen")));
+    b.dene("kurallar", || esit("kurallar", json!(ListeKurali::HEPSI.map(ListeKurali::ad)), v["kurallar"].clone()));
+    for o in dizi(v, "asagi") {
+        b.dene(&ad(&o), || {
+            let baglanti = o["baglanti"].as_i64().and_then(Surum::coz).ok_or("bağlantı sürümü desteklenmiyor")?;
+            let ham = metin(&o, "ham");
+            match (model::ajanda_asagi_coz_surum(ham, Some(baglanti)), mantik(&o, "gecerli")) {
+                (Ok((s, m)), true) => {
+                    esit("tür", m.tur(), "islem_sonucu")?;
+                    let gelen: Value = serde_json::from_str(ham).expect("geçerli vektör JSON");
+                    esit("yeniden kodlama", m.json_surum(s), gelen)
+                }
+                (Ok((_, m)), false) => Err(format!("kabul edildi (tür {})", m.tur())),
+                (Err(h), true) => Err(format!("reddedildi: {} {:?}", h.kod.ad(), h.yollar)),
+                (Err(h), false) => esit("kod", h.kod.ad(), metin(&o, "kod")),
+            }
+        });
+    }
+    for o in dizi(v, "uyarlama") {
+        b.dene(&format!("uyarlama/{}", ad(&o)), || {
+            let (_, m) = model::ajanda_asagi_coz_surum(metin(&o, "v3"), Some(Surum::V3)).map_err(|h| format!("v3 reddedildi: {}", h.kod.ad()))?;
+            let v2: Value = serde_json::from_str(metin(&o, "v2")).expect("v2 JSON");
+            esit("v2", model::ajanda_asagi_surume(&m, Surum::V2).map_err(|h| h.kod.ad().to_string())?, v2)
         });
     }
     b
@@ -817,6 +956,8 @@ fn main() {
     let kurallar = dosya_oku("ajanda-kurallar.json");
     let surum = dosya_oku("ajanda-surum.json");
     let v3 = dosya_oku("ajanda-v3.json");
+    let liste = dosya_oku("ajanda-liste-birlesimi.json");
+    let ret = dosya_oku("ajanda-ret-kurali.json");
 
     let mut bolumler = vec![
         mesaj_bolumu(&mesaj, "mesaj", "asagi"),
@@ -849,6 +990,7 @@ fn main() {
     let (hp, hk) = hatirlatma_plani(&kurallar);
     bolumler.extend([hp, hk, ornek_durumu(&kurallar), kuyruk_karari(&kurallar), esitleme(&kurallar)]);
     bolumler.extend([gun_hatirlatmasi(&kurallar), gece_teyidi(&kurallar)]);
+    bolumler.extend([liste_sabitleri(&liste), liste_birlesimi(&liste), liste_tabani(&liste), konum_kapisi(&liste), liste_korunan_alanlar(&liste), ret_kurali(&ret)]);
 
     // Dosyada düzeneğin tanımadığı bölüm kalmasın (sözleşmeye eklenen bölüm sessizce atlanmasın).
     let bilinen_mesaj = ["aciklama", "surum", "asagi", "yukari"];
@@ -862,6 +1004,13 @@ fn main() {
         "aciklama", "surum", "sinirlar", "simgeler", "yetenekler", "ek_ret_kodlari", "bolge_anahtari", "url",
         "tekil_anahtar", "bolge_konumu", "yetenek_kesisimi", "asagi_uyarlama",
     ];
+    // `taban_yok_nedenleri` ve `sinirlar.AJANDA_LISTE_TABAN_SATIR` taban kurulumunundur (servis, `liste.taban`);
+    // `konum_kapisi` da servisindir (`liste.konum_kapisi`).
+    let bilinen_liste = [
+        "aciklama", "surum", "yetenek", "sinirlar", "kurallar", "taban_yok_nedenleri", "birlesim", "taban", "korunan_alanlar",
+        "konum_kapisi",
+    ];
+    let bilinen_ret = ["aciklama", "surum", "desen", "kurallar", "asagi", "uyarlama"];
     let mut tanimsiz: Vec<String> = Vec::new();
     for (dosya, bilinen, ad) in [
         (&mesaj, &bilinen_mesaj[..], "ajanda-mesaj.json"),
@@ -869,6 +1018,8 @@ fn main() {
         (&kurallar, &bilinen_kural[..], "ajanda-kurallar.json"),
         (&surum, &bilinen_surum[..], "ajanda-surum.json"),
         (&v3, &bilinen_v3[..], "ajanda-v3.json"),
+        (&liste, &bilinen_liste[..], "ajanda-liste-birlesimi.json"),
+        (&ret, &bilinen_ret[..], "ajanda-ret-kurali.json"),
     ] {
         for k in dosya.as_object().expect("vektör dosyası nesne").keys() {
             if !bilinen.contains(&k.as_str()) {
@@ -883,6 +1034,8 @@ fn main() {
         ("ajanda-mesaj-v3.json", &mesaj_v3, Some(Surum::V3)),
         ("ajanda-kurallar.json", &kurallar, None),
         ("ajanda-v3.json", &v3, Some(Surum::V3)),
+        ("ajanda-liste-birlesimi.json", &liste, Some(Surum::V3)),
+        ("ajanda-ret-kurali.json", &ret, Some(Surum::V3)),
     ] {
         match dosya_surumu(dosya) {
             Some(s) if beklenen.is_none_or(|b| b == s) => {}
@@ -920,5 +1073,5 @@ fn main() {
     if tk > 0 || !tanimsiz.is_empty() {
         std::process::exit(1);
     }
-    println!("\nvektörler: {tg} geçti, {tb} bekliyor, {td} Kotlin'e devredildi, 0 kaldı");
+    println!("\nvektörler: {tg} geçti, {tb} bekliyor, {td} devredildi (Kotlin, TS protokol), 0 kaldı");
 }

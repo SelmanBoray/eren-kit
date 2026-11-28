@@ -15,6 +15,7 @@ import {
   AjandaVaris,
   AjandaYetenekler,
   v3AlanKurallari,
+  YETENEK_DESENI,
   type AjandaBaglanti,
   type AjandaEki,
 } from "./ajanda-alan.ts";
@@ -496,7 +497,10 @@ function ajandaGovdeSemalari<A extends readonly [string, ...string[]], G extends
         zamanKurallari(girdi, ctx);
         v3AlanKurallari(girdi, ctx);
       }),
-    /** `temel_revizyon`: kullanıcının düzenlediği hal. Reddetmez (varış sırası kazanır), geçmişe yazılır. */
+    /**
+     * `temel_revizyon`: kullanıcının düzenlediği hal. Reddetmez (tekil alanlarda varış sırası kazanır), geçmişe
+     * yazılır. Liste alanlarında (`ekler`, `baglantilar`) birleşimin tabanıdır (`ajandaListeBirlesimi`).
+     */
     z.strictObject({
       islem: z.literal("guncelle"),
       kayit_id: KayitId,
@@ -542,7 +546,7 @@ function ajandaGovdeSemalari<A extends readonly [string, ...string[]], G extends
     yazar: AjandaYazar,
     /** `guncelle`'de kullanıcının düzenlediği hal. */
     temel_revizyon: Revizyon.optional(),
-    /** Otomasyonun değiştiremediği alanlar. */
+    /** Otomasyonun değiştiremediği alanlar; ya da tabanı kurulamayan liste birleşiminde çıkarması uygulanmayan liste alanları. */
     korunan_alanlar: AlanListesi.optional(),
     ornek_tarihi: Tarih.optional(),
     onceki: Parca,
@@ -587,14 +591,32 @@ export const AjandaRevIzi = z.strictObject({ kayit_id: KayitId, guncelleme_ms: Z
 export type AjandaRevIzi = z.infer<typeof AjandaRevIzi>;
 
 /**
- * Sürüm başına `hello` ve `welcome` eklemeleri. v3: `yetenekler` (açık küme, biçim katı;
+ * Kalıcı reddin bozulan kuralının adı (v3, `islem_sonucu.kural`): açık küme, biçimi katı (yetenek
+ * adınınki, `YETENEK_DESENI`). Ret nedeni (`code`, kapalı küme) davranışı belirler; `kural` yalnız
+ * kullanıcıya gösterilecek ayrıntıdır: bilinmeyen ad hata değildir, istemci onu yok sayıp `code`'la
+ * davranır. Bugün servisin doldurdukları `guncelle`'nin liste birleşiminin sınırları
+ * (`AJANDA_LISTE_KURALLARI`: `ek_siniri`, `baglanti_siniri`; `code` `tutarsiz_kayit`). Yeni kural adı
+ * eklemek sürüm artışı değildir; `AJANDA_RET_NEDENLERI`'ne öğe eklenmez.
+ */
+export const AjandaRetKurali = z.string().max(AJANDA_SINIRLARI.YETENEK_ADI).regex(YETENEK_DESENI);
+export type AjandaRetKurali = z.infer<typeof AjandaRetKurali>;
+
+/**
+ * Sürüm başına `hello`, `welcome` ve `islem_sonucu` eklemeleri. v3: `yetenekler` (açık küme, biçim katı;
  * `ajanda-alan.ts`). `hello.yetenekler` istemcinin istedikleri (yoksa hiç), `welcome.yetenekler`
- * kesişimdir (`ajandaYetenekKesisimi`), v3'te her zaman yollanır.
+ * kesişimdir (`ajandaYetenekKesisimi`), v3'te her zaman yollanır. `islem_sonucu.kural` (`AjandaRetKurali`)
+ * isteğe bağlıdır, yalnız `ok:false` ile; v2'ye uyarlamada çıkar.
  */
 const SURUM_CERCEVE_EKLERI = {
-  2: { hello: {}, welcome: {} },
-  3: { hello: { yetenekler: AjandaYetenekler.optional() }, welcome: { yetenekler: AjandaYetenekler } },
-} as const satisfies { [V in AjandaSurumNo]: { hello: z.ZodRawShape; welcome: z.ZodRawShape } };
+  2: { hello: {}, welcome: {}, islem_sonucu: {} },
+  3: {
+    hello: { yetenekler: AjandaYetenekler.optional() },
+    welcome: { yetenekler: AjandaYetenekler },
+    islem_sonucu: { kural: AjandaRetKurali.optional() },
+  },
+} as const satisfies {
+  [V in AjandaSurumNo]: { hello: z.ZodRawShape; welcome: z.ZodRawShape; islem_sonucu: z.ZodRawShape };
+};
 
 /**
  * Bir sürümün bütün sürümlerde bulunan `/ajanda` çerçeveleri. Her sürüm kendi içinde katıdır (bilinmeyen
@@ -610,7 +632,8 @@ function ajandaCerceveSemalari<
   GG extends z.ZodType<{ rev: number }>,
   H extends z.ZodRawShape,
   W extends z.ZodRawShape,
->(v: V, G: { Islem: I; Kaydi: K; AlanListesi: L; GecmisGirdisi: GG }, ek: { hello: H; welcome: W }) {
+  S extends z.ZodRawShape,
+>(v: V, G: { Islem: I; Kaydi: K; AlanListesi: L; GecmisGirdisi: GG }, ek: { hello: H; welcome: W; islem_sonucu: S }) {
   const mesaj = <T extends string, S extends z.ZodRawShape>(type: T, alanlar: S) => ajandaMesaj(type, alanlar, v);
 
   // Yukarı: ajanda uygulaması -> PC
@@ -684,9 +707,11 @@ function ajandaCerceveSemalari<
   const Esitlendi = mesaj("esitlendi", { rev: SonRevizyon });
   /**
    * `islem`'in sonucu. `ok` ve `rev`: değişikliğin revizyonu; yan etkisiz `ok`'ta (aynı değer, zaten
-   * silinmiş) `rev` yok. `korunan_alanlar` yalnız emir olmayan otomasyonda dolabilir, uygulamaya hep boş/yok.
+   * silinmiş) `rev` yok. `korunan_alanlar` emir olmayan otomasyonda (uygulanmayan alanlar) ya da `guncelle`'nin
+   * tabanı kurulamayınca (`ajandaListeTabani`; çıkarması uygulanmayan liste alanları, `ok` ile) dolar.
    * Uygulamanın kuyruktaki işlemle ne yapacağı `ajandaKuyrukKarari`'dır (geçici ret ve kopmada deneme
-   * sınırı, kalıcı retle ret listesi).
+   * sınırı, kalıcı retle ret listesi). `kural` (v3): kalıcı reddin bozulan kuralı (`AjandaRetKurali`),
+   * yalnız `ok:false` ile; tekrarsızlık kaydına sonuçla birlikte girer (aynı `islem_id` aynı kuralı alır).
    */
   const IslemSonucu = mesaj("islem_sonucu", {
     islem_id: OpakId,
@@ -695,9 +720,16 @@ function ajandaCerceveSemalari<
     rev: Revizyon.optional(),
     korunan_alanlar: G.AlanListesi.optional(),
     code: AjandaRetNedeni.optional(),
-  }).refine((s) => (s.ok ? s.code === undefined : s.code !== undefined && s.rev === undefined), {
-    message: "ok, rev ve code tutarsız",
-  });
+    ...ek.islem_sonucu,
+  }).refine(
+    (m) => {
+      // Sürüme bağlı ek (`kural`) genel tipte görünmez: denetlenen alanlar elle daraltılır.
+      const s = m as unknown as { ok: boolean; rev?: number; code?: string; kural?: string };
+      if (s.ok) return s.code === undefined && s.kural === undefined;
+      return s.code !== undefined && s.rev === undefined;
+    },
+    { message: "ok, rev, code ve kural tutarsız" },
+  );
   const Gecmis = mesaj("gecmis", {
     istek_id: OpakId,
     kayit_id: KayitId,
@@ -922,7 +954,10 @@ function alanListesiniSuz(l: readonly AjandaAlani[], kume: readonly string[]): A
   return l.filter((a) => kume.includes(a));
 }
 
-/** v3 → v2: kayıttan, alan listelerinden ve geçmiş parçalarından v3 alanları; `welcome`'dan `yetenekler`. */
+/**
+ * v3 → v2: kayıttan, alan listelerinden ve geçmiş parçalarından v3 alanları; `welcome`'dan `yetenekler`;
+ * `islem_sonucu`'ndan `kural` (`code` aynı kalır; v2 istemci reddi yalnız nedeniyle gösterir).
+ */
 function v3tenV2ye(m: AjandaAsagi): Record<string, unknown> | null {
   const v2 = AJANDA_SURUM_ALANLARI[2];
   const kayit = (k: AjandaKaydi) => ({ ...alanlariAt(k, V3_ALAN_KUMESI), elle_alanlar: alanListesiniSuz(k.elle_alanlar, v2) });
@@ -936,8 +971,10 @@ function v3tenV2ye(m: AjandaAsagi): Record<string, unknown> | null {
       return alanlariAt(m, new Set(["yetenekler"]));
     case "kayit":
       return { ...m, kayit: kayit(m.kayit) };
-    case "islem_sonucu":
-      return m.korunan_alanlar === undefined ? m : { ...m, korunan_alanlar: alanListesiniSuz(m.korunan_alanlar, v2) };
+    case "islem_sonucu": {
+      const s = alanlariAt(m, new Set(["kural"]));
+      return m.korunan_alanlar === undefined ? s : { ...s, korunan_alanlar: alanListesiniSuz(m.korunan_alanlar, v2) };
+    }
     case "gecmis":
       return { ...m, girdiler: m.girdiler.map(girdi) };
     // v2'de karşılığı yok: ek yedeği yalnız v3 bağlantıda (`ek_yedegi` yeteneği de yalnız v3'te ilan edilir).
@@ -1128,7 +1165,8 @@ export function kullaniciEmriMi(yazar: { yol: KaynakYolu; tur_kokeni: TurKokeni 
  * aynı yerdir, konum kalır. Emir olmayan otomasyonda `bolge_konumu` korunuyorsa (`elle_alanlar`) ve kayıtta
  * konum varsa, konumu düşürecek `bolge` değişikliği de korunur: kullanıcının koyduğu konum otomasyonla
  * kaybolmaz. `varis` bölgeye bağlıdır ama kendiliğinden kalkmaz: `bolge` kaldırılıp `varis` bırakılırsa
- * sonuç `tutarsiz_kayit`'tır.
+ * sonuç `tutarsiz_kayit`'tır. Bölgesiz gelen `bolge_konumu`'nun dayandığı bölge burada denetlenmez: telefonun
+ * `guncelle`'sinde servis onu önce `ajandaKonumKapisi`'ndan geçirir (`ajanda-liste.ts`).
  *
  * Silinmiş kayıt, sentetik tur ve revizyon kararları çağıranındır; sonuç `AjandaKaydi` ile doğrulanmalıdır.
  * Vektörler: `ajanda-kurallar.json` `birlestirme`, `ajanda-v3.json` `bolge_konumu`.

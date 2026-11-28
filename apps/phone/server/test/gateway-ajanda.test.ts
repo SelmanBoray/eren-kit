@@ -1360,6 +1360,29 @@ describe("gateway /ajanda: v3 alan listeleri v2 bağlantıya süzülür", () => 
   });
 });
 
+describe("gateway /ajanda: islem_sonucu.kural (v3)", () => {
+  it("yüzün kuralı v3'te en sonda kablaya çıkar; v2'de alan yok, kalan baytlar aynı", async () => {
+    const o = await hazir();
+    o.aj.yuz.islemUygula = () => ({ ok: false, kayit_id: "k1", code: "tutarsiz_kayit", kural: "baglanti_siniri" });
+    const v2 = await o.ajandaGiris(IP1, { v: 2 });
+    const v3 = await o.ajandaGiris(IP2, { device_id: "aj-2", anahtar: AJ2.private });
+    for (const [ist, v] of [[v2, 2], [v3, AV]] as const) {
+      await ist.gonder({ v, type: "islem", islem_id: "i-1", islem: ekleIslemi("k9") });
+    }
+    assert.equal(v3.c.gonderilenler.at(-1), `{"v":${AV},"type":"islem_sonucu","islem_id":"i-1","ok":false,"kayit_id":"k1","code":"tutarsiz_kayit","kural":"baglanti_siniri"}`);
+    assert.equal(v2.c.gonderilenler.at(-1), '{"v":2,"type":"islem_sonucu","islem_id":"i-1","ok":false,"kayit_id":"k1","code":"tutarsiz_kayit"}');
+  });
+
+  it("ok:true ile kural (yüzün hatası) şemadan geçmez: çerçeve çıkmaz, bağlantı ic_hata ile kapanır", async () => {
+    const o = await hazir();
+    o.aj.yuz.islemUygula = () => ({ ok: true, kayit_id: "k1", rev: 2, kural: "ek_siniri" });
+    const ist = await o.ajandaGiris(IP1);
+    await ist.gonder({ v: AV, type: "islem", islem_id: "i-1", islem: ekleIslemi("k9") });
+    assert.equal(ist.c.gonderilenler.some((m) => m.includes('"islem_sonucu"')), false);
+    assert.equal(ist.c.gonderilenler.at(-1), `{"v":${AV},"type":"error","code":"ic_hata"}`);
+  });
+});
+
 describe("gateway /ajanda: sürüm uyumu (D5: bağlantı sürümü, aşağı uyarlama, ret sürümü)", () => {
   const EN_KUCUK = Math.min(...AJANDA_SURUMLERI);
   const EN_BUYUK = Math.max(...AJANDA_SURUMLERI);

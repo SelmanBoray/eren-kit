@@ -452,6 +452,7 @@ export const ajandaKanaliKur = (d: AjandaKanaliBagimliliklari): AjandaKanali => 
   // ------------------------------------------------------------------------------------------
 
   // Yalnız protokolün alanları kablaya çıkar: yüzden fazla alan gelse de şema katı çerçeveyi bozmasın.
+  // `kural` (v3) en sonda: v2 bağlantıda uyarlama onu atar, kalan baytlar bugünkü v2 çerçevesidir.
   const sonucYolla = (g: Baglanti, islem_id: string, s: AjandaIslemSonucuGovdesi): void => {
     yolla(g, {
       v: AJANDA_SURUMU,
@@ -462,6 +463,7 @@ export const ajandaKanaliKur = (d: AjandaKanaliBagimliliklari): AjandaKanali => 
       ...(s.rev !== undefined && { rev: s.rev }),
       ...(s.korunan_alanlar !== undefined && { korunan_alanlar: s.korunan_alanlar }),
       ...(s.code !== undefined && { code: s.code }),
+      ...(s.kural !== undefined && { kural: s.kural }),
     });
   };
 
