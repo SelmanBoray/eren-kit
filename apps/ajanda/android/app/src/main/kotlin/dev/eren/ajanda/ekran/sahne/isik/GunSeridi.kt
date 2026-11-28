@@ -1,6 +1,7 @@
 package dev.eren.ajanda.ekran.sahne.isik
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -64,6 +66,9 @@ private val SAAT_DESENI = Regex("^\\s*(\\d{1,2}):(\\d{2})")
  * - [acilis]: ilk çizimde güneş gece yarısından şimdiye yayla akar (gün buraya kadar böyle geldi).
  *   Hareket azaltılmışsa doğrudan yerindedir.
  * - TalkBack tek düğüm okur: [Isik.okunus] ("Gün ışığı: Altın saat. Güneş 16:52'de batıyor.").
+ * - [son]: şeridin altında, gece yarısı ucuna (sağa) yaslanan küçük öğe: Bugün'de akşamın "Günü kapat" daveti (ışık
+ *   batınca perde gelir; günün bittiği uçta). Anın satırını daraltmaz; okunuş yazı ve şeritte kalır, öğe kendi
+ *   düğümüdür. `null` iken şerit eskisinin aynısıdır.
  * - [isik] nötrse hiçbir şey çizmez, yer kaplamaz.
  */
 @Composable
@@ -72,6 +77,7 @@ fun GunSeridi(
     modifier: Modifier = Modifier,
     noktalar: List<SeritNoktasi> = emptyList(),
     acilis: Boolean = false,
+    son: (@Composable () -> Unit)? = null,
 ) {
     if (isik.notr) return
     val renkler = Sahne.renk
@@ -96,63 +102,69 @@ fun GunSeridi(
             append(isik.ayrinti)
         }
     }
-    Column(modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = isik.okunus }) {
-        BasicText(baslik, style = Sahne.yazi.etiket)
-        Spacer(Modifier.height(4.dp))
-        Spacer(
-            Modifier
-                .fillMaxWidth()
-                .height(SERIT_KUTUSU)
-                .drawBehind {
-                    val kR = KURS_YARICAPI.toPx()
-                    val halka = HALKA.toPx()
-                    val sol = kR + halka
-                    val sag = size.width - sol
-                    fun x(k: Float) = sol + (sag - sol) * k.coerceIn(0f, 1f)
-                    val y = size.height / 2f
-                    val sh = SERIT_KALINLIGI.toPx()
-                    val ust = Offset(0f, y - sh / 2f)
-                    val boy = Size(size.width, sh)
-                    val kose = CornerRadius(sh / 2f)
-
-                    if (serit.size >= 2) {
-                        drawRoundRect(Brush.horizontalGradient(serit, startX = sol, endX = sag), ust, boy, kose)
-                    }
-                    // Koyu temada gecenin laciverti zeminden zor seçilir (SAHNE.md §10.1, gece levhası gibi): 1 dp çizgi.
-                    if (renkler.koyu) {
-                        val k = 1.dp.toPx()
-                        drawRoundRect(
-                            renkler.cizgi, Offset(k / 2f, ust.y + k / 2f), Size(size.width - k, sh - k),
-                            CornerRadius((sh - k) / 2f), style = Stroke(k),
+    Column(modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = isik.okunus }) {
+            BasicText(baslik, style = Sahne.yazi.etiket)
+            Spacer(Modifier.height(4.dp))
+            Spacer(
+                Modifier
+                    .fillMaxWidth()
+                    .height(SERIT_KUTUSU)
+                    .drawBehind {
+                        val kR = KURS_YARICAPI.toPx()
+                        val halka = HALKA.toPx()
+                        val sol = kR + halka
+                        val sag = size.width - sol
+                        fun x(k: Float) = sol + (sag - sol) * k.coerceIn(0f, 1f)
+                        val y = size.height / 2f
+                        val sh = SERIT_KALINLIGI.toPx()
+                        val ust = Offset(0f, y - sh / 2f)
+                        val boy = Size(size.width, sh)
+                        val kose = CornerRadius(sh / 2f)
+    
+                        if (serit.size >= 2) {
+                            drawRoundRect(Brush.horizontalGradient(serit, startX = sol, endX = sag), ust, boy, kose)
+                        }
+                        // Koyu temada gecenin laciverti zeminden zor seçilir (SAHNE.md §10.1, gece levhası gibi): 1 dp çizgi.
+                        if (renkler.koyu) {
+                            val k = 1.dp.toPx()
+                            drawRoundRect(
+                                renkler.cizgi, Offset(k / 2f, ust.y + k / 2f), Size(size.width - k, sh - k),
+                                CornerRadius((sh - k) / 2f), style = Stroke(k),
+                            )
+                        }
+                        val sx = x(isik.gunKesri * akis.value)
+    
+                        // Günün saatli işleri.
+                        val ic = NOKTA.toPx()
+                        for (n in noktalar) {
+                            val nx = x(n.saat.toSecondOfDay() / 86_400f)
+                            val gecti = n.bitti || (simdi != null && n.saat < simdi)
+                            drawCircle(renkler.zemin, ic + 1.5.dp.toPx(), Offset(nx, y))
+                            drawCircle(n.renk.takim(renkler.koyu).zemin.copy(alpha = if (gecti) 0.45f else 1f), ic, Offset(nx, y))
+                        }
+    
+                        // Şimdi: ışığın kendisi.
+                        val m = Offset(sx, y)
+                        val isin = PARILTI.toPx()
+                        drawCircle(
+                            Brush.radialGradient(
+                                0f to parilti.copy(alpha = 0.55f),
+                                0.5f to parilti.copy(alpha = 0.18f),
+                                1f to parilti.copy(alpha = 0f),
+                                center = m, radius = isin,
+                            ),
+                            radius = isin, center = m,
                         )
-                    }
-                    val sx = x(isik.gunKesri * akis.value)
-
-                    // Günün saatli işleri.
-                    val ic = NOKTA.toPx()
-                    for (n in noktalar) {
-                        val nx = x(n.saat.toSecondOfDay() / 86_400f)
-                        val gecti = n.bitti || (simdi != null && n.saat < simdi)
-                        drawCircle(renkler.zemin, ic + 1.5.dp.toPx(), Offset(nx, y))
-                        drawCircle(n.renk.takim(renkler.koyu).zemin.copy(alpha = if (gecti) 0.45f else 1f), ic, Offset(nx, y))
-                    }
-
-                    // Şimdi: ışığın kendisi.
-                    val m = Offset(sx, y)
-                    val isin = PARILTI.toPx()
-                    drawCircle(
-                        Brush.radialGradient(
-                            0f to parilti.copy(alpha = 0.55f),
-                            0.5f to parilti.copy(alpha = 0.18f),
-                            1f to parilti.copy(alpha = 0f),
-                            center = m, radius = isin,
-                        ),
-                        radius = isin, center = m,
-                    )
-                    drawCircle(renkler.zemin, kR + halka, m)
-                    kurs(isik.kurs, m, kR, gunes)
-                }
-        )
+                        drawCircle(renkler.zemin, kR + halka, m)
+                        kurs(isik.kurs, m, kR, gunes)
+                    },
+            )
+        }
+        // Şeridin gece yarısı ucunun altında: günün kapandığı yer.
+        if (son != null) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { son() }
+        }
     }
 }
 

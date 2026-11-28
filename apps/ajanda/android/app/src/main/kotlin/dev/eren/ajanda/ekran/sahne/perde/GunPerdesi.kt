@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -42,14 +44,19 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
@@ -64,6 +71,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import dev.eren.ajanda.ekran.sahne.bilesen.HapDugme
 import dev.eren.ajanda.ekran.sahne.cizim.KayitCizimi
+import dev.eren.ajanda.ekran.sahne.tema.LevhaRengi
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import dev.eren.ajanda.ekran.sahne.tema.YaziRengi
@@ -147,10 +155,56 @@ fun GunPerdesi(ozet: PerdeOzeti, onKapat: () -> Unit, modifier: Modifier = Modif
     }
 }
 
-/** Bugün ekranına bağlanacak davet: akşam ([perdeAcilabilir]) baş bölümünde küçük bir hap. */
+/**
+ * Bugün ekranındaki davet: akşam ([perdeAcilabilir]) günün şeridinin gece yarısı ucunun altında küçük bir kadife hap.
+ * Perdenin kendi kumaşından (domates takımı; yeni renk yok), solunda iki kanatlı minik perde. Görünür boy 34 dp,
+ * dokunma alanı 48 dp (§3.1): baş bölümünü bir satır daha büyütmesin diye tam boy hap değil.
+ */
 @Composable
 fun GunuKapatDugmesi(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    HapDugme(GUNU_KAPAT, onClick, modifier, dolu = false)
+    val kadife = Sahne.levha(LevhaRengi.DOMATES)
+    Box(
+        modifier
+            .heightIn(min = Sahne.olcu.dokunma)
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            Modifier
+                .heightIn(min = 34.dp)
+                .clip(Sahne.olcu.hap)
+                .background(kadife.zemin)
+                .padding(start = 11.dp, end = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val sirma = kadife.figur
+            Spacer(Modifier.size(width = 14.dp, height = 12.dp).drawBehind { minikPerde(sirma) })
+            Spacer(Modifier.width(7.dp))
+            Metin(GUNU_KAPAT, stil = Sahne.yazi.etiket.copy(fontWeight = FontWeight.SemiBold), renk = kadife.yazi)
+        }
+    }
+}
+
+/** Davetin simgesi: üstte saçak çizgisi, altında ortadan iki yana bağlanmış iki kanat. */
+private fun DrawScope.minikPerde(renk: Color) {
+    val w = size.width
+    val h = size.height
+    val s = 1.8.dp.toPx()
+    drawRoundRect(renk, size = Size(w, s), cornerRadius = CornerRadius(s / 2f))
+    fun kanat(sag: Boolean) {
+        fun x(p: Float) = if (sag) w - w * p else w * p
+        val p = Path().apply {
+            moveTo(x(0f), s)
+            lineTo(x(0.44f), s)
+            quadraticTo(x(0.30f), h * 0.42f, x(0.16f), h * 0.62f)
+            quadraticTo(x(0.22f), h * 0.84f, x(0.30f), h)
+            lineTo(x(0f), h)
+            close()
+        }
+        drawPath(p, renk)
+    }
+    kanat(false)
+    kanat(true)
 }
 
 // -------------------------------------------------------------------------------------------------

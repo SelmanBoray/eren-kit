@@ -276,7 +276,7 @@ private fun Isikta(m: SpotModeli.Isikta, s: SahneRenk, onKabul: () -> Unit, onGe
             if (hareket.uzamsal) giris.animateTo(1f, hareket.yay())
         }
         LaunchedEffect(Unit) { solma.animateTo(1f, hareket.solma()) }
-        IsikSahnesi(
+        KoniSahnesi(
             aday = m.aday,
             isik = isik.value,
             aci = (1f - giris.value) * 26f * yon,
@@ -374,7 +374,7 @@ private fun Alindi(m: SpotModeli.Alindi, s: SahneRenk, onGeriAl: () -> Unit, onB
     }
     LaunchedEffect(Unit) { if (hareket.uzamsal) toz.animateTo(1f, tween(TOZ_MS)) }
     LaunchedEffect(Unit) { if (hareket.uzamsal) parlama.animateTo(1f, tween(TOZ_MS)) }
-    IsikSahnesi(
+    KoniSahnesi(
         aday = m.aday,
         isik = 1f + 0.35f * (1f - parlama.value),
         aci = 0f,
@@ -410,7 +410,7 @@ private fun Alindi(m: SpotModeli.Alindi, s: SahneRenk, onGeriAl: () -> Unit, onB
 @Composable
 private fun Dinleniyor(m: SpotModeli.Dinleniyor, s: SahneRenk, onBirTurDaha: () -> Unit) {
     Soru(SpotMetinleri.DINLENIYOR_BASLIK, s)
-    IsikSahnesi(aday = null, isik = 0f, aci = 0f, levhaAlfa = 0f, levhaKayma = 0f, s = s)
+    KoniSahnesi(aday = null, isik = 0f, aci = 0f, levhaAlfa = 0f, levhaKayma = 0f, s = s)
     Metin(
         m.metin,
         stil = Sahne.yazi.govde.copy(textAlign = TextAlign.Center),
@@ -431,7 +431,7 @@ private fun Dinleniyor(m: SpotModeli.Dinleniyor, s: SahneRenk, onBirTurDaha: () 
  * [aday] yoksa boş sahne: sönük lamba ve kesikli zemin izi.
  */
 @Composable
-private fun IsikSahnesi(
+private fun KoniSahnesi(
     aday: SpotAdayi?,
     isik: Float,
     aci: Float,
