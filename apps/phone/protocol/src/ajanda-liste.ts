@@ -185,7 +185,13 @@ const liste = (v: unknown): Oge[] => (Array.isArray(v) ? (v as Oge[]) : []);
  * - `kendi`: işlemi yollayan cihaz (`device_id`). Bu cihazın temelden sonra yazılmış kendi `elle` satırları
  *   (telefonun aynı kayda art arda yolladığı, henüz onayı görmeden kuyruktaki işlemler) tabana işlenir:
  *   telefonun yolladığı liste onları zaten içerir, taban da içermelidir; yoksa birincinin eklediği ikincide
- *   çıkarılamaz, başka tarafın çıkardığı da ikinciyle geri gelir.
+ *   çıkarılamaz, başka tarafın çıkardığı da ikinciyle geri gelir. Ölçüt yalnız şudur: `yazar.yol === "elle"`
+ *   ve `yazar.device_id === kendi`, `rev > temel`, ve satır bu kaydın (`satirlar` yalnız bu kaydın geçmişidir;
+ *   kapsam çağıranın, servis `kayit_id` ile okur). Asistan aracının (`sohbet_araci`, `pc_araci`), `arka_plan`'ın,
+ *   `sesli_not`'un, öteki cihazların ve `device_id`'siz satırlar, aynı `device_id`'yi taşısalar bile işlenmez.
+ *   Yan etki (bilinçli): birinci servis tarafında uygulanmış ama telefonda ret listesine düşmüşse de satırı
+ *   kendi satırıdır; telefon iyimser değişikliği geri alıp ikinciyi onsuz yollarsa ikinci onu geri alır
+ *   (eklediğini çıkarır, çıkardığını geri getirir). Öteki yazarların değişikliği bundan etkilenmez.
  * Yöntem: güncel değerden başlanır, `rev > temel` satırları azalan sırayla geri alınır: satırın `sonraki`
  * parçasında liste alanı varsa geri yürünen değere eşit olmalıdır (`null` = alan yok = `[]`), sonra değer
  * `onceki`'deki olur. Parçada alan yoksa o satır listeyi değiştirmemiştir (`fark` yalnız değişen alanı yazar;

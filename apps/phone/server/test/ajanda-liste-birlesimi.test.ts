@@ -16,7 +16,10 @@ import {
   type AjandaEki,
   type AjandaIslem,
   AjandaIslemSonucu,
+  type AjandaAsagi,
   type AjandaKaydi,
+  type AjandaYazar,
+  ajandaAsagiSurume,
 } from "@eren/protocol";
 import { AJANDA_SUNULAN_YETENEKLER, ajandaKur } from "../src/ajanda.ts";
 import { listeTabaniOku } from "../src/ajanda-ortak.ts";
@@ -456,4 +459,191 @@ describe("liste birleşimi (servis): maliyet", () => {
     // Ölçüm: test çıktısında görünür.
     console.log(`liste tabanı maliyeti: taze ${tazeTemel.satir} satır/${tazeTemel.cagri} sorgu, 10 geride ${on.satir}/${on.cagri}, en kötü ${enKotu.satir}/${enKotu.cagri} (${enKotu.ms.toFixed(1)} ms)`);
   });
+});
+
+/**
+ * Aracın ve arka planın satırı: depoya doğrudan (aracın kendi yolu tam listeyi yazar, birleşime girmez;
+ * burada yalnız geçmişteki yazarı önemlidir). `yazar` dışlanması gereken her yolu sınamak için serbest.
+ */
+const dogrudanYaz = (o: ReturnType<typeof kur>, id: string, yazar: AjandaYazar, ekler: AjandaEki[]) => {
+  const k = o.kayit(id);
+  const { revizyon: _r, guncelleme_ms: _g, ...govde } = k;
+  o.depo.ajandaDegisiklikYaz({
+    kayit: { ...govde, ekler },
+    girdi: { islem: "guncelle", yazar, onceki: { ekler: k.ekler ?? null }, sonraki: { ekler } },
+    ts_ms: T0,
+  });
+};
+const ARAC: AjandaYazar = { yol: "sohbet_araci", tur_kokeni: "insan", sohbet_id: "ana" };
+const ARKA: AjandaYazar = { yol: "arka_plan", tur_kokeni: "sentetik", sohbet_id: "ana" };
+const E = ek("E");
+const F = ek("F");
+
+describe("liste birleşimi (servis): kuyruk dizileri, araya öteki cihaz, araç ve arka plan yazar", () => {
+  // Telefon [X,B]'yi (rev r) görür; birinci ve ikinci işlemin ikisinin de temeli r'dir (ikinci, birincinin
+  // sonucunu görmeden kuyruktan yollanır). Araya PC (öteki cihaz, elle) C, araç E, arka plan F ekler.
+  const hazirla = () => {
+    const o = kur();
+    o.ekle("k1", { ekler: [X, B] });
+    return { o, r: o.kayit("k1").revizyon };
+  };
+  const araya = (o: ReturnType<typeof kur>) => {
+    const k = o.kayit("k1");
+    assert.equal(o.guncelle(PC, "k1", k.revizyon, { ekler: [...(k.ekler ?? []), C] }).ok, true);
+    dogrudanYaz(o, "k1", ARAC, [...(o.kayit("k1").ekler ?? []), E]);
+    dogrudanYaz(o, "k1", ARKA, [...(o.kayit("k1").ekler ?? []), F]);
+  };
+
+  it("ekle → çıkar: ikinci birincinin eklediğini çıkarır; arayı yazanların C, E, F'si kalır", () => {
+    const { o, r } = hazirla();
+    assert.equal(o.guncelle(TEL, "k1", r, { ekler: [X, B, A] }).ok, true);
+    araya(o);
+    const s = o.guncelle(TEL, "k1", r, { ekler: [X, B] });
+    assert.equal(s.ok, true);
+    assert.equal(s.korunan_alanlar, undefined);
+    assert.deepEqual(o.kayit("k1").ekler, [X, B, C, E, F]);
+  });
+
+  it("çıkar → yeniden ekle: ikinci birincinin çıkardığını geri getirir; C, E, F kalır", () => {
+    const { o, r } = hazirla();
+    assert.equal(o.guncelle(TEL, "k1", r, { ekler: [X] }).ok, true);
+    araya(o);
+    const s = o.guncelle(TEL, "k1", r, { ekler: [X, B] });
+    assert.equal(s.ok, true);
+    assert.equal(s.korunan_alanlar, undefined);
+    assert.deepEqual(o.kayit("k1").ekler, [X, C, E, F, B]);
+  });
+
+  it("çıkarmayı öteki cihaz yaptıysa (kendi satırı değil) ikinci geri getirmez", () => {
+    const { o, r } = hazirla();
+    assert.equal(o.guncelle(TEL2, "k1", r, { ekler: [X] }).ok, true);
+    araya(o);
+    assert.equal(o.guncelle(TEL, "k1", r, { ekler: [X, B, D] }).ok, true);
+    assert.deepEqual(o.kayit("k1").ekler, [X, C, E, F, D]);
+  });
+
+  /**
+   * Bilinen yan etki (bilinçli): birinci servis tarafında uygulandı ama telefon sonucunu alamadı ve işlemi
+   * ret listesine düşürdü (kopmada deneme sınırı). Telefon iyimser A'yı geri alıp ikinciyi A'sız yollarsa,
+   * birincinin satırı aynı cihazın kendi satırı olarak tabana işlendiği için A tabanda, gelende yoktur: ikinci
+   * A'yı ÇIKARIR. Servisin bakışıyla bu tutarlıdır (telefonun yolladığı son hal kazanır, birincinin etkisi
+   * telefonun gösterdiği hale iner); öteki yazarların eklediği düşmez. Ret listesindeki birinci aynı
+   * `islem_id` ile yeniden yollanırsa tekrarsızlık kaydı eski `ok`'u döndürür, A geri gelmez.
+   */
+  it("birinci uygulandı ama telefonda ret listesine düştü: ikinci (A'sız) A'yı çıkarır; tekrar A'yı geri getirmez", () => {
+    const { o, r } = hazirla();
+    const s1 = o.guncelle(TEL, "k1", r, { ekler: [X, B, A] }, "i_birinci");
+    assert.equal(s1.ok, true);
+    araya(o);
+    assert.equal(o.guncelle(TEL, "k1", r, { ekler: [X, B, D] }).ok, true);
+    assert.deepEqual(o.kayit("k1").ekler, [X, B, C, E, F, D]);
+    // Ret listesinden aynı islem_id ile yeniden: kalıcı sonuç aynı, kayıt değişmez.
+    const once = o.kayit("k1");
+    assert.deepEqual(o.guncelle(TEL, "k1", r, { ekler: [X, B, A] }, "i_birinci"), s1);
+    assert.deepEqual(o.kayit("k1"), once);
+  });
+
+  it("birinci uygulandı, telefon iyimser A'yı tutup ikinciyi A'lı yollarsa A kalır", () => {
+    const { o, r } = hazirla();
+    assert.equal(o.guncelle(TEL, "k1", r, { ekler: [X, B, A] }).ok, true);
+    araya(o);
+    assert.equal(o.guncelle(TEL, "k1", r, { ekler: [X, B, A, D] }).ok, true);
+    assert.deepEqual(o.kayit("k1").ekler, [X, B, A, C, E, F, D]);
+  });
+});
+
+describe("liste birleşimi (servis): 'kendi satırı' yalnız o kaydın, aynı cihazın elle satırıdır", () => {
+  it("aynı cihazın başka kayıttaki satırı tabana işlenmez", () => {
+    const o = kur();
+    o.ekle("k1", { ekler: [X, B] });
+    const r = o.kayit("k1").revizyon;
+    o.ekle("k2", { ekler: [X] });
+    // Telefon k2'ye A ekler (aynı ek_id'li öğe, aynı cihaz, k1'in temelinden sonra).
+    assert.equal(o.guncelle(TEL, "k2", o.kayit("k2").revizyon, { ekler: [X, A] }).ok, true);
+    // PC k1'e A ekler; telefon A'yı görmeden k1'i (temel r) D ile yollar.
+    assert.equal(o.guncelle(PC, "k1", o.kayit("k1").revizyon, { ekler: [X, B, A] }).ok, true);
+    const s = o.guncelle(TEL, "k1", r, { ekler: [X, B, D] });
+    assert.equal(s.ok, true);
+    assert.equal(s.korunan_alanlar, undefined);
+    assert.deepEqual(o.kayit("k1").ekler, [X, B, A, D], "PC'nin A'sı düşmez");
+  });
+  it("aracın, PC aracının ve arka planın satırı (aynı kayıt) tabana işlenmez", () => {
+    const PC_ARACI: AjandaYazar = { yol: "pc_araci", tur_kokeni: "insan", oturum_id: "oturum_1" };
+    for (const yazar of [ARAC, ARKA, PC_ARACI]) {
+      const o = kur();
+      o.ekle("k1", { ekler: [X, B] });
+      const r = o.kayit("k1").revizyon;
+      dogrudanYaz(o, "k1", yazar, [X, B, A]);
+      assert.equal(o.guncelle(TEL, "k1", r, { ekler: [X, B, D] }).ok, true);
+      assert.deepEqual(o.kayit("k1").ekler, [X, B, A, D], yazar.yol);
+    }
+  });
+});
+
+describe("liste birleşimi (servis): taban yok, korunan_alanlar ve v2'ye uyarlama", () => {
+  const hazirla = () => {
+    const o = kur();
+    o.ekle("k1", { ekler: [X, B], baglantilar: [bag("u1"), bag("u2")] });
+    return { o, ileride: o.kayit("k1").revizyon + 5 };
+  };
+  const v2ye = (s: AjandaIslemSonucuGovdesi) => {
+    const u = ajandaAsagiSurume({ v: AJANDA_SURUMU, type: "islem_sonucu", islem_id: "i_x", ...s } as AjandaAsagi, 2);
+    assert.ok(u.ok);
+    return (u.mesaj as { korunan_alanlar?: unknown }).korunan_alanlar;
+  };
+  it("yalnız baglantilar'da çıkarma bastırıldı: korunan_alanlar [baglantilar]; v2'de []", () => {
+    const { o, ileride } = hazirla();
+    const s = o.guncelle(TEL, "k1", ileride, { ekler: [X, B, A], baglantilar: [bag("u1")] });
+    assert.deepEqual(s.korunan_alanlar, ["baglantilar"]);
+    assert.deepEqual(o.kayit("k1").baglantilar, [bag("u1"), bag("u2")]);
+    assert.deepEqual(o.kayit("k1").ekler, [X, B, A]);
+    assert.deepEqual(v2ye(s), []);
+  });
+  it("iki alanda bastırıldı: kanonik sırada [baglantilar, ekler]; geçmiş satırında da; v2'de []", () => {
+    const { o, ileride } = hazirla();
+    // Çıkarmalar bastırılır, eklemeler (A, u3) uygulanır: satır yazılır.
+    const s = o.guncelle(TEL, "k1", ileride, { ekler: [X, A], baglantilar: [bag("u2"), bag("u3")] });
+    assert.deepEqual(s.korunan_alanlar, ["baglantilar", "ekler"]);
+    assert.deepEqual(o.kayit("k1").ekler, [X, B, A]);
+    assert.deepEqual(o.kayit("k1").baglantilar, [bag("u1"), bag("u2"), bag("u3")]);
+    assert.deepEqual(o.depo.ajandaGecmisi({ kayit_id: "k1", adet: 1 })[0]!.korunan_alanlar, ["baglantilar", "ekler"]);
+    assert.deepEqual(v2ye(s), []);
+  });
+});
+
+describe("liste birleşimi (servis): AJANDA_LISTE_TABAN_SATIR sınırı uçtan uca", () => {
+  // Temelden sonra tam `n` satır; telefon B'yi çıkarıp A ekler. 128'de taban kurulur (çıkarma uygulanır),
+  // 129'da `gecmis_cok_uzun` ile yalnız ekle. `arali`: araya başka kaydın satırları girer (revizyonlar ardışık değil).
+  const dene = (n: number, arali: boolean) => {
+    const o = kur();
+    o.ekle("k1", { ekler: [X, B] });
+    o.ekle("k2", {});
+    const r = o.kayit("k1").revizyon;
+    for (let i = 0; i < n; i++) {
+      o.guncelle(PC, "k1", o.kayit("k1").revizyon, { baslik: `b${i}` });
+      if (arali) o.guncelle(PC, "k2", o.kayit("k2").revizyon, { baslik: `c${i}` });
+    }
+    o.sayac.satir = 0;
+    const s = o.guncelle(TEL, "k1", r, { ekler: [X, A] });
+    return { o, s, okunan: o.sayac.satir };
+  };
+  for (const arali of [false, true]) {
+    const ek_ = arali ? " (araya başka kayıt)" : "";
+    it(`${AJANDA_LISTE_TABAN_SATIR} satır: taban kurulur${ek_}`, () => {
+      const { o, s, okunan } = dene(AJANDA_LISTE_TABAN_SATIR, arali);
+      assert.equal(s.ok, true);
+      assert.equal(s.korunan_alanlar, undefined);
+      assert.deepEqual(o.kayit("k1").ekler, [X, A]);
+      assert.equal(o.gunluk.bul("liste_tabani_yok").length, 0);
+      assert.ok(okunan >= AJANDA_LISTE_TABAN_SATIR + 1 && okunan <= AJANDA_LISTE_TABAN_SATIR + 16, `okunan ${okunan}`);
+    });
+    it(`${AJANDA_LISTE_TABAN_SATIR + 1} satır: gecmis_cok_uzun, yalnız ekle${ek_}`, () => {
+      const { o, s, okunan } = dene(AJANDA_LISTE_TABAN_SATIR + 1, arali);
+      assert.equal(s.ok, true);
+      assert.deepEqual(s.korunan_alanlar, ["ekler"]);
+      assert.deepEqual(o.kayit("k1").ekler, [X, B, A]);
+      assert.equal(o.gunluk.bul("liste_tabani_yok")[0]?.alanlar?.neden, "gecmis_cok_uzun");
+      assert.ok(okunan <= AJANDA_LISTE_TABAN_SATIR + 16, `okunan ${okunan}`);
+    });
+  }
 });

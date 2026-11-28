@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import {
+  AJANDA_LISTE_ALANLARI,
   AJANDA_LISTE_KURALLARI,
   AJANDA_LISTE_TABAN_SATIR,
   AJANDA_LISTE_TABANI_YOK_NEDENLERI,
@@ -17,6 +18,8 @@ import {
   ajandaKuyrukKarari,
   ajandaListeBirlesimi,
   ajandaListeTabani,
+  type AjandaAsagi,
+  ajandaAsagiSurume,
   AjandaParca,
   kanonikJson,
 } from "../src/index.ts";
@@ -53,6 +56,11 @@ const belge = JSON.parse(readFileSync(new URL("../vektorler/ajanda-liste-birlesi
   taban_yok_nedenleri: string[];
   birlesim: BirlesimVektoru[];
   taban: TabanVektoru[];
+  korunan_alanlar: {
+    liste_alanlari: string[];
+    durumlar: ({ ad: string; beklenen: string[] } & Partial<Record<"ekler" | "baglantilar", { taban: Oge[] | null; gelen: Oge[]; guncel: Oge[] }>>)[];
+    v2_uyarlama: { ad: string; v3: Record<string, unknown>; v2: Record<string, unknown> }[];
+  };
 };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -381,5 +389,78 @@ describe("liste birleşimi: kuyrukta art arda iki işlem (saf)", () => {
   });
   it("kalıcı ret (tutarsiz_kayit, sınır) kuyrukta ret listesine gider, ret listesi işlemi içeriğiyle tutar", () => {
     assert.deepEqual(ajandaKuyrukKarari({ olay: "sonuc", ok: false, code: "tutarsiz_kayit" }, 0), { karar: "ret_listesi", neden: "tutarsiz_kayit" });
+  });
+});
+
+describe("liste birleşimi: korunan_alanlar'ın genişleyen anlamı (vektör)", () => {
+  const k = belge.korunan_alanlar;
+  it("liste alanları kanonik sırada", () => {
+    assert.deepEqual(k.liste_alanlari, [...AJANDA_LISTE_ALANLARI]);
+  });
+  for (const d of k.durumlar) {
+    it(`durum: ${d.ad}`, () => {
+      // Servisin `listeleriBirlestir`'i gibi: alan, o alanda bastırılan öğe varsa korunur.
+      const korunan = AJANDA_LISTE_ALANLARI.filter((alan) => {
+        const g = d[alan];
+        if (g === undefined) return false;
+        const s = birles(g.taban, g.gelen, g.guncel, alan === "ekler" ? "ek_id" : "url");
+        assert.ok(s.ok);
+        return s.bastirilan.length > 0;
+      });
+      assert.deepEqual(korunan, d.beklenen);
+    });
+  }
+  for (const d of k.v2_uyarlama) {
+    it(`v2'ye uyarlama: ${d.ad}`, () => {
+      // v2'de alan listesi v2 kümesine süzülür: liste alanı adları düşer, boşalan liste [] kalır (alan atılmaz).
+      assert.deepEqual(ajandaAsagiSurume(d.v3 as AjandaAsagi, 3), { ok: true, mesaj: d.v3 });
+      assert.deepEqual(ajandaAsagiSurume(d.v3 as AjandaAsagi, 2), { ok: true, mesaj: d.v2 });
+    });
+  }
+});
+
+describe("liste tabanı: 'kendi satırı' ölçütü (yalnız aynı device_id, temelden sonra, elle yolu)", () => {
+  // Temel rev 5: [X]. Rev 6'da dışlanması gereken bir yazar A ekler. Taban [X] kalmalıdır; işlenseydi [X, A]
+  // olurdu ve telefonun A'sız listesi A'yı çıkarırdı (başkasının eklediği düşerdi).
+  const X = ek("X");
+  const A = ek("A");
+  const KENDI = "cihaz_tel";
+  const temelSatiri = { rev: 5, islem: "guncelle" as const, yazar: { yol: "elle" as const, tur_kokeni: "insan" as const, device_id: KENDI }, onceki: {}, sonraki: { ekler: [X] } };
+  const taban = (yazar: AjandaYazar, kendi: string | null = KENDI) =>
+    ajandaListeTabani({
+      temel: 5,
+      guncel: { revizyon: 6, ekler: [X, A] },
+      satirlar: [{ rev: 6, islem: "guncelle", yazar, onceki: { ekler: [X] }, sonraki: { ekler: [X, A] } }, temelSatiri],
+      kendi: kendi ?? undefined,
+    });
+  const yalnizTemel = { ok: true, taban: { baglantilar: [], ekler: [X] } };
+  const dislananlar: [string, AjandaYazar][] = [
+    ["sohbet_araci (aynı device_id ile bile)", { yol: "sohbet_araci", tur_kokeni: "insan", sohbet_id: "ana", device_id: KENDI }],
+    ["pc_araci (aynı device_id ile bile)", { yol: "pc_araci", tur_kokeni: "insan", oturum_id: "oturum_1", device_id: KENDI }],
+    ["arka_plan (aynı device_id ile bile)", { yol: "arka_plan", tur_kokeni: "sentetik", sohbet_id: "ana", device_id: KENDI }],
+    ["sesli_not (insan yolu ama elle değil)", { yol: "sesli_not", tur_kokeni: "insan", device_id: KENDI }],
+    ["öteki cihazın elle satırı", { yol: "elle", tur_kokeni: "insan", device_id: "cihaz_tel2" }],
+    ["device_id'siz elle satırı", { yol: "elle", tur_kokeni: "insan" }],
+  ];
+  for (const [ad, yazar] of dislananlar) {
+    it(`dışlanır: ${ad}`, () => {
+      assert.deepEqual(taban(yazar), yalnizTemel);
+      // Birleşimde: telefonun A'sız listesi A'yı düşürmez.
+      const t = taban(yazar);
+      assert.ok(t.ok);
+      assert.deepEqual(birles(t.taban.ekler, [X], [X, A], "ek_id"), { ok: true, liste: [X, A], bastirilan: [], kapaksiz_kalan: [] });
+    });
+  }
+  it("işlenir: aynı device_id'nin temelden sonraki elle satırı", () => {
+    assert.deepEqual(taban({ yol: "elle", tur_kokeni: "insan", device_id: KENDI }), { ok: true, taban: { baglantilar: [], ekler: [X, A] } });
+  });
+  it("kendi verilmezse hiçbir satır işlenmez", () => {
+    assert.deepEqual(taban({ yol: "elle", tur_kokeni: "insan", device_id: KENDI }, null), yalnizTemel);
+  });
+  it("dışlanır: temelden önceki kendi satırı (verilse de yok sayılır)", () => {
+    // Rev 4'te kendi satırı A'yı eklemiş olsun; temel 5'ten eski olduğu için tabana işlenmez.
+    const eski = { rev: 4, islem: "guncelle" as const, yazar: temelSatiri.yazar, onceki: { ekler: null }, sonraki: { ekler: [A] } };
+    const s = ajandaListeTabani({ temel: 5, guncel: { revizyon: 5, ekler: [X] }, satirlar: [temelSatiri, eski], kendi: KENDI });
+    assert.deepEqual(s, yalnizTemel);
   });
 });
