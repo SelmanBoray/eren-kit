@@ -342,6 +342,60 @@ class MezuraEtkilesimTest {
         assertEquals(t("10:00"), d.deger)
     }
 
+    /** Yazma alanını açar, metne dokunmadan [kapat] ile kapatır. */
+    private fun dokunmadanYaz(kapat: () -> Unit) {
+        kural.onNodeWithTag(MEZURA_OKUMA).performClick()
+        kural.waitForIdle()
+        kural.onNodeWithTag(MEZURA_ALAN).assertIsDisplayed()
+        kapat()
+        kural.waitForIdle()
+        assertTrue(kural.onAllNodesWithTagSayisi(MEZURA_ALAN) == 0)
+    }
+
+    private fun alanOkuması(): String =
+        kural.onNodeWithTag(MEZURA_OKUMA).fetchSemanticsNode().config[SemanticsProperties.StateDescription]
+
+    /** Uç dışındaki 23:59 yazma alanında değiştirilmeden "Bitti" ile kapanınca 23:45'e inmez, bildirilmez. */
+    @Test
+    fun ucDisiDegerDegistirilmedenBittiIleKorunur() {
+        val d = kur(t("23:59"))
+        dokunmadanYaz { kural.onNodeWithTag(MEZURA_ALAN).performImeAction() }
+        assertTrue(d.gelen.toString(), d.gelen.isEmpty())
+        assertEquals(t("23:59"), d.deger)
+        assertEquals("23:59", alanOkuması())
+        assertEquals("23:59", durumMetni())
+    }
+
+    /** Aynısı odak başka yere gidince (alan kendiliğinden onaylanır). */
+    @Test
+    fun ucDisiDegerDegistirilmedenOdakKaybindaKorunur() {
+        val d = kur(t("23:59"))
+        dokunmadanYaz { serit.performSemanticsAction(SemanticsActions.RequestFocus) }
+        assertTrue(d.gelen.toString(), d.gelen.isEmpty())
+        assertEquals(t("23:59"), d.deger)
+        assertEquals("23:59", alanOkuması())
+        assertEquals("23:59", durumMetni())
+    }
+
+    /** Adım dışındaki her değer (10:03) için de: TalkBack'in "Yazarak gir"i ve "Bitti". */
+    @Test
+    fun adimDisiDegerYazarakGirdeDegistirilmedenKorunur() {
+        val d = kur(t("10:03"))
+        kural.onNodeWithTag(MEZURA_OKUMA).performSemanticsAction(SemanticsActions.OnClick)
+        kural.waitForIdle()
+        kural.onNodeWithTag(MEZURA_ALAN).performImeAction()
+        kural.waitForIdle()
+        assertTrue(d.gelen.toString(), d.gelen.isEmpty())
+        assertEquals("10:03", alanOkuması())
+        // Gerçekten yeni bir saat yazılırsa bugünkü davranış: yuvarlanır ve bildirilir.
+        kural.onNodeWithTag(MEZURA_OKUMA).performClick()
+        kural.waitForIdle()
+        kural.onNodeWithTag(MEZURA_ALAN).performTextReplacement("2359")
+        kural.onNodeWithTag(MEZURA_ALAN).performImeAction()
+        kural.waitForIdle()
+        assertEquals(listOf(t("23:45")), d.gelen)
+    }
+
     @Test
     fun bostaYazarakSecilir() {
         val d = kur(null)
