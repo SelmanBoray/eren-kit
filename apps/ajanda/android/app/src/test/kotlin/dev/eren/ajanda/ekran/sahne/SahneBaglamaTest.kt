@@ -314,13 +314,22 @@ class SahneBaglamaTest {
                     SahneKok(bugun = bugun, gezgin = gezgin, bugunDeposu = bd, formDeposu = form)
                 }
             }
+            // `waitUntil` Robolectric'te ana iş parçacığının kuyruğunu (test iş parçacığının kendisi) boşaltmaz: arka iş
+            // parçacığının `ana.post` ettiği sonuç (ör. formun "kaydedildi" geri çağrısı, ardından `gezgin.geri()`) ancak
+            // bir eşitlemede (`waitForIdle`; düğüm sorguları da yapar) çalışır. Koşul eşitleyen sorguya varmadan kısa
+            // devreyle yanlış dönerse sonuç hiç çalışmaz; bu yüzden her denemeden önce eşitlenir.
             fun bekle(kosul: () -> Boolean) = try {
-                kural.waitUntil(20_000) { kosul() }
+                kural.waitUntil(20_000) {
+                    kural.waitForIdle()
+                    kosul()
+                }
             } catch (e: Throwable) {
-                // Neden beklenen gelmedi: yığın, çekirdekteki başlık ve ekran ağacı.
+                // Neden beklenen gelmedi: yığın (zaman aşımı anında ve ağacı basan eşitlemeden sonra), çekirdekteki
+                // başlık ve ekran ağacı.
+                val ustOnce = gezgin.ust
+                val agac = kural.onRoot(useUnmergedTree = false).printToString(maxDepth = 40)
                 throw AssertionError(
-                    "ust=${gezgin.ust} baslik=${runCatching { yuz.kayit(id)?.kayit?.baslik }.getOrNull()}\n" +
-                        kural.onRoot(useUnmergedTree = false).printToString(maxDepth = 40),
+                    "ust=$ustOnce (eşitlemeden sonra ${gezgin.ust}) baslik=${runCatching { yuz.kayit(id)?.kayit?.baslik }.getOrNull()}\n$agac",
                     e,
                 )
             }

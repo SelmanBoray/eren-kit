@@ -5,7 +5,6 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -26,10 +25,14 @@ import dev.eren.ajanda.alarm.AlarmYenidenKurma
 import dev.eren.ajanda.alarm.Bildirimler
 import dev.eren.ajanda.alarm.HatirlatmaDurumu
 import dev.eren.ajanda.alarm.HatirlatmaSorunu
+import dev.eren.ajanda.alarm.IzinAni
+import dev.eren.ajanda.alarm.IzinKarari
+import dev.eren.ajanda.alarm.IzinPlani
 import dev.eren.ajanda.cekirdek.YenidenKurmaNedeni
 import dev.eren.ajanda.ekran.CekirdekYuzu
 import dev.eren.ajanda.ekran.HatirlatmaUyarilari
 import dev.eren.ajanda.ekran.sahne.ekranlar.BugunEylemleri
+import dev.eren.ajanda.ekran.sahne.ekranlar.IzinPenceresi
 import dev.eren.ajanda.ekran.sahne.tema.SahneTema
 import dev.eren.ajanda.ek.EkDeposu
 import dev.eren.ajanda.ekran.sahne.veri.BugunDeposu
@@ -55,8 +58,11 @@ import java.util.concurrent.Executors
  * alarmların yeniden kurulması, bildirimden gelen kaydın açılması, eşleştirme, hatırlatma sorunlarının çözümü ve
  * dakika sayacı. Gönderilemeyen değişikliğin düzeltilmesi Sahne formundadır (eski kayıt ekranı açılmaz).
  *
- * Bildirim izni açılışta **istenmez**: izin anı hatırlatmalı kayıt kaydedildiğinde gelir (eski arayüzle ortak izin
- * planı; bağlanacağı yer [kaydedildi]). O zamana dek izin, hatırlatma uyarı şeridinin "İzin ver"iyle istenir.
+ * Bildirim izni açılışta **istenmez** (AYARLAR.md §7): izin anı hatırlatmalı kayıt kaydedildiğinde ([kaydedildi]) ve
+ * hatırlatma uyarı şeridinin "İzin ver"ine dokunulduğunda ([uyariCoz]) gelir. Karar eski arayüzle ortak izin planının
+ * ([IzinPlani]; `AnaEkran.izinKarari` ile aynı yürütme): bütün bildirim izni istekleri [IzinPlani.bildirimIzniIste]'den
+ * geçer (işaret ancak böyle güvenilir; kalıcı retten sonra ölü düğme kalmaz). Ayara yönlendiren açıklama
+ * [IzinPenceresi]'dir; kararı VM'de durur ([Veri.izinPenceresi]), döndürmede kaybolmaz.
  *
  * Kenardan kenara çizer. Durum çubuğu saydam; gezinme çubuğu sistemin varsayılan perdesiyle: API 29+'da
  * 3 tuşlu gezinmede sistem kendisi karşıtlık perdesi koyar (hareketle gezinmede perde yok), API 26-28'de
@@ -99,6 +105,9 @@ class SahneEtkinligi : ComponentActivity() {
             },
         )
 
+        /** İzin anının ayara yönlendiren açıklaması (açıksa); `null`: pencere yok. */
+        var izinPenceresi by mutableStateOf<IzinKarari.AyaraYonlendir?>(null)
+
         override fun onCleared() {
             bugun.dur()
             arka.shutdown()
@@ -108,7 +117,6 @@ class SahneEtkinligi : ComponentActivity() {
     private lateinit var veri: Veri
     private val ana = Handler(Looper.getMainLooper())
     private var acilacakKayit by mutableStateOf<String?>(null)
-    private val tercih by lazy { getSharedPreferences("ajanda_sahne", MODE_PRIVATE) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
@@ -122,6 +130,8 @@ class SahneEtkinligi : ComponentActivity() {
         if (savedInstanceState == null) {
             // Açılışta alarmlar yeniden kurdurulur (bildirim kanallarını da kurar); kendi iş parçacığında.
             AlarmYenidenKurma.arkaPlanda(this, YenidenKurmaNedeni.UYGULAMA_ACILDI)
+            // Açılışta izin istenmez; izin işaretinin güvenilirliği her istekten önce bir kez okunur (AnaEkran gibi).
+            IzinPlani.isaretGuvenilirMi(this)
             bildirimdenGeldiyse(intent)
         }
         // Gönderilemeyenin "Düzelt"i SahneKok'ta Sahne formuna bağlanır.
@@ -140,17 +150,57 @@ class SahneEtkinligi : ComponentActivity() {
                     kayitAcildi = { acilacakKayit = null },
                     onKaydedildi = ::kaydedildi,
                 )
+                veri.izinPenceresi?.let { k ->
+                    IzinPenceresi(k, onAyar = { izinAyariAc(k) }, onVazgec = { izinPenceresiKapat(k) })
+                }
             }
         }
     }
 
     /**
-     * Form kaydetti. İZİN ANI buraya bağlanacak: `s.hatirlatmaVar` ise bildirim izni (eski arayüzle ortak izin
-     * planı, `IzinPlani`; Kol B'nin teslimi bu dala girince). Şimdilik bir şey istenmez; izin eksikse hatırlatma uyarı
-     * şeridi çözümünü sunar.
+     * Form kaydetti: izin anı ([IzinAni.KAYIT_KAYDEDILDI], `s.hatirlatmaVar`). Hatırlatmasız kayıtta plan hiçbir şey
+     * istemez; kayıt anında olgular okunamazsa da hiçbir şey yapılmaz (uyarı şeridi sorunu söylemeyi sürdürür).
+     * Kapanmış bir etkinliğe (döndürmeden önce başlayan kaydetme) gelen sonuçta izin istenmez.
      */
-    @Suppress("UNUSED_PARAMETER")
-    private fun kaydedildi(s: FormSonucu.Kaydedildi) = Unit
+    internal fun kaydedildi(s: FormSonucu.Kaydedildi) {
+        if (isFinishing || isDestroyed) return
+        izinKarari(IzinAni.KAYIT_KAYDEDILDI, s.hatirlatmaVar)
+    }
+
+    /**
+     * İzin kararı ([IzinPlani]) ve yürütülmesi (`AnaEkran.izinKarari` ile aynı). Döner `false`: olgular okunamadı, hiçbir
+     * şey yapılmadı.
+     */
+    private fun izinKarari(an: IzinAni, hatirlatmaVar: Boolean): Boolean {
+        val k = try {
+            IzinPlani.karar(IzinPlani.oku(this, an, hatirlatmaVar))
+        } catch (_: Exception) {
+            return false
+        }
+        when (k) {
+            IzinKarari.Hicbiri -> if (an == IzinAni.UYARIYA_DOKUNULDU) hatirlatmayiOku()
+            // İşareti koyar, sonra sistem penceresi; sonuç onRequestPermissionsResult'ta yeniden okunur.
+            IzinKarari.BildirimIzniIste -> IzinPlani.bildirimIzniIste(this, ISTEK_IZIN)
+            is IzinKarari.AyaraYonlendir -> {
+                if (an == IzinAni.KAYIT_KAYDEDILDI && k.sorun == HatirlatmaSorunu.KESIN_ALARM_IZNI_YOK) {
+                    IzinPlani.kesinAlarmAciklandi(this)
+                }
+                veri.izinPenceresi = k
+            }
+        }
+        return true
+    }
+
+    /** Pencerenin ayar düğmesi: bir kez (pencere hâlâ bu kararla açıksa) kapatır ve ayar ekranını açar. */
+    internal fun izinAyariAc(k: IzinKarari.AyaraYonlendir) {
+        if (veri.izinPenceresi !== k) return
+        veri.izinPenceresi = null
+        ayarAc(k.sorun)
+    }
+
+    internal fun izinPenceresiKapat(k: IzinKarari.AyaraYonlendir) {
+        if (veri.izinPenceresi === k) veri.izinPenceresi = null
+    }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -221,23 +271,11 @@ class SahneEtkinligi : ComponentActivity() {
         veri.bugun.hatirlatmaVer(h)
     }
 
-    private fun bildirimIzniIste() {
-        if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(HatirlatmaDurumu.BILDIRIM_IZNI), ISTEK_IZIN)
-    }
-
-    private fun uyariCoz(u: HatirlatmaUyarilari.Uyari) {
+    internal fun uyariCoz(u: HatirlatmaUyarilari.Uyari) {
         when (u.cozum) {
-            HatirlatmaUyarilari.Cozum.IZIN_ISTE -> {
-                // İlk kez ya da gerekçe gösterilebiliyorsa sistem penceresi; kalıcı reddedildiyse ayar ekranı.
-                if (Build.VERSION.SDK_INT >= 33 && (!tercih.getBoolean("izin_soruldu", false) ||
-                        shouldShowRequestPermissionRationale(HatirlatmaDurumu.BILDIRIM_IZNI))
-                ) {
-                    tercih.edit().putBoolean("izin_soruldu", true).apply()
-                    bildirimIzniIste()
-                } else {
-                    ayarAc(u.sorun)
-                }
-            }
+            // Sistem penceresi mi ayar ekranı mı: IzinPlani (kalıcı reddi ayırt eder; ölü düğme olmaz). Olgular
+            // okunamazsa ayar ekranı.
+            HatirlatmaUyarilari.Cozum.IZIN_ISTE -> if (!izinKarari(IzinAni.UYARIYA_DOKUNULDU, false)) ayarAc(u.sorun)
             HatirlatmaUyarilari.Cozum.AYARI_AC -> ayarAc(u.sorun)
             HatirlatmaUyarilari.Cozum.GORULDU -> {
                 HatirlatmaDurumu.goruldu(this)
