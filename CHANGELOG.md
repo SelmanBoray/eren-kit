@@ -72,6 +72,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   progress messages wake the main session; agents send no progress messages, one final report only.
   Measured in a real session: one agent kept alive over 18 messages grew to 439k tokens of context and
   36M cache-read tokens (~86% of all subagent cache reads).
+- `opus-orkestra`: three cost rules. The coordinator hands off with the `devir` skill once its context
+  passes ~200k tokens (proxy when it cannot measure: ~150 requests, 20 agent reports or one
+  compaction), also on its own in unattended runs; the two-`SendMessage` limit per agent is now a hard
+  limit and a finished agent is never reused; build/test/lint output is trimmed to the tail and the
+  failure lines, with full errors still shown on failure.
 - `bellek`: one per-platform data directory (`bellek.platform_dirs.data_dir`): Windows
   `%LOCALAPPDATA%\Bellek` (unchanged), macOS `~/Library/Application Support/Bellek`, Linux
   `$XDG_DATA_HOME/Bellek`. `state_dir` now defaults to it; the template no longer hard-codes
