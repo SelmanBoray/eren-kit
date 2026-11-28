@@ -4,7 +4,7 @@ import android.app.Application
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import dev.eren.ajanda.ekran.sahne.SahneKosucusu
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -12,7 +12,7 @@ import org.robolectric.annotation.GraphicsMode
  * SAHNE.md §7.5 kurallarının denetimi: her çizim (yeni eklenenler de) bu testten geçmeli. Yollar gerçekten
  * ayrıştırılır (Robolectric yerel grafik), sınırlar dönüş uygulanmış hâlde ölçülür.
  */
-@RunWith(RobolectricTestRunner::class)
+@RunWith(SahneKosucusu::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], application = Application::class)
 class CizimKurallariTest {

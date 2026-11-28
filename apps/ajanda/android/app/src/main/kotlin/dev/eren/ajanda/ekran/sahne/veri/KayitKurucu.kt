@@ -136,9 +136,26 @@ internal object KayitKurucu {
         IslemSonucu("Onaylandı")
     }
 
-    fun hepsiniOnayla(c: CekirdekYuzu, idler: List<String>): IslemSonucu = yap {
-        idler.forEach { c.onayla(it) }
-        IslemSonucu(if (idler.size == 1) "Onaylandı" else "${idler.size} öneri onaylandı")
+    /**
+     * Gruplu öneri levhasındaki "Hepsini onayla": her öneri ayrı onaylanır, biri onaylanamasa da ötekiler denenir.
+     * Sonuç ne kadarının olduğunu söyler: hepsi ("3 öneri onaylandı"), bir kısmı ("2 öneri onaylandı, 1 öneri
+     * onaylanamadı: ⟨neden⟩"; hata tostu, çünkü iş eksik kaldı) ya da hiçbiri (yalnız neden).
+     */
+    fun hepsiniOnayla(c: CekirdekYuzu, idler: List<String>): IslemSonucu {
+        var olan = 0
+        var ilkHata: Exception? = null
+        for (id in idler) {
+            try {
+                c.onayla(id)
+                olan++
+            } catch (e: Exception) {
+                if (ilkHata == null) ilkHata = e
+            }
+        }
+        val hata = ilkHata ?: return IslemSonucu(if (idler.size == 1) "Onaylandı" else "${idler.size} öneri onaylandı")
+        val neden = KayitFormu.hataMesaji(hata).mesaj
+        if (olan == 0) return IslemSonucu(neden, hata = true)
+        return IslemSonucu("$olan öneri onaylandı, ${idler.size - olan} öneri onaylanamadı: $neden", hata = true)
     }
 
     fun vazgec(c: CekirdekYuzu, id: String): IslemSonucu = yap {
@@ -169,20 +186,44 @@ internal object KayitKurucu {
     const val DEGISTI_UYARISI = "Kayıt bu arada değişti; geri alınmadı."
 
     /**
-     * Geri alır. [beklenen] (durum işleminin bıraktığı hâl) verilmişse önce çekirdekteki şimdiki durum denetlenir:
-     * bu arada başka yerden (PC) değiştiyse geri alma uygulanmaz (G3: bayat geri alma başkasının değişikliğini ezmez).
+     * Geri alır. [beklenen] (işlemin bıraktığı hâl) verilmişse önce çekirdekteki şimdiki hâl denetlenir: bu arada
+     * başka yerden (PC, düzenleme) değiştiyse geri alma uygulanmaz (G3: bayat geri alma başkasının değişikliğini ezmez).
+     * Durum işleminde durum, yeni kaydın silinmesinde ([GeriAlma.Sil], [GeriAlmaBeklentisi.revizyon]) revizyon bakılır.
      */
     fun geriAl(c: CekirdekYuzu, g: GeriAlma, beklenen: GeriAlmaBeklentisi? = null): IslemSonucu = yap {
-        if (g is GeriAlma.Durum && beklenen != null && beklenen.kayitId == g.kayitId) {
-            val simdi = cekirdektekiDurum(c, g.kayitId, g.ornekTarihi)
-            if (simdi != null && simdi != beklenen.durum) return@yap IslemSonucu(DEGISTI_UYARISI, hata = true)
-        }
+        if (beklenen != null && !beklentiTutuyor(c, g, beklenen)) return@yap IslemSonucu(DEGISTI_UYARISI, hata = true)
         when (g) {
             is GeriAlma.Durum -> c.durumDegistir(g.kayitId, g.durum, g.ornekTarihi)
             is GeriAlma.GeriYukle -> c.geriYukle(g.kayitId)
             is GeriAlma.Sil -> c.sil(g.kayitId)
         }
         IslemSonucu("Geri alındı")
+    }
+
+    /**
+     * [beklenen] hâlâ tutuyor mu (geri alma uygulanabilir mi). Durum işleminde: kaydın (örneğin) şimdiki durumu beklenen
+     * durum ya da okunamıyor. Yeni kaydın silinmesinde: kayıt hâlâ var, silinmemiş ve revizyonu eklendiği gibi
+     * (okunamıyorsa uygulanır; kayıt yoksa tutmaz: bu arada silindi). Beklenti başka kayda aitse ya da bu türde
+     * anlamsızsa tutar.
+     */
+    fun beklentiTutuyor(c: CekirdekYuzu, g: GeriAlma, beklenen: GeriAlmaBeklentisi): Boolean {
+        if (beklenen.kayitId != kimlik(g)) return true
+        return when (g) {
+            is GeriAlma.Durum -> {
+                val simdi = cekirdektekiDurum(c, g.kayitId, g.ornekTarihi)
+                simdi == null || simdi == beklenen.durum
+            }
+            is GeriAlma.Sil -> {
+                val rev = beklenen.revizyon ?: return true
+                val k = try {
+                    c.kayit(g.kayitId)?.kayit
+                } catch (_: Exception) {
+                    return true
+                }
+                k != null && !k.silindi && k.revizyon == rev && k.durum == beklenen.durum
+            }
+            is GeriAlma.GeriYukle -> true
+        }
     }
 
     /** Durum işleminin çekirdekte bıraktığı hâl: geri alma ancak kayıt hâlâ böyleyse uygulanır. */
@@ -196,5 +237,8 @@ internal object KayitKurucu {
     }
 }
 
-/** Geri almanın ön koşulu: kayıt ([ornekTarihi]'nde) hâlâ [durum]'da olmalı. */
-data class GeriAlmaBeklentisi(val kayitId: String, val ornekTarihi: String?, val durum: KayitDurumu)
+/**
+ * Geri almanın ön koşulu: kayıt ([ornekTarihi]'nde) hâlâ [durum]'da olmalı. [revizyon] verilmişse (yeni kaydın "Geri
+ * al"ı: silme) kayıt eklendiği gibi, bu revizyonda durmalı; düzenlendiyse silinmez.
+ */
+data class GeriAlmaBeklentisi(val kayitId: String, val ornekTarihi: String?, val durum: KayitDurumu, val revizyon: Long? = null)

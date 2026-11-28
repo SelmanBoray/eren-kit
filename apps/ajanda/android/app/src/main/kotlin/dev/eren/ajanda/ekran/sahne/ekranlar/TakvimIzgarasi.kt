@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -42,6 +44,7 @@ import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -82,6 +85,7 @@ internal fun AyIzgarasiCiz(
     lekeRengi: LevhaRengi?,
     onSec: (LocalDate) -> Unit,
     modifier: Modifier = Modifier,
+    onUzunBas: ((LocalDate) -> Unit)? = null,
 ) {
     val renk = Sahne.renk
     val hareket = Sahne.hareket
@@ -113,7 +117,7 @@ internal fun AyIzgarasiCiz(
                         .background(lekeZemin),
                 )
                 iz.hucreler.forEachIndexed { i, h ->
-                    key(h.tarih) { GunHucresiCiz(h, i == seciliIndeks, h.tarih == bugun, lekeYazi, onSec) }
+                    key(h.tarih) { GunHucresiCiz(h, i == seciliIndeks, h.tarih == bugun, lekeYazi, onSec, onUzunBas) }
                 }
                 iz.seritler.forEach { s -> key(s.anahtar) { DonemSeridiCiz(s) } }
             },
@@ -179,9 +183,13 @@ private fun renkGecisi(hedef: Color, sureMs: Int, anlik: Boolean): Color {
     return r
 }
 
-/** Gün hücresi: numara (bugün 800 ve altı çizili; ay dışı soluk, %50, 400) ve noktalar. */
+/**
+ * Gün hücresi: numara (bugün 800 ve altı çizili; ay dışı soluk, %50, 400) ve noktalar. Dokunmak seçer; [onUzunBas]
+ * verilmişse uzun basmak o güne yeni kayıt açar (titreşimle; TalkBack'te uzun basma eylemi "Bu güne yeni kayıt").
+ */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun GunHucresiCiz(h: GunHucresi, secili: Boolean, bugunMu: Boolean, lekeYazi: Color, onSec: (LocalDate) -> Unit) {
+private fun GunHucresiCiz(h: GunHucresi, secili: Boolean, bugunMu: Boolean, lekeYazi: Color, onSec: (LocalDate) -> Unit, onUzunBas: ((LocalDate) -> Unit)?) {
     val renk = Sahne.renk
     val hareket = Sahne.hareket
     val hedef = when {
@@ -192,7 +200,19 @@ private fun GunHucresiCiz(h: GunHucresi, secili: Boolean, bugunMu: Boolean, leke
     val sayiRengi = renkGecisi(hedef, 250, hareket.azalt)
     Box(
         Modifier
-            .selectable(selected = secili, onClick = { onSec(h.tarih) })
+            .then(
+                if (onUzunBas == null) {
+                    Modifier.selectable(selected = secili, onClick = { onSec(h.tarih) })
+                } else {
+                    Modifier
+                        .combinedClickable(
+                            onLongClickLabel = YENI_KAYIT_EYLEMI,
+                            onLongClick = { onUzunBas(h.tarih) },
+                            onClick = { onSec(h.tarih) },
+                        )
+                        .semantics { selected = secili }
+                },
+            )
             .semantics { contentDescription = h.okunus },
         contentAlignment = Alignment.Center,
     ) {
@@ -331,3 +351,6 @@ private fun DonemSeridiCiz(s: DonemSeridi) {
         )
     }
 }
+
+/** Gün hücresinin uzun basma eyleminin adı (TalkBack okur). */
+internal const val YENI_KAYIT_EYLEMI = "Bu güne yeni kayıt"

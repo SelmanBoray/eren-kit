@@ -49,19 +49,24 @@ class TostKanali(private val zaman: () -> Long = System::currentTimeMillis) {
      * Tostun ekranda kalacağı süre. Yeni tostta [ilkSure]'yi verir; ekran yeniden kurulunca (döndürme, ayrıntıdan
      * ya da başka sekmeden dönüş) aynı tost kalan süresiyle döner. Süresi dolmuş, gerçek saatle üst sınırı geçmiş,
      * eylemi kullanılmış ya da yerini yenisine bırakmış tost için `null`.
+     *
+     * Süre hiçbir zaman gerçek saatle üst sınırın ötesine taşmaz: ekran 29. saniyede dönerse tost kalan süresiyle
+     * değil üst sınıra kalan süreyle (1 sn) gösterilir; görünen tostun "Geri al"ı böylece hep çalışır. Ekran
+     * sayacı yine de gerçek saatin gerisinde kalırsa (derin uyku) dokunuş sessiz kalmaz ([tostuGeriAl]).
      */
     fun tostSuresi(no: Long, ilkSure: () -> Long): Long? {
         if (no < gosterilenNo) return null
-        if (no == gosterilenNo) return gosterilenKalan.takeIf { it > 0 && zaman() < gosterilenSon }
+        if (no == gosterilenNo) return minOf(gosterilenKalan, gosterilenSon - zaman()).takeIf { it > 0 }
         val bas = baslangic[no] ?: zaman()
         val sure = ilkSure()
         gosterilenNo = no
         gosterilenSon = bas + maxOf(UST_SINIR_MS, sure + PAY_MS)
-        if (zaman() >= gosterilenSon) {
+        val kalan = minOf(sure, gosterilenSon - zaman())
+        if (kalan <= 0) {
             gosterilenKalan = 0
             return null
         }
-        return sure.also { gosterilenKalan = it }
+        return kalan.also { gosterilenKalan = it }
     }
 
     fun tostKalani(no: Long, kalan: Long) {
@@ -70,14 +75,21 @@ class TostKanali(private val zaman: () -> Long = System::currentTimeMillis) {
 
     /**
      * "Geri al": her tost için bir kez ve üst sınır geçmeden. Tostun kendi geri alıcısı yoksa [yedek] (dışarıdan
-     * kurulmuş tost isteği).
+     * kurulmuş tost isteği). Üst sınır geçmişse geri alma uygulanmaz ama dokunuş sessiz de kalmaz: tost kapanır,
+     * yerine [SURE_GECTI] çıkar.
      */
     fun tostuGeriAl(t: TostIstegi, yedek: (GeriAlma) -> Unit) {
         val g = t.geriAlma ?: return
         if (t.no <= geriAlinanNo) return
         val bas = baslangic[t.no]
         val son = if (t.no == gosterilenNo) gosterilenSon else (bas ?: zaman()) + UST_SINIR_MS
-        if (zaman() >= son) return
+        if (zaman() >= son) {
+            geriAlinanNo = t.no
+            if (t.no == gosterilenNo) gosterilenKalan = 0
+            geriAlicilar.remove(t.no)
+            goster(SURE_GECTI, null)
+            return
+        }
         geriAlinanNo = t.no
         if (t.no == gosterilenNo) gosterilenKalan = 0
         (geriAlicilar.remove(t.no) ?: yedek)(g)
@@ -89,5 +101,8 @@ class TostKanali(private val zaman: () -> Long = System::currentTimeMillis) {
         /** Bir tostun gerçek saatle en çok yaşayacağı süre (önerilen süre bundan uzunsa o + [PAY_MS]). */
         const val UST_SINIR_MS = 30_000L
         private const val PAY_MS = 5_000L
+
+        /** Üst sınırdan sonra basılan "Geri al"ın tostu. */
+        const val SURE_GECTI = "Geri alma süresi geçti."
     }
 }

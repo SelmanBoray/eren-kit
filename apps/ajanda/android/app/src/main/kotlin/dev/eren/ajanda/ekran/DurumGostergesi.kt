@@ -67,19 +67,19 @@ object DurumGostergesi {
         when (eslesme) {
             is EslesmeDurumu.Yok -> return Gosterge(
                 "Eşleşmedi",
-                "Bu telefon PC ile eşleşmedi. Kayıtlarınız yalnız bu telefonda duruyor; eşleşince PC'ye gönderilir.\n$bekleyenMetni",
+                "Bu telefon Eren servisiyle eşleşmedi. Kayıtlarınız yalnız bu telefonda duruyor; eşleşince Eren servisine gönderilir.\n$bekleyenMetni",
                 Ton.UYARI, Eylem.ESLESTIR,
             )
             is EslesmeDurumu.Bekliyor -> return Gosterge(
                 "Eşleştiriliyor",
-                "PC ile eşleştirme sürüyor (${eslesme.host}).",
+                "Eren servisiyle eşleştirme sürüyor (${eslesme.host}).",
                 Ton.SURUYOR, Eylem.YOK,
             )
             is EslesmeDurumu.Reddedildi -> if (!adresVar) {
                 val (neden, _) = EkranMetinleri.kanalHatasi(eslesme.kod)
                 return Gosterge(
                     "Eşleşme reddedildi",
-                    "PC eşleştirmeyi reddetti: $neden\nPC'de yeni kod alıp yeniden eşleştirin.",
+                    "Eren servisi eşleştirmeyi reddetti: $neden\nBilgisayarda yeni kod alıp yeniden eşleştirin.",
                     Ton.UYARI, Eylem.ESLESTIR,
                 )
             }
@@ -100,7 +100,7 @@ object DurumGostergesi {
             return Gosterge(
                 kisa,
                 "$ne Kayıtlarınız, bekleyen değişiklikler ve hatırlatmalar telefonda duruyor; hatırlatmalar " +
-                    "PC'den bağımsız çalmaya devam eder. Güncellemeden sonra aynı eşleşmeyle bağlanılır, yeniden " +
+                    "Eren servisinden bağımsız çalmaya devam eder. Güncellemeden sonra aynı eşleşmeyle bağlanılır, yeniden " +
                     "eşleştirme gerekmez.\n$sonEsitleme\n$bekleyenMetni$reddedildiNotu",
                 Ton.UYARI, Eylem.YOK,
             )
@@ -113,30 +113,36 @@ object DurumGostergesi {
                     else -> "Bağlı"
                 },
                 // Ertelenen değişiklik varken PC'deki kayıtlar güncel değildir (servis güncellenince gider).
-                (if (ertelenen > 0) "PC'ye bağlı." else "PC'ye bağlı, kayıtlar güncel.") + "\n$bekleyenMetni$reddedildiNotu",
+                (if (ertelenen > 0) "Eren servisine bağlı." else "Eren servisine bağlı, kayıtlar güncel.") + "\n$bekleyenMetni$reddedildiNotu",
                 Ton.IYI, Eylem.YOK,
             )
             BaglantiAsamasi.TELAFI -> Gosterge(
                 "Eşitleniyor…",
-                "PC'ye bağlandı, kayıtlar eşitleniyor.\n$sonEsitleme$reddedildiNotu",
+                "Eren servisine bağlandı, kayıtlar eşitleniyor.\n$sonEsitleme$reddedildiNotu",
                 Ton.SURUYOR, Eylem.YOK,
             )
             BaglantiAsamasi.EL_SIKISMA, BaglantiAsamasi.ESLESTIRME -> Gosterge(
                 "Bağlanıyor…",
-                "PC'ye bağlanılıyor.\n$sonEsitleme\n$bekleyenMetni$reddedildiNotu",
+                "Eren servisine bağlanılıyor.\n$sonEsitleme\n$bekleyenMetni$reddedildiNotu",
                 Ton.SURUYOR, Eylem.YOK,
             )
             BaglantiAsamasi.KOPUK -> {
                 val yenidenEslestir = hata?.second == true
                 val kisa = when {
-                    yenidenEslestir -> "PC tanımıyor"
+                    yenidenEslestir -> "Servis tanımıyor"
                     gonderilmemis > 0 -> "Çevrimdışı · $gonderilmemis bekliyor"
                     else -> "Çevrimdışı"
                 }
+                // Ertelenenler bağlanınca gitmez: PC'deki servis güncellenene dek bekler (bekleyenMetni sayar).
+                val gonderim = when {
+                    ertelenen <= 0 -> "bağlanınca gönderilir"
+                    bekleyen > 0 -> "bekleyenler bağlanınca, ertelenenler Eren servisi güncellenince gönderilir"
+                    else -> "Eren servisi güncellenince gönderilir (bağlanmak yetmez)"
+                }
                 Gosterge(
                     kisa,
-                    "PC'ye bağlı değil. Değişiklikler telefonda saklanıyor, bağlanınca gönderilir; " +
-                        "hatırlatmalar PC'den bağımsız çalar.\n$sonEsitleme\n$bekleyenMetni$hataSatiri$reddedildiNotu",
+                    "Eren servisine bağlı değil. Değişiklikler telefonda saklanıyor, $gonderim; " +
+                        "hatırlatmalar Eren servisinden bağımsız çalar.\n$sonEsitleme\n$bekleyenMetni$hataSatiri$reddedildiNotu",
                     if (yenidenEslestir) Ton.UYARI else Ton.CEVRIMDISI,
                     if (yenidenEslestir) Eylem.ESLESTIR else Eylem.YOK,
                 )
@@ -152,9 +158,9 @@ object DurumGostergesi {
 fun bekleyenMetni(kuyrukta: Int, ertelenenIslem: Int): String {
     if (kuyrukta <= 0 && ertelenenIslem <= 0) return "Gönderilmeyi bekleyen değişiklik yok."
     return listOfNotNull(
-        "$kuyrukta değişiklik PC'ye gönderilmeyi bekliyor.".takeIf { kuyrukta > 0 },
+        "$kuyrukta değişiklik Eren servisine gönderilmeyi bekliyor.".takeIf { kuyrukta > 0 },
         (
-            "$ertelenenIslem değişiklik PC'deki servis güncellenince gidecek: servisin henüz tanımadığı alanlara " +
+            "$ertelenenIslem değişiklik Eren servisi güncellenince gidecek: servisin henüz tanımadığı alanlara " +
                 "yapılanlar ve aynı kayıtta onların arkasında sırasını bekleyen silme ya da düzenlemeler."
             ).takeIf { ertelenenIslem > 0 },
     ).joinToString("\n")
@@ -163,11 +169,11 @@ fun bekleyenMetni(kuyrukta: Int, ertelenenIslem: Int): String {
 /** Sürüm uyuşmazlığının kısa ve uzun metni (yön çekirdekten: karşı tarafın konuştuğu sürüm). */
 fun surumMetni(s: SurumUyusmazligi): Pair<String, String> = when (s) {
     SurumUyusmazligi.SERVIS_ESKI ->
-        "PC'yi güncelleyin" to "PC'deki ajanda servisi bu uygulamadan eski bir sürümde; bağlantı kurulamıyor. PC'deki eren'i güncelleyin."
+        "Eren servisini güncelleyin" to "Eren servisi bu uygulamadan eski bir sürümde; bağlantı kurulamıyor. Bilgisayardaki eren'i güncelleyin."
     SurumUyusmazligi.UYGULAMA_ESKI ->
-        "Uygulamayı güncelleyin" to "PC'deki ajanda servisi daha yeni bir sürümde; bu uygulama onunla konuşamıyor. Ajanda uygulamasını güncelleyin."
+        "Uygulamayı güncelleyin" to "Eren servisi daha yeni bir sürümde; bu uygulama onunla konuşamıyor. Ajanda uygulamasını güncelleyin."
     SurumUyusmazligi.BILINMIYOR ->
-        "Sürüm uyuşmuyor" to "Uygulama ile PC'deki ajanda servisi farklı sürümlerde; bağlantı kurulamıyor. Hangisi eskiyse onu güncelleyin."
+        "Sürüm uyuşmuyor" to "Uygulama ile Eren servisi farklı sürümlerde; bağlantı kurulamıyor. Hangisi eskiyse onu güncelleyin."
 }
 /**
  * Hatırlatmaların çalmasını engelleyen sorunların gösterimi (saf). Engelleyen ilk sorun üstte şerit

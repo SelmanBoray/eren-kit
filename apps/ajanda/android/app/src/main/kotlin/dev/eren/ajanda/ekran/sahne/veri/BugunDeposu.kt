@@ -47,6 +47,11 @@ class BugunDeposu(
     bitenleriGizle: Boolean = false,
     private val bitenleriGizleYaz: (Boolean) -> Unit = {},
     val tostKanali: TostKanali = TostKanali(),
+    /**
+     * Bağlantı geçişinin kaynağı ([gecis]). `null`: üretimde Bugün ekranı etkinliğin bağlamından bağlar
+     * ([GecisKaynagi.etkinliktenKur]); testler sahtesini burada verir.
+     */
+    gecisKaynagi: GecisKaynagi? = null,
 ) : KayitIslemleri {
     private val _model = MutableStateFlow(BugunModeli.yukleniyor(saat().toLocalDate()).copy(bitenleriGizle = bitenleriGizle))
     val model: StateFlow<BugunModeli> = _model.asStateFlow()
@@ -104,6 +109,18 @@ class BugunDeposu(
     /** Tarihsizler sekmesinin deposu. */
     val tarihsiz: TarihsizDeposu by lazy { TarihsizDeposu(ortam).also { kardesler += it } }
 
+    /**
+     * Kayıt ayrıntısının deposu: gözlemci bildirimini ve yaşam döngüsünü buradan alır (açıkken PC'den inen
+     * değişiklik, formdan dönüş ayrıntıyı hemen yeniler).
+     */
+    val ayrinti: AyrintiDeposu by lazy { AyrintiDeposu(ortam).also { kardesler += it } }
+
+    /**
+     * Bağlantı geçişinin gösterimi (AYARLAR.md §6): aynı arka iş parçacığı; açılışta ([basla]), yenilemede ve
+     * `Degisim.tumu`'da okunur. Hatası sessizdir (tost çıkmaz).
+     */
+    val gecis: GecisDeposu = GecisDeposu(arkada = { f -> arkada { f() } }, kaynak = gecisKaynagi)
+
     /** Kardeşlerin her birine (arka iş parçacığında) iş: birinin hatası ötekini durdurmaz. */
     private inline fun kardeslere(f: (KardesDepo<*>) -> Unit) {
         for (k in kardesler) {
@@ -142,6 +159,8 @@ class BugunDeposu(
                         yayinla()
                     } finally {
                         kardeslere { it.degistiArkada(d) }
+                        // Eşleşme değişimi ve tam telafi: bağlantı geçişi olmuş olabilir.
+                        if (d.tumu) gecis.okuArkada()
                     }
                 }
             }
@@ -151,7 +170,8 @@ class BugunDeposu(
     private fun denetleyici(): BugunDenetleyici =
         denetleyici ?: BugunDenetleyici(yuz(), saat).also { it.bitenleriGizle = ilkGizle; denetleyici = it }
 
-    private fun arkada(is_: () -> Unit) {
+    /** Arka iş parçacığında; reddedilirse (kapanıyor) [reddedilirse] ([DepoOrtami.arkada] ile aynı kural). */
+    private fun arkada(reddedilirse: () -> Unit = {}, is_: () -> Unit) {
         try {
             calistirici.execute {
                 try {
@@ -160,11 +180,11 @@ class BugunDeposu(
                     tostGoster(KayitFormu.hataMesaji(e).mesaj, null, hata = true)
                 } catch (_: LinkageError) {
                     // Yerel kitaplık yüklenemedi: çökmek yerine söyle.
-                    tostGoster("Ajanda çekirdeği yüklenemedi.", null, hata = true)
+                    tostGoster(CEKIRDEK_YUKLENEMEDI, null, hata = true)
                 }
             }
         } catch (_: RejectedExecutionException) {
-            // Kapanıyor.
+            reddedilirse()
         }
     }
 
@@ -180,6 +200,7 @@ class BugunDeposu(
             yayinla()
         } finally {
             kardeslere { it.baslaArkada() }
+            gecis.okuArkada()
         }
     }
 
@@ -196,6 +217,7 @@ class BugunDeposu(
             yayinla()
         } finally {
             kardeslere { it.baslaArkada() }
+            gecis.okuArkada()
         }
     }
 
@@ -238,27 +260,24 @@ class BugunDeposu(
      *
      * G4: işlemin tostu (geri almasıyla) model kurulamasa da gösterilir: çekirdekte iş olmuştur, geri alma yolu
      * kaybolmamalı. Kurulamama önce hata tostu olur, işlemin tostu onun yerini alır. [beklenti]: geri almanın ön koşulu (G3).
+     *
+     * Levhanın kilidi kalıcı kalmaz: [bitince] her yolda bir kez gelir ([islemiYurut]: çekirdek LinkageError atsa
+     * da); iş parçacığı işi reddederse (kapanıyor) hemen.
      */
     private fun islem(
         bitince: () -> Unit,
         etki: Degisim,
         beklenti: ((IslemSonucu) -> GeriAlmaBeklentisi?)? = null,
         f: (BugunDenetleyici) -> IslemSonucu,
-    ): Unit = arkada {
-        val s = try {
-            f(denetleyici())
-        } catch (e: Exception) {
-            IslemSonucu(KayitFormu.hataMesaji(e).mesaj, hata = true)
-        }
-        var yenilemeHatasi: Exception? = null
-        try {
-            runCatching { denetleyici().degisti(etki) }
-            yayinla()
-        } catch (e: Exception) {
-            yenilemeHatasi = e
-        } finally {
-            anaya(bitince)
-        }
+    ): Unit = arkada(reddedilirse = { anaya(bitince) }) {
+        val (s, yenilemeHatasi) = islemiYurut(
+            { f(denetleyici()) },
+            yenile = {
+                runCatching { denetleyici().degisti(etki) }
+                yayinla()
+            },
+            bitince = { anaya(bitince) },
+        )
         // Tek tost görünür: yenileme hatası önce, işlemin tostu (geri almasıyla) üstüne; hata göstergede de kalır.
         yenilemeHatasi?.let { tostGoster(KayitFormu.hataMesaji(it).mesaj, null, hata = true) }
         if (s.mesaj != null) {
@@ -267,9 +286,12 @@ class BugunDeposu(
         }
     }
 
-    /** Ayrıntı için kaydı çekirdekten okur (Bugün modelinde değilse); [sonuc] ana iş parçacığında. */
-    fun kayitOku(kayitId: String, sonuc: (AyrintiOzeti?) -> Unit) = arkada {
-        val o = denetleyici().ayrintiOzeti(kayitId)
+    /**
+     * Ayrıntı için kaydı çekirdekten okur (Bugün modelinde değilse); [ornek]: dokunulan satırın örneği (tekrarda
+     * yalnız o hedeflenir). [sonuc] ana iş parçacığında.
+     */
+    fun kayitOku(kayitId: String, ornek: java.time.LocalDate? = null, sonuc: (AyrintiOzeti?) -> Unit) = arkada {
+        val o = denetleyici().ayrintiOzeti(kayitId, ornek)
         anaya { sonuc(o) }
     }
 

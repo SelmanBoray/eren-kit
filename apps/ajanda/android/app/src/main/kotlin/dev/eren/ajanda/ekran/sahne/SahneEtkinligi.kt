@@ -5,7 +5,6 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -14,6 +13,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,13 +28,21 @@ import dev.eren.ajanda.alarm.AlarmYenidenKurma
 import dev.eren.ajanda.alarm.Bildirimler
 import dev.eren.ajanda.alarm.HatirlatmaDurumu
 import dev.eren.ajanda.alarm.HatirlatmaSorunu
+import dev.eren.ajanda.alarm.IzinAni
+import dev.eren.ajanda.alarm.IzinKarari
+import dev.eren.ajanda.alarm.IzinPlani
 import dev.eren.ajanda.cekirdek.YenidenKurmaNedeni
 import dev.eren.ajanda.ekran.CekirdekYuzu
 import dev.eren.ajanda.ekran.HatirlatmaUyarilari
-import dev.eren.ajanda.ekran.KayitEkrani
 import dev.eren.ajanda.ekran.sahne.ekranlar.BugunEylemleri
+import dev.eren.ajanda.ekran.sahne.ekranlar.IzinPenceresi
 import dev.eren.ajanda.ekran.sahne.tema.SahneTema
+import dev.eren.ajanda.ek.EkDeposu
 import dev.eren.ajanda.ekran.sahne.veri.BugunDeposu
+import dev.eren.ajanda.ekran.sahne.veri.EkDeposuHatti
+import dev.eren.ajanda.ekran.sahne.veri.FormDeposu
+import dev.eren.ajanda.ekran.sahne.veri.FormEkHatti
+import dev.eren.ajanda.ekran.sahne.veri.FormSonucu
 import dev.eren.ajanda.kimlik.EslestirmeEkrani
 import java.time.LocalDate
 import java.time.ZonedDateTime
@@ -46,9 +56,16 @@ import java.util.concurrent.Executors
  *
  * Veri: Bugün'ün durum tutucusu ([BugunDeposu]) bir `ViewModel`'de yaşar (ekran dönüşünde yeniden okunmaz,
  * açılış hareketi bir kez oynar); çekirdek çağrıları onun tek arka iş parçacığında. Gözlemci öne gelişte
- * eklenir, arka plana geçişte çıkarılır. Eski ana ekranın etkinlik işleri burada da yapılır: açılışta
- * alarmların yeniden kurulması, bildirim izni, bildirimden gelen kaydın açılması, eşleştirme, hatırlatma
- * sorunlarının çözümü, gönderilemeyen değişikliğin düzeltilmesi ve dakika sayacı.
+ * eklenir, arka plana geçişte çıkarılır. Formun deposu ([FormDeposu]) aynı iş parçacığını ve tost kanalını
+ * paylaşır; seçilen fotoğraflar ek deposundan, kendi iş parçacığında geçer. Eski ana ekranın etkinlik işleri burada da yapılır: açılışta
+ * alarmların yeniden kurulması, bildirimden gelen kaydın açılması, eşleştirme, hatırlatma sorunlarının çözümü ve
+ * dakika sayacı. Gönderilemeyen değişikliğin düzeltilmesi Sahne formundadır (eski kayıt ekranı açılmaz).
+ *
+ * Bildirim izni açılışta **istenmez** (AYARLAR.md §7): izin anı hatırlatmalı kayıt kaydedildiğinde ([kaydedildi]) ve
+ * hatırlatma uyarı şeridinin "İzin ver"ine dokunulduğunda ([uyariCoz]) gelir. Karar eski arayüzle ortak izin planının
+ * ([IzinPlani]; `AnaEkran.izinKarari` ile aynı yürütme): bütün bildirim izni istekleri [IzinPlani.bildirimIzniIste]'den
+ * geçer (işaret ancak böyle güvenilir; kalıcı retten sonra ölü düğme kalmaz). Ayara yönlendiren açıklama
+ * [IzinPenceresi]'dir; kararı VM'de durur ([Veri.izinPenceresi]), döndürmede kaybolmaz.
  *
  * Kenardan kenara çizer. Durum çubuğu saydam; gezinme çubuğu sistemin varsayılan perdesiyle: API 29+'da
  * 3 tuşlu gezinmede sistem kendisi karşıtlık perdesi koyar (hareketle gezinmede perde yok), API 26-28'de
@@ -59,6 +76,12 @@ class SahneEtkinligi : ComponentActivity() {
     /** Etkinlik yeniden kurulsa da yaşayan durum: Bugün deposu ve iş parçacığı. */
     class Veri(uygulama: Application) : AndroidViewModel(uygulama) {
         private val arka: ExecutorService = Executors.newSingleThreadExecutor { r -> Thread(r, "ajanda-sahne") }
+
+        /**
+         * Fotoğraf hazırlama (çözme, küçültme, özet, diske yazma; büyük görselde saniyeler) ve atılan eklerin silinmesi:
+         * kendi iş parçacığında. Çekirdeğin sırasını tutmaz; sekiz büyük fotoğraf Bugün'ün işlerini bekletmez.
+         */
+        private val ekArka: ExecutorService = Executors.newSingleThreadExecutor { r -> Thread(r, "ajanda-sahne-ek") }
         private val ana = Handler(Looper.getMainLooper())
         private val tercih = uygulama.getSharedPreferences("ajanda_sahne", Context.MODE_PRIVATE)
 
@@ -76,17 +99,37 @@ class SahneEtkinligi : ComponentActivity() {
             bitenleriGizleYaz = { tercih.edit().putBoolean("bitenleri_gizle", it).apply() },
         )
 
+        /** Yeni kayıt ve düzenleme formunun çekirdek işleri: Bugün'le aynı tek iş parçacığı, tost ve geri alma. */
+        val form = FormDeposu(
+            yuz = { CekirdekYuzu.Gercek(CekirdekErisimi.al(uygulama)) },
+            calistirici = arka,
+            anaya = { f -> ana.post(f) },
+            tost = bugun.tostKanali,
+            geriAl = { g -> bugun.geriAl(g) },
+            // Ek deposu ilk fotoğrafta (arka iş parçacığında) kurulur: açılışta ana iş parçacığı diske gitmez.
+            ekHatti = object : FormEkHatti {
+                private val hat by lazy { EkDeposuHatti(EkDeposu.al(uygulama)) }
+                override fun hazirla(uri: String) = hat.hazirla(uri)
+                override fun sil(ekId: String) = hat.sil(ekId)
+            },
+            ekCalistirici = ekArka,
+            // Yeni kaydın "Geri al"ı Bugün deposundan, beklentisiyle (kayıt bu arada değiştiyse silmez).
+            denetimliGeriAl = { g, b -> bugun.geriAl(g, b) },
+        )
+
+        /** İzin anının ayara yönlendiren açıklaması (açıksa); `null`: pencere yok. */
+        var izinPenceresi by mutableStateOf<IzinKarari.AyaraYonlendir?>(null)
+
         override fun onCleared() {
             bugun.dur()
             arka.shutdown()
+            ekArka.shutdown()
         }
     }
 
     private lateinit var veri: Veri
     private val ana = Handler(Looper.getMainLooper())
     private var acilacakKayit by mutableStateOf<String?>(null)
-    private var izinIstendi = false
-    private val tercih by lazy { getSharedPreferences("ajanda_sahne", MODE_PRIVATE) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
@@ -100,34 +143,77 @@ class SahneEtkinligi : ComponentActivity() {
         if (savedInstanceState == null) {
             // Açılışta alarmlar yeniden kurdurulur (bildirim kanallarını da kurar); kendi iş parçacığında.
             AlarmYenidenKurma.arkaPlanda(this, YenidenKurmaNedeni.UYGULAMA_ACILDI)
+            // Açılışta izin istenmez; izin işaretinin güvenilirliği her istekten önce bir kez okunur (AnaEkran gibi).
+            IzinPlani.isaretGuvenilirMi(this)
             bildirimdenGeldiyse(intent)
-        } else {
-            izinIstendi = savedInstanceState.getBoolean("izin_istendi")
         }
-        val eylemler = BugunEylemleri(
-            eslestir = ::eslestir,
-            hatirlatmaCoz = ::uyariCoz,
-            retDuzelt = { KayitEkrani.retDuzelt(this, ISTEK_KAYIT, it) },
-        )
+        // Gönderilemeyenin "Düzelt"i SahneKok'ta Sahne formuna bağlanır.
+        val eylemler = BugunEylemleri(eslestir = ::eslestir, hatirlatmaCoz = ::uyariCoz)
         setContent {
-            // Gün değişimini depo dakika sayacıyla izler; bugün yalnız görüntü testleri için sabitlenebilen değer.
-            val bugun = remember { LocalDate.now() }
+            // "Bugün" deponun izlediği gündür (öne gelişte ve dakika sayacında yenilenir): gece arka planda kalıp sabah
+            // açılan formda dün "Bugün" görünmez.
+            val bugun = sahneBugunu(veri.bugun)
             SahneTema {
                 SahneKok(
                     bugun = bugun,
                     bugunDeposu = veri.bugun,
+                    formDeposu = veri.form,
                     bugunEylemleri = eylemler,
                     acilis = ilkAcilis,
                     acilacakKayit = acilacakKayit,
                     kayitAcildi = { acilacakKayit = null },
+                    onKaydedildi = ::kaydedildi,
                 )
+                veri.izinPenceresi?.let { k ->
+                    IzinPenceresi(k, onAyar = { izinAyariAc(k) }, onVazgec = { izinPenceresiKapat(k) })
+                }
             }
         }
     }
 
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        outState.putBoolean("izin_istendi", izinIstendi)
+    /**
+     * Form kaydetti: izin anı ([IzinAni.KAYIT_KAYDEDILDI], `s.hatirlatmaVar`). Hatırlatmasız kayıtta plan hiçbir şey
+     * istemez; kayıt anında olgular okunamazsa da hiçbir şey yapılmaz (uyarı şeridi sorunu söylemeyi sürdürür).
+     * Kapanmış bir etkinliğe (döndürmeden önce başlayan kaydetme) gelen sonuçta izin istenmez.
+     */
+    internal fun kaydedildi(s: FormSonucu.Kaydedildi) {
+        if (isFinishing || isDestroyed) return
+        izinKarari(IzinAni.KAYIT_KAYDEDILDI, s.hatirlatmaVar)
+    }
+
+    /**
+     * İzin kararı ([IzinPlani]) ve yürütülmesi (`AnaEkran.izinKarari` ile aynı). Döner `false`: olgular okunamadı, hiçbir
+     * şey yapılmadı.
+     */
+    private fun izinKarari(an: IzinAni, hatirlatmaVar: Boolean): Boolean {
+        val k = try {
+            IzinPlani.karar(IzinPlani.oku(this, an, hatirlatmaVar))
+        } catch (_: Exception) {
+            return false
+        }
+        when (k) {
+            IzinKarari.Hicbiri -> if (an == IzinAni.UYARIYA_DOKUNULDU) hatirlatmayiOku()
+            // İşareti koyar, sonra sistem penceresi; sonuç onRequestPermissionsResult'ta yeniden okunur.
+            IzinKarari.BildirimIzniIste -> IzinPlani.bildirimIzniIste(this, ISTEK_IZIN)
+            is IzinKarari.AyaraYonlendir -> {
+                if (an == IzinAni.KAYIT_KAYDEDILDI && k.sorun == HatirlatmaSorunu.KESIN_ALARM_IZNI_YOK) {
+                    IzinPlani.kesinAlarmAciklandi(this)
+                }
+                veri.izinPenceresi = k
+            }
+        }
+        return true
+    }
+
+    /** Pencerenin ayar düğmesi: bir kez (pencere hâlâ bu kararla açıksa) kapatır ve ayar ekranını açar. */
+    internal fun izinAyariAc(k: IzinKarari.AyaraYonlendir) {
+        if (veri.izinPenceresi !== k) return
+        veri.izinPenceresi = null
+        ayarAc(k.sorun)
+    }
+
+    internal fun izinPenceresiKapat(k: IzinKarari.AyaraYonlendir) {
+        if (veri.izinPenceresi === k) veri.izinPenceresi = null
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -141,10 +227,6 @@ class SahneEtkinligi : ComponentActivity() {
         veri.bugun.basla()
         hatirlatmayiOku()
         dakikaSayaci.run()
-        if (!izinIstendi && HatirlatmaDurumu.bildirimIzniIstenmeli(this)) {
-            izinIstendi = true
-            bildirimIzniIste()
-        }
     }
 
     override fun onStop() {
@@ -177,9 +259,6 @@ class SahneEtkinligi : ComponentActivity() {
                 veri.bugun.yenile()
                 if (resultCode == RESULT_OK) BaglantiYoneticisi.simdiDene()
             }
-            ISTEK_KAYIT -> if (resultCode == RESULT_OK) {
-                data?.getStringExtra(KayitEkrani.SONUC_MESAJI)?.let { veri.bugun.tostGoster(it, null) }
-            }
         }
     }
 
@@ -206,23 +285,11 @@ class SahneEtkinligi : ComponentActivity() {
         veri.bugun.hatirlatmaVer(h)
     }
 
-    private fun bildirimIzniIste() {
-        if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(HatirlatmaDurumu.BILDIRIM_IZNI), ISTEK_IZIN)
-    }
-
-    private fun uyariCoz(u: HatirlatmaUyarilari.Uyari) {
+    internal fun uyariCoz(u: HatirlatmaUyarilari.Uyari) {
         when (u.cozum) {
-            HatirlatmaUyarilari.Cozum.IZIN_ISTE -> {
-                // İlk kez ya da gerekçe gösterilebiliyorsa sistem penceresi; kalıcı reddedildiyse ayar ekranı.
-                if (Build.VERSION.SDK_INT >= 33 && (!tercih.getBoolean("izin_soruldu", false) ||
-                        shouldShowRequestPermissionRationale(HatirlatmaDurumu.BILDIRIM_IZNI))
-                ) {
-                    tercih.edit().putBoolean("izin_soruldu", true).apply()
-                    bildirimIzniIste()
-                } else {
-                    ayarAc(u.sorun)
-                }
-            }
+            // Sistem penceresi mi ayar ekranı mı: IzinPlani (kalıcı reddi ayırt eder; ölü düğme olmaz). Olgular
+            // okunamazsa ayar ekranı.
+            HatirlatmaUyarilari.Cozum.IZIN_ISTE -> if (!izinKarari(IzinAni.UYARIYA_DOKUNULDU, false)) ayarAc(u.sorun)
             HatirlatmaUyarilari.Cozum.AYARI_AC -> ayarAc(u.sorun)
             HatirlatmaUyarilari.Cozum.GORULDU -> {
                 HatirlatmaDurumu.goruldu(this)
@@ -251,7 +318,6 @@ class SahneEtkinligi : ComponentActivity() {
     }
 
     companion object {
-        private const val ISTEK_KAYIT = 41
         private const val ISTEK_ESLESTIRME = 42
         private const val ISTEK_IZIN = 43
 
@@ -259,4 +325,17 @@ class SahneEtkinligi : ComponentActivity() {
         private val PERDE_ACIK = android.graphics.Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
         private val PERDE_KOYU = android.graphics.Color.argb(0x80, 0x1b, 0x1b, 0x1b)
     }
+}
+
+/**
+ * Sahne'nin "bugün"ü: Bugün deposunun modelindeki gün ([dev.eren.ajanda.ekran.sahne.veri.BugunModeli.bugun]). Depo onu
+ * etkinlik öne gelince ([BugunDeposu.basla]) ve dakikada bir ([BugunDeposu.dakika]) saatten yeniden kurar; gece yarısı
+ * geçince ve uygulama sabah öne gelince yeni gün buraya gelir. Yalnız gün değişince okuyanı yeniden çizer (model
+ * dakikada bir yenilense de).
+ */
+@Composable
+internal fun sahneBugunu(depo: BugunDeposu): LocalDate {
+    val model = depo.model.collectAsState()
+    val gun by remember(model) { derivedStateOf { model.value.bugun } }
+    return gun
 }

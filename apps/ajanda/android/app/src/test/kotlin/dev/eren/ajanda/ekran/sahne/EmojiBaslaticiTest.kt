@@ -15,7 +15,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -24,7 +23,7 @@ import org.robolectric.annotation.GraphicsMode
  * Play hizmetlerine başvurmasın). Öteki başlatıcılar yerinde kalır; Compose metni (emoji dahil) EmojiCompat
  * kurulmadan çizilir.
  */
-@RunWith(RobolectricTestRunner::class)
+@RunWith(SahneKosucusu::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE) // metin gerçek yazı tipi ölçüsüyle ölçülsün
 @Config(sdk = [35], application = Application::class, qualifiers = TELEFON)
 class EmojiBaslaticiTest {

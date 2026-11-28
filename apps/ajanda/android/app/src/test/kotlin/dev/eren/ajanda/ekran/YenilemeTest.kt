@@ -156,7 +156,7 @@ class YenilemeTest {
         val r = RetListesi.satir(ret(IslemTuru.EKLE, "k1"), simdi.toInstant().toEpochMilli(), simdi.zone)
         assertEquals("Düzeltilmiş", r.baslik)
         assertEquals("Ekleme", r.islemMetni)
-        assertEquals("PC saat dilimini tanımadı.", r.neden)
+        assertEquals("Eren servisi saat dilimini tanımadı.", r.neden)
         assertTrue(r.duzeltilebilir)
         val govdesiz = RetListesi.satir(ret(IslemTuru.SIL, "k_abcdef123", null), 0, simdi.zone)
         assertFalse(govdesiz.duzeltilebilir)

@@ -21,7 +21,12 @@ import dev.eren.ajanda.cekirdek.KayitTuru
 import dev.eren.ajanda.cekirdek.KuyrukRetNedeni
 import dev.eren.ajanda.cekirdek.OlasiCift
 import dev.eren.ajanda.cekirdek.RetGirdisi
+import dev.eren.ajanda.cekirdek.SurumUyusmazligi
+import dev.eren.ajanda.ekran.EkranMetinleri
+import dev.eren.ajanda.ekran.Liste
 import dev.eren.ajanda.ekran.RetListesi
+import dev.eren.ajanda.ekran.bekleyenMetni
+import dev.eren.ajanda.ekran.surumMetni
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -30,9 +35,11 @@ import java.time.ZoneId
 /**
  * D6: kullanıcıya görünen metinlerde "PC" sözcüğü geçmez (servis "Eren servisi", makine "bilgisayar").
  * `aktarma/` metinleri (yeni ret sayıları dahil) kaynak taramasıyla; ret satırının yeni dalları çıktıdan.
- * İki yoldan: (1) `kimlik/`, `aktarma/` (otomatik yedek dahil), `birlestirme/` ve D6'nın yeni dosyalarının kaynağındaki bütün dize sabitleri
- * (yorumlar ve `${...}` içindeki kod hariç; `EslestirmeEkrani` gibi JVM'de çalışmayan ekranlar da
- * böylece kapsanır), (2) metin işlevlerinin her dalının çıktısı. `ekran/` Kol U'nundur, kapsam dışı.
+ * İki yoldan: (1) `kimlik/`, `aktarma/` (otomatik yedek dahil), `birlestirme/`, `ekran/sahne/` (alt dizinleriyle), eski arayüzle
+ * Sahne'nin ortak metin dosyaları (`ekran/DurumGostergesi`, `EkranMetinleri`, `Liste`) ve D6'nın yeni dosyalarının
+ * kaynağındaki bütün dize sabitleri (yorumlar ve `${...}` içindeki kod hariç; `EslestirmeEkrani` gibi JVM'de
+ * çalışmayan ekranlar da böylece kapsanır), (2) metin işlevlerinin her dalının çıktısı. `ekran/`'ın öteki
+ * dosyaları (eski arayüzün kendi ekranları) henüz kapsam dışı.
  */
 class KullaniciMetniTest {
     private val pc = Regex("(?<![\\p{L}\\p{N}_])PC(?![\\p{L}\\p{N}_])")
@@ -54,9 +61,18 @@ class KullaniciMetniTest {
         val dizinler = listOf("kimlik", "aktarma", "birlestirme").flatMap { p ->
             File(kok, p).listFiles { f -> f.extension == "kt" }.orEmpty().toList()
         }
-        val tekler = listOf("alarm/IzinPlani.kt").map { File(kok, it) }
+        // Sahne bütünüyle (alt dizinler dahil): eski arayüzle ortak metinleri de gösterir.
+        val sahne = File(kok, "ekran/sahne").also { assertTrue("yok: $it", it.isDirectory) }
+            .walkTopDown().filter { it.isFile && it.extension == "kt" }.toList()
+        val tekler = listOf(
+            "alarm/IzinPlani.kt",
+            // Eski arayüzle Sahne'nin ortak metin dosyaları.
+            "ekran/DurumGostergesi.kt", "ekran/EkranMetinleri.kt", "ekran/Liste.kt",
+            // Eski arayüzün kendi ekranları.
+            "ekran/AnaEkran.kt", "ekran/KayitEkrani.kt", "ekran/KayitFormu.kt",
+        ).map { File(kok, it) }
         tekler.forEach { assertTrue("yok: $it", it.isFile) }
-        return (dizinler + tekler).sortedBy { it.path }
+        return (dizinler + sahne + tekler).distinct().sortedBy { it.path }
     }
 
     @Test
@@ -69,6 +85,13 @@ class KullaniciMetniTest {
         assertTrue(dosyalar.any { it.name == "BirlestirmeAkisi.kt" })
         assertTrue(dosyalar.any { it.name == "OtomatikYedekPlani.kt" })
         assertTrue(dosyalar.any { it.name == "OtomatikYedek.kt" })
+        assertTrue(dosyalar.any { it.name == "DurumGostergesi.kt" })
+        assertTrue(dosyalar.any { it.name == "EkranMetinleri.kt" })
+        assertTrue(dosyalar.any { it.name == "Liste.kt" })
+        assertTrue(dosyalar.any { it.name == "AnaEkran.kt" })
+        assertTrue(dosyalar.any { it.name == "KayitEkrani.kt" })
+        assertTrue(dosyalar.any { it.name == "KayitFormu.kt" })
+        assertTrue(dosyalar.any { it.path.replace('\\', '/').contains("/ekran/sahne/") && it.parentFile.name != "sahne" })
         val bulunan = dosyalar.flatMap { f ->
             KotlinDizeleri.ayikla(f.readText()).filter { pc.containsMatchIn(it) }.map { "${f.name}: \"$it\"" }
         }
@@ -125,9 +148,20 @@ class KullaniciMetniTest {
             addAll(birlestirmeMetinleri())
             addAll(otomatikYedekMetinleri())
             addAll(retMetinleri())
+            addAll(ortakEkranMetinleri())
         }
         val bulunan = metinler.filter { pc.containsMatchIn(it) }
         assertTrue("\"PC\" geçen metinler:\n" + bulunan.joinToString("\n"), bulunan.isEmpty())
+    }
+
+    /** Eski arayüzle Sahne'nin ortak metin işlevleri (`EkranMetinleri`, `DurumGostergesi`, `Liste`): her dal. */
+    private fun ortakEkranMetinleri(): List<String> = buildList {
+        KuyrukRetNedeni.values().forEach { add(EkranMetinleri.retNedeni(it)) }
+        AjandaKanalHatasi.values().forEach { add(EkranMetinleri.kanalHatasi(it).first) }
+        SurumUyusmazligi.values().forEach { val (k, u) = surumMetni(it); add(k); add(u) }
+        listOf(0 to 0, 2 to 0, 0 to 3, 2 to 3).forEach { (k, e) -> add(bekleyenMetni(k, e)) }
+        Liste.Isaret.values().forEach { add(it.metin) }
+        Liste.Gonderim.values().forEach { add(it.okunus.orEmpty()) }
     }
 
     /** Ret satırının yeni dalları (atılmış ertelenen, sonra değişen); öteki nedenler `ekran/`'ındır. */

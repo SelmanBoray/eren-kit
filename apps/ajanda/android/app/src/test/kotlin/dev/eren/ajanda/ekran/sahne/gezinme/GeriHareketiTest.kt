@@ -14,14 +14,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import dev.eren.ajanda.ekran.sahne.SahneKosucusu
 import org.robolectric.annotation.Config
 
 /**
  * Öngörülü geri hareketi (activity-compose 1.13). Sistem olayları OnBackPressedDispatcher'ın test
  * girişlerinden verilir; geçişin hangi karede durduğu `katmanUstu`'na gelen [Transition]'dan okunur.
  */
-@RunWith(RobolectricTestRunner::class)
+@RunWith(SahneKosucusu::class)
 @Config(sdk = [35], application = Application::class, qualifiers = TELEFON)
 class GeriHareketiTest {
     private val etkinlik = TestEtkinligi()

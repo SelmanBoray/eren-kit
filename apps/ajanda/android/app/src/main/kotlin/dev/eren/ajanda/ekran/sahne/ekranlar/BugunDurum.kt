@@ -35,7 +35,7 @@ internal fun BugunDurumPenceresi(model: BugunModeli, depo: BugunDeposu?, eylemle
     val g = d.gosterge
     var atilacak by rememberSaveable { mutableStateOf<String?>(null) }
     SahnePenceresi(
-        baslik = "PC bağlantısı: ${g.kisa}",
+        baslik = "Eren servisi bağlantısı: ${g.kisa}",
         onKapat = onKapat,
         dugmeler = {
             HapDugme(
@@ -51,7 +51,7 @@ internal fun BugunDurumPenceresi(model: BugunModeli, depo: BugunDeposu?, eylemle
         AltBaslik("Hatırlatmalar")
         if (d.hatirlatma.isEmpty()) {
             Metin(
-                "Hatırlatmaları engelleyen bir sorun görünmüyor. Hatırlatmalar PC kapalıyken de bu telefonda çalar.",
+                "Hatırlatmaları engelleyen bir sorun görünmüyor. Hatırlatmalar Eren servisi kapalıyken de bu telefonda çalar.",
                 stil = Sahne.yazi.govde, renk = Sahne.renk.soluk,
             )
         }
@@ -69,7 +69,7 @@ internal fun BugunDurumPenceresi(model: BugunModeli, depo: BugunDeposu?, eylemle
         if (d.retler.isNotEmpty()) {
             AltBaslik("Gönderilemeyenler")
             Metin(
-                "PC bu değişiklikleri kalıcı olarak reddetti. Düzeltip yeniden ekleyebilir ya da atabilirsin.",
+                "Eren servisi bu değişiklikleri kalıcı olarak reddetti. Düzeltip yeniden ekleyebilir ya da atabilirsin.",
                 stil = Sahne.yazi.govde, renk = Sahne.renk.soluk,
             )
             for (r in d.retler) RetSatiri(r, onDuzelt = { onKapat(); eylemler.retDuzelt(r.islemId) }, onAt = { atilacak = r.islemId })

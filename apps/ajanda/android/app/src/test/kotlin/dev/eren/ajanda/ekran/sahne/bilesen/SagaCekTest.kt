@@ -27,7 +27,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import dev.eren.ajanda.ekran.sahne.SahneKosucusu
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -36,7 +36,7 @@ import org.robolectric.annotation.GraphicsMode
  * Kurarsa içindeki tamamlama dairesi durumunu yitirir (dolum 1'den başlar, yaylanma atlanır, SAHNE.md §5.2)
  * ve çekilen içerik yaylanmadan yerine sıçrar (§8.3).
  */
-@RunWith(RobolectricTestRunner::class)
+@RunWith(SahneKosucusu::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], application = Application::class, qualifiers = TELEFON)
 class SagaCekTest {

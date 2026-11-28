@@ -31,6 +31,48 @@ class GezginTest {
     }
 
     @Test
+    fun ornekTarihliAyrintiKaydedilipGeriYuklenir() {
+        val gun = java.time.LocalDate.of(2026, 3, 12)
+        val a = Hedef.Ayrinti("a:b@c", gun)
+        assertEquals("ayrinti@2026-03-12:a:b@c", a.anahtar)
+        assertEquals(a, Hedef.coz(a.anahtar))
+        // Örneksiz anahtar eski biçimde kalır (önceki sürümün sakladığı yığın çözülür).
+        assertEquals("ayrinti:k1", Hedef.Ayrinti("k1").anahtar)
+        assertEquals(Hedef.Ayrinti("k1"), Hedef.coz("ayrinti:k1"))
+        assertNull(Hedef.coz("ayrinti@2026-13-40:k1"))
+        assertNull(Hedef.coz("ayrinti@2026-03-12:"))
+        // Aynı kaydın iki örneği ayrı katmandır; yığın saklanıp geri gelince örnekler korunur.
+        val g = gezgin(Hedef.Sekme.TAKVIM, Hedef.Ayrinti("k1", gun), Hedef.Ayrinti("k1", gun.plusDays(1)))
+        assertEquals(3, g.derinlik)
+        val geri = with(Gezgin.saklayici()) { restore(g.anahtarlar())!! }
+        assertEquals(Hedef.Ayrinti("k1", gun.plusDays(1)), geri.ust)
+        assertEquals(Hedef.Ayrinti("k1", gun), geri.alttaki())
+    }
+
+    @Test
+    fun tarihliYeniKayitVeRetDuzeltmeKaydedilipGeriYuklenir() {
+        val gun = java.time.LocalDate.of(2026, 3, 20)
+        val hedefler = listOf(
+            Hedef.Duzenle.yeni(gun),
+            Hedef.Duzenle(null, gun),
+            Hedef.Duzenle.retDuzelt("i:1@x"),
+            Hedef.Duzenle(null),
+            Hedef.Duzenle("k:2"),
+        )
+        for (h in hedefler) assertEquals(h, Hedef.coz(h.anahtar))
+        assertEquals("duzenle@2026-03-20:", Hedef.Duzenle.yeni(gun).anahtar)
+        // Eski anahtarlar aynı kalır (önceki sürümün sakladığı yığın).
+        assertEquals("duzenle:", Hedef.Duzenle(null).anahtar)
+        assertEquals("duzenle:k1", Hedef.Duzenle("k1").anahtar)
+        assertNull(Hedef.coz("duzenle@bozuk:"))
+        assertNull(Hedef.coz("duzenle!ret:"))
+        val g = gezgin(Hedef.Sekme.TAKVIM, Hedef.Duzenle.yeni(gun))
+        val geri = with(Gezgin.saklayici()) { restore(g.anahtarlar())!! }
+        assertEquals(Hedef.Duzenle.yeni(gun), geri.ust)
+        assertEquals(Hedef.Sekme.TAKVIM, geri.sekme)
+    }
+
+    @Test
     fun katmanAcilirVeGeriKapanir() {
         val g = gezgin(Hedef.Sekme.BUGUN)
         g.ac(Hedef.Ayrinti("k1"))
@@ -119,4 +161,55 @@ class GezginTest {
         }
     }
 
+    /** G1: katman yalnız kendini kapatır; kapanış sürerken ikinci kapatma (çift dokunuş, gecikmeli kapanış) alttakine dokunmaz. */
+    @Test
+    fun katmanYalnizKendiniKapatir() {
+        val g = gezgin(Hedef.Sekme.TAKVIM)
+        val a = Hedef.Ayrinti("k1")
+        val d = Hedef.Duzenle("k1")
+        g.ac(a)
+        g.ac(d)
+        assertTrue(g.kapat(d))
+        assertEquals(a, g.ust)
+        assertFalse("form artık üstte değil: ikinci Vazgeç ayrıntıyı kapatmaz", g.kapat(d))
+        assertEquals(a, g.ust)
+        assertTrue(g.kapat(a))
+        assertEquals(Hedef.Sekme.TAKVIM, g.ust)
+        // "Bitti"nin gecikmeli kapanışı geri tuşundan sonra gelir: Takvim'den Bugün'e düşmez.
+        assertFalse(g.kapat(a))
+        assertEquals(Hedef.Sekme.TAKVIM, g.ust)
+        assertFalse("sekme kapatılmaz", g.kapat(Hedef.Sekme.TAKVIM))
+        assertEquals(Hedef.Sekme.TAKVIM, g.ust)
+        // Başka bir katman açıldıysa eskisinin gecikmeli kapanışı onu kapatmaz.
+        val b = Hedef.Ayrinti("k2")
+        g.ac(b)
+        assertFalse(g.kapat(a))
+        assertEquals(b, g.ust)
+    }
+
+    /** b: her yeni kayıt formu ayrı katmandır (açılış numarası); anahtarı saklanıp geri gelir, numarasızı eskisi gibi. */
+    @Test
+    fun yeniKayitFormlariAyriKatmandir() {
+        val gun = java.time.LocalDate.of(2026, 3, 20)
+        val x = Hedef.Duzenle.yeniAcilis(null)
+        val y = Hedef.Duzenle.yeniAcilis(null)
+        assertTrue(x != y && x.anahtar != y.anahtar)
+        assertTrue(x.anahtar, x.anahtar.matches(Regex("duzenle#[0-9a-f]{12}:")))
+        val t = Hedef.Duzenle.yeniAcilis(gun)
+        assertTrue(t.anahtar, t.anahtar.matches(Regex("duzenle#[0-9a-f]{12}@2026-03-20:")))
+        for (h in listOf(x, y, t)) assertEquals(h, Hedef.coz(h.anahtar))
+        assertEquals(Hedef.Duzenle.yeni(gun), t.numarasiz)
+        assertEquals(Hedef.Duzenle(null), x.numarasiz)
+        assertNull(Hedef.coz("duzenle#:"))
+        assertNull(Hedef.coz("duzenle#ab12@bozuk:"))
+        assertNull(Hedef.coz("duzenle#ab12:k1"))
+        // Kapanmakta olan formun yerine yeni form açılır (aynı katman geri gelmez); yığın saklanıp geri gelir.
+        val g = gezgin(Hedef.Sekme.BUGUN)
+        g.ac(x)
+        assertTrue(g.kapat(x))
+        g.ac(y)
+        assertEquals(y, g.ust)
+        val geri = with(Gezgin.saklayici()) { restore(g.anahtarlar())!! }
+        assertEquals(y, geri.ust)
+    }
 }

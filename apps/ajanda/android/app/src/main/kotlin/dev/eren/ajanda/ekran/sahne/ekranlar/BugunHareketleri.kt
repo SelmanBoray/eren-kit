@@ -82,6 +82,15 @@ class BugunHareketleri internal constructor(
     private var acikIs by mutableIntStateOf(0)
     private var donuk: Any? by mutableStateOf(null)
 
+    /**
+     * İşlemi bitmiş ama ekranı hâlâ donuk modelde olan kayıtlar (yalnız ana iş parçacığında). Art arda iki işlemde
+     * (A'ya dokun, 300 ms içinde B'ye) A biterken ekran B yüzünden eski modelde kalır; o modelde A işlem öncesi
+     * hâlindedir (açık halka, öneri düğmeleri). A'nın kilidi ve hareketinin son hâli ekran canlı modele dönene dek
+     * tutulur: A bitmiş görünür ve yeniden dokunulmaz (ikinci dokunuş Geri al'sız tostuyla B'nin geri alma tostunu
+     * silerdi). Ekran canlıya dönünce hepsi birden silinir.
+     */
+    private val gosterimiBekleyen = ArrayList<String>()
+
     /** Ekranın en son gösterdiği model (yalnız ana iş parçacığında; çizimi tetiklemez). */
     private var sonGosterilen: Any? = null
 
@@ -197,9 +206,11 @@ class BugunHareketleri internal constructor(
     }
 
     /**
-     * İşlemi yürütür: çekirdek çağrısı ([cagri]) **hemen**, [gorunus] (varsa) aynı anda. İkisi de bitince kilit
-     * açılır, hareketin ara değerleri silinir ve (başka işlem sürmüyorsa) ekran canlı modele döner. Ekran o
-     * arada bestecilikten çıkarsa hareket kesilir (`finally`); çekirdek çağrısı zaten gitmiştir.
+     * İşlemi yürütür: çekirdek çağrısı ([cagri]) **hemen**, [gorunus] (varsa) aynı anda. İkisi de bitince işlem
+     * biter; başka işlem sürmüyorsa ekran canlı modele döner, kilit açılır ve hareketin ara değerleri silinir.
+     * Başka işlem sürüyorsa ekran donuk modelde kalır, bu işlemin kaydı da o ana dek kilitli ve hareketinin son
+     * hâlinde kalır ([gosterimiBekleyen]). Ekran o arada bestecilikten çıkarsa hareket kesilir (`finally`);
+     * çekirdek çağrısı zaten gitmiştir.
      */
     private fun yurut(anahtarlar: List<String>, cagri: (() -> Unit) -> Unit, gorunus: (suspend CoroutineScope.() -> Unit)?) {
         if (acikIs == 0) donuk = sonGosterilen
@@ -208,9 +219,13 @@ class BugunHareketleri internal constructor(
         val parcaBitti = {
             kalan--
             if (kalan == 0) {
-                anahtarlar.forEach(::bitir)
+                gosterimiBekleyen += anahtarlar
                 acikIs--
-                if (acikIs == 0) donuk = null
+                if (acikIs == 0) {
+                    gosterimiBekleyen.forEach(::bitir)
+                    gosterimiBekleyen.clear()
+                    donuk = null
+                }
             }
         }
         if (depo == null) {

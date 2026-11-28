@@ -27,12 +27,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.time.LocalDate
 
 /** Gezinme iskeletinin davranışı ve erişilebilirlik adları (TalkBack'in gördüğü ağaç). Çekirdek yüklenmez. */
-@RunWith(RobolectricTestRunner::class)
+@RunWith(SahneKosucusu::class)
 @Config(sdk = [35], application = Application::class, qualifiers = TELEFON)
 class SahneEtkilesimTest {
     private val etkinlik = TestEtkinligi()
@@ -70,7 +69,7 @@ class SahneEtkilesimTest {
         ac()
         kural.onNodeWithContentDescription("Yeni kayıt").performClick()
         kural.waitForIdle()
-        assertEquals(Hedef.Duzenle(null), gezgin.ust)
+        assertEquals(Hedef.Duzenle(null), (gezgin.ust as Hedef.Duzenle).numarasiz)
         kural.onNodeWithText("Ne yapacaksın?").assertIsDisplayed()
         kural.runOnUiThread { kural.activity.onBackPressedDispatcher.onBackPressed() }
         kural.waitForIdle()

@@ -75,7 +75,7 @@ class TakvimCekirdegi(val ic: BugunCekirdegi = BugunCekirdegi()) : CekirdekYuzu 
             val l = takvimGunu(t, kapalilarDahil)
             for (o in l) if (o.ilkGun != o.sonGun) {
                 val k = o.gorunum.kayit
-                seritler.getOrPut(k.kayitId) { TakvimSeridi(k.kayitId, o.ornekTarihi, k.baslik, k.tur, o.durum, k.taslak, o.ilkGun, o.sonGun) }
+                seritler.getOrPut(k.kayitId) { TakvimSeridi(k.kayitId, o.ornekTarihi, k.baslik, k.tur, o.durum, k.taslak, o.ilkGun, o.sonGun, simge = k.v3.simge) }
             }
             TakvimGunOzeti(
                 tarih = t,

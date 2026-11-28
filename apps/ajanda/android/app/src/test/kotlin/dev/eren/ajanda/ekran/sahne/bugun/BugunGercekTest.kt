@@ -166,4 +166,78 @@ class BugunGercekTest {
         }
         arka.shutdown()
     }
+
+    /**
+     * H1 (Bugün) ve H4, gerçek çekirdek:
+     * - Her gün 22:00–02:00 süren iş bugün iki örnek verir (dünden süren ve bugün başlayan). Her satırın ayrıntısı
+     *   kendi örneğini açar; "Bitti" yalnız o örneği kapatır. Çekirdekten okunan ayrıntı da verilen örneği hedefler.
+     * - Haftanın belirli günlerinde tekrarda (çapa salı, seri pazartesi ve çarşamba) yaklaşan satır serinin ilk
+     *   örneğini (çarşamba) gösterir ve onu tamamlar; çapa gününü hedefleseydi çekirdek reddederdi.
+     */
+    @Test
+    fun ayrintiVeTamamlamaDokunulanOrnegiHedefler() {
+        val yol = gecici.newFile("ornek.sqlite3").absolutePath
+        val arka = Executors.newSingleThreadExecutor()
+        fun bekle() = repeat(3) { arka.submit {}.get(10, TimeUnit.SECONDS) }
+        val bugun = LocalDate.now()
+        val dilim = ZoneId.systemDefault().id
+        Cekirdek.ac(yol, TestKimlik(), JavaZaman, TestAlarm()).use { c ->
+            val yuz = CekirdekYuzu.Gercek(c)
+            fun seri(ad: String, zaman: AjandaZamani, t: Tekrar) =
+                yuz.ekle(yuz.govdeyiHazirla(KayitGovdesi(KayitTuru.GOREV, ad, null, zaman, emptyList(), t)))
+            val gece = seri("Gece nöbeti", AjandaZamani.An(bugun.minusDays(1).toString(), "22:00", 240, dilim, null), Tekrar(TekrarSikligi.GUNLUK, 1, null, null, null))
+            val sali = bugun.plusDays(1).with(java.time.temporal.TemporalAdjusters.nextOrSame(java.time.DayOfWeek.TUESDAY))
+            val carsamba = sali.plusDays(1)
+            val yuzme = seri(
+                "Yüzme", AjandaZamani.An(sali.toString(), "18:00", 60, dilim, null),
+                Tekrar(TekrarSikligi.HAFTALIK, 1, listOf(dev.eren.ajanda.cekirdek.HaftaGunu.PZT, dev.eren.ajanda.cekirdek.HaftaGunu.CAR), null, null),
+            )
+            val depo = BugunDeposu(
+                yuz = { yuz },
+                saat = { ZonedDateTime.now() },
+                calistirici = arka,
+                anaya = { it() },
+                baglan = { g -> val no = c.gozlemciEkle(g); { c.gozlemciCikar(no) } },
+            )
+            depo.basla()
+            bekle()
+
+            // H1: bugünün iki örneği; her satır kendi örneğini açar.
+            val m = depo.model.value
+            val satirlar = (m.acikler + m.bitenler).filter { it.kayitId == gece }
+            assertEquals(setOf(bugun.minusDays(1).toString(), bugun.toString()), satirlar.map { it.ornekTarihi }.toSet())
+            for (s in satirlar) assertEquals(s.ornekTarihi, m.ayrintiOzeti(gece, s.ornekGunu)!!.kayit.ornekTarihi)
+            assertEquals(2, satirlar.map { it.paylasimKimligi }.toSet().size)
+            // Dünden süren satırın ayrıntısından "Bitti": yalnız dünün örneği kapanır, bugünkü açık kalır.
+            val suren = satirlar.single { it.ornekTarihi == bugun.minusDays(1).toString() }
+            depo.tamamla(m.ayrintiOzeti(gece, suren.ornekGunu)!!.kayit, true)
+            bekle()
+            assertEquals(listOf(bugun.minusDays(1).toString()), yuz.kayit(gece)!!.kayit.ornekler.map { it.tarih })
+            assertTrue(depo.model.value.acikler.any { it.kayitId == gece && it.ornekTarihi == bugun.toString() })
+            // Çekirdekten okunan ayrıntı (satır modelde yoksa) da verilen örneği hedefler.
+            var okunan: dev.eren.ajanda.ekran.sahne.veri.AyrintiOzeti? = null
+            depo.kayitOku(gece, bugun.plusDays(3)) { okunan = it }
+            bekle()
+            assertEquals(bugun.plusDays(3).toString(), okunan!!.kayit.ornekTarihi)
+            assertTrue(okunan!!.kayit.tamamlanabilir)
+
+            // H4: yaklaşan satır serinin ilk örneği (çarşamba), çapa günü (salı) değil; tamamlanınca yalnız o kapanır.
+            val y = depo.model.value.yaklasanlar.flatMap { it.kayitlar }.single { it.kayitId == yuzme }
+            assertEquals(carsamba.toString(), y.ornekTarihi)
+            assertTrue(y.tamamlanabilir)
+            depo.tamamla(y, true)
+            bekle()
+            assertFalse(depo.tost.value!!.mesaj, depo.tost.value!!.hata)
+            assertEquals(listOf(carsamba.toString()), yuz.kayit(yuzme)!!.kayit.ornekler.map { it.tarih })
+            assertEquals(KayitDurumu.ACIK, yuz.kayit(yuzme)!!.kayit.durum)
+            // Ayrıntı (bildirimden, örneksiz) da aynı ilk örneği hedefler.
+            depo.kayitOku(yuzme) { okunan = it }
+            bekle()
+            assertEquals(carsamba.toString(), okunan!!.kayit.ornekTarihi)
+
+            depo.dur()
+            bekle()
+        }
+        arka.shutdown()
+    }
 }

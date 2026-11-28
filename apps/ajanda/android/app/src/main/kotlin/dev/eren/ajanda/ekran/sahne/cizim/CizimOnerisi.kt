@@ -20,6 +20,9 @@ package dev.eren.ajanda.ekran.sahne.cizim
  *     kaynaştırma `y`'si yalnız ünlüyle biten köke gelir ("romanya" roman+ya değil).
  *   - Başlıkta düz yazılmış `ı` (`i`) yalnız yalın hâlde eşleşir ("hali" halı) ama ekle eşleşmez: "Halim",
  *     "Halime" ad, halı+m değil. Önek kipinde düz `i` serbesttir ("toplantiya").
+ * - Büyük harfle başlayan sözcük bilinen bir özel adsa ([ADLAR]: "Asi" ırmak ve ad, "Dersim" yer) eşleşmez; kesmeli
+ *   ekiyle de ("Asi'yi"). Küçük harfle yazılan aynı sözcük eşleşir ("asi" düz yazılmış aşı, "dersim var"); tümü
+ *   büyük harfli yazım ad sayılmaz ("ASI").
  * - Birden çok eşleşmede: önce güçlü anahtar (bağlam anahtarları `is`, `ev`, `okul`, `telefon`
  *   zayıftır), sonra başlıkta önce geçen, aynı yerden başlıyorsa daha uzun eşleşme kazanır.
  *
@@ -138,19 +141,29 @@ object CizimOnerisi {
         "konser" to listOf("konserve"),
     )
 
+    /**
+     * Büyük harfle başlayınca özel ad olan sözcükler (anahtar sözcük -> ad; ad başlıkta düz harfle yazılır):
+     * kökü (kesmeden önceki kısım) tam bu ad olan, büyük harfle başlayan sözcük o anahtarı getirmez.
+     */
+    private val ADLAR: Map<String, List<String>> = mapOf(
+        "aşı" to listOf("asi"), // "Asi ile buluş", "Asi'yi ara": ad ve ırmak; küçük "asi" düz yazılmış aşıdır
+        "ders" to listOf("dersim"), // "Dersim'e git", "Dersim": yer adı; küçük "dersim var" derstir
+    )
+
     /** Anahtar -> anahtar sözcükleri (işaretsiz, okunur biçim). Belge ve asistan aracı açıklaması için. */
     val SOZCUKLER: Map<String, List<String>> =
         HAM.mapValues { (_, liste) -> liste.map { it.trimEnd('*', '+') } }
 
     fun oner(baslik: String): String? {
         val kesmeler = ArrayList<Int>(8)
-        val sozcukler = parcala(baslik, kesmeler)
+        val buyukler = ArrayList<Boolean>(8)
+        val sozcukler = parcala(baslik, kesmeler, buyukler)
         var enIyi: Kelime? = null
         var enIyiYer = -1
         for (i in sozcukler.indices) {
             val aday = dizin[katla(sozcukler[i][0])] ?: continue
             for (k in aday) {
-                if (!eslesir(sozcukler, kesmeler, i, k)) continue
+                if (!eslesir(sozcukler, kesmeler, buyukler, i, k)) continue
                 val e = enIyi
                 val daha = when {
                     e == null -> true
@@ -176,6 +189,7 @@ object CizimOnerisi {
         val onek: Boolean,
         val yalinOlmaz: Boolean,
         val haric: List<String>,
+        val adlar: List<String>,
     ) {
         val guclu = anahtar !in ZAYIF
         val uzunluk = parcalar.sumOf { it.length }
@@ -189,7 +203,7 @@ object CizimOnerisi {
             val onek = ham.endsWith('*')
             val yalinOlmaz = ham.endsWith('+')
             val sade = ham.trimEnd('*', '+')
-            Kelime(anahtar, sade.split(' '), onek, yalinOlmaz, HARIC[sade].orEmpty())
+            Kelime(anahtar, sade.split(' '), onek, yalinOlmaz, HARIC[sade].orEmpty(), ADLAR[sade].orEmpty())
         }
     }.groupBy { katla(it.parcalar[0][0]) }
 
@@ -207,8 +221,11 @@ object CizimOnerisi {
     private const val KALIN = "aıou"
     private const val INCE = "eiöü"
 
-    /** [kesme]: sözcük başına kesme işaretinden önceki harf sayısı (kesme yoksa -1). */
-    private fun eslesir(s: List<String>, kesme: List<Int>, i: Int, k: Kelime): Boolean {
+    /**
+     * [kesme]: sözcük başına kesme işaretinden önceki harf sayısı (kesme yoksa -1). [buyuk]: sözcük büyük harfle
+     * başlıyor (tümü büyük değil).
+     */
+    private fun eslesir(s: List<String>, kesme: List<Int>, buyuk: List<Boolean>, i: Int, k: Kelime): Boolean {
         val n = k.parcalar.size
         if (i + n > s.size) return false
         for (j in 0 until n - 1) {
@@ -220,8 +237,12 @@ object CizimOnerisi {
         val p = k.parcalar[n - 1]
         if (!basiUyar(t, p)) return false
         if (k.haric.any { basiUyar(t, it) }) return false
-        if (k.onek) return true
         val kes = kesme[i + n - 1]
+        if (k.adlar.isNotEmpty() && buyuk[i + n - 1]) {
+            val kok = if (kes >= 0) t.substring(0, kes) else t
+            if (kok in k.adlar) return false
+        }
+        if (k.onek) return true
         // Kesmeden önceki kök sözcüğün kendisi olmalı: "Asım'ı" aşı+mı değil, "Romanya'ya" roman+ya değil.
         if (kes >= 0 && kes != p.length) return false
         if (t.length == p.length) return !k.yalinOlmaz
@@ -287,13 +308,27 @@ object CizimOnerisi {
 
     /**
      * Türkçe küçük harfe çevirip harf/rakam dizilerine böler; kesme işareti sözcüğü bölmez ("kargo'yu") ama yeri
-     * [kesmeler]'e yazılır (sözcük başına ilk kesmeden önceki harf sayısı, yoksa -1).
+     * [kesmeler]'e yazılır (sözcük başına ilk kesmeden önceki harf sayısı, yoksa -1). [buyukler]: sözcük büyük
+     * harfle başlıyor ve tümü büyük değil ("Asi" evet; "ASI", "asi" hayır).
      */
-    private fun parcala(baslik: String, kesmeler: MutableList<Int>): List<String> {
+    private fun parcala(baslik: String, kesmeler: MutableList<Int>, buyukler: MutableList<Boolean>): List<String> {
         val sonuc = ArrayList<String>(8)
         val b = StringBuilder()
         var kesme = -1
+        var basBuyuk = false
+        var kucukVar = false
+        fun bitir() {
+            sonuc.add(b.toString())
+            kesmeler.add(kesme)
+            buyukler.add(basBuyuk && kucukVar)
+            b.setLength(0)
+            kesme = -1
+            kucukVar = false
+        }
         for (c in baslik) {
+            if (c.isLetter()) {
+                if (b.isEmpty()) basBuyuk = c.isUpperCase() else if (c.isLowerCase()) kucukVar = true
+            }
             val h = when (c) {
                 'I' -> BUYUK_I
                 'İ' -> 'i'
@@ -306,19 +341,11 @@ object CizimOnerisi {
                 h == BUYUK_I || h.isLetterOrDigit() -> b.append(h)
                 h == '̇' -> Unit
                 h == '\'' || h == '’' || h == '‘' || h == '`' -> if (kesme < 0 && b.isNotEmpty()) kesme = b.length
-                b.isNotEmpty() -> {
-                    sonuc.add(b.toString())
-                    kesmeler.add(kesme)
-                    b.setLength(0)
-                    kesme = -1
-                }
+                b.isNotEmpty() -> bitir()
                 else -> kesme = -1
             }
         }
-        if (b.isNotEmpty()) {
-            sonuc.add(b.toString())
-            kesmeler.add(kesme)
-        }
+        if (b.isNotEmpty()) bitir()
         return sonuc
     }
 }

@@ -194,7 +194,8 @@ class TakvimSahneDenetleyici(private val c: CekirdekYuzu, private val saat: () -
         }
         val seritler = yer.parcalar.map { p ->
             val s = p.serit
-            val renk = Gorunus.renkAnahtardan(Gorunus.cizim(null, s.baslik))
+            // Rengi kaydın simgesinin takımı (nokta ve levhayla aynı); simgesiz (v2) kayıtta başlıktan öneri.
+            val renk = Gorunus.renkAnahtardan(Gorunus.cizim(s.simge, s.baslik))
             DonemSeridi(
                 anahtar = "${s.kayitId}@${s.ornekTarihi ?: ""}:${p.hafta}",
                 kayitId = s.kayitId,

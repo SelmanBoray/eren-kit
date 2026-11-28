@@ -195,7 +195,7 @@ object Liste {
         ASISTAN("Asistan"),
         GONDERILIYOR("Gönderiliyor"),
         /** Eşleşmiş ama PC'ye bağlı değil: değişiklik telefonda, bağlanınca gider. */
-        BEKLIYOR("PC'yi bekliyor"),
+        BEKLIYOR("Eren servisini bekliyor"),
         TEKRAR("Tekrar"),
         SILINDI("Silindi"),
     }
@@ -209,10 +209,10 @@ object Liste {
         YEREL(null, null),
 
         /** Eşleşmiş, PC'ye bağlı değil ya da bağlanıyor: bağlanınca gider. */
-        BEKLIYOR(Isaret.BEKLIYOR, "PC'ye gönderilmeyi bekliyor"),
+        BEKLIYOR(Isaret.BEKLIYOR, "Eren servisine gönderilmeyi bekliyor"),
 
         /** PC'ye bağlı (canlı): kuyruk sırayla gidiyor. */
-        GONDERILIYOR(Isaret.GONDERILIYOR, "PC'ye gönderiliyor"),
+        GONDERILIYOR(Isaret.GONDERILIYOR, "Eren servisine gönderiliyor"),
         ;
 
         companion object {
@@ -235,8 +235,8 @@ object Liste {
             if (k.turKokeni == TurKokeni.INSAN) "Asistan, sohbette söylediğiniz üzerine ekledi"
             else "Asistan kendiliğinden ekledi (sizin yazmadığınız bir turda)"
         KaynakYolu.PC_ARACI ->
-            if (k.turKokeni == TurKokeni.INSAN) "PC'deki oturum, isteğiniz üzerine ekledi"
-            else "PC'deki oturum kendiliğinden ekledi"
+            if (k.turKokeni == TurKokeni.INSAN) "Bilgisayardaki oturum, isteğiniz üzerine ekledi"
+            else "Bilgisayardaki oturum kendiliğinden ekledi"
         KaynakYolu.ARKA_PLAN -> "Konuşmalardan otomatik çıkarıldı"
     }
 

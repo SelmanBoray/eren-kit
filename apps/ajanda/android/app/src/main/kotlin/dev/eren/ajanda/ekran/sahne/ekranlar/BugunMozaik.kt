@@ -108,7 +108,7 @@ internal fun BugunMozaik(
     siradaki: String?,
     hareketler: BugunHareketleri,
     acilis: Boolean,
-    onKayit: (String) -> Unit,
+    onKayit: (BugunKaydi) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val hareket = Sahne.hareket
@@ -175,7 +175,7 @@ internal fun BugunMozaik(
 }
 
 @Composable
-private fun MozaikParcasiCiz(p: MozaikParcasi, siradaki: Boolean, h: BugunHareketleri, onKayit: (String) -> Unit) {
+private fun MozaikParcasiCiz(p: MozaikParcasi, siradaki: Boolean, h: BugunHareketleri, onKayit: (BugunKaydi) -> Unit) {
     when (p.bicim) {
         MozaikBicimi.BUYUK, MozaikBicimi.KARE, MozaikBicimi.GENIS -> AcikLevha(
             p.kayit,
@@ -202,7 +202,7 @@ internal fun SemanticsPropertyReceiver.tamamlaEylemi(k: BugunKaydi, h: BugunHare
 }
 
 @Composable
-private fun AcikLevha(k: BugunKaydi, boy: LevhaBoyu, siradaki: Boolean, h: BugunHareketleri, onKayit: (String) -> Unit) {
+private fun AcikLevha(k: BugunKaydi, boy: LevhaBoyu, siradaki: Boolean, h: BugunHareketleri, onKayit: (BugunKaydi) -> Unit) {
     val takim = Sahne.levha(k.renk)
     val tamam = h.tamamGorunsun(k)
     val kilitli = h.kilitli(k.anahtar)
@@ -223,9 +223,9 @@ private fun AcikLevha(k: BugunKaydi, boy: LevhaBoyu, siradaki: Boolean, h: Bugun
             altSatir = k.zaman,
             renk = k.renk,
             boy = boy,
-            onAc = { onKayit(k.kayitId) },
+            onAc = { onKayit(k) },
             cizim = cizimYuvasiOnbellekli(k.cizim),
-            kayitId = k.kayitId,
+            kayitId = k.paylasimKimligi,
             isaret = if (k.gecti) "Geçti" else null,
             yikama = h.yikama[k.anahtar] ?: 0f,
             patlama = h.patlama[k.anahtar] ?: 0f,
@@ -251,7 +251,7 @@ private fun AcikLevha(k: BugunKaydi, boy: LevhaBoyu, siradaki: Boolean, h: Bugun
 
 /** Taslak (karakalem) levha: "Asistan önerdi, …", Onayla / Vazgeç (§3.3, §5.4, §5.5). */
 @Composable
-private fun TaslakLevha(k: BugunKaydi, h: BugunHareketleri, onKayit: (String) -> Unit, modifier: Modifier = Modifier) {
+private fun TaslakLevha(k: BugunKaydi, h: BugunHareketleri, onKayit: (BugunKaydi) -> Unit, modifier: Modifier = Modifier) {
     val cikis = h.cikis[k.anahtar] ?: 0f
     val alfa = h.dugmeAlfa[k.anahtar] ?: 1f
     Levha(
@@ -259,14 +259,14 @@ private fun TaslakLevha(k: BugunKaydi, h: BugunHareketleri, onKayit: (String) ->
         altSatir = listOfNotNull("Asistan önerdi", k.zaman).joinToString(", "),
         renk = k.renk,
         boy = LevhaBoyu.GENIS,
-        onAc = { onKayit(k.kayitId) },
+        onAc = { onKayit(k) },
         cizim = cizimYuvasiOnbellekli(k.cizim),
         modifier = modifier.graphicsLayer {
             alpha = 1f - cikis
             scaleX = 1f - 0.3f * cikis; scaleY = scaleX
             rotationZ = 4f * cikis
         },
-        kayitId = k.kayitId,
+        kayitId = k.paylasimKimligi,
         taslak = true,
         boyama = h.boyama[k.anahtar] ?: Boyama.KARAKALEM,
         kilitli = h.kilitli(k.anahtar),
@@ -291,7 +291,7 @@ private fun TaslakLevha(k: BugunKaydi, h: BugunHareketleri, onKayit: (String) ->
  * karakalem levhalar, her birinde Onayla / Vazgeç; başta "Hepsini onayla" (§9).
  */
 @Composable
-private fun OneriGrubu(kayitlar: List<BugunKaydi>, h: BugunHareketleri, onKayit: (String) -> Unit) {
+private fun OneriGrubu(kayitlar: List<BugunKaydi>, h: BugunHareketleri, onKayit: (BugunKaydi) -> Unit) {
     val renk = Sahne.renk
     Column(
         Modifier
@@ -319,14 +319,14 @@ private fun OneriGrubu(kayitlar: List<BugunKaydi>, h: BugunHareketleri, onKayit:
 
 /** Yoğun günün sırasındaki ve yaklaşan günlerdeki kompakt satır. */
 @Composable
-internal fun BugunSatiri(k: BugunKaydi, h: BugunHareketleri, onKayit: (String) -> Unit, modifier: Modifier = Modifier) {
+internal fun BugunSatiri(k: BugunKaydi, h: BugunHareketleri, onKayit: (BugunKaydi) -> Unit, modifier: Modifier = Modifier) {
     KompaktSatir(
         baslik = k.baslik,
         alt = k.zaman,
         renk = k.renk,
         cizim = cizimYuvasiOnbellekli(k.cizim),
         tamam = h.tamamGorunsun(k),
-        onAc = { onKayit(k.kayitId) },
+        onAc = { onKayit(k) },
         onTamamla = if (k.tamamlanabilir) { t -> h.tamamla(k, t) } else null,
         modifier = modifier,
         isaret = if (k.gecti && k.hal == LevhaHali.ACIK) "Geçti" else null,

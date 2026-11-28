@@ -301,7 +301,7 @@ class GercekCekirdekTest {
             a.gorunumSec(Gorunum.RET)
             val satir = a.model().retSatirlari.single()
             assertTrue(satir.duzeltilebilir)
-            assertEquals("PC saat dilimini tanımadı.", satir.neden)
+            assertEquals("Eren servisi saat dilimini tanımadı.", satir.neden)
 
             // Düzelt formu ret gövdesiyle açılır; kaydedince yeni kayıt + ret girdisi atılır.
             val form = KayitFormu.govdeden(r.govde!!, "Europe/Istanbul").copy(baslik = "Düzeltildi")

@@ -51,7 +51,26 @@ data class BugunKaydi(
      * telefonda bekliyor, servis güncellenince eşitlenecek.
      */
     val ertelenen: Boolean = false,
-)
+) {
+    /** [ornekTarihi]'nin günü (ayrıntı hedefi bununla açılır: `Hedef.Ayrinti(kayitId, ornekGunu)`). */
+    val ornekGunu: LocalDate? get() = ornekTarihi?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+
+    /** Levha ile ayrıntı kapağının paylaşılan öğe kimliği ([paylasimKimligi]). */
+    val paylasimKimligi: String get() = paylasimKimligi(kayitId, ornekTarihi)
+
+    /**
+     * Bu satır [kayitId]'nin [ornek] örneği mi. Örnek tam eşleşir: gece yarısını aşan tekrar aynı günde aynı
+     * kimlikle iki örnek verir (dünden süren ve bugün başlayan); örneksiz hedef yalnız örneksiz satırı bulur.
+     */
+    fun hedefMi(kayitId: String, ornek: LocalDate?): Boolean = this.kayitId == kayitId && ornekTarihi == ornek?.toString()
+}
+
+/**
+ * Levhanın ve ayrıntı kapağının paylaşılan öğe kimliği: örnekli satırda `kimlik@örnek` (aynı kimliğin iki örneği
+ * aynı ekranda iki ayrı levhadır), örneksizde kimliğin kendisi. Ayrıntı aynı kimliği `Hedef.Ayrinti`'nin kimliği ve
+ * örneğinden kurar.
+ */
+fun paylasimKimligi(kayitId: String, ornekTarihi: String?): String = if (ornekTarihi == null) kayitId else "$kayitId@$ornekTarihi"
 
 /**
  * Ayrıntının gösterdiği gerçek kayıt: Bugün'deki kaydı (renk ve çizim levhayla aynı) ve hangi günde
@@ -118,9 +137,12 @@ data class BugunModeli(
 
     val bos: Boolean get() = kalanlar.isEmpty() && taslaklar.isEmpty() && acikler.isEmpty() && bitenler.isEmpty() && yaklasanlar.isEmpty()
 
-    /** [kayitId]'li kaydın ekrandaki hâli (ayrıntı için); tekrarın birden çok örneği varsa ilki. */
-    fun ayrintiOzeti(kayitId: String): AyrintiOzeti? {
-        fun List<BugunKaydi>.bul() = firstOrNull { it.kayitId == kayitId }
+    /**
+     * [kayitId]'li kaydın [ornek] örneğinin ekrandaki hâli (ayrıntı için). Örnek tam eşleşir ([BugunKaydi.hedefMi]):
+     * dokunulan satırın örneği açılır, aynı kimliğin başka örneği değil.
+     */
+    fun ayrintiOzeti(kayitId: String, ornek: LocalDate? = null): AyrintiOzeti? {
+        fun List<BugunKaydi>.bul() = firstOrNull { it.hedefMi(kayitId, ornek) }
         acikler.bul()?.let { return AyrintiOzeti(it, "Bugün") }
         bitenler.bul()?.let { return AyrintiOzeti(it, "Bugün") }
         taslaklar.bul()?.let { return AyrintiOzeti(it, null) }
@@ -219,7 +241,7 @@ object Gorunus {
 
     /** Ertelenen değişikliğin levhadaki kısa işareti; ekran okuyucu uzun hâlini okur ([isaretOkunusu]). */
     const val ERTELENEN_ISARETI = "eşitlenecek"
-    const val ERTELENEN_OKUNUSU = "PC'deki servis güncellenince eşitlenecek"
+    const val ERTELENEN_OKUNUSU = "Eren servisi güncellenince eşitlenecek"
 
     /**
      * Levhanın ya da satırın alt satırı: zaman (bölgeli kayıtta "@ ⟨ad⟩" dahil), sonra küçük işaretler
