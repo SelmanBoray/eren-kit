@@ -645,7 +645,7 @@ class AnaEkran : Activity() {
             setSize(t.dp(9), t.dp(9))
         }
         gosterge.setCompoundDrawablesRelativeWithIntrinsicBounds(nokta, null, null, null)
-        val ad = if (g === DurumGostergesi.BIRLESTIRME_BEKLIYOR) "Eren servisi" else "PC bağlantısı"
+        val ad = if (g === DurumGostergesi.BIRLESTIRME_BEKLIYOR) "Eren servisi" else "Eren servisi bağlantısı"
         gosterge.contentDescription = "$ad: ${g.kisa}. Ayrıntı için dokunun."
     }
 
@@ -653,7 +653,7 @@ class AnaEkran : Activity() {
         seritler.removeAllViews()
         if (!m.gorunum.anaSekme) return
         if (!m.eslesmeVar) {
-            seritler.addView(serit("PC ile eşleşmedi; kayıtlar yalnız bu telefonda.", "Eşleştir", t.bilgiZemin, t.bilgiYazi) { eslestir() })
+            seritler.addView(serit("Eren servisiyle eşleşmedi; kayıtlar yalnız bu telefonda.", "Eşleştir", t.bilgiZemin, t.bilgiYazi) { eslestir() })
         }
         // Onay bekleyen birleştirme ("Şimdi değil"den sonra da): soru buradan yeniden açılır.
         birlestirmeSeridi?.let { b ->
@@ -668,7 +668,7 @@ class AnaEkran : Activity() {
             }
         }
         if (m.retSayisi > 0) {
-            seritler.addView(serit("${m.retSayisi} değişiklik PC'ye gönderilemedi.", "Gör", t.uyariZemin, t.uyariYazi) { gorunumSec(Gorunum.RET) })
+            seritler.addView(serit("${m.retSayisi} değişiklik Eren servisine gönderilemedi.", "Gör", t.uyariZemin, t.uyariYazi) { gorunumSec(Gorunum.RET) })
         }
         if (m.taslakSayisi > 0) {
             seritler.addView(serit("Asistan ${m.taslakSayisi} taslak ekledi; onayınızı bekliyor.", "Gözden geçir", t.taslakZemin, t.taslakYazi) { gorunumSec(Gorunum.TASLAKLAR) })
@@ -768,7 +768,7 @@ class AnaEkran : Activity() {
         val kapalilar = m?.kapalilarDahil == true
         eylemler += (if (kapalilar) "Tamamlananları gizle" else "Tamamlananları göster") to { kapalilariGoster(!kapalilar) }
         eylemler += "Hatırlatma durumu" to { hatirlatmaPenceresi() }
-        eylemler += "PC eşleştirmesi" to { eslestir() }
+        eylemler += "Eren servisi eşleştirmesi" to { eslestir() }
         // "Şimdi değil"den sonra soruyu yeniden açmanın yolu.
         if (birlestirmeSeridi != null) eylemler += "Eren servisiyle birleştir…" to { birlestirmeDenetle(zorla = true) }
         eylemler += "Dışa aktar" to { dosyaSec(ISTEK_DISA_AKTAR) }
@@ -958,7 +958,7 @@ class AnaEkran : Activity() {
             return
         }
         val b = AlertDialog.Builder(this)
-            .setTitle("PC bağlantısı: ${g.kisa}")
+            .setTitle("Eren servisi bağlantısı: ${g.kisa}")
             .setMessage(g.ayrinti)
             .setNegativeButton("Kapat", null)
         if (g.eylem == DurumGostergesi.Eylem.ESLESTIR) b.setPositiveButton("Eşleştir") { _, _ -> eslestir() }
@@ -1052,7 +1052,7 @@ class AnaEkran : Activity() {
         }
         var pencere: AlertDialog? = null
         if (uyarilar.isEmpty()) {
-            icerik.addView(t.yazi("Hatırlatmaları engelleyen bir sorun görünmüyor. Hatırlatmalar PC kapalıyken de bu telefonda çalar.", 15f))
+            icerik.addView(t.yazi("Hatırlatmaları engelleyen bir sorun görünmüyor. Hatırlatmalar bilgisayar kapalıyken de bu telefonda çalar.", 15f))
         }
         for (u in uyarilar) {
             icerik.addView(t.yazi(u.baslik, 16f, if (u.engel) t.gecikmis else t.murekkep, kalin = true), t.satirParam(ust = 12))
@@ -1104,7 +1104,7 @@ class AnaEkran : Activity() {
         fun ver(m: AnaModel) {
             ogeler = if (m.gorunum == Gorunum.RET) {
                 if (m.retSatirlari.isEmpty()) listOf(Oge.Bilgi("Gönderilemeyen değişiklik yok."))
-                else listOf(Oge.Bilgi("PC bu değişiklikleri kalıcı olarak reddetti. Düzeltip yeniden ekleyebilir ya da atabilirsiniz.")) +
+                else listOf(Oge.Bilgi("Eren servisi bu değişiklikleri kalıcı olarak reddetti. Düzeltip yeniden ekleyebilir ya da atabilirsiniz.")) +
                     m.retSatirlari.map { Oge.Ret(it) }
             } else {
                 val satirlar = m.ogeler.map { if (it is Liste.Oge.Satir) Oge.Kayit(it) else Oge.Liste_(it) }
@@ -1261,7 +1261,7 @@ class AnaEkran : Activity() {
             val ad = when (i) {
                 Liste.Isaret.ASISTAN -> "✦ Asistan"
                 Liste.Isaret.GONDERILIYOR -> "↑ Gönderiliyor"
-                Liste.Isaret.BEKLIYOR -> "⋯ PC'yi bekliyor"
+                Liste.Isaret.BEKLIYOR -> "⋯ Eren servisini bekliyor"
                 Liste.Isaret.TEKRAR -> "↻ Tekrar"
                 else -> i.metin
             }

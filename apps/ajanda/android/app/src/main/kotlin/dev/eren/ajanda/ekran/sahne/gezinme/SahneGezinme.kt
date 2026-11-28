@@ -42,6 +42,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -176,17 +178,36 @@ fun SahneGezinme(
                             saklama.SaveableStateProvider(h.anahtar) { hedef(h) }
                         }
                     }
-                    if (daire == null) {
-                        icerik()
-                    } else {
-                        // Yarıçap katman bloğunda okunur: her karede yalnız kırpma yenilenir, yeniden oluşturma yok.
-                        Box(Modifier.fillMaxSize().graphicsLayer { shape = DaireselSekil(daire.value); clip = true }) { icerik() }
+                    // Çıkmakta olan hedef dokunuş almaz (kapanış hareketi sürerken eski ekranın "Kapat"ına ya da
+                    // "Vazgeç"ine ikinci kez basılıp alttaki de kapanmasın): üstüne konan boş kalkan dokunuşları yutar.
+                    // Kutu ölçüleri olduğu gibi geçirir (içerik yine sabit boyu alır).
+                    val cikiyor = transition.targetState == EnterExitState.PostExit
+                    Box(Modifier.fillMaxSize(), propagateMinConstraints = true) {
+                        if (daire == null) {
+                            icerik()
+                        } else {
+                            // Yarıçap katman bloğunda okunur: her karede yalnız kırpma yenilenir, yeniden oluşturma yok.
+                            Box(Modifier.fillMaxSize().graphicsLayer { shape = DaireselSekil(daire.value); clip = true }) { icerik() }
+                        }
+                        if (cikiyor) DokunusKalkani()
                     }
                 }
                 katmanUstu(gecis)
             }
         }
     }
+}
+
+/** Altındakine dokunuş geçirmeyen boş katman (çıkan hedefin üstünde). Anlamı yoktur; TalkBack görmez. */
+@Composable
+private fun DokunusKalkani() {
+    Box(
+        Modifier.fillMaxSize().pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+            }
+        },
+    )
 }
 
 private fun AnimatedContentTransitionScope<Hedef>.gecisBicimi(gezgin: Gezgin, hareket: SahneHareket): ContentTransform {

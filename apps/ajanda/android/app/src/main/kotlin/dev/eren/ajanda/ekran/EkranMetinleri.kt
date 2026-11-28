@@ -179,33 +179,33 @@ object EkranMetinleri {
 
     /** Ret listesindeki nedenin kullanıcı açıklaması. */
     fun retNedeni(n: KuyrukRetNedeni): String = when (n) {
-        KuyrukRetNedeni.KAYIT_BULUNAMADI -> "Kayıt PC'de bulunamadı."
-        KuyrukRetNedeni.KAYIT_SILINMIS -> "Kayıt PC'de silinmiş; önce geri yüklenmeli."
-        KuyrukRetNedeni.KIMLIK_CAKISIYOR -> "Bu kayıt PC'de zaten var (büyük olasılıkla daha önce ulaştı)."
+        KuyrukRetNedeni.KAYIT_BULUNAMADI -> "Kayıt Eren servisinde bulunamadı."
+        KuyrukRetNedeni.KAYIT_SILINMIS -> "Kayıt Eren servisinde silinmiş; önce geri yüklenmeli."
+        KuyrukRetNedeni.KIMLIK_CAKISIYOR -> "Bu kayıt Eren servisinde zaten var (büyük olasılıkla daha önce ulaştı)."
         KuyrukRetNedeni.TUTARSIZ_KAYIT -> "Değişiklik kaydı tutarsız bırakacaktı."
-        KuyrukRetNedeni.SAAT_DILIMI_BILINMIYOR -> "PC saat dilimini tanımadı."
+        KuyrukRetNedeni.SAAT_DILIMI_BILINMIYOR -> "Eren servisi saat dilimini tanımadı."
         KuyrukRetNedeni.ORNEK_GECERSIZ -> "Tekrarın o günü yok."
-        KuyrukRetNedeni.KAYIT_SINIRI -> "PC'deki kayıt sınırı doldu."
+        KuyrukRetNedeni.KAYIT_SINIRI -> "Eren servisindeki kayıt sınırı doldu."
         KuyrukRetNedeni.SENTETIK_TURDA_IZINSIZ -> "Otomatik bir turda bu değişikliğe izin yok."
         KuyrukRetNedeni.DAYANAK_UYUSMUYOR -> "Zaman dayanağı tutmadı."
         KuyrukRetNedeni.GECE_TEYIDI_GEREKLI -> "Gece yarısından sonra hangi günün kastedildiği teyit edilmedi."
-        KuyrukRetNedeni.GECERSIZ_ISLEM -> "PC işlemi geçersiz buldu."
-        KuyrukRetNedeni.IC_HATA -> "PC'de iç hata; birkaç kez denendi."
+        KuyrukRetNedeni.GECERSIZ_ISLEM -> "Eren servisi işlemi geçersiz buldu."
+        KuyrukRetNedeni.IC_HATA -> "Eren servisinde iç hata; birkaç kez denendi."
         KuyrukRetNedeni.TESLIM_EDILEMEDI -> "Bağlantı koptuğu için gönderilemedi; birkaç kez denendi."
     }
 
     /** Kanal hatasının kullanıcı açıklaması; ikinci değer: yeniden eşleştirme gerektiriyor mu. */
     fun kanalHatasi(h: AjandaKanalHatasi): Pair<String, Boolean> = when (h) {
         AjandaKanalHatasi.YETKISIZ, AjandaKanalHatasi.CIHAZ_BILINMIYOR ->
-            "PC bu telefonu tanımıyor; yeniden eşleştirin." to true
+            "Eren servisi bu telefonu tanımıyor; yeniden eşleştirin." to true
         AjandaKanalHatasi.IMZA_GECERSIZ -> "Kimlik doğrulanamadı; yeniden eşleştirin." to true
         AjandaKanalHatasi.KANAL_DESTEKLENMIYOR -> "Bu eşleşme ajanda için değil; ajanda koduyla yeniden eşleştirin." to true
-        AjandaKanalHatasi.IP_UYUSMUYOR -> "PC bağlantıyı adres uyuşmadığı için reddetti (Tailscale açık mı?)." to false
-        AjandaKanalHatasi.PROTOKOL_UYUMSUZ -> "PC ile uygulama sürümü uyuşmuyor; eski olanı güncelleyin." to false
-        AjandaKanalHatasi.ZAMAN_ASIMI -> "PC zamanında yanıt vermedi." to false
-        AjandaKanalHatasi.IC_HATA -> "PC'de iç hata." to false
-        AjandaKanalHatasi.GECERSIZ_MESAJ, AjandaKanalHatasi.MESAJ_COK_BUYUK -> "PC bir mesajı reddetti." to false
-        AjandaKanalHatasi.ESLESTIRME_KAPALI -> "PC'de eşleştirme penceresi kapalı." to true
+        AjandaKanalHatasi.IP_UYUSMUYOR -> "Eren servisi bağlantıyı adres uyuşmadığı için reddetti (Tailscale açık mı?)." to false
+        AjandaKanalHatasi.PROTOKOL_UYUMSUZ -> "Eren servisiyle uygulamanın sürümü uyuşmuyor; eski olanı güncelleyin." to false
+        AjandaKanalHatasi.ZAMAN_ASIMI -> "Eren servisi zamanında yanıt vermedi." to false
+        AjandaKanalHatasi.IC_HATA -> "Eren servisinde iç hata." to false
+        AjandaKanalHatasi.GECERSIZ_MESAJ, AjandaKanalHatasi.MESAJ_COK_BUYUK -> "Eren servisi bir mesajı reddetti." to false
+        AjandaKanalHatasi.ESLESTIRME_KAPALI -> "Eren servisinde eşleştirme penceresi kapalı." to true
         AjandaKanalHatasi.ESLESTIRME_KODU_GECERSIZ -> "Eşleştirme kodu geçersiz." to true
     }
 
@@ -213,7 +213,7 @@ object EkranMetinleri {
         KaynakYolu.ELLE -> "Elle"
         KaynakYolu.SESLI_NOT -> "Sesli not"
         KaynakYolu.SOHBET_ARACI -> if (y.turKokeni == TurKokeni.INSAN) "Asistan (isteğinizle)" else "Asistan (kendiliğinden)"
-        KaynakYolu.PC_ARACI -> "PC oturumu"
+        KaynakYolu.PC_ARACI -> "Bilgisayardaki oturum"
         KaynakYolu.ARKA_PLAN -> "Otomatik"
     }
 

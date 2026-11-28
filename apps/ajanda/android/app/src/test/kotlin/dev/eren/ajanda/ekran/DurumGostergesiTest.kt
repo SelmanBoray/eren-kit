@@ -39,7 +39,7 @@ class DurumGostergesiTest {
         assertEquals("…", g(null, null).kisa)
         val yok = g(EslesmeDurumu.Yok, b(BaglantiAsamasi.KOPUK, kuyrukta = 2), adres = false)
         assertEquals("Eşleşmedi" to DurumGostergesi.Eylem.ESLESTIR, yok.kisa to yok.eylem)
-        assertTrue(yok.ayrinti, yok.ayrinti.contains("2 değişiklik PC'ye gönderilmeyi bekliyor"))
+        assertTrue(yok.ayrinti, yok.ayrinti.contains("2 değişiklik Eren servisine gönderilmeyi bekliyor"))
         assertEquals("Eşleştiriliyor", g(EslesmeDurumu.Bekliyor("100.101.102.103", 8765), null, adres = true).kisa)
         val red = g(EslesmeDurumu.Reddedildi(AjandaKanalHatasi.ESLESTIRME_KODU_GECERSIZ), b(BaglantiAsamasi.KOPUK), adres = false)
         assertEquals("Eşleşme reddedildi" to DurumGostergesi.Eylem.ESLESTIR, red.kisa to red.eylem)
@@ -66,7 +66,7 @@ class DurumGostergesiTest {
         val c = g(eslesti, b(BaglantiAsamasi.KOPUK, kuyrukta = 1, son = besDk))
         assertEquals("Çevrimdışı · 1 bekliyor" to DurumGostergesi.Ton.CEVRIMDISI, c.kisa to c.ton)
         assertTrue(c.ayrinti, c.ayrinti.contains("Son eşitleme: 5 dk önce."))
-        assertTrue(c.ayrinti.contains("hatırlatmalar PC'den bağımsız çalar"))
+        assertTrue(c.ayrinti.contains("hatırlatmalar Eren servisinden bağımsız çalar"))
         val hic = g(eslesti, b(BaglantiAsamasi.KOPUK))
         assertEquals("Çevrimdışı", hic.kisa)
         assertTrue(hic.ayrinti.contains("Henüz hiç eşitlenmedi."))
@@ -87,15 +87,15 @@ class DurumGostergesiTest {
         val canli = g(eslesti, b(BaglantiAsamasi.CANLI, ertelenen = 2))
         assertFalse(canli.ayrinti, canli.ayrinti.contains(yok))
         assertFalse("kayıtlar PC'de güncel değil", canli.ayrinti.contains("kayıtlar güncel"))
-        assertTrue(canli.ayrinti, canli.ayrinti.contains("2 değişiklik PC'deki servis güncellenince gidecek"))
+        assertTrue(canli.ayrinti, canli.ayrinti.contains("2 değişiklik Eren servisi güncellenince gidecek"))
         // Metin tutulan silme/düzenleme satırlarını da kapsar, yalnız yeni alanları değil.
         assertTrue(canli.ayrinti, canli.ayrinti.contains("silme ya da düzenleme"))
         assertEquals("Bağlı · 2 bekliyor" to DurumGostergesi.Ton.IYI, canli.kisa to canli.ton)
         // Kuyruk da doluysa iki satır; kısa metin gönderilmekte olanı söyler.
         val ikisi = g(eslesti, b(BaglantiAsamasi.CANLI, kuyrukta = 1, ertelenen = 3))
         assertEquals("Bağlı · 1 gönderiliyor", ikisi.kisa)
-        assertTrue(ikisi.ayrinti, ikisi.ayrinti.contains("1 değişiklik PC'ye gönderilmeyi bekliyor."))
-        assertTrue(ikisi.ayrinti, ikisi.ayrinti.contains("3 değişiklik PC'deki servis güncellenince gidecek"))
+        assertTrue(ikisi.ayrinti, ikisi.ayrinti.contains("1 değişiklik Eren servisine gönderilmeyi bekliyor."))
+        assertTrue(ikisi.ayrinti, ikisi.ayrinti.contains("3 değişiklik Eren servisi güncellenince gidecek"))
         assertFalse(ikisi.ayrinti.contains(yok))
         // Çevrimdışı: kısa metin gönderilmemişlerin toplamını sayar.
         val kopuk = g(eslesti, b(BaglantiAsamasi.KOPUK, kuyrukta = 1, ertelenen = 2))
@@ -116,23 +116,23 @@ class DurumGostergesiTest {
             g(eslesti, b(BaglantiAsamasi.KOPUK, ertelenen = 1, hata = AjandaKanalHatasi.PROTOKOL_UYUMSUZ, surum = SurumUyusmazligi.SERVIS_ESKI)),
         ).forEach {
             assertFalse(it.ayrinti, it.ayrinti.contains(yok))
-            assertTrue(it.ayrinti, it.ayrinti.contains("1 değişiklik PC'deki servis güncellenince gidecek"))
+            assertTrue(it.ayrinti, it.ayrinti.contains("1 değişiklik Eren servisi güncellenince gidecek"))
         }
         // İkisi de sıfırken "bekleyen yok" ve eski metin.
         val bos = g(eslesti, b(BaglantiAsamasi.CANLI))
         assertTrue(bos.ayrinti.contains(yok))
-        assertTrue(bos.ayrinti.contains("PC'ye bağlı, kayıtlar güncel."))
+        assertTrue(bos.ayrinti.contains("Eren servisine bağlı, kayıtlar güncel."))
         assertEquals(yok, bekleyenMetni(0, 0))
     }
 
     @Test
     fun kanalHatasiYenidenEslestirmeIsteyebilir() {
         val tanimiyor = g(eslesti, b(BaglantiAsamasi.KOPUK, hata = AjandaKanalHatasi.CIHAZ_BILINMIYOR))
-        assertEquals("PC tanımıyor" to DurumGostergesi.Eylem.ESLESTIR, tanimiyor.kisa to tanimiyor.eylem)
+        assertEquals("Servis tanımıyor" to DurumGostergesi.Eylem.ESLESTIR, tanimiyor.kisa to tanimiyor.eylem)
         assertEquals(DurumGostergesi.Ton.UYARI, tanimiyor.ton)
         val gecici = g(eslesti, b(BaglantiAsamasi.KOPUK, hata = AjandaKanalHatasi.ZAMAN_ASIMI))
         assertEquals("Çevrimdışı" to DurumGostergesi.Eylem.YOK, gecici.kisa to gecici.eylem)
-        assertTrue(gecici.ayrinti.contains("Son hata: PC zamanında yanıt vermedi."))
+        assertTrue(gecici.ayrinti.contains("Son hata: Eren servisi zamanında yanıt vermedi."))
         assertEquals("Okunamadı", g(eslesti, null, hata = "x").kisa)
         // Bütün kanal hatalarının metni var.
         AjandaKanalHatasi.values().forEach { assertTrue(EkranMetinleri.kanalHatasi(it).first.isNotBlank()) }
@@ -190,7 +190,7 @@ class DurumGostergesiTest {
             es, b(BaglantiAsamasi.KOPUK, kuyrukta = 2, hata = AjandaKanalHatasi.PROTOKOL_UYUMSUZ, surum = s), true, 0, ZoneId.of("UTC"),
         )
         val servis = g(SurumUyusmazligi.SERVIS_ESKI)
-        assertEquals("PC'yi güncelleyin", servis.kisa)
+        assertEquals("Eren servisini güncelleyin", servis.kisa)
         assertEquals(DurumGostergesi.Ton.UYARI, servis.ton)
         assertEquals("yeniden eşleştirme istenmez", DurumGostergesi.Eylem.YOK, servis.eylem)
         assertTrue(servis.ayrinti.contains("eski") && servis.ayrinti.contains("2 değişiklik"))

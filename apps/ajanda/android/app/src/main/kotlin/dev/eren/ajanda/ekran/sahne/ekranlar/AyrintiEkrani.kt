@@ -1,6 +1,7 @@
 package dev.eren.ajanda.ekran.sahne.ekranlar
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
@@ -106,6 +107,7 @@ import dev.eren.ajanda.ekran.sahne.bilesen.YuvarlakDugme
 import dev.eren.ajanda.ekran.sahne.bilesen.cizimYuvasiOnbellekli
 import dev.eren.ajanda.ekran.sahne.cizim.KOPUK_PATLAMA_MS
 import dev.eren.ajanda.ekran.sahne.cizim.boyamaIlerlemesi
+import dev.eren.ajanda.ekran.sahne.gezinme.LocalHedefKapsami
 import dev.eren.ajanda.ekran.sahne.gezinme.paylasilanLevha
 import dev.eren.ajanda.ekran.sahne.tema.LevhaRengi
 import dev.eren.ajanda.ekran.sahne.tema.LevhaTakimi
@@ -180,9 +182,10 @@ fun AyrintiEkrani(
     val onizlemeSon by rememberUpdatedState(onizleme)
     if (depo != null) {
         DisposableEffect(depo, kayitId, ornekMetni) {
-            depo.ac(kayitId, ornek, onizlemeSon)
+            val no = depo.ac(kayitId, ornek, onizlemeSon)
             depo.goruldu()
-            onDispose { depo.gizlendi() }
+            // Yalnız bu açılış hâlâ sonuncusuysa gizler: bu ayrıntı çıkarken açılan başka bir ayrıntı görünür kalır.
+            onDispose { depo.kapandi(no) }
         }
     }
     val ilk = remember(kayitId, ornekMetni) {
@@ -200,13 +203,35 @@ fun AyrintiEkrani(
     // Kapanan işlem bir kez (kapanış hareketi sürerken ikinci dokunuş ikinci kez değiştirmez); kalan işlem bitene dek kilit.
     var kapaniyor by remember(kayitId, ornekMetni) { mutableStateOf(false) }
     var mesgul by remember(kayitId, ornekMetni) { mutableStateOf(false) }
+    // Ekran bir kez kapanır: kapanış sürerken ikinci "Kapat", aşağı çekme ya da "Bitti"nin gecikmeli kapanışı
+    // ikinci kez kapatmaz (çağıran gezinme alttakini de kapatırdı).
+    var kapandi by remember(kayitId, ornekMetni) { mutableStateOf(false) }
+    val kapat: () -> Unit = {
+        if (!kapandi) {
+            kapandi = true
+            kapatSon()
+        }
+    }
+    // Gezinmede: çıkmaya başlayınca "Bitti"nin bekleyen kapanışı iptal; çıkmakta olan ayrıntı yeniden açılırsa
+    // (aynı katman geri döner, durumu korunur) yeniden kapatılabilir ve eylemleri açılır.
+    val hedefKapsami = LocalHedefKapsami.current
+    val gorunur = hedefKapsami == null || hedefKapsami.transition.targetState == EnterExitState.Visible
+    val bittiKapanisi = remember(kayitId, ornekMetni) { arrayOfNulls<Job>(1) }
+    LaunchedEffect(gorunur) {
+        if (gorunur) {
+            kapandi = false
+            kapaniyor = false
+        } else {
+            bittiKapanisi[0]?.cancel()
+        }
+    }
 
     fun kapanarak(is_: (BugunKaydi) -> Unit) {
         val k = model.kayit ?: return
         if (kapaniyor) return
         kapaniyor = true
         is_(k)
-        kapatSon()
+        kapat()
     }
 
     val onEylem: (AyrintiEylemi) -> Unit = eylem@{ e ->
@@ -222,12 +247,12 @@ fun AyrintiEkrani(
                 kapaniyor = true
                 d.tamamla(k, true)
                 if (hareket.azalt) {
-                    kapatSon()
+                    kapat()
                 } else {
                     kapsam.launch { patlama.animateTo(1f, tween(KOPUK_PATLAMA_MS, easing = LinearEasing)) }
-                    kapsam.launch {
+                    bittiKapanisi[0] = kapsam.launch {
                         delay(520)
-                        kapatSon()
+                        kapat()
                     }
                 }
             }
@@ -251,7 +276,7 @@ fun AyrintiEkrani(
     }
     AyrintiSahnesi(
         model = model,
-        onKapat = onKapat,
+        onKapat = kapat,
         onEylem = onEylem,
         modifier = modifier,
         patlama = patlama.value,

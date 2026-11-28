@@ -517,7 +517,7 @@ class KayitEkrani : Activity() {
         val r = ret
         if (r != null) {
             meta.addView(kart(t.uyariZemin) {
-                addView(t.yazi("${EkranMetinleri.islem(r.islem)} PC'ye gönderilemedi", 15f, t.uyariYazi, kalin = true))
+                addView(t.yazi("${EkranMetinleri.islem(r.islem)} Eren servisine gönderilemedi", 15f, t.uyariYazi, kalin = true))
                 addView(t.yazi(EkranMetinleri.retNedeni(r.neden), 14f, t.uyariYazi))
                 addView(t.yazi("Düzeltip kaydedince yeniden gönderilir ve bu satır listeden kalkar.", 13f, t.uyariYazi))
             })
@@ -814,7 +814,7 @@ class KayitEkrani : Activity() {
                 c().kip() == CalismaKipi.YEREL || c().baglantiDurumu().asama == BaglantiAsamasi.CANLI
             }.getOrDefault(false)
             if (!bagli) {
-                anada { genelSorunGoster("Değişiklik geçmişi PC'de durur; PC'ye bağlıyken görüntülenebilir.") }
+                anada { genelSorunGoster("Değişiklik geçmişi Eren servisinde durur; Eren servisine bağlıyken görüntülenebilir.") }
                 return@arkada
             }
             c().gecmisIste(id, onceRev)

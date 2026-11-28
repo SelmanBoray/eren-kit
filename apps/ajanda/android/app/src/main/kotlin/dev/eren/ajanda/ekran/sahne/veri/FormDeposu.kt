@@ -64,8 +64,12 @@ sealed interface FormSonucu {
  *   düzenleme (kayıt + düzenleme temeli), ret düzeltme (ret girdisinin gövdesi).
  * - **Kaydetme**: `govdeyiHazirla` (son doğrulama ve temizlik çekirdekte) sonra `ekle` / `duzenle(temel)` /
  *   `RetListesi.duzelt`. Çekirdeğe yalnız v2 gövdesi gider ([FormKapisi.cekirdegeGiden]).
- * - **Tost** uygulamanın tek kanalına ([tost]); yeni kayıtta "Geri al" kaydı siler ([geriAl]: verilmişse Bugün
- *   deposunun geri alması, liste hemen yenilensin; yoksa kendi iş parçacığında [KayitKurucu.geriAl]).
+ * - **Tost** uygulamanın tek kanalına ([tost]); yeni kayıtta "Geri al" kaydı siler, ama yalnız kayıt eklendiği gibi
+ *   duruyorsa (revizyonu değişmediyse; Bugün'deki G3 deseni): bu arada düzenlendiyse "Kayıt bu arada değişti; geri
+ *   alınmadı." Silen: [denetimliGeriAl] (üretimde Bugün deposu, beklentiyle; liste hemen yenilensin), yoksa önce
+ *   denetleyip [geriAl], o da yoksa kendi iş parçacığında [KayitKurucu.geriAl].
+ * - **Fotoğraf** hazırlama ve ek silme [ekCalistirici]'da (üretimde ayrı bir G/Ç iş parçacığı: büyük görseller
+ *   çekirdeğin sırasını bekletmesin).
  */
 @Stable
 class FormDeposu(
@@ -77,13 +81,15 @@ class FormDeposu(
     val ekHatti: FormEkHatti = GeciciEkHatti(),
     private val saat: () -> ZonedDateTime = { ZonedDateTime.now() },
     private val cihazDilimi: () -> String = { ZoneId.systemDefault().id },
+    private val ekCalistirici: Executor = calistirici,
+    private val denetimliGeriAl: ((GeriAlma, GeriAlmaBeklentisi?) -> Unit)? = null,
 ) {
     private val c: CekirdekYuzu get() = yuz()
 
-    /** [is_]'i arka iş parçacığında çalıştırır; hata [hata]'ya (ana iş parçacığında). */
-    private fun arkada(hata: (FormSorunu) -> Unit = {}, is_: () -> Unit) {
+    /** [is_]'i arka iş parçacığında ([nerede]; varsayılan çekirdeğin sırası) çalıştırır; hata [hata]'ya (ana iş parçacığında). */
+    private fun arkada(hata: (FormSorunu) -> Unit = {}, nerede: Executor = calistirici, is_: () -> Unit) {
         try {
-            calistirici.execute {
+            nerede.execute {
                 try {
                     is_()
                 } catch (e: Exception) {
@@ -127,6 +133,9 @@ class FormDeposu(
                 val govde = r?.govde
                 if (r == null || govde == null) {
                     FormYuklemesi.Bulunamadi("Bu değişiklik artık listede yok ya da içeriği okunamıyor.")
+                } else if (r.ertelenenAtildi) {
+                    // Atılmış ertelenen v3 değişikliği düzeltilmez (gövdesi yalnız başlık içindir; çekirdek de reddeder).
+                    FormYuklemesi.Bulunamadi(ERTELENEN_DUZELTILEMEZ)
                 } else {
                     FormYuklemesi.Hazir(
                         FormHali.retten(govde, dilim, dilimGecerli(dilim), EkranMetinleri.islem(r.islem), EkranMetinleri.retNedeni(r.neden)),
@@ -191,9 +200,12 @@ class FormDeposu(
                 FormSonucu.Sorunlu(sorun, dilimTanindi = sorun.alan != FormAlani.DILIM)
             }
             if (s is FormSonucu.Kaydedildi) {
-                // Yeni kaydı geri almak onu silmektir (sözleşmede silinen geri yüklenebilir; tost bir kez).
-                val g = if (s.kip == FormIstegi.Kip.YENI) GeriAlma.Sil(s.kayitId) else null
-                tost?.goster(s.mesaj, g) { geriAlma -> (geriAl ?: ::kendinGeriAl)(geriAlma) }
+                // Yeni kaydı geri almak onu silmektir (sözleşmede silinen geri yüklenebilir; tost bir kez). Yalnız kayıt
+                // eklendiği gibi duruyorsa: eklenen hâlin revizyonu beklenti olur.
+                val yeni = s.kip == FormIstegi.Kip.YENI
+                val g = if (yeni) GeriAlma.Sil(s.kayitId) else null
+                val beklenti = if (yeni) eklenenHal(s.kayitId) else null
+                tost?.goster(s.mesaj, g) { geriAlma -> geriAlDenetle(geriAlma, beklenti) }
             }
             anaya { sonuc(s) }
         }
@@ -239,32 +251,72 @@ class FormDeposu(
         return { if (alicilar[belirtec] === alici) alicilar.remove(belirtec) }
     }
 
-    private fun kendinGeriAl(g: GeriAlma) = arkada {
-        val s = KayitKurucu.geriAl(c, g)
+    /** Eklenen kaydın çekirdekteki hâli (geri almanın beklentisi); okunamazsa `null` (denetimsiz geri alma). Arka iş parçacığında. */
+    private fun eklenenHal(kayitId: String): GeriAlmaBeklentisi? = try {
+        c.kayit(kayitId)?.kayit?.let { GeriAlmaBeklentisi(kayitId, null, it.durum, it.revizyon) }
+    } catch (_: Exception) {
+        null
+    }
+
+    /** Tostun "Geri al"ı (ana iş parçacığında): beklenti tutmuyorsa (kayıt bu arada değişti) uygulanmaz. */
+    private fun geriAlDenetle(g: GeriAlma, beklenti: GeriAlmaBeklentisi?) {
+        val denetimli = denetimliGeriAl
+        val bugune = geriAl
+        when {
+            denetimli != null -> denetimli(g, beklenti)
+            bugune == null -> kendinGeriAl(g, beklenti)
+            beklenti == null -> bugune(g)
+            else -> arkada {
+                if (KayitKurucu.beklentiTutuyor(c, g, beklenti)) {
+                    anaya { bugune(g) }
+                } else {
+                    tost?.goster(KayitKurucu.DEGISTI_UYARISI, null, true)
+                }
+            }
+        }
+    }
+
+    private fun kendinGeriAl(g: GeriAlma, beklenti: GeriAlmaBeklentisi?) = arkada {
+        val s = KayitKurucu.geriAl(c, g, beklenti)
         s.mesaj?.let { tost?.goster(it, s.geriAlma, s.hata) }
     }
 
-    /** Seçilen görselleri ek hattından geçirir; [sonuc] ana iş parçacığında, hazırlanabilenlerle. */
-    fun fotograflariHazirla(uriler: List<String>, sonuc: (List<FormEki>, FormSorunu?) -> Unit) = arkada({ sonuc(emptyList(), it) }) {
-        val hazir = ArrayList<FormEki>()
-        var sorun: FormSorunu? = null
-        for (u in uriler) {
-            try {
-                hazir += ekHatti.hazirla(u)
-            } catch (_: Exception) {
-                sorun = FormSorunu(FormAlani.GENEL, "Bir fotoğraf açılamadı.")
+    /**
+     * Seçilen görselleri ek hattından geçirir ([ekCalistirici]'da); [sonuc] ana iş parçacığında, hazırlanabilenlerle.
+     * Hazırlanamayanın nedeni ek hattının kullanıcı metnidir (`EkHatasi.kullaniciMetni`: çok büyük, okunamadı, depo dolu).
+     */
+    fun fotograflariHazirla(uriler: List<String>, sonuc: (List<FormEki>, FormSorunu?) -> Unit) =
+        arkada({ sonuc(emptyList(), it) }, nerede = ekCalistirici) {
+            val hazir = ArrayList<FormEki>()
+            var ilkNeden: String? = null
+            var hatali = 0
+            for (u in uriler) {
+                try {
+                    hazir += ekHatti.hazirla(u)
+                } catch (e: Exception) {
+                    hatali++
+                    if (ilkNeden == null) ilkNeden = ekHataMetni(e)
+                }
             }
+            val sorun = ilkNeden?.let { FormSorunu(FormAlani.GENEL, if (hatali == 1) it else "$hatali fotoğraf eklenemedi. $it") }
+            anaya { sonuc(hazir, sorun) }
         }
-        anaya { sonuc(hazir, sorun) }
-    }
 
-    /** Formdan çıkarılan ya da kaydedilmeden bırakılan ekler (hiç kayda yazılmadılarsa) silinir. */
+    /** Formdan çıkarılan ya da kaydedilmeden bırakılan ekler (hiç kayda yazılmadılarsa) silinir ([ekCalistirici]'da). */
     fun ekleriSil(ekIdler: Collection<String>) {
         if (ekIdler.isEmpty()) return
-        arkada { ekIdler.forEach { runCatching { ekHatti.sil(it) } } }
+        arkada(nerede = ekCalistirici) { ekIdler.forEach { runCatching { ekHatti.sil(it) } } }
     }
 
-    private companion object {
+    internal companion object {
         const val TESLIM_SINIRI = 16
+
+        /** Ret formunun açılmadığı atılmış ertelenen değişiklik (`RetGirdisi.ertelenenAtildi`). */
+        const val ERTELENEN_DUZELTILEMEZ =
+            "Bu değişiklik Eren servisi eski olduğu için gönderilmeden atıldı; formla düzeltilemez. Ret kartından atabilirsin."
+
+        /** Ek hattının hatası kullanıcıya: `EkHatasi` kendi metnini taşır, ötekiler genel. */
+        fun ekHataMetni(e: Exception): String =
+            (e as? dev.eren.ajanda.ek.EkHatasi)?.kullaniciMetni ?: "Bir fotoğraf açılamadı."
     }
 }

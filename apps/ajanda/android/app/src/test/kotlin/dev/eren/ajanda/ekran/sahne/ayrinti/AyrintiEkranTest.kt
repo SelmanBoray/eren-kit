@@ -134,6 +134,36 @@ class AyrintiEkranTest {
         kural.mainClock.autoAdvance = true
     }
 
+    /** G1: "Kapat"a çift dokunma bir kez kapatır (çağıranın gezinmesi alttakini de kapatırdı). */
+    @Test
+    fun kapatCiftDokunuldaBirKezKapatir() {
+        c.ekle(kayit("k", "Kahve molası", an(GUN.toString(), "15:30")))
+        ciz("k", saatDursun = true)
+        kural.onNodeWithContentDescription("Kapat").performClick()
+        kural.mainClock.advanceTimeByFrame()
+        kural.onNodeWithContentDescription("Kapat").performClick()
+        kural.mainClock.advanceTimeBy(600)
+        assertEquals(1, kapandi)
+        kural.mainClock.autoAdvance = true
+    }
+
+    /** G1: "Bitti"den sonra 520 ms dolmadan "Kapat" ya da aşağı çekme: ekran bir kez kapanır, gecikmeli kapanış ikinci kez değil. */
+    @Test
+    fun bittidenSonraKapatBirKezKapatir() {
+        c.ekle(kayit("k", "Kahve molası", an(GUN.toString(), "15:30")))
+        ciz("k", saatDursun = true)
+        kural.onNodeWithText("Bitti").performClick()
+        kural.mainClock.advanceTimeByFrame()
+        kural.onNodeWithContentDescription("Kapat").performClick()
+        kural.mainClock.advanceTimeByFrame()
+        assertEquals(1, kapandi)
+        liste.performTouchInput { swipeDown(startY = centerY * 0.4f, endY = centerY * 1.6f, durationMillis = 150) }
+        kural.mainClock.advanceTimeBy(1_000)
+        assertEquals(KayitDurumu.TAMAM, c.kaydi("k").durum)
+        assertEquals(1, kapandi)
+        kural.mainClock.autoAdvance = true
+    }
+
     @Test
     fun hareketAzaltilincaHerSeyAninda() {
         c.ekle(kayit("k", "Kahve molası", an(GUN.toString(), "15:30")).copy(v3 = V3Alanlari(ekler = listOf(ek("e1")))))

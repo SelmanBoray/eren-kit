@@ -283,7 +283,7 @@ data class KayitFormu(
                 FormSorunu(FormAlani.GENEL, "Silinmiş kayıtta bu yapılamaz; önce geri yükleyin.")
             is CekirdekHatasi.Depo -> FormSorunu(FormAlani.GENEL, "Telefondaki kayıt deposu yazılamadı. Yeniden deneyin.")
             is CekirdekHatasi.KabukCagrisi -> FormSorunu(FormAlani.GENEL, "Telefon bir işlemi tamamlayamadı. Yeniden deneyin.")
-            is CekirdekHatasi.Eslesme -> FormSorunu(FormAlani.GENEL, "PC eşleşmesi yok.")
+            is CekirdekHatasi.Eslesme -> FormSorunu(FormAlani.GENEL, "Eren servisi eşleşmesi yok.")
             is CekirdekHatasi.Yazilmadi -> FormSorunu(FormAlani.GENEL, "Bu işlem henüz yapılamıyor.")
             else -> FormSorunu(FormAlani.GENEL, "Beklenmeyen hata: ${e.javaClass.simpleName}")
         }

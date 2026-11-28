@@ -5,6 +5,7 @@ import androidx.compose.animation.core.exponentialDecay
 import dev.eren.ajanda.ekran.sahne.bilesen.MezuraHesap
 import dev.eren.ajanda.ekran.sahne.bilesen.MezuraHesap.Uc
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -156,5 +157,20 @@ class MezuraHesapTest {
         assertEquals(t("07:00") to t("08:00"), MezuraHesap.aralikDuzelt(t("09:00"), t("08:00"), Uc.BITIS))
         assertEquals(t("00:00") to t("00:30"), MezuraHesap.aralikDuzelt(t("09:00"), t("00:30"), Uc.BITIS))
         assertEquals(null to t("00:00"), MezuraHesap.aralikDuzelt(t("09:00"), t("00:00"), Uc.BITIS))
+    }
+
+    /** a: 23:45'ten sonraki değer (23:59) ileri ya da yerinde varışta korunur; yarım adımdan fazla geride şeride döner. */
+    @Test
+    fun ucDisindakiDegerIleriYondeKorunur() {
+        val d = 23 * 60 + 59
+        assertTrue(MezuraHesap.ucDisiKorunur(d, d + 5f))
+        assertTrue(MezuraHesap.ucDisiKorunur(d, d.toFloat()))
+        assertTrue(MezuraHesap.ucDisiKorunur(d, d - 2f))
+        assertFalse(MezuraHesap.ucDisiKorunur(d, d - 5f))
+        assertFalse(MezuraHesap.ucDisiKorunur(d, 600f))
+        // Uçta ya da içeride kalan değer ve "saat yok" şeridin olağan kuralındadır.
+        assertFalse(MezuraHesap.ucDisiKorunur(MezuraHesap.EN_COK_DK, MezuraHesap.EN_COK_DK + 5f))
+        assertFalse(MezuraHesap.ucDisiKorunur(14 * 60 + 32, 14 * 60 + 40f))
+        assertFalse(MezuraHesap.ucDisiKorunur(null, 1500f))
     }
 }

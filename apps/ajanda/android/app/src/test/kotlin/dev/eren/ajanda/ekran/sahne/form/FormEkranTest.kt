@@ -10,7 +10,9 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -18,6 +20,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import dev.eren.ajanda.ekran.sahne.TELEFON
@@ -36,6 +39,7 @@ import dev.eren.ajanda.ekran.sahne.veri.FormIstegi
 import dev.eren.ajanda.ekran.sahne.veri.FormSonucu
 import dev.eren.ajanda.ekran.sahne.veri.ZamanTuru
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -281,6 +285,55 @@ class FormEkranTest {
         kural.waitForIdle()
         assertEquals("Süt al", c.eklenenler.single().baslik)
         assertEquals(dev.eren.ajanda.cekirdek.V3Alanlari(), c.sahte.kayitlar.getValue(kaydedilen!!.kayitId).v3)
+    }
+
+    private fun acikPencereler(): List<android.app.Dialog> = org.robolectric.shadows.ShadowDialog.getShownDialogs().filter { it.isShowing }
+
+    /**
+     * d: "Başka gün…" sistem tarih seçicisi kompozisyona bağlı: çift dokunuş tek pencere açar; döndürmede eski pencere
+     * kapanır (sızmaz) ve yeni ekranda yeniden açılır; seçilen gün forma gelir.
+     */
+    @Test
+    fun baskaGunPenceresiTekVeDondurmedeSizmaz() {
+        val geriYukleme = StateRestorationTester(kural)
+        geriYukleme.setContent {
+            SahneTema(koyu = false, hareket = SahneHareket.Azaltilmis) {
+                FormEkrani(FormIstegi(), depo, GUN, onKapat = {}, onKaydedildi = { kaydedilen = it }, simdi = { LocalTime.of(14, 20) },
+                    cihazDilimi = "Europe/Istanbul", ekGorseli = { id, a, m -> GeciciEkGorseli(id, a, m) }, fotografSecici = { _, _ -> {} })
+            }
+        }
+        kural.waitForIdle()
+        baslik().performTextInput("Vize")
+        kural.onNode(hasScrollToIndexAction().and(hasAnyDescendant(hasText("Yarın")))).performScrollToNode(hasText("Başka gün…"))
+        val baskaGun = kural.onNodeWithText("Başka gün…").performScrollTo()
+        baskaGun.performClick()
+        baskaGun.performClick()
+        kural.waitForIdle()
+        assertEquals(1, acikPencereler().size)
+        val ilk = acikPencereler().single()
+        assertTrue(ilk is android.app.DatePickerDialog)
+
+        geriYukleme.emulateSavedInstanceStateRestore()
+        kural.waitForIdle()
+        assertFalse("eski ekranın penceresi kapanmalı", ilk.isShowing)
+        val yeni = acikPencereler().single() as android.app.DatePickerDialog
+        assertTrue(yeni !== ilk)
+
+        // 20 Mayıs seçilir (ay 0'dan).
+        yeni.updateDate(2026, 4, 20)
+        yeni.onClick(yeni, android.content.DialogInterface.BUTTON_POSITIVE)
+        yeni.dismiss()
+        // Kapanış dinleyicisi ana iş parçacığının kuyruğundan gelir.
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        kural.waitForIdle()
+        assertTrue(acikPencereler().isEmpty())
+        kural.onNodeWithText("Ekle").performClick()
+        kural.waitForIdle()
+        assertEquals(dev.eren.ajanda.cekirdek.AjandaZamani.Gun("2026-05-20", null, "Europe/Istanbul", null), c.eklenenler.single().zaman)
+        // Kapanmış pencere döndürmeden sonra yeniden açılmaz.
+        geriYukleme.emulateSavedInstanceStateRestore()
+        kural.waitForIdle()
+        assertTrue(acikPencereler().isEmpty())
     }
 
     @Test

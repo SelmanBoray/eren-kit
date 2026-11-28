@@ -13,6 +13,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,7 +57,7 @@ import java.util.concurrent.Executors
  * Veri: Bugün'ün durum tutucusu ([BugunDeposu]) bir `ViewModel`'de yaşar (ekran dönüşünde yeniden okunmaz,
  * açılış hareketi bir kez oynar); çekirdek çağrıları onun tek arka iş parçacığında. Gözlemci öne gelişte
  * eklenir, arka plana geçişte çıkarılır. Formun deposu ([FormDeposu]) aynı iş parçacığını ve tost kanalını
- * paylaşır; seçilen fotoğraflar ek deposundan geçer. Eski ana ekranın etkinlik işleri burada da yapılır: açılışta
+ * paylaşır; seçilen fotoğraflar ek deposundan, kendi iş parçacığında geçer. Eski ana ekranın etkinlik işleri burada da yapılır: açılışta
  * alarmların yeniden kurulması, bildirimden gelen kaydın açılması, eşleştirme, hatırlatma sorunlarının çözümü ve
  * dakika sayacı. Gönderilemeyen değişikliğin düzeltilmesi Sahne formundadır (eski kayıt ekranı açılmaz).
  *
@@ -73,6 +76,12 @@ class SahneEtkinligi : ComponentActivity() {
     /** Etkinlik yeniden kurulsa da yaşayan durum: Bugün deposu ve iş parçacığı. */
     class Veri(uygulama: Application) : AndroidViewModel(uygulama) {
         private val arka: ExecutorService = Executors.newSingleThreadExecutor { r -> Thread(r, "ajanda-sahne") }
+
+        /**
+         * Fotoğraf hazırlama (çözme, küçültme, özet, diske yazma; büyük görselde saniyeler) ve atılan eklerin silinmesi:
+         * kendi iş parçacığında. Çekirdeğin sırasını tutmaz; sekiz büyük fotoğraf Bugün'ün işlerini bekletmez.
+         */
+        private val ekArka: ExecutorService = Executors.newSingleThreadExecutor { r -> Thread(r, "ajanda-sahne-ek") }
         private val ana = Handler(Looper.getMainLooper())
         private val tercih = uygulama.getSharedPreferences("ajanda_sahne", Context.MODE_PRIVATE)
 
@@ -103,6 +112,9 @@ class SahneEtkinligi : ComponentActivity() {
                 override fun hazirla(uri: String) = hat.hazirla(uri)
                 override fun sil(ekId: String) = hat.sil(ekId)
             },
+            ekCalistirici = ekArka,
+            // Yeni kaydın "Geri al"ı Bugün deposundan, beklentisiyle (kayıt bu arada değiştiyse silmez).
+            denetimliGeriAl = { g, b -> bugun.geriAl(g, b) },
         )
 
         /** İzin anının ayara yönlendiren açıklaması (açıksa); `null`: pencere yok. */
@@ -111,6 +123,7 @@ class SahneEtkinligi : ComponentActivity() {
         override fun onCleared() {
             bugun.dur()
             arka.shutdown()
+            ekArka.shutdown()
         }
     }
 
@@ -137,8 +150,9 @@ class SahneEtkinligi : ComponentActivity() {
         // Gönderilemeyenin "Düzelt"i SahneKok'ta Sahne formuna bağlanır.
         val eylemler = BugunEylemleri(eslestir = ::eslestir, hatirlatmaCoz = ::uyariCoz)
         setContent {
-            // Gün değişimini depo dakika sayacıyla izler; bugün yalnız görüntü testleri için sabitlenebilen değer.
-            val bugun = remember { LocalDate.now() }
+            // "Bugün" deponun izlediği gündür (öne gelişte ve dakika sayacında yenilenir): gece arka planda kalıp sabah
+            // açılan formda dün "Bugün" görünmez.
+            val bugun = sahneBugunu(veri.bugun)
             SahneTema {
                 SahneKok(
                     bugun = bugun,
@@ -311,4 +325,17 @@ class SahneEtkinligi : ComponentActivity() {
         private val PERDE_ACIK = android.graphics.Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
         private val PERDE_KOYU = android.graphics.Color.argb(0x80, 0x1b, 0x1b, 0x1b)
     }
+}
+
+/**
+ * Sahne'nin "bugün"ü: Bugün deposunun modelindeki gün ([dev.eren.ajanda.ekran.sahne.veri.BugunModeli.bugun]). Depo onu
+ * etkinlik öne gelince ([BugunDeposu.basla]) ve dakikada bir ([BugunDeposu.dakika]) saatten yeniden kurar; gece yarısı
+ * geçince ve uygulama sabah öne gelince yeni gün buraya gelir. Yalnız gün değişince okuyanı yeniden çizer (model
+ * dakikada bir yenilense de).
+ */
+@Composable
+internal fun sahneBugunu(depo: BugunDeposu): LocalDate {
+    val model = depo.model.collectAsState()
+    val gun by remember(model) { derivedStateOf { model.value.bugun } }
+    return gun
 }

@@ -265,6 +265,31 @@ class MezuraEtkilesimTest {
         assertEquals(t("00:00"), d.gelen.last())
     }
 
+    /**
+     * a: Eren servisinden 23:45'ten sonraki bir saat gelir (23:59; şeritte çentiği yok). İleri yön kilitlidir; "5 dk
+     * ileri", "1 saat ileri", ibreye dokunma ve ileri sürükleme değeri korur (23:45'e geri almaz, bildirmez). Geri adım
+     * şeride döner.
+     */
+    @Test
+    fun ucDisindakiDegerKorunur() {
+        val d = kur(t("23:59"))
+        assertEquals("23:59", durumMetni())
+        serit.performCustomAccessibilityActionWithLabel(EYLEM_5_ILERI)
+        kural.waitForIdle()
+        serit.performCustomAccessibilityActionWithLabel(EYLEM_SAAT_ILERI)
+        kural.waitForIdle()
+        serit.performTouchInput { click(center) }
+        kural.waitForIdle()
+        surukle(3)
+        assertTrue(d.gelen.toString(), d.gelen.isEmpty())
+        assertEquals(t("23:59"), d.deger)
+        assertEquals("23:59", durumMetni())
+        serit.performCustomAccessibilityActionWithLabel(EYLEM_5_GERI)
+        kural.waitForIdle()
+        assertEquals(listOf(t("23:45")), d.gelen)
+        assertEquals("23:45", durumMetni())
+    }
+
     @Test
     fun klavyeOklari() {
         val d = kur(t("08:00"))

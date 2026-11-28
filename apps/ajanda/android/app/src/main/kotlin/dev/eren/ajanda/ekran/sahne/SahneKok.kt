@@ -154,13 +154,15 @@ fun SahneKok(
                 Hedef.Sekme.TAKVIM -> TakvimEkrani(
                     bugunDeposu?.takvim, bugun,
                     onKayit = { gezgin.ac(it.ayrintiHedefi()) },
-                    onYeni = { gezgin.ac(Hedef.Duzenle.yeni(it)) },
+                    onYeni = { gezgin.ac(Hedef.Duzenle.yeniAcilis(it)) },
                 )
                 Hedef.Sekme.TARIHSIZ -> TarihsizEkrani(bugunDeposu?.tarihsiz, onKayit = { gezgin.ac(it.ayrintiHedefi()) })
+                // Katman yalnız kendini kapatır (Gezgin.kapat): kapanış sürerken ikinci "Kapat", "Bitti"nin gecikmeli
+                // kapanışı ya da kaydetmenin sonucu alttakini kapatmaz.
                 is Hedef.Ayrinti -> AyrintiEkrani(
                     kayitId = h.kayitId,
                     ornek = h.ornek,
-                    onKapat = { gezgin.geri() },
+                    onKapat = { gezgin.kapat(h) },
                     depo = bugunDeposu?.ayrinti,
                     onizleme = ayrintiOnizlemesi(bugunDeposu, h, gezgin.sekme),
                     onDuzenle = { gezgin.ac(Hedef.Duzenle(it)) },
@@ -170,7 +172,7 @@ fun SahneKok(
                 )
                 is Hedef.Duzenle -> FormEkrani(
                     h.formIstegi(), formDeposu, bugun,
-                    onKapat = { gezgin.geri() },
+                    onKapat = { gezgin.kapat(h) },
                     onKaydedildi = { s ->
                         // Kaydedilen gün Takvim'de seçilsin: dönünce yeni (ya da taşınan) levha o günün şeridinde.
                         val gun = s.tarih
@@ -179,7 +181,7 @@ fun SahneKok(
                     },
                     onTakimRengi = { formRengi = h.anahtar to it },
                 )
-                Hedef.Ayarlar -> AyarlarYerTutucu(onKapat = { gezgin.geri() })
+                Hedef.Ayarlar -> AyarlarYerTutucu(onKapat = { gezgin.kapat(h) })
             }
         }
     }
@@ -188,9 +190,12 @@ fun SahneKok(
 /** Dokunulan satırın ayrıntısı: kimlik ve örnek günü (tekrarda ayrıntı ve eylemleri yalnız o örneği hedefler). */
 private fun BugunKaydi.ayrintiHedefi() = Hedef.Ayrinti(kayitId, ornekGunu)
 
-/** Artının açtığı yeni kayıt: Takvim'de seçili güne, öteki sekmelerde bugüne. Seçim dokunuş anında okunur. */
+/**
+ * Artının açtığı yeni kayıt: Takvim'de seçili güne, öteki sekmelerde bugüne. Seçim dokunuş anında okunur. Her açılış
+ * yeni bir katmandır ([Hedef.Duzenle.yeniAcilis]).
+ */
 private fun yeniKayitHedefi(gezgin: Gezgin, depo: BugunDeposu?): Hedef.Duzenle =
-    Hedef.Duzenle.yeni(if (gezgin.sekme == Hedef.Sekme.TAKVIM) depo?.takvim?.secim?.value?.secili else null)
+    Hedef.Duzenle.yeniAcilis(if (gezgin.sekme == Hedef.Sekme.TAKVIM) depo?.takvim?.secim?.value?.secili else null)
 
 /**
  * Ayrıntının ilk karesi: dokunulan levhanın kaydı, ayrıntıyı açan sekmenin ([sekme]) modelinden (renk o levhayla

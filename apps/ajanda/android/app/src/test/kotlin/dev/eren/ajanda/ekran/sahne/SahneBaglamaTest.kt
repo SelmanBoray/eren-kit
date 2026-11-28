@@ -143,6 +143,13 @@ class SahneBaglamaTest {
     private fun ayrintiBasligi(metin: String): SemanticsNodeInteraction =
         kural.onNode(hasText(metin).and(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)))
 
+    /** Üstteki yeni kayıt formu, açılış numarası olmadan; artı ve uzun basma her açılışa numara verir. */
+    private fun yeniForm(): Hedef.Duzenle {
+        val u = gezgin.ust as Hedef.Duzenle
+        assertTrue("yeni form açılış numarası taşımalı: ${u.anahtar}", u.acilis != null)
+        return u.numarasiz
+    }
+
     private fun hucre(okunusBasi: String) =
         kural.onNode(hasContentDescription(okunusBasi, substring = true).and(SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)))
 
@@ -214,7 +221,7 @@ class SahneBaglamaTest {
         assertEquals(YENI_KAYIT_EYLEMI, cuma.fetchSemanticsNode().config[SemanticsActions.OnLongClick].label)
         cuma.performTouchInput { longClick() }
         kural.waitForIdle()
-        assertEquals(Hedef.Duzenle.yeni(GUN.plusDays(1)), gezgin.ust)
+        assertEquals(Hedef.Duzenle.yeni(GUN.plusDays(1)), yeniForm())
         baslikAlani().performTextReplacement("Kitap al")
         kural.onNodeWithText("Ekle").performClick()
         kural.waitForIdle()
@@ -231,7 +238,7 @@ class SahneBaglamaTest {
         kural.waitForIdle()
         kural.onNodeWithContentDescription("Yeni kayıt").performClick()
         kural.waitForIdle()
-        assertEquals(Hedef.Duzenle.yeni(GUN.plusDays(2)), gezgin.ust)
+        assertEquals(Hedef.Duzenle.yeni(GUN.plusDays(2)), yeniForm())
         kural.onNodeWithContentDescription("Vazgeç").performClick()
         kural.waitForIdle()
         // Bugün sekmesinde artı bugüne açar.
@@ -239,7 +246,7 @@ class SahneBaglamaTest {
         kural.waitForIdle()
         kural.onNodeWithContentDescription("Yeni kayıt").performClick()
         kural.waitForIdle()
-        assertEquals(Hedef.Duzenle.yeni(null), gezgin.ust)
+        assertEquals(Hedef.Duzenle.yeni(null), yeniForm())
     }
 
     /**

@@ -10,11 +10,20 @@ import dev.eren.ajanda.cekirdek.KayitTuru
 import dev.eren.ajanda.cekirdek.KuyrukRetNedeni
 import dev.eren.ajanda.cekirdek.RetGirdisi
 import dev.eren.ajanda.cekirdek.V3Alanlari
+import dev.eren.ajanda.ek.EkHatasi
 import dev.eren.ajanda.ekran.FormAlani
+import dev.eren.ajanda.ekran.FormSorunu
 import dev.eren.ajanda.ekran.GeriAlma
 import dev.eren.ajanda.ekran.an
 import dev.eren.ajanda.ekran.kayit
 import dev.eren.ajanda.ekran.sahne.bugun.GUN
+import dev.eren.ajanda.ekran.sahne.bugun.Hemen
+import dev.eren.ajanda.ekran.sahne.bugun.SIMDI
+import dev.eren.ajanda.ekran.sahne.veri.FormDeposu
+import dev.eren.ajanda.ekran.sahne.veri.FormEkHatti
+import dev.eren.ajanda.ekran.sahne.veri.FormEki
+import dev.eren.ajanda.ekran.sahne.veri.GeriAlmaBeklentisi
+import dev.eren.ajanda.ekran.sahne.veri.KayitKurucu
 import dev.eren.ajanda.ekran.sahne.veri.FormBaglantisi
 import dev.eren.ajanda.ekran.sahne.veri.FormHali
 import dev.eren.ajanda.ekran.sahne.veri.FormIstegi
@@ -139,7 +148,9 @@ class FormDeposuTest {
         assertEquals("Ekleme", h.meta.retIslem)
         val s = kaydet(FormIstegi(retIslemId = "i1"), h.baslikVer("Faturayı öde (düzeltildi)")) as FormSonucu.Kaydedildi
         assertEquals("Düzeltildi ve yeniden gönderilecek", s.mesaj)
-        assertTrue("retAt:i1" in c.cagrilar)
+        // R1: düzeltme tek çağrıdır (çekirdek `ret_duzelt`: gövde yazılır, işlemin v3 kısmı korunur, girdi çıkar).
+        assertTrue(c.cagrilar.toString(), "retDuzelt:i1" in c.cagrilar)
+        assertFalse("eski ekle + retAt yolu yok", "retAt:i1" in c.cagrilar)
         assertTrue(c.sahte.ret.isEmpty())
         assertTrue(yukle(FormIstegi(retIslemId = "i1")) is FormYuklemesi.Bulunamadi)
     }
@@ -170,4 +181,107 @@ class FormDeposuTest {
         d.ekleriSil(gelen.map { it.ekId })
         assertEquals(gelen.map { it.ekId }.toSet(), ek.silinenler)
     }
+
+    /** g: atılmış ertelenen değişikliğin ret formu açılmaz (gövdesi yalnız başlık içindir; çekirdek de reddeder). */
+    @Test
+    fun atilmisErtelenenRetFormuAcilmaz() {
+        val g = KayitGovdesi(KayitTuru.GOREV, "Kargo", null, null, emptyList(), null)
+        c.sahte.ret += RetGirdisi("i9", "k1", IslemTuru.GUNCELLE, KuyrukRetNedeni.TESLIM_EDILEMEDI, g, 5, ertelenenAtildi = true)
+        assertEquals(FormYuklemesi.Bulunamadi(FormDeposu.ERTELENEN_DUZELTILEMEZ), yukle(FormIstegi(retIslemId = "i9")))
+    }
+
+    /**
+     * h: yeni kaydın "Geri al"ı kaydı yalnız eklendiği gibi duruyorsa siler. 30 sn içinde düzenlendiyse (revizyon değişti)
+     * silmez: "Kayıt bu arada değişti; geri alınmadı."
+     */
+    @Test
+    fun yeniKaydinGeriAlinmasiDuzenlendiyseSilmez() {
+        val h = (yukle(FormIstegi()) as FormYuklemesi.Hazir).hali.baslikVer("Kargoyu al")
+        val s = kaydet(FormIstegi(), h) as FormSonucu.Kaydedildi
+        val t = tost.tost.value!!
+        assertEquals(GeriAlma.Sil(s.kayitId), t.geriAlma)
+        // Bu arada düzenlendi (form, PC): revizyon ilerledi.
+        val k = c.sahte.kayitlar.getValue(s.kayitId)
+        c.sahte.kayitlar[s.kayitId] = k.copy(baslik = "Kargoyu al ve aç", revizyon = k.revizyon + 1)
+        tost.tostSuresi(t.no) { 4000 }
+        tost.tostuGeriAl(t) { error("tostun kendi geri alıcısı olmalı") }
+        assertFalse(c.sahte.kayitlar.getValue(s.kayitId).silindi)
+        assertEquals("Kayıt bu arada değişti; geri alınmadı.", tost.tost.value!!.mesaj)
+    }
+
+    /** h: Bugün deposunun geri alması (üretimdeki yol) beklentiyle çağrılır; yalnız `geriAl` verilmişse önce denetlenir. */
+    @Test
+    fun yeniKaydinGeriAlmasiBeklentiyleGider() {
+        val gelen = mutableListOf<Pair<GeriAlma, GeriAlmaBeklentisi?>>()
+        val d = FormDeposu(
+            { c }, Hemen, { it() }, tost, saat = { SIMDI }, cihazDilimi = { "Europe/Istanbul" },
+            denetimliGeriAl = { g, b -> gelen += g to b },
+        )
+        var s: FormSonucu? = null
+        d.yukle(FormIstegi()) { y -> d.kaydet(FormIstegi(), (y as FormYuklemesi.Hazir).hali.baslikVer("Market")) { s = it } }
+        val id = (s as FormSonucu.Kaydedildi).kayitId
+        val t = tost.tost.value!!
+        tost.tostSuresi(t.no) { 4000 }
+        tost.tostuGeriAl(t) { error("tostun kendi geri alıcısı olmalı") }
+        val k = c.sahte.kayitlar.getValue(id)
+        assertEquals(listOf(GeriAlma.Sil(id) to GeriAlmaBeklentisi(id, null, k.durum, k.revizyon)), gelen)
+
+        // Yalnız denetimsiz geri alıcı verilmişse: değişmiş kayıtta ona hiç gidilmez.
+        val bugune = mutableListOf<GeriAlma>()
+        val e = FormDeposu({ c }, Hemen, { it() }, tost, geriAl = { bugune += it }, saat = { SIMDI }, cihazDilimi = { "Europe/Istanbul" })
+        var s2: FormSonucu? = null
+        e.yukle(FormIstegi()) { y -> e.kaydet(FormIstegi(), (y as FormYuklemesi.Hazir).hali.baslikVer("Fırın")) { s2 = it } }
+        val id2 = (s2 as FormSonucu.Kaydedildi).kayitId
+        val t2 = tost.tost.value!!
+        c.sahte.kayitlar[id2] = c.sahte.kayitlar.getValue(id2).let { it.copy(revizyon = it.revizyon + 1) }
+        tost.tostSuresi(t2.no) { 4000 }
+        tost.tostuGeriAl(t2) { error("tostun kendi geri alıcısı olmalı") }
+        assertTrue(bugune.isEmpty())
+        assertEquals(KayitKurucu.DEGISTI_UYARISI, tost.tost.value!!.mesaj)
+    }
+
+    /**
+     * e: fotoğraf hazırlama ve ek silme çekirdeğin sırasında değil, kendi iş parçacığında: çekirdeğin kuyruğu hiç
+     * boşalmasa da fotoğraf hazırlanır. j: hazırlanamayanın nedeni ek hattının kullanıcı metnidir.
+     */
+    @Test
+    fun fotograflarKendiIsParcaciginda() {
+        val cekirdekSirasi = ArrayDeque<Runnable>()
+        val gecici = GeciciEkHatti { 3L }
+        val hat = object : FormEkHatti {
+            override fun hazirla(uri: String): FormEki = when {
+                uri.endsWith("buyuk") -> throw EkHatasi.CokBuyuk("40 MB")
+                uri.endsWith("dolu") -> throw EkHatasi.Yazilamadi()
+                uri.endsWith("bozuk") -> throw IllegalStateException("beklenmeyen")
+                else -> gecici.hazirla(uri)
+            }
+
+            override fun sil(ekId: String) = gecici.sil(ekId)
+        }
+        val ekIsi = ArrayDeque<Runnable>()
+        val d = FormDeposu(
+            { c }, { cekirdekSirasi.addLast(it) }, { it() }, tost, ekHatti = hat, saat = { SIMDI },
+            cihazDilimi = { "Europe/Istanbul" }, ekCalistirici = { ekIsi.addLast(it) },
+        )
+        var gelen: Pair<List<FormEki>, FormSorunu?>? = null
+        d.fotograflariHazirla(listOf("content://a/1", "content://a/buyuk")) { l, sorun -> gelen = l to sorun }
+        assertTrue("çekirdeğin sırasına girmez", cekirdekSirasi.isEmpty())
+        assertEquals(1, ekIsi.size)
+        ekIsi.removeFirst().run()
+        assertEquals(1, gelen!!.first.size)
+        assertEquals("Fotoğraf çok büyük.", gelen!!.second!!.mesaj)
+        d.ekleriSil(gelen!!.first.map { it.ekId })
+        assertTrue(cekirdekSirasi.isEmpty())
+        ekIsi.removeFirst().run()
+        assertEquals(gelen!!.first.map { it.ekId }.toSet(), gecici.silinenler)
+
+        // Birden çok hata: sayı ve ilkinin metni; ek hattının dışındaki hata genel metinle.
+        d.fotograflariHazirla(listOf("content://a/dolu", "content://a/bozuk")) { l, sorun -> gelen = l to sorun }
+        ekIsi.removeFirst().run()
+        assertEquals("2 fotoğraf eklenemedi. Fotoğraf kaydedilemedi. Depolama dolu olabilir.", gelen!!.second!!.mesaj)
+        d.fotograflariHazirla(listOf("content://a/bozuk")) { l, sorun -> gelen = l to sorun }
+        ekIsi.removeFirst().run()
+        assertEquals("Bir fotoğraf açılamadı.", gelen!!.second!!.mesaj)
+    }
 }
+

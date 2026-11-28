@@ -250,10 +250,10 @@ class AyrintiModeliTest {
         assertEquals(1, m.retler.size)
         val r = m.retler.single()
         assertEquals("Düzenleme Eren servisine gönderilemedi", r.baslik)
-        assertEquals("Kayıt PC'de silinmiş; önce geri yüklenmeli.", r.neden)
+        assertEquals("Kayıt Eren servisinde silinmiş; önce geri yüklenmeli.", r.neden)
         assertEquals("5 dk önce", r.zaman)
         assertFalse(r.duzeltilebilir)
-        assertEquals("PC'deki oturum, isteğiniz üzerine ekledi", m.ekleyen!!.metin)
+        assertEquals("Bilgisayardaki oturum, isteğiniz üzerine ekledi", m.ekleyen!!.metin)
         assertEquals("faturayı yarın öde", m.ekleyen!!.alinti)
 
         // Atılmış ertelenen değişiklik: gövdesi olsa da düzeltilmez, nedeni ayrı.
@@ -265,7 +265,7 @@ class AyrintiModeliTest {
         assertFalse(r2.getValue("i3").duzeltilebilir)
         assertEquals(AyrintiKurucu.ERTELENEN_ATILDI, r2.getValue("i3").neden)
         assertTrue(r2.getValue("i4").duzeltilebilir)
-        assertEquals("PC'ye gönderiliyor", m.bekleyen)
+        assertEquals("Eren servisine gönderiliyor", m.bekleyen)
     }
 
     @Test

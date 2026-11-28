@@ -18,8 +18,14 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.graphicsLayer
@@ -123,11 +129,14 @@ private fun Bitis(hali: FormHali, degistir: ((FormHali) -> FormHali) -> Unit) {
 
 /**
  * Gün şeridi: bugünden 5 hafta, seçili gün bu aralığın dışındaysa o da; sonda "Başka gün…" sistem tarih seçicisini
- * açar. Seçili gün görünür yere kayar. TalkBack: radyo grubu, her gün uzun adıyla ("Cumartesi, 30 Kasım").
+ * açar ([BaskaGunPenceresi]). Seçili gün görünür yere kayar. TalkBack: radyo grubu, her gün uzun adıyla
+ * ("Cumartesi, 30 Kasım").
  */
 @Composable
 private fun GunSeridi(secili: LocalDate?, bugun: LocalDate, onSec: (LocalDate) -> Unit) {
-    val baglam = LocalContext.current
+    // Pencerenin açıklığı durumdadır (döndürmede yeniden açılır); çift dokunuş ikinci pencere açmaz.
+    var baskaGun by rememberSaveable { mutableStateOf(false) }
+    if (baskaGun) BaskaGunPenceresi(secili ?: bugun, onSec = onSec, onKapandi = { baskaGun = false })
     val gunler = remember(bugun, secili) {
         val l = (0L until 35L).map { bugun.plusDays(it) }.toMutableList()
         if (secili != null && secili !in l) {
@@ -162,10 +171,28 @@ private fun GunSeridi(secili: LocalDate?, bugun: LocalDate, onSec: (LocalDate) -
             )
         }
         item(key = "baska") {
-            FormHapi("Başka gün…", secili = false, secimli = false, onClick = {
-                val ilk = secili ?: bugun
-                DatePickerDialog(baglam, { _, y, a, g -> onSec(LocalDate.of(y, a + 1, g)) }, ilk.year, ilk.monthValue - 1, ilk.dayOfMonth).show()
-            })
+            FormHapi("Başka gün…", secili = false, secimli = false, onClick = { baskaGun = true })
+        }
+    }
+}
+
+/**
+ * Sistemin tarih seçicisi ([DatePickerDialog]), kompozisyona bağlı: kompozisyondan çıkınca (döndürme, form kapandı,
+ * tür değişti) pencere kapatılır, sızmaz. Seçilen gün [onSec]'e; pencere nasıl kapanırsa kapansın [onKapandi].
+ */
+@Composable
+private fun BaskaGunPenceresi(ilk: LocalDate, onSec: (LocalDate) -> Unit, onKapandi: () -> Unit) {
+    val baglam = LocalContext.current
+    val secSon by rememberUpdatedState(onSec)
+    val kapandiSon by rememberUpdatedState(onKapandi)
+    DisposableEffect(baglam) {
+        val p = DatePickerDialog(baglam, { _, y, a, g -> secSon(LocalDate.of(y, a + 1, g)) }, ilk.year, ilk.monthValue - 1, ilk.dayOfMonth)
+        p.setOnDismissListener { kapandiSon() }
+        p.show()
+        onDispose {
+            // Kompozisyon gidiyor: kapanış durumu değiştirmesin (döndürmede saklanan "açık" yeni pencereyi açar).
+            p.setOnDismissListener(null)
+            p.dismiss()
         }
     }
 }

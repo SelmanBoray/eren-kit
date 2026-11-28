@@ -11,6 +11,7 @@ import android.graphics.Shader
 import dev.eren.ajanda.ek.DosyaEkDeposu
 import dev.eren.ajanda.ek.EkDeposu
 import dev.eren.ajanda.ek.EkGorselDurumAnahtari
+import dev.eren.ajanda.ek.EkGorselCozucu
 import dev.eren.ajanda.ek.EkGorselOnbellegi
 import java.io.ByteArrayOutputStream
 import android.app.Application
@@ -18,6 +19,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.unit.IntSize
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.eren.ajanda.cekirdek.AjandaBaglanti
 import dev.eren.ajanda.cekirdek.AjandaEki
@@ -234,11 +236,27 @@ class AyrintiGoruntuTest {
         }
     }
 
+    /**
+     * Kapak fotoğrafı (e2) iki yerde, iki boyda çözülür: kapakta büyük, şeritteki ikinci karede küçük. Önbellek ek başına
+     * tektir ve büyüğü tutar; şeritteki kare, kapağın çözmesi önce biterse onun büyük görselini, sonra biterse kendi
+     * küçüğünü çizer (iki arka plan çözmesinin yarışı: sağ kenardaki karede birkaç piksellik kararsız fark). Görüntü
+     * belirlenimci olsun diye ekler tam boylarıyla önceden önbelleğe konur: her kutu aynı görselden çizilir.
+     */
+    private fun onbellegeTamBoyKoy(depo: EkDeposu, vararg idler: String) {
+        for (id in idler) {
+            val dosya = depo.dosya(id)!!
+            EkGorselOnbellegi.koy(id, EkGorselCozucu.coz(dosya.path, IntSize(1600, 1200), kirp = true)!!)
+        }
+    }
+
     private fun ciz(k: Kayit, ad: String, asagi: Boolean = false) {
         EkGorselOnbellegi.temizle()
         val ekler = EkDeposu.al(kural.activity)
         listOf("e1", "e2", "e3", "e4").forEach(ekler::sil)
-        if (k == Kayit.KAPAK_FOTOGRAFLI) fotograflariKoy("e1", "e2", "e3")
+        if (k == Kayit.KAPAK_FOTOGRAFLI) {
+            fotograflariKoy("e1", "e2", "e3")
+            onbellegeTamBoyKoy(ekler, "e1", "e2", "e3")
+        }
         val c = AyrintiCekirdegi()
         val id = c.kur(k)
         val (depo, _) = ayrintiDeposu(c)

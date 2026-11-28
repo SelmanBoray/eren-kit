@@ -241,4 +241,28 @@ class AyrintiDeposuTest {
         d.ac("baska", null)
         assertEquals("baska", d.model.value.kayitId)
     }
+
+    /**
+     * c: depo tektir. A kapanırken B açılır, A ekrandan B'den sonra çıkar: A'nın gidişi B'yi görünmez yapmaz (B gözlemciden
+     * yenilenir); son açılışın kapanışı gizler.
+     */
+    @Test
+    fun oncekiAyrintininKapanisiSonrakiniGizlemez() {
+        val c = AyrintiCekirdegi()
+        c.ekle(kayit("a", "Kahve", an(GUN.toString(), "15:30")), kayit("b", "Market", an(GUN.toString(), "18:00")))
+        val (d, _) = ayrintiDeposu(c)
+        val a = d.ac("a", null)
+        d.goruldu()
+        val b = d.ac("b", null)
+        d.goruldu()
+        d.kapandi(a)
+        c.ekle(c.kaydi("b").copy(baslik = "Market ve fırın"))
+        d.bildir("b")
+        assertEquals("b" to "Market ve fırın", d.model.value.kayitId to d.model.value.baslik)
+
+        d.kapandi(b)
+        c.sahte.sifirla()
+        d.bildir("b")
+        assertTrue("son açılış kapanınca gizlenir", c.cagrilar.none { it.startsWith("kayit:") })
+    }
 }

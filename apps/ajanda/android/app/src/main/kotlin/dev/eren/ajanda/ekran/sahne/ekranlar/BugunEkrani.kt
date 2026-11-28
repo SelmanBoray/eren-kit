@@ -40,6 +40,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,6 +62,8 @@ import dev.eren.ajanda.ekran.sahne.bilesen.AraBaslik
 import dev.eren.ajanda.ekran.sahne.bilesen.BitenHapi
 import dev.eren.ajanda.ekran.sahne.bilesen.DurumSeridi
 import dev.eren.ajanda.ekran.sahne.bilesen.DurumTonu
+import dev.eren.ajanda.ekran.sahne.bilesen.GecisKarti
+import dev.eren.ajanda.ekran.sahne.bilesen.GecisPenceresi
 import dev.eren.ajanda.ekran.sahne.bilesen.GostergeHapi
 import dev.eren.ajanda.ekran.sahne.bilesen.HapDugme
 import dev.eren.ajanda.ekran.sahne.bilesen.KalanKarti
@@ -77,6 +80,8 @@ import dev.eren.ajanda.ekran.sahne.tema.Simgeler
 import dev.eren.ajanda.ekran.sahne.veri.BugunDeposu
 import dev.eren.ajanda.ekran.sahne.veri.BugunKaydi
 import dev.eren.ajanda.ekran.sahne.veri.BugunModeli
+import dev.eren.ajanda.ekran.sahne.veri.GecisGosterimi
+import dev.eren.ajanda.ekran.sahne.veri.GecisKaynagi
 import dev.eren.ajanda.ekran.sahne.veri.LevhaHali
 import dev.eren.ajanda.ekran.sahne.veri.MozaikPlani
 import dev.eren.ajanda.ekran.sahne.veri.YogunGun
@@ -97,9 +102,13 @@ class BugunEylemleri(
 /**
  * Bugün sekmesi (SAHNE.md §3.2–3.4, §5.1–5.5, §9): eski "Tarihliler" listesinin yerini alır.
  *
- * Yukarıdan aşağı: baş (tarih, PC göstergesi, ayarlar; gün cümlesi), durum şeritleri (eşleşme yok,
- * hatırlatma sorunu, gönderilemeyenler), önceki günlerden kalanlar, taslaklar ve günün mozaiği, bitenler,
- * yaklaşan günler. Altta tost (geri alma).
+ * Yukarıdan aşağı: baş (tarih, PC göstergesi, ayarlar; gün cümlesi), bağlantı geçişinin kartı, durum şeritleri
+ * (eşleşme yok, hatırlatma sorunu, gönderilemeyenler), önceki günlerden kalanlar, taslaklar ve günün mozaiği,
+ * bitenler, yaklaşan günler. Altta tost (geri alma).
+ *
+ * Bağlantı geçişi (AYARLAR.md §6; [dev.eren.ajanda.ekran.sahne.veri.GecisDeposu]): koparma ve eşleşmeyi kaldırma
+ * kart, `DEPO_DEGISTI` pencere. Kaynağı etkinliğin bağlamından bağlanır (yalnız `SahneEtkinligi` içinde); kart ya da
+ * pencere ekranda çizildikten sonra depo uygulamanın işaretini yazar.
  *
  * [depo] `null` ise yer tutucu örneklerle çizilir (iskelet testleri); işlemler veriyi değiştirmez.
  */
@@ -136,6 +145,16 @@ fun BugunEkrani(
         }
     }
 
+    // Bağlantı geçişi: kaynak etkinliğin bağlamından bir kez bağlanır (çekirdeğe girmez; ilk bağlanışta arkada okur).
+    val gecis: GecisGosterimi? = depo?.gecis?.gecis?.collectAsState()?.value
+    if (depo != null) {
+        val baglam = LocalContext.current
+        LaunchedEffect(depo, baglam) {
+            if (!depo.gecis.bagli) GecisKaynagi.etkinliktenKur(baglam)?.let { depo.gecis.kaynakBagla(it) }
+        }
+    }
+    val gecisKarti = gecis?.takeIf { !it.pencere }
+
     // Açılış hareketi yalnız soğuk açılışta ve ekran başına bir kez (§5.1 [A]): baş ve mozaik ilk kuruluşta
     // tüketir; kaydırıp ekrandan çıkan öğe dönünce, ekran dönünce yeniden oynamaz.
     val acilis = rememberSaveable(saver = AcilisHareketi.Saklayici) {
@@ -164,6 +183,17 @@ fun BugunEkrani(
         ) {
             item(key = "bas") {
                 BugunBasi(model, acilis.tuket(AcilisHareketi.Parca.BAS), onAyarlar, onDurum = { durumAcik = true })
+            }
+            if (gecisKarti != null && depo != null) {
+                item(key = "gecis:${gecisKarti.tsMs}") {
+                    GecisKarti(
+                        gecisKarti.metin.baslik,
+                        gecisKarti.metin.satirlar,
+                        onTamam = { depo.gecis.kapat(gecisKarti) },
+                        onCizildi = { depo.gecis.ekrandaGosterildi(gecisKarti) },
+                        modifier = ogeHareketi(),
+                    )
+                }
             }
             durumSeritleri(model, eylemler, onDurum = { durumAcik = true })
             if (model.kalanlar.isNotEmpty()) {
@@ -215,6 +245,20 @@ fun BugunEkrani(
 
     if (durumAcik) {
         BugunDurumPenceresi(model, depo, eylemler, onKapat = { durumAcik = false })
+    }
+
+    // Mutlaka görülmesi gereken geçiş (DEPO_DEGISTI): pencere; işaretlendiyse (döndürme) giriş hareketi oynamaz.
+    val gecisPenceresi = gecis?.takeIf { it.pencere }
+    if (gecisPenceresi != null && depo != null) {
+        key(gecisPenceresi.tsMs) {
+            GecisPenceresi(
+                gecisPenceresi.metin.baslik,
+                gecisPenceresi.metin.satirlar,
+                girisOynasin = !gecisPenceresi.isaretlendi,
+                onTamam = { depo.gecis.kapat(gecisPenceresi) },
+                onCizildi = { depo.gecis.ekrandaGosterildi(gecisPenceresi) },
+            )
+        }
     }
 }
 

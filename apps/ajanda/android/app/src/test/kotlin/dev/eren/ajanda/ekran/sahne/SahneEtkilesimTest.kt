@@ -69,7 +69,7 @@ class SahneEtkilesimTest {
         ac()
         kural.onNodeWithContentDescription("Yeni kayıt").performClick()
         kural.waitForIdle()
-        assertEquals(Hedef.Duzenle(null), gezgin.ust)
+        assertEquals(Hedef.Duzenle(null), (gezgin.ust as Hedef.Duzenle).numarasiz)
         kural.onNodeWithText("Ne yapacaksın?").assertIsDisplayed()
         kural.runOnUiThread { kural.activity.onBackPressedDispatcher.onBackPressed() }
         kural.waitForIdle()

@@ -79,6 +79,21 @@ internal class MezuraDurumu(ilkKonum: Float, ilkDeger: LocalTime?, private val k
         }
     }
 
+    /**
+     * Uç dışındaki değer ([MezuraHesap.ucDisiKorunur]): bildirilen değer 23:45'ten sonraysa ve hareket [varis]'a
+     * varacaksa o değer (dakika), değilse `null`. Korunan değer yeniden bildirilmez; şerit ona döner.
+     */
+    private fun ucDisiDeger(varis: Float): Int? {
+        val d = bildirilen?.let { MezuraHesap.dakika(it) } ?: return null
+        return d.takeIf { MezuraHesap.ucDisiKorunur(d, varis) }
+    }
+
+    /** Şerit korunan değere döner; bildirim yok. */
+    private fun ucDisinaDon(d: Int) {
+        yerelSecim = true
+        baslat(false) { otur(d, 0f, hareket.oturma()) }
+    }
+
     /** snapshotFlow'dan: ibre yeni bir adıma geçti. */
     fun adimDegisti(yeni: Int) {
         if (yeni == sonAdim) return
@@ -133,7 +148,8 @@ internal class MezuraDurumu(ilkKonum: Float, ilkDeger: LocalTime?, private val k
         durdur()
         surukleniyor = true
         kullanici = true
-        bildir(adim)
+        // Uç dışındaki değer (23:59) sürüklemenin başında 23:45'e inmez; geri sürüklenince adım geçişleri bildirir.
+        if (ucDisiDeger(konum) != null) yerelSecim = true else bildir(adim)
     }
 
     fun suruklendi(farkPx: Float) {
@@ -149,6 +165,12 @@ internal class MezuraDurumu(ilkKonum: Float, ilkDeger: LocalTime?, private val k
 
     private suspend fun firlat(hiz: Float) {
         val x0 = konum
+        ucDisiDeger(x0 + if (hareket.azalt) 0f else hiz / MezuraHesap.SURTUNME)?.let { d ->
+            // İleri (ya da yerinde) bırakıldı: uç dışındaki değer korunur, şerit ona döner.
+            kullanici = false
+            otur(d, if (hareket.azalt) 0f else hiz, hareket.yayHizli())
+            return
+        }
         if (hareket.azalt) {
             val h = MezuraHesap.oturt(x0)
             otur(h, 0f, hareket.yayHizli())
@@ -180,7 +202,12 @@ internal class MezuraDurumu(ilkKonum: Float, ilkDeger: LocalTime?, private val k
             // Basma, sürükleme başladığı için de iptal olabilir; sürüklemenin başlangıç bildirimi bir iki kare sonra gelir.
             repeat(2) { withFrameNanos { } }
             if (surukleniyor || is_?.isActive == true) return@launch
-            if (konum != adim.toFloat()) baslat(true) { val h = adim; otur(h, 0f, hareket.yayHizli()); bildir(h) }
+            val d = ucDisiDeger(konum)
+            if (d != null) {
+                if (konum != d.toFloat()) ucDisinaDon(d)
+            } else if (konum != adim.toFloat()) {
+                baslat(true) { val h = adim; otur(h, 0f, hareket.yayHizli()); bildir(h) }
+            }
         }
     }
 
@@ -189,7 +216,12 @@ internal class MezuraDurumu(ilkKonum: Float, ilkDeger: LocalTime?, private val k
      * altına gelir ("saat yok" durumunda ilk seçim böyle de yapılır).
      */
     fun dokunuldu(xPx: Float, enPx: Float, kayiyordu: Boolean) {
-        val h = if (kayiyordu) adim else MezuraHesap.oturt(konum + (xPx - enPx / 2f) / pxDk)
+        val varis = if (kayiyordu) konum else konum + (xPx - enPx / 2f) / pxDk
+        ucDisiDeger(varis)?.let { d ->
+            ucDisinaDon(d)
+            return
+        }
+        val h = if (kayiyordu) adim else MezuraHesap.oturt(varis)
         yerelSecim = true
         baslat(true) {
             otur(h, 0f, hareket.oturma())
@@ -210,6 +242,8 @@ internal class MezuraDurumu(ilkKonum: Float, ilkDeger: LocalTime?, private val k
     /** Bir adım ileri ya da geri ([fark] dakika). Art arda basışlar süren hareketin hedefinden sayılır. */
     fun adimAt(fark: Int, deger: LocalTime?) {
         val taban = hedef ?: gosterilen(deger)
+        // 23:45'ten sonraki değerden ileri gidilmez (ileride çentik yok); geri adım şeride döner.
+        if (ucDisiDeger((taban + fark).toFloat()) != null) return
         git(MezuraHesap.adimla(taban, fark))
     }
 

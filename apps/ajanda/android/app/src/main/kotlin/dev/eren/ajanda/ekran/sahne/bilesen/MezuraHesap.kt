@@ -48,6 +48,16 @@ internal object MezuraHesap {
     /** Bir saati en yakın 5 dakikaya yuvarlar; 23:45'ten sonrası 23:45'te kalır (gece yarısına taşmaz). */
     fun yuvarla(t: LocalTime): LocalTime = saat(oturt(dakika(t) + t.second / 60f))
 
+    /**
+     * Şeridin üst ucundan (23:45) sonraki bir değer ([deger], dakika; ör. Eren servisinden gelen 23:59) şeritte çentik
+     * olarak yoktur: şeridin her oturuşu onu 23:45'e, yani geriye alırdı ("5 dk ileri" bile). Kullanıcının hareketinin
+     * varacağı yer ([varis], sınırlanmamış dakika) değerin yarım adım gerisinden ilerideyse değer korunur: ileri yön
+     * kilitli (ileride çentik yok), ibrenin üstüne dokunma ve ileri sürükleme değeri değiştirmez. Geri yöndeki hareket
+     * şeride döner (23:45 ve öncesi).
+     */
+    fun ucDisiKorunur(deger: Int?, varis: Float): Boolean =
+        deger != null && deger > EN_COK_DK && varis > deger - ADIM_DK / 2f
+
     /** Adım adım ilerleme (klavye, TalkBack): [fark] dakika, sonuç aralıkta kalır. */
     fun adimla(dk: Int, fark: Int): Int = oturt((dk + fark).toFloat())
 

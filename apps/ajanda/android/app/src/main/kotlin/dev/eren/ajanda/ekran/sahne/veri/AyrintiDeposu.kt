@@ -190,16 +190,30 @@ class AyrintiDeposu internal constructor(ortam: DepoOrtami) :
     // Yalnız arka iş parçacığında.
     private var den: AyrintiDenetleyici? = null
 
+    // Yalnız ana iş parçacığında: son açılışın numarası.
+    private var acilisNo = 0
+
     /**
      * [kayitId]'nin ([ornek]'teki örneğinin) ayrıntısını açar ve okur. [onizleme]: levhadaki kayıt (renk ve çizim
-     * levhayla aynı kalsın; çekirdek okunana dek ilk kare). Ana iş parçacığından.
+     * levhayla aynı kalsın; çekirdek okunana dek ilk kare). Ana iş parçacığından. Döner: bu açılışın numarası; ekran
+     * kapanınca [kapandi]'ya verir.
      */
-    fun ac(kayitId: String, ornek: LocalDate?, onizleme: AyrintiOzeti? = null) {
+    fun ac(kayitId: String, ornek: LocalDate?, onizleme: AyrintiOzeti? = null): Int {
         val o = ornek?.toString()
         arkada {
             den = AyrintiDenetleyici(c, ortam.saat, kayitId, o, onizleme).also { it.hepsiniOku() }
             yayinla()
         }
+        return ++acilisNo
+    }
+
+    /**
+     * [no]'lu açılışın ekranı gitti. Depo tektir: A'nın kapanış hareketi sürerken B açılırsa A ekrandan B'den sonra
+     * çıkar; A'nın gidişi B'yi görünmez yapmasın (B gözlemciden yenilenmez, "Geçmişi göster" yükleniyor kalırdı).
+     * Yalnız son açılış gizler. Ana iş parçacığından.
+     */
+    fun kapandi(no: Int) {
+        if (no == acilisNo) gizlendi()
     }
 
     override fun hepsiniOku() {

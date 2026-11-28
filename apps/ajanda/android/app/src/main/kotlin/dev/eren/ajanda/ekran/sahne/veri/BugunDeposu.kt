@@ -47,6 +47,11 @@ class BugunDeposu(
     bitenleriGizle: Boolean = false,
     private val bitenleriGizleYaz: (Boolean) -> Unit = {},
     val tostKanali: TostKanali = TostKanali(),
+    /**
+     * Bağlantı geçişinin kaynağı ([gecis]). `null`: üretimde Bugün ekranı etkinliğin bağlamından bağlar
+     * ([GecisKaynagi.etkinliktenKur]); testler sahtesini burada verir.
+     */
+    gecisKaynagi: GecisKaynagi? = null,
 ) : KayitIslemleri {
     private val _model = MutableStateFlow(BugunModeli.yukleniyor(saat().toLocalDate()).copy(bitenleriGizle = bitenleriGizle))
     val model: StateFlow<BugunModeli> = _model.asStateFlow()
@@ -110,6 +115,12 @@ class BugunDeposu(
      */
     val ayrinti: AyrintiDeposu by lazy { AyrintiDeposu(ortam).also { kardesler += it } }
 
+    /**
+     * Bağlantı geçişinin gösterimi (AYARLAR.md §6): aynı arka iş parçacığı; açılışta ([basla]), yenilemede ve
+     * `Degisim.tumu`'da okunur. Hatası sessizdir (tost çıkmaz).
+     */
+    val gecis: GecisDeposu = GecisDeposu(arkada = { f -> arkada { f() } }, kaynak = gecisKaynagi)
+
     /** Kardeşlerin her birine (arka iş parçacığında) iş: birinin hatası ötekini durdurmaz. */
     private inline fun kardeslere(f: (KardesDepo<*>) -> Unit) {
         for (k in kardesler) {
@@ -148,6 +159,8 @@ class BugunDeposu(
                         yayinla()
                     } finally {
                         kardeslere { it.degistiArkada(d) }
+                        // Eşleşme değişimi ve tam telafi: bağlantı geçişi olmuş olabilir.
+                        if (d.tumu) gecis.okuArkada()
                     }
                 }
             }
@@ -187,6 +200,7 @@ class BugunDeposu(
             yayinla()
         } finally {
             kardeslere { it.baslaArkada() }
+            gecis.okuArkada()
         }
     }
 
@@ -203,6 +217,7 @@ class BugunDeposu(
             yayinla()
         } finally {
             kardeslere { it.baslaArkada() }
+            gecis.okuArkada()
         }
     }
 
