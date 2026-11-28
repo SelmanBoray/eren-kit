@@ -142,6 +142,13 @@ impl Depo {
         self.kuyruk_sorgusu("kayit_id = ?1", [kayit_id])
     }
 
+    /// Kuyruktaki bütün satırların `islem_id`'leri (`motor/liste_temeli.rs` budaması).
+    pub fn kuyruk_islem_idleri(&self) -> Result<Vec<String>, CekirdekHatasi> {
+        let mut sorgu = self.baglanti.prepare("SELECT islem_id FROM kuyruk")?;
+        let satirlar = sorgu.query_map([], |r| r.get(0))?;
+        Ok(satirlar.collect::<rusqlite::Result<_>>()?)
+    }
+
     /// Kuyrukta satırı olan kayıtlar.
     pub fn kuyruktaki_kayitlar(&self) -> Result<Vec<String>, CekirdekHatasi> {
         let mut sorgu = self.baglanti.prepare("SELECT DISTINCT kayit_id FROM kuyruk ORDER BY kayit_id")?;
