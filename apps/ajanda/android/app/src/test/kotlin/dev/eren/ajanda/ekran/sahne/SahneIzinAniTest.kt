@@ -3,7 +3,6 @@ package dev.eren.ajanda.ekran.sahne
 import android.app.Application
 import android.content.Context
 import android.os.Looper
-import android.provider.Settings
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ApplicationProvider
 import dev.eren.ajanda.alarm.HatirlatmaDurumu
@@ -24,7 +23,6 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowAlarmManager
-import org.robolectric.shadows.ShadowDialog
 import java.time.Duration
 
 /**
@@ -33,10 +31,10 @@ import java.time.Duration
  *
  * - Açılışta istek yok, işaret de konmaz.
  * - Hatırlatmalı kayıt kaydedilince: hiç sorulmadıysa önce işaret, sonra sistem penceresi; hatırlatmasızsa ya da daha
- *   önce sorulduysa hiçbir şey; ayara yönlendiren kararda Sahne penceresi açılır, düğmesi `cozumNiyeti`'nin ayarını
- *   bir kez açar.
- * - Uyarı şeridinin "İzin ver"i de plandan geçer: kalıcı retten (işaret var, gerekçe yok) sonra sessiz istek yerine
- *   bildirim ayarı (ölü düğme yok); gerekçe gösterilebiliyorsa sistem penceresi.
+ *   önce sorulduysa hiçbir şey.
+ * - Uyarı şeridinin "İzin ver"i de plandan geçer: hiç sorulmadıysa ya da gerekçe gösterilebiliyorsa sistem penceresi;
+ *   işaret güvenilmezse ayar kararı.
+ * Ayara yönlendiren kararın penceresi ve düğmeleri: [SahneIzinPenceresiAkisTest] (Compose kuralıyla gerçek etkinlikte).
  */
 @RunWith(SahneKosucusu::class)
 @Config(sdk = [35], application = Application::class, qualifiers = TELEFON)
@@ -75,8 +73,6 @@ class SahneIzinAniTest {
 
     private fun soruldu() = plan.getBoolean(IzinPlani.BILDIRIM_SORULDU, false)
 
-    private fun pencereAcik() = ShadowDialog.getLatestDialog()?.isShowing == true
-
     @Test
     fun acilistaIstekYokIsaretDeYok() {
         val e = ac()
@@ -84,7 +80,6 @@ class SahneIzinAniTest {
         assertNull(istenen(e))
         assertFalse(soruldu())
         assertNull(veri(e).izinPenceresi)
-        assertFalse(pencereAcik())
     }
 
     /** İstek: hiç sorulmamış, izin yok, hatırlatmalı kayıt. İşaret istekle birlikte konur (`bildirimIzniIste`). */
@@ -107,7 +102,6 @@ class SahneIzinAniTest {
         assertNull(istenen(e))
         assertFalse(soruldu())
         assertNull(veri(e).izinPenceresi)
-        assertFalse(pencereAcik())
 
         kurucu?.pause()?.stop()?.destroy()
         val ikinci = ac(soruldu = true)
@@ -115,51 +109,6 @@ class SahneIzinAniTest {
         bekle()
         assertNull(istenen(ikinci))
         assertNull(veri(ikinci).izinPenceresi)
-        assertFalse(pencereAcik())
-    }
-
-    /**
-     * Ayara yönlendirme (kayıt anı): bildirim izni var, kesin alarm yok. Sahne penceresi açılır, açıklama bir kez
-     * (işaret); düğme kesin alarm ayarını açar ve pencereyi kapatır, ikinci dokunuş bir şey yapmaz.
-     */
-    @Test
-    fun kayittaAyaraYonlendirmePencereAcarDugmeAyariBirKezAcar() {
-        shadowOf(uygulama).grantPermissions(HatirlatmaDurumu.BILDIRIM_IZNI)
-        val e = ac(kesinAlarm = false)
-        e.kaydedildi(kayit(hatirlatma = true))
-        bekle()
-        val k = checkNotNull(veri(e).izinPenceresi) { "ayara yönlendiren pencere açılmalı" }
-        assertEquals(HatirlatmaSorunu.KESIN_ALARM_IZNI_YOK, k.sorun)
-        assertTrue(plan.getBoolean(IzinPlani.KESIN_ALARM_ACIKLANDI, false))
-        assertTrue("Sahne penceresi açılmalı", pencereAcik())
-        assertNull(istenen(e))
-
-        e.izinAyariAc(k)
-        bekle()
-        assertEquals(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, shadowOf(e).nextStartedActivity?.action)
-        assertNull(veri(e).izinPenceresi)
-        assertFalse(pencereAcik())
-        e.izinAyariAc(k)
-        assertNull(shadowOf(e).nextStartedActivity)
-
-        // Açıklama bir kez: sonraki hatırlatmalı kayıtta pencere yok.
-        e.kaydedildi(kayit(hatirlatma = true))
-        bekle()
-        assertNull(veri(e).izinPenceresi)
-    }
-
-    /** Pencerenin "Vazgeç"i: yalnız kapatır, ayar açılmaz. */
-    @Test
-    fun ayarPenceresindeVazgecYalnizKapatir() {
-        shadowOf(uygulama).grantPermissions(HatirlatmaDurumu.BILDIRIM_IZNI)
-        val e = ac(kesinAlarm = false)
-        e.kaydedildi(kayit(hatirlatma = true))
-        bekle()
-        e.izinPenceresiKapat(veri(e).izinPenceresi!!)
-        bekle()
-        assertNull(veri(e).izinPenceresi)
-        assertFalse(pencereAcik())
-        assertNull(shadowOf(e).nextStartedActivity)
     }
 
     /** Uyarı şeridi, hiç sorulmamışken: plandan geçen sistem penceresi (işaretli). */
@@ -172,23 +121,6 @@ class SahneIzinAniTest {
         assertTrue(soruldu())
     }
 
-    /**
-     * Uyarı şeridi, iki retten sonra (işaret var, Android gerekçe göstermiyor): sessiz kalacak istek yerine bildirim
-     * ayarına yönlendiren pencere; düğme ayarı açar. Eski Sahne kodunun kendi işaretiyle (ayrı dosya) bu ayrım yoktu.
-     */
-    @Test
-    fun uyaridaKaliciRettenSonraAyarPenceresi() {
-        val e = ac(soruldu = true)
-        e.uyariCoz(izinUyarisi)
-        bekle()
-        assertNull("kalıcı retten sonra istek sessiz kalır", istenen(e))
-        val k = checkNotNull(veri(e).izinPenceresi) { "ayara yönlendiren pencere açılmalı" }
-        assertEquals(HatirlatmaSorunu.BILDIRIM_IZNI_YOK, k.sorun)
-        assertTrue(pencereAcik())
-        e.izinAyariAc(k)
-        assertEquals(Settings.ACTION_APP_NOTIFICATION_SETTINGS, shadowOf(e).nextStartedActivity?.action)
-    }
-
     /** İşaret güvenilmezse (eski sürümden güncellenen kurulum) dokunuş da ayar penceresine gider; gerekçe varsa istek. */
     @Test
     fun uyaridaIsaretGuvenilmezseAyarGerekceVarsaIstek() {
@@ -199,7 +131,7 @@ class SahneIzinAniTest {
         assertEquals(HatirlatmaSorunu.BILDIRIM_IZNI_YOK, veri(e).izinPenceresi?.sorun)
         e.izinPenceresiKapat(veri(e).izinPenceresi!!)
 
-        shadowOf(e).setShouldShowRequestPermissionRationale(HatirlatmaDurumu.BILDIRIM_IZNI, true)
+        shadowOf(e.packageManager).setShouldShowRequestPermissionRationale(HatirlatmaDurumu.BILDIRIM_IZNI, true)
         e.uyariCoz(izinUyarisi)
         bekle()
         assertEquals(listOf(HatirlatmaDurumu.BILDIRIM_IZNI), istenen(e))

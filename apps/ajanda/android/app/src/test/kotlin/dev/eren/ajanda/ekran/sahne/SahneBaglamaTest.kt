@@ -14,6 +14,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -239,6 +240,57 @@ class SahneBaglamaTest {
         kural.onNodeWithContentDescription("Yeni kayıt").performClick()
         kural.waitForIdle()
         assertEquals(Hedef.Duzenle.yeni(null), gezgin.ust)
+    }
+
+    /**
+     * Kaydetme sürerken ekran döner: kompozisyon gider ve kaydedilmiş durumdan yeniden kurulur (gezinme nesnesi yeni bir
+     * örnek, `remember` durumu kayıp; `StateRestorationTester` etkinliğin yeniden kurulmasının Compose karşılığı). Sonuç
+     * yeniden kurulan forma gelir: form kapanır (yeni gezgin Bugün'de), "kaydedildi" bir kez yeni geri çağrıya gider,
+     * kayıt bir kez yazılır. Sonuç gelene dek düğme "Kaydediliyor…" kalır (döndükten sonra ikinci kaydetme yok).
+     */
+    @Test
+    fun kaydetmeSurerkenDonunceSonucYeniFormaGelir() {
+        val kuyruk = ArrayDeque<Runnable>()
+        fun calistir() {
+            while (kuyruk.isNotEmpty()) kuyruk.removeFirst().run()
+        }
+        depo = BugunDeposu(
+            yuz = { c }, saat = { SIMDI }, calistirici = Hemen, anaya = { it() },
+            baglan = { g -> c.ic.ic.gozlemci = g; { c.ic.ic.gozlemci = null } },
+        ).also { it.acilisOynadi = true; it.basla() }
+        // Formun çekirdek işleri elle sürülür: kaydetme dönmeden önce "ekran döner".
+        val form = FormDeposu({ c }, java.util.concurrent.Executor { kuyruk.addLast(it) }, { it() }, depo.tostKanali, saat = { SIMDI }, cihazDilimi = { "Europe/Istanbul" })
+        val gezginler = mutableListOf<Gezgin>()
+        val donus = StateRestorationTester(kural)
+        donus.setContent {
+            SahneTema(koyu = false, hareket = SahneHareket.Azaltilmis) {
+                gezgin = rememberGezgin(Hedef.Sekme.BUGUN, Hedef.Duzenle.yeni(null))
+                if (gezginler.lastOrNull() !== gezgin) gezginler += gezgin
+                SahneKok(bugun = GUN, gezgin = gezgin, bugunDeposu = depo, formDeposu = form, onKaydedildi = { kaydedilenler += it })
+            }
+        }
+        calistir()
+        kural.waitForIdle()
+        baslikAlani().performTextReplacement("Kitap al")
+        kural.onNodeWithText("Ekle").performClick()
+        kural.waitForIdle()
+        assertTrue("kaydetme kuyrukta beklemeli", kuyruk.isNotEmpty())
+        kural.onNodeWithText("Kaydediliyor…").assertExists()
+
+        donus.emulateSavedInstanceStateRestore()
+        kural.waitForIdle()
+        assertEquals("döndürmede yeni gezgin kurulmalı", 2, gezginler.size)
+        assertEquals(Hedef.Duzenle.yeni(null), gezgin.ust)
+        // Sonuç gelene dek yeniden kurulan form da meşgul: ikinci "Ekle" yok.
+        kural.onNodeWithText("Kaydediliyor…").assertExists()
+        assertTrue(kural.onAllNodes(hasText("Ekle")).fetchSemanticsNodes().isEmpty())
+
+        calistir()
+        kural.waitForIdle()
+        assertEquals(Hedef.Sekme.BUGUN, gezgin.ust)
+        assertEquals(1, kaydedilenler.size)
+        assertEquals(1, sahte.kayitlar.values.count { it.baslik == "Kitap al" })
+        levha("Kitap al").assertIsDisplayed()
     }
 
     private fun retKur() {

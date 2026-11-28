@@ -32,6 +32,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.rememberUpdatedState
@@ -172,7 +173,9 @@ fun FormEkrani(
     var oynadi by rememberSaveable { mutableStateOf(false) }
     val acilisOynasin = remember { !oynadi }
     SideEffect { oynadi = true }
-    var mesgul by remember { mutableStateOf(false) }
+    // Süren kaydetmenin belirteci: döndürmeden sağ çıkar, sonucu yeniden kurulan form alır (depo VM'de yaşar).
+    var bekleyenKayit by rememberSaveable { mutableStateOf<String?>(null) }
+    val mesgul = bekleyenKayit != null
     var fotografHazirlaniyor by remember { mutableStateOf(false) }
     var sallanma by remember { mutableIntStateOf(0) }
     var onizleme by remember { mutableStateOf<Pair<KayitGovdesi, HatirlatmaOnizlemesi?>?>(null) }
@@ -229,7 +232,8 @@ fun FormEkrani(
 
     fun kaydet(onayla: Boolean = false) {
         val h = hali ?: return
-        if (mesgul || h.meta.silindi) return
+        // Durumu canlı oku: aynı karedeki ikinci dokunuş ikinci kez kaydetmesin.
+        if (bekleyenKayit != null || h.meta.silindi) return
         val on = FormDenetimi.denetle(h)
         if (on.isNotEmpty()) {
             sorunlar = on
@@ -244,23 +248,38 @@ fun FormEkrani(
             onKapat()
             return
         }
-        mesgul = true
-        depo.kaydet(istek, h, onayla) { s ->
-            mesgul = false
-            when (s) {
-                is FormSonucu.Kaydedildi -> {
-                    // v3 kapısı: ekler kayda yazılmadı; hazırlanan dosyalar bırakılmaz.
-                    depo.ekleriSil(eklenenEkler)
-                    eklenenEkler = emptyList()
-                    onKaydedildi(s)
-                    onKapat()
-                }
-                is FormSonucu.Sorunlu -> {
-                    if (!s.dilimTanindi) hali = hali?.copy(dilimTanindi = false)
-                    sorunlar = listOf(s.sorun)
-                    paneliAc(sorunlar)
+        val b = java.util.UUID.randomUUID().toString()
+        bekleyenKayit = b
+        depo.kaydetVeTeslimEt(b, istek, h, onayla)
+    }
+
+    // Kaydetmenin sonucu bu formun **şimdiki** hâline gelir: döndürmede kaydetmeyi başlatan kompozisyon gider, eski
+    // geri çağrılar (eski gezinme nesnesi, kapanmış etkinlik) kullanılmaz. Belirteç depoda bilinmiyorsa (süreç yeniden
+    // başladı) sonuç gelmeyecektir: form yeniden kaydedilebilir.
+    val kaydedildiSon by rememberUpdatedState(onKaydedildi)
+    val kapatSon by rememberUpdatedState(onKapat)
+    val bekleyen = bekleyenKayit
+    if (depo != null && bekleyen != null) {
+        DisposableEffect(depo, bekleyen) {
+            val birak = depo.sonucuDinle(bekleyen) { s ->
+                bekleyenKayit = null
+                when (s) {
+                    is FormSonucu.Kaydedildi -> {
+                        // v3 kapısı: ekler kayda yazılmadı; hazırlanan dosyalar bırakılmaz.
+                        depo.ekleriSil(eklenenEkler)
+                        eklenenEkler = emptyList()
+                        kaydedildiSon(s)
+                        kapatSon()
+                    }
+                    is FormSonucu.Sorunlu -> {
+                        if (!s.dilimTanindi) hali = hali?.copy(dilimTanindi = false)
+                        sorunlar = listOf(s.sorun)
+                        paneliAc(sorunlar)
+                    }
                 }
             }
+            if (birak == null) bekleyenKayit = null
+            onDispose { birak?.invoke() }
         }
     }
 

@@ -198,6 +198,47 @@ class FormDeposu(
             anaya { sonuc(s) }
         }
 
+    // Ekrandan bağımsız teslim (ana iş parçacığında). Belirteç -> sonuç (`null`: kaydetme sürüyor); alıcılar ayrı.
+    private val teslimler = LinkedHashMap<String, FormSonucu?>()
+    private val alicilar = HashMap<String, (FormSonucu) -> Unit>()
+
+    /**
+     * [kaydet], sonucu ekranın o anki hâline teslim ederek: form [belirtec]'i (`rememberSaveable`) saklar ve sonucu
+     * [sonucuDinle] ile alır. Döndürmede kaydetmeyi başlatan ekran gider; sonucu (bu depo VM'de yaşar) yeniden kurulan
+     * form alır, eskisinin geri çağrıları (eski gezinme nesnesi, kapanmış etkinlik) çalışmaz. Alıcı yokken gelen sonuç
+     * alıcı bağlanana dek bekler. Ana iş parçacığından çağrılır.
+     */
+    fun kaydetVeTeslimEt(belirtec: String, istek: FormIstegi, h: FormHali, onayla: Boolean = false) {
+        teslimler[belirtec] = null
+        // Hiç alınmayan (kaydetme sürerken kapatılan formun) sonuçlar birikmesin: en eskiler atılır.
+        while (teslimler.size > TESLIM_SINIRI) teslimler.remove(teslimler.keys.first())
+        kaydet(istek, h, onayla) { s ->
+            val alici = alicilar.remove(belirtec)
+            if (alici != null) {
+                teslimler.remove(belirtec)
+                alici(s)
+            } else if (belirtec in teslimler) {
+                teslimler[belirtec] = s
+            }
+        }
+    }
+
+    /**
+     * [belirtec]'in sonucunu [alici]'ya bağlar (gelmişse hemen verir). Döner: bağlantıyı bırakan işlev; `null` ise belirteç
+     * bu depoda bilinmiyor (süreç yeniden başladı ya da sonuç çoktan alındı): sonuç gelmeyecek. Ana iş parçacığında.
+     */
+    fun sonucuDinle(belirtec: String, alici: (FormSonucu) -> Unit): (() -> Unit)? {
+        if (belirtec !in teslimler) return null
+        val gelen = teslimler[belirtec]
+        if (gelen != null) {
+            teslimler.remove(belirtec)
+            alici(gelen)
+            return {}
+        }
+        alicilar[belirtec] = alici
+        return { if (alicilar[belirtec] === alici) alicilar.remove(belirtec) }
+    }
+
     private fun kendinGeriAl(g: GeriAlma) = arkada {
         val s = KayitKurucu.geriAl(c, g)
         s.mesaj?.let { tost?.goster(it, s.geriAlma, s.hata) }
@@ -221,5 +262,9 @@ class FormDeposu(
     fun ekleriSil(ekIdler: Collection<String>) {
         if (ekIdler.isEmpty()) return
         arkada { ekIdler.forEach { runCatching { ekHatti.sil(it) } } }
+    }
+
+    private companion object {
+        const val TESLIM_SINIRI = 16
     }
 }
