@@ -384,6 +384,22 @@ describe("liste birleşimi: kuyrukta art arda iki işlem (saf)", () => {
     const s7 = { rev: 7, islem: "guncelle" as const, yazar: pc, onceki: { ekler: [X, B_, A] }, sonraki: { ekler: [X, B_] } };
     assert.deepEqual(ikinci([s7, s6, s5], [X, B_], [X, B_, A, D]), { ok: true, liste: [X, B_, D], bastirilan: [], kapaksiz_kalan: [] });
   });
+  it("sıra: birinci [X,B]'yi [B,X] yaptı, ikinci geri [X,B] yaptı: kullanıcının son sırası kalır", () => {
+    // Kendi satırı tabana sırasıyla işlenir (taban [B,X] olur); güncel tabana eşit, sonuç gelenin kendisidir.
+    const s6s = { rev: 6, islem: "guncelle" as const, yazar: tel, onceki: { ekler: [X, B_] }, sonraki: { ekler: [B_, X] } };
+    const t = ajandaListeTabani({ temel: 5, guncel: { revizyon: 6, ekler: [B_, X] }, satirlar: [s6s, s5], kendi: "cihaz_tel" });
+    assert.deepEqual(t, { ok: true, taban: { baglantilar: [], ekler: [B_, X] } });
+    assert.deepEqual(ikinci([s6s, s5], [B_, X], [X, B_]), { ok: true, liste: [X, B_], bastirilan: [], kapaksiz_kalan: [] });
+  });
+  it("sıra: kendi satırının görmediği taban öğesi satırın sırasından sonra gelir", () => {
+    // PC rev 6'da B'yi çıkardı; telefonun birincisi (rev 7, B'siz halden) [X,A]'yı [A,X] yaptı. Taban (rev 5)
+    // [X,B,A]: satırın sırası [A,X], satırın hiç görmediği B (çıkarılmamış, tabanda kalır) sonda.
+    const a5 = { rev: 5, islem: "guncelle" as const, yazar: pc, onceki: { baslik: "a" }, sonraki: { baslik: "b" } };
+    const p6 = { rev: 6, islem: "guncelle" as const, yazar: pc, onceki: { ekler: [X, B_, A] }, sonraki: { ekler: [X, A] } };
+    const k7 = { rev: 7, islem: "guncelle" as const, yazar: tel, onceki: { ekler: [X, A] }, sonraki: { ekler: [A, X] } };
+    const t = ajandaListeTabani({ temel: 5, guncel: { revizyon: 7, ekler: [A, X] }, satirlar: [k7, p6, a5], kendi: "cihaz_tel" });
+    assert.deepEqual(t, { ok: true, taban: { baglantilar: [], ekler: [A, X, B_] } });
+  });
   it("birinci reddedildi (satırı yok): ikinci birincinin iyimser eklemesini kendi eklemesi olarak taşır", () => {
     assert.deepEqual(ikinci([s5], [X, B_], [X, B_, A, D]), { ok: true, liste: [X, B_, A, D], bastirilan: [], kapaksiz_kalan: [] });
   });

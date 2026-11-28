@@ -247,8 +247,8 @@ export type ListeBirlesimi =
  * (`ajandaListeBirlesimi`); öteki alanlar aynen geçer. Değişiklik liste alanı taşımıyorsa (v2 istemci ya da
  * yalnız tekil alan) geçmiş okunmaz, değişiklik aynen döner. Taban kurulamazsa "yalnız ekle": hiçbir öğe
  * çıkarılmaz; çıkarması bastırılan alan `korunan`'a girer (işlem sonucu ve geçmiş satırı `korunan_alanlar`).
- * Sonuç sınırı aşarsa `{ok:false, kural}` (çağıran `tutarsiz_kayit` döner). Asistan aracının yolu buraya
- * girmez: araç tam listeyi verir.
+ * Sonuç sınırı aşarsa `{ok:false, kural}` (çağıran `tutarsiz_kayit` ve v3'te `kural` döner). Asistan aracının
+ * yolu buraya girmez: araç `ekler` yazamaz, bağlantıyı `baglanti_ekle`/`baglanti_cikar` ile güncel kayda uygular.
  */
 export function listeleriBirlestir(
   depo: Pick<AjandaDeposu, "ajandaGecmisi">,

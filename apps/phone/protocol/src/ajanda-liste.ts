@@ -8,14 +8,17 @@ import { AJANDA_SINIRLARI } from "./sinirlar.ts";
  * "yerine geç" değil "tabana göre birleş" demektir: taban, kaydın `temel_revizyon`'daki listesidir (telefonun
  * düzenlediği hal), güncel servisteki listedir, gelen telefonun yolladığıdır. Kablo değişmez (v2 ve v3
  * şemaları aynı); yalnız servisin bu alanlara yazdığı değer değişir. Tekil alanlarda "son yazan kazanır"
- * sürer. Asistan araçlarının listesi (araç yolu, `ajandaDegisikligiUygula` doğrudan) tam listedir, buraya
- * girmez. Servis yeteneği `liste_birlesimi` (`AJANDA_LISTE_YETENEGI`) ilan eder.
+ * sürer. Asistan araçlarının yolu buraya girmez: araç `ekler` yazamaz; `baglantilar`'ı güncellemede yalnız
+ * `baglanti_ekle`/`baglanti_cikar` (ya da `null`: hepsini kaldır) ile güncel kayda uygular (`ajandaBaglantiDegisikligi`),
+ * eklemede tam liste yeni kaydındır. Servis yeteneği `liste_birlesimi` (`AJANDA_LISTE_YETENEGI`) ilan eder.
  *
- * İki saf işlev, ikisi de vektörlü (`vektorler/ajanda-liste-birlesimi.json`; Rust aynı dosyayla yazar):
- * - `ajandaListeBirlesimi(taban, gelen, guncel, anahtar)`: kuralların kendisi.
- * - `ajandaListeTabani(...)`: tabanın geçmişten geri kurulumu (servis kullanır).
- * Aynı taban yolu `bolge` ile `bolge_konumu`'nun çift sayılmasında da kullanılır (`ajandaKonumKapisi`,
- * `ajandaBolgeTabani`; dosyanın sonu).
+ * Saf işlevler, hepsi vektörlü (`vektorler/ajanda-liste-birlesimi.json`):
+ * - `ajandaListeBirlesimi(taban, gelen, guncel, anahtar)`: kuralların kendisi (bölüm `birlesim`,
+ *   `korunan_alanlar`; Rust aynı dosyayla sınar).
+ * - `ajandaListeTabani(...)`: tabanın geçmişten geri kurulumu (bölüm `taban`; servisin işi, Rust bölümü
+ *   devredilmiş sayar).
+ * - `ajandaKonumKapisi`, `ajandaBolgeTabani`: `bolge` ile `bolge_konumu`'nun tek çift sayılması, aynı taban
+ *   yolundan (bölüm `konum_kapisi`; servisin işi, Rust devredilmiş sayar; dosyanın sonu).
  */
 
 /** Üç yönlü birleşen liste alanları ve öğe anahtarları. */
@@ -28,7 +31,8 @@ export type AjandaListeAnahtari = (typeof AJANDA_LISTE_ANAHTARLARI)[AjandaListeA
 export const AJANDA_LISTE_YETENEGI = "liste_birlesimi";
 
 /**
- * Birleşimin bozabileceği kurallar (ret `tutarsiz_kayit`; ad günlüğe ve çağırana gider, kabloda alanı yok).
+ * Birleşimin bozabileceği kurallar (ret `tutarsiz_kayit`; ad günlüğe ve v3'te kabloya, `islem_sonucu.kural`
+ * (`AjandaRetKurali`) olarak gider; v2'ye uyarlamada düşer).
  * Kapak çakışması kural bozması değildir: gelen kazanır, öteki kapaksız kalır (`kapaksiz_kalan`).
  */
 export const AJANDA_LISTE_KURALLARI = ["ek_siniri", "baglanti_siniri"] as const;
@@ -200,7 +204,9 @@ const liste = (v: unknown): Oge[] => (Array.isArray(v) ? (v as Oge[]) : []);
  * v2 çağının satırları, `durum`, `sil`, `geri_yukle` böyledir), değer aynen geçer. Alan yalnız bir parçada
  * varsa geçmiş tutarsızdır. Geçmiş hiç budanmadığı için (değişmez) yürüme her zaman temele varır.
  * Kendi satırları sonra artan sırayla işlenir: satırın `onceki`→`sonraki` farkında eklenen öğe tabana eklenir
- * (varsa değeri yenilenir), çıkarılan çıkarılır, değeri değişen yenilenir.
+ * (varsa değeri yenilenir), çıkarılan çıkarılır, değeri değişen yenilenir; sıra satırın `sonraki` sırasıdır,
+ * satırın görmediği taban öğeleri sonda (`kendiFarkiniIsle`). Böylece telefonun birinci işlemle yaptığı yeniden
+ * sıralama tabana geçer; ikinci işlemde güncel tabana eşit kalır ve sonuç gelenin sırasıdır (birleşim kural 5).
  */
 export function ajandaListeTabani(g: {
   temel: number;
@@ -263,20 +269,28 @@ function temeldenSonrakiSatirlar(g: {
   return { ok: true, sonraki };
 }
 
-/** Bir satırın `onceki`→`sonraki` öğe farkını tabana işler (`ajandaListeTabani`, `kendi`). */
+/**
+ * Bir satırın `onceki`→`sonraki` öğe farkını tabana işler (`ajandaListeTabani`, `kendi`). Küme ve değer: satırın
+ * çıkardığı öğe çıkar, eklediği eklenir (tabanda varsa değeri yenilenir), değerini değiştirdiği yenilenir; satırın
+ * `onceki`'sinde olup tabanda olmayan öğe (temelden sonra başka yazarın eklediği) tabana girmez. Sıra: satırın
+ * `sonraki` sırası (telefonun o andaki sırası; ikinci işlem onun üzerine kurulur, yeniden sıralama kaybolmaz),
+ * ardından tabanda olup satırın hiç görmediği öğeler (ne `onceki`'de ne `sonraki`'de) taban sırasıyla.
+ */
 function kendiFarkiniIsle(taban: Oge[], once: Oge[], sonra: Oge[], a: AjandaListeAnahtari): Oge[] {
   const O = new Map(once.map((x) => [anahtarOku(x, a), x] as const));
-  const S = new Map(sonra.map((x) => [anahtarOku(x, a), x] as const));
+  const B = new Map(taban.map((x) => [anahtarOku(x, a), x] as const));
   const sonuc: Oge[] = [];
-  const gorulen = new Set<string>();
-  for (const x of taban) {
-    const k = anahtarOku(x, a);
-    gorulen.add(k);
-    if (O.has(k) && !S.has(k)) continue; // bu satır çıkardı
-    const yeni = S.get(k);
-    sonuc.push(yeni !== undefined && (!O.has(k) || !ayni(O.get(k), yeni)) ? yeni : x);
+  for (const y of sonra) {
+    const k = anahtarOku(y, a);
+    const x = B.get(k);
+    if (x === undefined) {
+      if (!O.has(k)) sonuc.push(y); // bu satır ekledi
+      continue;
+    }
+    sonuc.push(!O.has(k) || !ayni(O.get(k), y) ? y : x);
   }
-  for (const [k, x] of S) if (!O.has(k) && !gorulen.has(k)) sonuc.push(x);
+  const S = new Set(sonra.map((y) => anahtarOku(y, a)));
+  for (const [k, x] of B) if (!S.has(k) && !O.has(k)) sonuc.push(x);
   return sonuc;
 }
 

@@ -471,8 +471,8 @@ describe("liste birleşimi (servis): maliyet", () => {
 });
 
 /**
- * Aracın ve arka planın satırı: depoya doğrudan (aracın kendi yolu tam listeyi yazar, birleşime girmez;
- * burada yalnız geçmişteki yazarı önemlidir). `yazar` dışlanması gereken her yolu sınamak için serbest.
+ * Aracın ve arka planın satırı: depoya doğrudan (araç yolu birleşime girmez; araç `ekler` yazamaz, bu satır
+ * yalnız geçmişteki yazarın taban kurulumunda dışlandığını sınamak içindir). `yazar` dışlanması gereken her yolu sınamak için serbest.
  */
 const dogrudanYaz = (o: ReturnType<typeof kur>, id: string, yazar: AjandaYazar, ekler: AjandaEki[]) => {
   const k = o.kayit(id);

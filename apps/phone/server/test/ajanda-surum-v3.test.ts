@@ -17,6 +17,7 @@ import type { KeyObject } from "node:crypto";
 import { afterEach, describe, it } from "node:test";
 import {
   AJANDA_GOVDE_SEMALARI,
+  AJANDA_LISTE_YETENEGI,
   AJANDA_SURUM_ALANLARI,
   AJANDA_SURUMU,
   AJANDA_V3_ALANLARI,
@@ -378,7 +379,8 @@ describe("ajanda v3: eski (v2) ve yeni (v3) istemci birlikte", () => {
     assert.equal(gHam, JSON.stringify({ v: 2, type: "gecmis", istek_id: "g-1", kayit_id: "k1", girdiler: o.depo.ajandaGecmisi({ kayit_id: "k1", adet: 10 }), devami: false }));
   });
 
-  it("v3 istemci: welcome.yetenekler servisin sunduğuyla kesişim (bugün boş); v2'de alan yok", async () => {
+  it("v3 istemci: welcome.yetenekler servisin sunduğuyla kesişim (sunulmayanları isteyene boş); v2'de alan yok", async () => {
+    // Bu kurulumda ek modülü yok: sunulan küme `AJANDA_SUNULAN_YETENEKLER` (`liste_birlesimi`), `ek_yedegi` değil.
     const o = await kur();
     const v3 = await o.giris(3, { yetenekler: ["ek_yedegi", "ice_aktar"] });
     assert.deepEqual(v3.tur("welcome")[0]!.yetenekler, []);
@@ -387,6 +389,21 @@ describe("ajanda v3: eski (v2) ve yeni (v3) istemci birlikte", () => {
     assert.equal("yetenekler" in v2.tur("welcome")[0]!, false);
     assert.equal(AJANDA_SURUMU, 3);
     assert.deepEqual(AJANDA_SURUM_ALANLARI[2], ["tur", "baslik", "aciklama", "zaman", "hatirlatmalar", "tekrar", "durum"]);
+  });
+
+  it("liste_birlesimi uçtan uca: isteyen v3 hello welcome.yetenekler'de alır, istemeyen almaz", async () => {
+    const o = await kur();
+    assert.ok(o.ajanda.yetenekler.includes(AJANDA_LISTE_YETENEGI));
+    const isteyen = await o.giris(3, { yetenekler: [AJANDA_LISTE_YETENEGI] });
+    assert.deepEqual(isteyen.tur("welcome")[0]!.yetenekler, [AJANDA_LISTE_YETENEGI]);
+    // Başka adlarla birlikte istenince yalnız kesişim döner.
+    const karisik = await o.giris(3, { yetenekler: ["ek_yedegi", "ice_aktar", AJANDA_LISTE_YETENEGI] });
+    assert.deepEqual(karisik.tur("welcome")[0]!.yetenekler, [AJANDA_LISTE_YETENEGI]);
+    // İstemeyen: alan yok ya da boş liste; v3 welcome'da alan her zaman vardır, boştur.
+    const istemeyen = await o.giris(3);
+    assert.deepEqual(istemeyen.tur("welcome")[0]!.yetenekler, []);
+    const bosIsteyen = await o.giris(3, { yetenekler: [] });
+    assert.deepEqual(bosIsteyen.tur("welcome")[0]!.yetenekler, []);
   });
 });
 

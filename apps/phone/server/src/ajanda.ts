@@ -60,8 +60,9 @@ import type { AjandaFabrikasi, AjandaGecmisSayfasi, AjandaIslemSonucuGovdesi } f
  * "tabana göre birleş" demektir (`listeleriBirlestir`, kurallar `protocol` `ajandaListeBirlesimi`). Taban
  * `temel_revizyon`'daki listedir, geçmişten geri kurulur; kurulamazsa "yalnız ekle" ve çıkarması bastırılan
  * alan `korunan_alanlar`'a girer. Birleşim sınırı aşarsa `tutarsiz_kayit` + `kural` (`ek_siniri` /
- * `baglanti_siniri`; v3 `islem_sonucu.kural`, tekrarsızlık kaydına da girer, v2'ye uyarlamada çıkar). Asistan
- * aracı tam listeyi yazar (araç yolu buraya girmez); v2 istemcinin `guncelle`'si liste alanı taşımaz.
+ * `baglanti_siniri`; v3 `islem_sonucu.kural`, tekrarsızlık kaydına da girer, v2'ye uyarlamada çıkar). Araç yolu
+ * buraya girmez: araç `ekler` yazamaz, `baglantilar`'ı `baglanti_ekle`/`baglanti_cikar` ile güncel kayda uygular
+ * (`ajanda-araclar.ts`); v2 istemcinin `guncelle`'si liste alanı taşımaz.
  *
  * Bölge ve konum (v3) tek çifttir (`konumKapisi`, kural `protocol` `ajandaKonumKapisi`): telefonun `guncelle`'si
  * `bolge_konumu` verip `bolge` vermiyorsa konum ancak kaydın güncel bölgesi `temel_revizyon`'daki bölgeyle aynı
