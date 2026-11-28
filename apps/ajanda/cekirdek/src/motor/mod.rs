@@ -24,6 +24,7 @@ mod eslesme;
 mod islem;
 mod iyimser;
 mod kanal;
+mod liste_temeli;
 mod yerel;
 pub(crate) mod sorgu;
 pub(crate) mod takvim;

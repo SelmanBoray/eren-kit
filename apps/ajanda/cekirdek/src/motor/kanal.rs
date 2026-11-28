@@ -132,6 +132,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::eslesme::Eslesme;
 use super::islem::reddedilen_eklenin_kalani;
 use super::iyimser::{IyimserBaglam, Uygulama, gorunen_yenile, islem_coz, islem_uygula, istenen_govde, iyimser_hal};
+use super::liste_temeli;
 use super::{Etkiler, Motor, Ortam, TELAFI_TAMPONU};
 use crate::depo::{KopyaTablosu, KuyrukSatiri, RetSatiri, anahtar};
 use crate::hata::CekirdekHatasi;
@@ -376,8 +377,9 @@ pub(super) fn ertelenen_atildi_mi(neden: &str) -> bool {
 /// satırdan önceki halinin v3 alanları (`V3Alanlari`, sözleşme biçimi; yok alan yazılmaz). Göç gerekmez: işlem
 /// metninin içinde durur, okurken çıkarılır (`atilan_coz`). Yeniden uygulama atıldıktan sonra değişen alanı
 /// bununla bulur. Bu sürümden önce atılanlarda yoktur (boş sayılır). Satırın temeli atmadan önce eskimişse (G1,
-/// `temeli_eskimis`: arada kayıt sunucuda yeniden yazıldı) liste alanları daraltılmış yazılır
-/// (`eskimis_liste_tabani`): biçim aynıdır, yeni anahtar yoktur (yedek etkilenmez).
+/// `temeli_eskimis`: arada kayıt sunucuda yeniden yazıldı) liste alanları değişikliğin yapıldığı halinkidir
+/// (`liste_temeli`, G2; `eskimis_liste_tabani`); o hal yakalanamadıysa anahtar hiç yazılmaz (tabansız girdi, L6).
+/// Biçim aynıdır, yeni anahtar yoktur (yedek etkilenmez).
 pub(super) const ATMA_TABANI: &str = "atma_tabani";
 
 /// Ret satırındaki ikinci ek anahtar (L7): kaydın atma bittikten sonraki (aynı çağrıda atılan öteki satırları da
@@ -391,8 +393,10 @@ pub(super) const ATMA_SONRASI: &str = "atma_sonrasi";
 /// vardır; köprüde `RetGirdisi.kural`. Göç gerekmez: işlem metninin içinde durur, okurken çıkarılır.
 pub(super) const RET_KURALI: &str = "ret_kurali";
 
-/// İşlem metnine reddin kuralını ekler (`RET_KURALI`). Metin JSON nesnesi değilse olduğu gibi kalır. Telefonun kendi
-/// liste birleşimi sınırı aşınca (`ajanda_liste_birlesimi` `Err`) ret satırı da bununla yazılır (Kol B, `yerel.rs`).
+/// İşlem metnine reddin kuralını ekler (`RET_KURALI`). Metin JSON nesnesi değilse olduğu gibi kalır. Bugün yalnız
+/// servisin kalıcı reddi (`ret_listesine_tasi`) yazar. Telefonun kendi liste birleşimi sınırı aşınca
+/// (`ajanda_liste_birlesimi` `Err`) ret satırının da bununla yazılması Kol B'nin yapılacak işidir (`yerel.rs`;
+/// `MIMARI.md` "Kapı 3"); bu yüzden `pub(super)`.
 pub(super) fn kuralli_json(islem_json: &str, kural: &str) -> String {
     match serde_json::from_str::<serde_json::Value>(islem_json) {
         Ok(serde_json::Value::Object(mut n)) => {
@@ -409,11 +413,13 @@ pub(super) fn ret_kurali_coz(islem_json: &str) -> Option<String> {
     crate::model::alan::ret_kurali_oku(v.get(RET_KURALI)?, RET_KURALI).ok()
 }
 
-/// Atılan değişikliğin ret satırı metni: işlemin JSON'u, `ATMA_TABANI` ve `ATMA_SONRASI`.
-fn atilan_json(islem: &AjandaIslem, taban: &V3Alanlari, sonrasi: &V3Alanlari) -> String {
+/// Atılan değişikliğin ret satırı metni: işlemin JSON'u, (biliniyorsa) `ATMA_TABANI` ve `ATMA_SONRASI`.
+fn atilan_json(islem: &AjandaIslem, taban: Option<&V3Alanlari>, sonrasi: &V3Alanlari) -> String {
     let mut j = islem.json();
     if let serde_json::Value::Object(n) = &mut j {
-        n.insert(ATMA_TABANI.into(), taban.alanlari_yaz(Yazici::yeni(), Surum::EN_YENI).bitir());
+        if let Some(taban) = taban {
+            n.insert(ATMA_TABANI.into(), taban.alanlari_yaz(Yazici::yeni(), Surum::EN_YENI).bitir());
+        }
         n.insert(ATMA_SONRASI.into(), sonrasi.alanlari_yaz(Yazici::yeni(), Surum::EN_YENI).bitir());
     }
     j.to_string()
@@ -582,11 +588,13 @@ fn liste_alani<T>(l: Vec<T>) -> Alan<Vec<T>> {
 ///   anındaki liste, gelen değişikliğin listesi, güncel kaydın şimdiki listesi): eklemeler birleşir, öğeyi yalnız
 ///   onu çıkaran taraf çıkarır, çıkarma değişikliği yener, değer ve kapak çakışmasında değişiklik kazanır.
 ///   Önizleme (`ErtelenenGeriAlma`) bu sonuçtur; servis de aynı kuralla birleştirir (`geri_alma_plani`).
-/// - Tabanı olmayan eski girdide (L6) birleşim kurulamaz: değişikliğin listesi olduğu gibi yazılır.
+/// - Tabanı olmayan girdide (bu sürümden önce atılmış, L6; ya da liste tabanı yakalanamamış eskimiş satır, G2)
+///   birleşim kurulamaz: değişikliğin listesi olduğu gibi yazılır; şimdiki listeyi değiştiriyorsa çakışmadır.
 ///
 /// Çakışma (L2, onaysız yazılmaz): atıldıktan sonra değişmiş bir şimdiki öğe (atma tabanındakinden farklı ya da
 /// tabanda yok) yazımda değişiyor ya da çıkıyor; tabansız girdide değişiklik bilinmediği için yazımda değişen ya
-/// da çıkan her şimdiki öğe. Sınır aşılırsa `Err` (L3, `engeller`).
+/// da çıkan her şimdiki öğe ve şimdikide olmayıp yazımla gelen her öğe (değişiklik eklemiş de olabilir, PC
+/// çıkarmış da: sessizce geri gelmez, G2). Sınır aşılırsa `Err` (L3, `engeller`).
 fn liste_plani<T: ListeOgesi>(taban: Option<&[T]>, istenen: &[T], simdiki: &[T]) -> Result<(Vec<T>, bool), ListeKurali> {
     fn bul<'a, T: ListeOgesi>(l: &'a [T], k: &str) -> Option<&'a T> {
         l.iter().find(|x| x.anahtar() == k)
@@ -599,7 +607,7 @@ fn liste_plani<T: ListeOgesi>(taban: Option<&[T]>, istenen: &[T], simdiki: &[T])
     let cakisma = simdiki.iter().any(|c| {
         let degisti = taban.is_none_or(|t| bul(t, c.anahtar()) != Some(c));
         degisti && bul(&liste, c.anahtar()) != Some(c)
-    });
+    }) || (taban.is_none() && liste.iter().any(|x| bul(simdiki, x.anahtar()).is_none()));
     Ok((liste, cakisma))
 }
 
@@ -611,28 +619,28 @@ pub(crate) fn liste_tasir(v3: &V3Degisikligi) -> bool {
 /// Atılan satırın değişikliği yapıldıktan sonra kayıt sunucuda yeniden yazıldı mı (G1; `ertelenenleri_at`):
 /// satır bir `guncelle` ve `temel_revizyon`'u kaydın şimdiki sunucu revizyonundan küçük. O zaman atma anındaki hal
 /// (sunucu kopyası artı önceki satırlar) değişikliğin yapıldığı hal değildir: arada PC'de (ya da telefonun daha önce
-/// onaylanmış kendi satırıyla) değişmiştir. Telefon geçmiş tutmadığı için `temel_revizyon`'daki listeyi bilemez.
-/// `ekle` (yeni kaydın tam hali) ve bölünmüş `ekle`'nin kalanı (onun `temel_revizyon`'u 1'dir) hiç eskimez.
+/// onaylanmış kendi satırıyla) değişmiştir. Telefon geçmiş tutmaz: `temel_revizyon`'daki liste ancak kopya o
+/// revizyonu geçmeden yakalandıysa bilinir (`liste_temeli`, G2). `ekle` (yeni kaydın tam hali) hiç eskimez.
+/// Bölünmüş `ekle`'nin kalanı ise ayrı bir `guncelle{temel_revizyon:1}` satırıdır (`ekle` gidip onaylanınca kopya
+/// 1'dedir): kayıt PC'de yeniden yazılırsa o da eskir ve öteki satırlar gibi işlenir.
 fn temeli_eskimis(d: &crate::depo::Depo, s: &KuyrukSatiri, islem: &AjandaIslem) -> Result<bool, CekirdekHatasi> {
     let AjandaIslem::Guncelle { temel_revizyon, .. } = islem else { return Ok(false) };
     Ok(d.sunucu_revizyonu(&s.kayit_id)?.is_some_and(|r| r > *temel_revizyon))
 }
 
-/// Temeli eskimiş satırın (`temeli_eskimis`) atma tabanının liste alanları (G1): atma anındaki listenin yalnız
-/// değişikliğin listesinde de bulunan öğeleri (anahtarla; değer atma anındaki). Değişikliğin dokunmadığı liste
-/// alanı olduğu gibi kalır. Böylece geri almanın birleşimi (`liste_plani`) hiçbir öğeyi "değişiklik çıkardı"
-/// saymaz: atma anında duran ama değişikliğin listesinde olmayan öğe (ör. değişiklikten sonra PC'nin eklediği)
-/// "şimdiki ekledi" sayılır ve kalır; atmadan sonra şimdikiden çıkan ortak öğe yine çıkar (o çıkarma atma anına
-/// göre bilinir). Bedeli: değişikliğin o arada kendisinin çıkardığı öğe de kalır (çıkarma uygulanmaz; önizlemede
-/// `birlesen`). Hiçbir tarafın eklediği öğe düşmez.
-fn eskimis_liste_tabani(taban: &mut V3Alanlari, degisiklik: &V3Degisikligi) {
-    fn suz<T: ListeOgesi>(taban: &mut Vec<T>, istenen: Option<&[T]>) {
-        if let Some(istenen) = istenen {
-            taban.retain(|x| istenen.iter().any(|y| y.anahtar() == x.anahtar()));
-        }
+/// Temeli eskimiş satırın (`temeli_eskimis`) atma tabanının liste alanları (G1, G2): değişikliğin dokunduğu liste
+/// alanı yakalanmış tabandan (`liste_temeli`: değişikliğin yapıldığı hal, servisin tabanı) gelir, ötekiler atma
+/// anındaki gibi kalır. Geri almanın birleşimi (`liste_plani`) böylece servisin değişikliği zamanında alsaydı
+/// yapacağını yapar: atmadan önce PC'nin eklediği öğe kalır, değiştirdiği değer (kapak, başlık) korunur, çıkardığı
+/// öğe geri gelmez; değişikliğin kendi çıkarması da uygulanır. O arada (atmadan önce ya da sonra) PC'nin de
+/// değiştirdiği öğeyi değişiklik de değiştirdiyse çakışmadır. Taban yakalanmadıysa çağrılmaz: girdi tabansızdır.
+fn eskimis_liste_tabani(taban: &mut V3Alanlari, yakalanan: &V3Alanlari, degisiklik: &V3Degisikligi) {
+    if !degisiklik.baglantilar.yok_mu() {
+        taban.baglantilar = yakalanan.baglantilar.clone();
     }
-    suz(&mut taban.baglantilar, istenen_liste(&degisiklik.baglantilar));
-    suz(&mut taban.ekler, istenen_liste(&degisiklik.ekler));
+    if !degisiklik.ekler.yok_mu() {
+        taban.ekler = yakalanan.ekler.clone();
+    }
 }
 
 /// Yeniden uygulamanın planı (`geri_alma_plani`).
@@ -799,7 +807,7 @@ pub(crate) fn liste_korunani_oku(d: &crate::depo::Depo) -> Result<BTreeMap<Strin
 
 /// Kaydın liste işaretini yazar (`alanlar` boşsa siler) ve sunucu revizyonu geçilmiş işaretleri budar. Açık bir
 /// `Depo::yazma` içinde. Döner: kaydın işareti değişti mi. Telefonun kendi "yalnız ekle" birleşiminin işareti de
-/// bununla yazılır (Kol B; `MIMARI.md` "Kapı 3").
+/// bununla yazılacak (Kol B'nin yapılacak işi; `MIMARI.md` "Kapı 3"); bugün yalnız `islem_sonucu` yazar.
 pub(super) fn liste_korunani_yaz(d: &crate::depo::Depo, kayit_id: &str, rev: i64, alanlar: &[AjandaAlani]) -> Result<bool, CekirdekHatasi> {
     let mut m = liste_korunani_oku(d)?;
     if m.is_empty() && alanlar.is_empty() {
@@ -1315,6 +1323,9 @@ impl Motor {
         let cevirici = o.cevirici();
         let b = self.iyimser_baglam(o, &cevirici)?;
         let degisen = self.depo.yazma(|d| {
+            // Kopya yazılmadan önce: temeli yitecek liste satırlarının tabanı (G2).
+            let gelenler: BTreeSet<&str> = kayitlar.iter().map(|k| k.kayit_id.as_str()).collect();
+            liste_temeli::yakala(d, &b, Some(&gelenler))?;
             let onceki_rev = d.son_rev()?;
             let mut son_rev = onceki_rev;
             let mut dokunulan: BTreeSet<&str> = BTreeSet::new();
@@ -1370,6 +1381,8 @@ impl Motor {
             }
             Some((depo_id, son_rev)) => {
                 self.depo.yazma(|d| {
+                    // Kopya yerine geçmeden önce: kuyruktaki liste satırlarının tabanı (G2).
+                    liste_temeli::yakala(d, &b, None)?;
                     // Aynı depo (servis yedekten dönmüş): PC'nin yitirdiği onaylı haller kuyruğa (`yerel.rs`).
                     super::yerel::geri_donenleri_kuyruga_koy(d, o, &b, &depo_id, iz_yollandi)?;
                     d.telafiyi_sunucuya_gecir()?;
@@ -1570,6 +1583,8 @@ impl Motor {
                     d.kuyruga_yeniden_ekle(s)?;
                 }
             }
+            // Listeleri kalan taşır: yakalanmış taban (G2) onundur.
+            liste_temeli::tasi(d, &bas.islem_id, &kalan_satiri.islem_id)?;
             if arkasi.iter().any(|s| s.bekledigi_rev.is_some()) {
                 for yeni in d.kuyruk()? {
                     if let Some(rev) = arkasi.iter().find(|s| s.islem_id == yeni.islem_id).and_then(|s| s.bekledigi_rev) {
@@ -1910,6 +1925,7 @@ impl Motor {
         let degisen = self.depo.yazma(|d| {
             // Gövdeler kuyruk değişmeden hesaplanır: her biri satırın önceki haline göre.
             let mut retler = Vec::new();
+            let temeller = liste_temeli::oku(d)?;
             for (s, islem, bolum, kalan_id) in &atilacak {
                 let (islem_id, ret_islemi) = match (&bolum.kalan, kalan_id) {
                     (Some(kalan), Some(id)) => (id.clone(), kalan),
@@ -1920,12 +1936,20 @@ impl Motor {
                 // Daha önce yollanmış satır (v3'te, sonucu gelmedi): servis uygulamış olabilir (A4).
                 let neden = if s.deneme > 0 { ERTELENEN_ATILDI_YOLLANMIS } else { ERTELENEN_ATILDI };
                 // Atma anındaki taban (C1): kaydın bu satırdan önceki halinin v3 alanları. Satırın temeli eskimişse
-                // (G1) listeler değişikliğin yapıldığı hal değildir: liste tabanı daraltılır (`eskimis_liste_tabani`).
-                let mut taban = iyimser_hal(d, &b, &s.kayit_id, Some(s.sira - 1))?.0.map(|k| k.v3).unwrap_or_default();
+                // (G1) listeler değişikliğin yapıldığı hal değildir: liste tabanı yakalanmış tabandır
+                // (`eskimis_liste_tabani`, G2); yakalanmadıysa taban bilinmez, girdi tabansızdır (L6).
+                let mut taban = Some(iyimser_hal(d, &b, &s.kayit_id, Some(s.sira - 1))?.0.map(|k| k.v3).unwrap_or_default());
                 if let AjandaIslem::Guncelle { degisiklik, .. } = ret_islemi
+                    && liste_tasir(&degisiklik.v3)
                     && temeli_eskimis(d, s, islem)?
                 {
-                    eskimis_liste_tabani(&mut taban, &degisiklik.v3);
+                    taban = match (taban, temeller.get(&s.islem_id)) {
+                        (Some(mut t), Some(y)) => {
+                            eskimis_liste_tabani(&mut t, y, &degisiklik.v3);
+                            Some(t)
+                        }
+                        _ => None,
+                    };
                 }
                 let r = RetSatiri {
                     islem_id,
@@ -1944,13 +1968,21 @@ impl Motor {
                     None => d.kuyruk_sil(s.sira)?,
                 }
             }
+            // Atılan satırın yakalanmış tabanı ret satırına geçti (yerinde kalan kısım listeye dokunmaz).
+            if atilacak.iter().any(|(s, ..)| temeller.contains_key(&s.islem_id)) {
+                let mut t = temeller;
+                for (s, ..) in &atilacak {
+                    t.remove(&s.islem_id);
+                }
+                liste_temeli::yaz(d, t)?;
+            }
             // Atma sonrası hal (L7): kuyruk değiştikten sonra, kayıt başına bir kez.
             let mut sonrasi = BTreeMap::new();
             for kayit_id in &kayitlar {
                 sonrasi.insert(kayit_id.as_str(), iyimser_hal(d, &b, kayit_id, None)?.0.map(|k| k.v3).unwrap_or_default());
             }
             for (mut r, ret_islemi, taban) in retler {
-                r.islem_json = atilan_json(ret_islemi, &taban, &sonrasi[r.kayit_id.as_str()]);
+                r.islem_json = atilan_json(ret_islemi, taban.as_ref(), &sonrasi[r.kayit_id.as_str()]);
                 d.ret_ekle(&r)?;
             }
             let mut degisen = Vec::new();
@@ -2376,7 +2408,8 @@ mod testler {
 
     /// C1, L6: geri almanın liste planı servisin birleşimidir (atıldıktan sonra eklenen öğe düşmez, çıkarma
     /// değişikliği yener, değer çakışmasında değişiklik kazanır); atıldıktan sonra değişmiş öğeye dokunmak çakışmadır.
-    /// Tabansız eski girdide değişikliğin listesi yazılır, şimdiki listeden düşen ya da değişen her öğe çakışmadır.
+    /// Tabansız girdide değişikliğin listesi yazılır; şimdiki listeden düşen, değişen ya da ona yeni giren her öğe
+    /// çakışmadır.
     #[test]
     fn liste_plani_servis_birlesimi_ve_cakisma() {
         use crate::model::AjandaBaglanti;
@@ -2407,9 +2440,11 @@ mod testler {
         // Değişikliğin dokunmadığı öğe sonradan çıkarıldı: çıkmış kalır; değiştirdiği çıkarıldı: çıkarma kazanır.
         assert_eq!(p(Some(&["x"]), &["x", "a"], &[]), (l(&["a"]), false));
         assert_eq!(p(Some(&["x"]), &["x:2"], &[]), (l(&[]), false));
-        // Tabansız (eski) girdi: değişikliğin listesi; şimdiki listeden düşen ya da değişen öğe çakışmadır.
+        // Tabansız (eski ya da tabanı yakalanamamış) girdi: değişikliğin listesi; şimdiki listeden düşen ya da değişen
+        // öğe çakışmadır, şimdikide olmayıp gelen öğe de (değişiklik eklemiş de olabilir, PC çıkarmış da: G2).
         assert_eq!(p(None, &["y"], &["x", "y"]), (l(&["y"]), true));
-        assert_eq!(p(None, &["y", "a"], &["y"]), (l(&["y", "a"]), false));
+        assert_eq!(p(None, &["y", "a"], &["y"]), (l(&["y", "a"]), true));
+        assert_eq!(p(None, &["y"], &["y"]), (l(&["y"]), false));
         // Sınır: birleşim sınırı aşarsa kural.
         let cok: Vec<String> = (0..11).map(|i| format!("u{i}")).collect();
         let cok: Vec<&str> = cok.iter().map(String::as_str).collect();
@@ -2450,8 +2485,12 @@ mod testler {
         };
         let taban = V3Alanlari { simge: Some("is".into()), ..Default::default() };
         let sonrasi = V3Alanlari { simge: Some("okul".into()), ..Default::default() };
-        let j = atilan_json(&islem, &taban, &sonrasi);
+        let j = atilan_json(&islem, Some(&taban), &sonrasi);
         assert!(j.contains(ATMA_TABANI) && j.contains(ATMA_SONRASI));
+        // Taban bilinmiyorsa (G2: yakalanamayan liste tabanı) anahtar yazılmaz: girdi tabansızdır.
+        let tabansiz = atilan_json(&islem, None, &sonrasi);
+        assert!(!tabansiz.contains(ATMA_TABANI) && tabansiz.contains(ATMA_SONRASI));
+        assert_eq!(atilan_coz(&tabansiz), Some((islem.clone(), None, Some(sonrasi.clone()))));
         assert!(islem_coz(&j).is_none(), "işlem okuyucusu katıdır: taban yalnız `atilan_coz` ile");
         assert_eq!(atilan_coz(&j), Some((islem.clone(), Some(taban), Some(sonrasi.clone()))));
         assert_eq!(atilan_coz(&islem.json().to_string()), Some((islem.clone(), None, None)));
