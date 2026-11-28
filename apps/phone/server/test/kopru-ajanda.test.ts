@@ -67,8 +67,10 @@ import {
   PC_ANAHTAR_YOK_METNI,
   PC_CODEX_ANAHTAR_GECERSIZ_METNI,
   PC_CODEX_ANAHTAR_YOK_METNI,
+  PC_KAPALI_METNI,
   PC_KOPUK_METNI,
   PC_KOPRU_UYARLAYICILARI,
+  PC_SINIR_METNI,
   PC_YALNIZ_TASLAK_UYARLAYICILARI,
   pcKopruUyarlayicisiSec,
 } from "../src/kopru.ts";
@@ -186,6 +188,9 @@ const SERVIS_BELIRSIZ =
 /** Köprü servisin başarı yanıtını kendi şemasıyla çözemedi (yeni karar, yeni alan): servis yazmış olabilir. */
 const YANIT_COZULEMEDI =
   "hata: belirsiz\najanda: servisin yanıtı bu köprünün beklediği biçimde değil (servis güncellenmiş olabilir; oturumu yeniden açmak köprüyü günceller); kayıt yazılmış olabilir. Yeniden yazma: önce ajanda_listele ile bak.";
+/** İstek boruya verildikten sonra köprüde beklenmedik hata: neden bilinmez, kayıt yazılmış olabilir. */
+const BEKLENMEDIK =
+  "hata: belirsiz\najanda: istek servise yollanırken ya da yanıtı beklenirken köprüde beklenmedik bir hata oldu; yazılıp yazılmadığı bilinmiyor. Yeniden yazma: önce ajanda_listele ile bak.";
 /** Bağlantı yanıttan önce koptu (bugünkü metin; eski köprülerin servis `belirsiz`'ine verdiği metin de bu). */
 const KOPTU_BELIRSIZ = "hata: belirsiz\najanda: bağlantı yanıttan önce koptu; yazılıp yazılmadığı bilinmiyor, ajanda_listele ile bak.";
 
@@ -1421,6 +1426,8 @@ describe("kopru PC köprüsü: hello merdiveni (surec_id, arac_v3, uyarlayici) v
     istekTut?: boolean;
     /** Bu sıradaki bağlantının hello'su şemadan geçer ama bu kodla açık ret alır (ret satırı düşmez; ör. PC bağlantı sınırı `ic_hata`). */
     retSiralar?: Readonly<Record<number, string>>;
+    /** Verilirse isteğin yanıtını bu kurar (verilmezse liste başarısı); `yolla` satır yazar, `kapat` bağlantıyı kapatır. */
+    istekYaniti?: (m: { istek_id: string; fiil: string }, yolla: (m: Record<string, unknown>) => void, kapat: () => void) => void;
   }) => {
     const coz = (x: string) => semaCoz(sec.sema)(x);
     const s = {
@@ -1496,6 +1503,7 @@ describe("kopru PC köprüsü: hello merdiveni (surec_id, arac_v3, uyarlayici) v
             if (!c.ok) return kapat();
             if (c.mesaj.type !== "istek") return;
             const { istek_id } = c.mesaj;
+            if (sec.istekYaniti !== undefined) return sec.istekYaniti({ istek_id, fiil: c.mesaj.fiil }, yolla, kapat);
             const yanitla = (): void => yolla({ type: "yanit", istek_id, ok: true, sonuc: PC_LISTE });
             if (sec.istekTut === true) s.tutulan.push(yanitla);
             else yanitla();
@@ -2311,7 +2319,7 @@ describe("kopru PC köprüsü: hello merdiveni (surec_id, arac_v3, uyarlayici) v
 
   for (const [code, beklenen] of [
     ["jeton_gecersiz", `hata: jeton_gecersiz\n${PC_ANAHTAR_GECERSIZ_METNI}`],
-    ["rol_fiil_izinsiz", `hata: ic_hata\n${PC_KOPUK_METNI}`],
+    ["rol_fiil_izinsiz", `hata: ic_hata\n${PC_KAPALI_METNI}`],
   ] as const) {
     it(`kalıcı engel (${code}): çağrının uyandırdığı deneme reddedilince beklemeden döner (bugünkü davranış)`, async () => {
       const { s, baglan } = pcServisi({ sema: "yeni", v3Acik: true, retSiralar: { 1: code, 2: code, 3: code } });
@@ -2323,6 +2331,136 @@ describe("kopru PC köprüsü: hello merdiveni (surec_id, arac_v3, uyarlayici) v
       assert.equal(s.baglantiSayisi, 2, "yeniden deneme yok");
     });
   }
+
+  for (const ad of ["claude-code", "codex"] as const) {
+    it(`kapalı PC rolü (${ad}): rol_fiil_izinsiz reddinde PC_KAPALI_METNI, beklemeden; servis kapalıyken PC_KOPUK_METNI aynen`, async () => {
+      const { s, baglan } = pcServisi({ sema: "yeni", v3Acik: true, retSiralar: { 1: "rol_fiil_izinsiz", 2: "rol_fiil_izinsiz" } });
+      const istemci = await pcKopruAc(baglan, s.olaylar, SUREC, PC_KOPRU_UYARLAYICILARI[ad], { bekle: elleBekle(s.olaylar) });
+      await sureyleBekle(() => s.baglantiSayisi === 1, "ilk deneme");
+      await bosalt(10);
+      const r = await istemci.callTool({ name: "ajanda_ekle", arguments: EKLE_GIRDI });
+      assert.equal(metin(r), `hata: ic_hata
+${PC_KAPALI_METNI}`);
+      assert.equal(s.baglantiSayisi, 2, "yeniden deneme yok");
+      assert.equal(s.hamIstekler.length, 0, "istek gönderilmedi");
+      assert.match(PC_KAPALI_METNI, /hiçbir şey yazılmadı/);
+      assert.doesNotMatch(PC_KAPALI_METNI, /Claude Code|Codex|ulaşılamıyor/);
+      assert.notEqual(PC_KAPALI_METNI, PC_KOPUK_METNI);
+      assert.match(PC_KOPUK_METNI, /ulaşılamıyor \(kapalı ya da yeniden başlıyor\); hiçbir şey yazılmadı/);
+    });
+  }
+
+  /** Her bağlantı denemesi PC bağlantı sınırına takılır (servis açık, sınır dolu). */
+  const HEP_SINIR: Readonly<Record<number, string>> = Object.fromEntries(Array.from({ length: 1_000 }, (_, i) => [i + 1, "ic_hata"]));
+
+  it("geçici ret 3 sn boyunca sürerse (gerçek süre): 'servis açık, bağlantı sınırı dolu; yazılmadı' metni; deneme sayısı 250 ms aralıkla sınırlı; istek hiç yollanmaz", async (t) => {
+    const { s, baglan } = pcServisi({ sema: "yeni", v3Acik: true, retSiralar: HEP_SINIR });
+    const bekle = (ms: number, sinyal?: AbortSignal): Promise<void> => {
+      s.olaylar.push({ bekle: ms });
+      return gercekBekle(ms, sinyal);
+    };
+    const istemci = await pcKopruAc(baglan, s.olaylar, SUREC, undefined, { bekle });
+    await sureyleBekle(() => s.baglantiSayisi === 1, "ilk deneme");
+    await bosalt(10);
+    const once = s.baglantiSayisi;
+    const baslangic = performance.now();
+    const r = await istemci.callTool({ name: "ajanda_ekle", arguments: EKLE_GIRDI });
+    const sure = performance.now() - baslangic;
+    const deneme = s.baglantiSayisi - once;
+    assert.ok(hataMi(r));
+    assert.equal(metin(r), `hata: ic_hata\n${PC_SINIR_METNI}`);
+    assert.doesNotMatch(metin(r), /kapalı ya da yeniden başlıyor/);
+    assert.ok(sure >= PC_BAGLANTI_BEKLEME_MS - 50 && sure < PC_BAGLANTI_BEKLEME_MS + 1_500, `süre ${Math.round(sure)} ms`);
+    // Her denemeden sonra 250 ms ara: 3 sn'de en çok 3000/250 + 1 deneme (döngünün kendi uyanışları için +2 pay).
+    assert.ok(deneme >= 2 && deneme <= PC_BAGLANTI_BEKLEME_MS / 250 + 3, `${deneme} deneme`);
+    t.diagnostic(`${deneme} deneme, ${Math.round(sure)} ms`);
+    assert.equal(s.hamIstekler.length, 0, "istek hiç yollanmadı: 'yazılmadı' doğru");
+  });
+
+  for (const ad of ["claude-code", "codex"] as const) {
+    it(`geçici ret bekleme boyunca sürerse metin uyarlayıcıdan bağımsız (${ad}); üç araçta da aynı, istek yollanmaz`, async () => {
+      const { s, baglan } = pcServisi({ sema: "yeni", v3Acik: true, retSiralar: HEP_SINIR });
+      const bekle = (ms: number, sinyal?: AbortSignal): Promise<void> =>
+        new Promise<void>((coz) => {
+          if (sinyal?.aborted === true) return coz();
+          // Bekleme kısaltılmış (50 ms); döngünün olağan beklemesi yalnız uyandırmayla biter.
+          const t = ms === PC_BAGLANTI_BEKLEME_MS ? setTimeout(coz, 50) : ms >= 1_000 ? undefined : setTimeout(coz, 5);
+          sinyal?.addEventListener(
+            "abort",
+            () => {
+              clearTimeout(t);
+              coz();
+            },
+            { once: true },
+          );
+        });
+      const istemci = await pcKopruAc(baglan, s.olaylar, SUREC, PC_KOPRU_UYARLAYICILARI[ad], { bekle });
+      await sureyleBekle(() => s.baglantiSayisi === 1, "ilk deneme");
+      for (const fiil of ["ajanda_ekle", "ajanda_guncelle", "ajanda_listele"] as const) {
+        const girdi = fiil === "ajanda_ekle" ? EKLE_GIRDI : fiil === "ajanda_guncelle" ? GUNCELLE_GIRDI : {};
+        const r = await istemci.callTool({ name: fiil, arguments: girdi });
+        assert.equal(metin(r), `hata: ic_hata\n${PC_SINIR_METNI}`, fiil);
+      }
+      assert.equal(s.hamIstekler.length, 0);
+      assert.doesNotMatch(PC_SINIR_METNI, /Claude Code|Codex/);
+    });
+  }
+
+  for (const fiil of ["ajanda_ekle", "ajanda_guncelle"] as const) {
+    for (const yanit of ["basari", "ic_hata", "koptu"] as const) {
+      it(`geçici retten sonra bağlanan yazan araç (${fiil}, yanıt ${yanit}): servise tam bir kez istek gider; yeniden deneme isteği yeniden yollamaz`, async () => {
+        const istekler: string[] = [];
+        const { s, baglan } = pcServisi({
+          sema: "yeni",
+          v3Acik: true,
+          retSiralar: { 1: "ic_hata", 2: "ic_hata", 3: "ic_hata" },
+          istekYaniti: (m, yolla, kapat) => {
+            istekler.push(m.fiil);
+            if (yanit === "koptu") return kapat();
+            if (yanit === "ic_hata") return yolla({ type: "yanit", istek_id: m.istek_id, ok: false, code: "ic_hata" });
+            const cikti = m.fiil === "ajanda_ekle" ? EKLE_CIKTI : GUNCELLE_CIKTI;
+            yolla({ type: "yanit", istek_id: m.istek_id, ok: true, sonuc: { cikti, karar: "insan" } });
+          },
+        });
+        const istemci = await pcKopruAc(baglan, s.olaylar, SUREC, undefined, { bekle: elleBekle(s.olaylar) });
+        await sureyleBekle(() => s.baglantiSayisi === 1, "ilk deneme");
+        await bosalt(10);
+        const r = await istemci.callTool({ name: fiil, arguments: fiil === "ajanda_ekle" ? EKLE_GIRDI : GUNCELLE_GIRDI });
+        await bosalt(20);
+        assert.equal(s.baglantiSayisi, 4, "iki geçici ret, sonra bağlandı");
+        if (yanit === "basari") assert.ok(!hataMi(r), metin(r));
+        else assert.equal(metin(r), yanit === "ic_hata" ? IC_HATA : KOPTU_BELIRSIZ);
+        assert.deepEqual(istekler, [fiil], "tam bir istek");
+        assert.equal(s.hamIstekler.length, 1, "boruya tek istek satırı");
+      });
+    }
+  }
+
+  it("istek boruya verildikten sonra köprüde beklenmedik hata (yazma atar): yazan araçta 'belirsiz', metin servisin yanıtını suçlamaz; listede ic_hata", async () => {
+    const g = sahteGunluk();
+    const { s, baglan } = pcServisi({ sema: "yeni", v3Acik: true });
+    const atan = async (ad: string): Promise<BoruBaglantisi> => {
+      const b = await baglan(ad);
+      return {
+        ...b,
+        satirYaz: (x) => {
+          if ((JSON.parse(x) as { type?: unknown }).type === "istek") throw new Error("yazma atar");
+          b.satirYaz(x);
+        },
+      };
+    };
+    const istemci = await pcKopruAc(atan, s.olaylar, SUREC, undefined, { gunluk: g });
+    for (const fiil of ["ajanda_ekle", "ajanda_guncelle"] as const) {
+      const r = await istemci.callTool({ name: fiil, arguments: fiil === "ajanda_ekle" ? EKLE_GIRDI : GUNCELLE_GIRDI });
+      assert.ok(hataMi(r));
+      assert.equal(metin(r), BEKLENMEDIK, fiil);
+      assert.doesNotMatch(metin(r), /hiçbir şey yazılmadı|beklediği biçimde/);
+    }
+    const l = await istemci.callTool({ name: "ajanda_listele", arguments: {} });
+    assert.equal(metin(l), IC_HATA);
+    assert.equal(g.bul("beklenmedik_hata").length, 2);
+    assert.equal(s.hamIstekler.length, 0);
+  });
 
   it("anahtar iptali, yanıtı gelmeyen süren istek (gerçek soket): köprü en geç BIRAKILAN_YANIT_MS sonra kapatır; istek 'belirsiz' alır, 'yazılmadı' almaz", async () => {
     const z = elleZamanlayici();
@@ -2417,7 +2555,7 @@ describe("kopru PC köprüsü: hello merdiveni (surec_id, arac_v3, uyarlayici) v
     assert.equal(zamanlayicilar(), once, "kesilmiş sinyalle zamanlayıcı kurulmaz");
     await gercekBekle(1);
   });
-  it("kapalı PC rolü, gerçek yeni servis: ret rol_fiil_izinsiz; iniş yok, döngü başına tek bağlantı, yanıltıcı günlük yok; model 'ulaşılamıyor' metnini görür", async () => {
+  it("kapalı PC rolü, gerçek yeni servis: ret rol_fiil_izinsiz; iniş yok, döngü başına tek bağlantı, yanıltıcı günlük yok; model 'PC erişimi kapalı' metnini görür (servis açık)", async () => {
     const g = sahteGunluk();
     const { kur: u, hamHellolar, sunucuGunlugu } = await pcUcKur(undefined, { pcKapali: true });
     const olaylar: Olay[] = [];
@@ -2425,7 +2563,7 @@ describe("kopru PC köprüsü: hello merdiveni (surec_id, arac_v3, uyarlayici) v
     await sureyleBekle(() => u.baglantiSayisi() >= 4, "denemeler");
     const r = await istemci.callTool({ name: "ajanda_ekle", arguments: EKLE_GIRDI });
     assert.ok(hataMi(r));
-    assert.equal(metin(r), `hata: ic_hata\n${PC_KOPUK_METNI}`);
+    assert.equal(metin(r), `hata: ic_hata\n${PC_KAPALI_METNI}`);
     await bosalt(10);
     const bekleme = olaylar.filter(donguBeklemesi).length;
     // Her bağlantı en üst basamakla: inilmedi (çağrının uyandırdığı deneme de tek bağlantıdır).
