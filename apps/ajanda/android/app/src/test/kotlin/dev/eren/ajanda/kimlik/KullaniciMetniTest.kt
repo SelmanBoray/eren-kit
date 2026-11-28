@@ -35,7 +35,7 @@ import java.time.ZoneId
 /**
  * D6: kullanıcıya görünen metinlerde "PC" sözcüğü geçmez (servis "Eren servisi", makine "bilgisayar").
  * `aktarma/` metinleri (yeni ret sayıları dahil) kaynak taramasıyla; ret satırının yeni dalları çıktıdan.
- * İki yoldan: (1) `kimlik/`, `aktarma/` (otomatik yedek dahil), `birlestirme/`, `ekran/sahne/**`, eski arayüzle
+ * İki yoldan: (1) `kimlik/`, `aktarma/` (otomatik yedek dahil), `birlestirme/`, `ekran/sahne/` (alt dizinleriyle), eski arayüzle
  * Sahne'nin ortak metin dosyaları (`ekran/DurumGostergesi`, `EkranMetinleri`, `Liste`) ve D6'nın yeni dosyalarının
  * kaynağındaki bütün dize sabitleri (yorumlar ve `${...}` içindeki kod hariç; `EslestirmeEkrani` gibi JVM'de
  * çalışmayan ekranlar da böylece kapsanır), (2) metin işlevlerinin her dalının çıktısı. `ekran/`'ın öteki
