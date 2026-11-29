@@ -212,7 +212,8 @@ sealed interface SpotModeli {
 
 /** Kullanıcıya görünen metinler (tek yer; ton: oyunbaz, suçlamasız). */
 object SpotMetinleri {
-    const val ETIKET = "Spot"
+    /** Kartın el yazısı etiketi (KULIS.md §14, 4. dokunuş): küçük harf, olduğu gibi yazılır ve okunur. */
+    const val ETIKET = "spot sende"
     const val BUGUNE_AL = "Bugüne al"
     const val BASKASI = "Başkası"
     const val SIMDI_DEGIL = "Şimdi değil"
