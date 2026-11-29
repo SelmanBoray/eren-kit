@@ -83,6 +83,8 @@ data class GunGirdisi(
     val adim: KaynakVerisi<AdimOrnegi>?,
     val sarj: KaynakVerisi<SarjOlayi>?,
     val ajanda: AjandaVerisi?,
+    /** Çalan medya; `null`: kaynak çalışmıyor. */
+    val medya: MedyaVerisi? = null,
 )
 
 /**
@@ -103,6 +105,8 @@ data class GunGirdisi(
  *   süreyle orantılı tahminle girer ve gün sınırını aşan kısmı [GunOzeti.adimBelirsiz]'dir.
  * - **Kapsam**: kaynağın gözlendiği dönemler ([KaynakVerisi.kapsamlar]). Kullanıcının kaynağı kapalı tuttuğu ya da
  *   sildiği dönem gözlenmemiştir: oradan sıfır ekran süresi, telefonsuz ara, uyku ya da adım çıkmaz (bilinmez).
+ * - **Medya**: oturumlar [MedyaHesabi]'ndan; ekran süresine **eklenmez** (ekran kapalıyken çalan dinlemedir).
+ *   Dinleyicinin bağlı olmadığı aralar kapsam dışıdır.
  * - **İşler**: bitiş anı motorun olay günlüğünden. Günlükte yoksa (motor bitişi görmedi): tekrarsız kayıtta bitmiş
  *   görüldüğü andaki güncelleme anı (tahmini; plan satırında yalnız planlanan günün içindeyse); tekrar örneğinde an
  *   bilinmez (örnek serinin güncelleme anını taşır), iş yalnız kendi gününde ansız sayılır. Kaydın şimdiki durumu
@@ -162,6 +166,17 @@ object GunHesabi {
         g.ekran?.let { kapsamYaz(Kaynak.EKRAN, it.donemler) }
         g.adim?.let { kapsamYaz(Kaynak.ADIM, it.donemler) }
         g.sarj?.let { kapsamYaz(Kaynak.SARJ, it.donemler) }
+        g.medya?.let { kapsamYaz(Kaynak.MEDYA, it.olaylar.donemler) }
+
+        // ---- medya: oturumlar güne kırpılır; ekran hesabına karışmaz
+        val medyaVar = g.medya != null && kapsam.containsKey(Kaynak.MEDYA)
+        val medya = if (medyaVar) {
+            MedyaHesabi.oturumlar(g.medya!!).mapNotNull { o ->
+                val b = maxOf(o.basMs, gunBasi)
+                val s = minOf(o.bitMs, gunSonu)
+                if (s > b) o.copy(basMs = b, bitMs = s) else null
+            }
+        } else emptyList()
 
         // ---- adım ve şarj (uyku ve odak bunları kullanır)
         val adimAraliklari = g.adim?.let { v -> v.donemBasina({ it.anMs }) { satirlar, _ -> adimAraliklari(satirlar) } }.orEmpty()
@@ -234,6 +249,7 @@ object GunHesabi {
             kapsam = kapsam,
             kapsamlar = kapsamlar,
             kabaAdimlar = kabaAdimlar,
+            medya = medya,
         )
 
         // ---- özet
@@ -291,6 +307,7 @@ object GunHesabi {
                 dakika(dilimler.sumOf { d -> Aralik(d.basMs, d.bitMs).kesisim(aksam)?.sureMs ?: 0L })
             } else null,
             adimBelirsiz = if (gunAdim != null) belirsizPay.roundToInt() else null,
+            medyaDk = if (medyaVar) dakika(MedyaHesabi.toplamMs(medya, gun)) else null,
         )
         return Sonuc(halka, ozet, null)
     }

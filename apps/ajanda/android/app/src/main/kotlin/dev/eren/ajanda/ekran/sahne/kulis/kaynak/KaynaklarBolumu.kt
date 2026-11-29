@@ -186,7 +186,29 @@ internal fun KulisinKaynaklari(
         }
     }
 
-    val satirlar = KaynakHesap.satirlar(durum.kaynaklar, durum.adimReddedildi, bugun, dilim)
+    fun adlariSakla(sakla: Boolean) {
+        if (durum.mesgul) return
+        val onceki = durum.kaynaklar
+        durum.kaynaklar = KaynakHesap.adlariDegistir(onceki, sakla)
+        durum.mesgul = true
+        kapsam.launch {
+            val oldu = try {
+                kapi.medyaAdlariniSakla(sakla)
+                true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                durum.kaynaklar = onceki
+                false
+            }
+            // Repertuvar ad saklamaya bağlıdır: Kulis'in geri kalanı da yenilenir.
+            durum.tazele(kapi, zorla = oldu)
+            durum.mesgul = false
+        }
+    }
+
+    val kisitliAyar = remember(kapi) { kapi.kisitliAyarOlabilir() }
+    val satirlar = KaynakHesap.satirlar(durum.kaynaklar, durum.adimReddedildi, bugun, dilim, kisitliAyar)
     val kademe = remember { Kademe() }
 
     KulisBolumu(KulisMetin.KULISIN_KAYNAKLARI, modifier.testTag(KAYNAKLAR_ETIKETI)) {
@@ -201,6 +223,8 @@ internal fun KulisinKaynaklari(
                     onAnahtar = { anahtar(s.kaynak, it) },
                     onDenetim = { denetim(s) },
                     onGeriAl = { if (!kapi.ayarlariAc(s.kaynak)) durum.bildiri = KaynakMetni.AYAR_ACILAMADI },
+                    onAltAnahtar = { adlariSakla(it) },
+                    onIkinciDugme = { if (!kapi.uygulamaBilgisiniAc()) durum.bildiri = KaynakMetni.AYAR_ACILAMADI },
                 )
             }
         }
@@ -248,6 +272,7 @@ internal fun KulisinKaynaklari(
             mesgul = durum.mesgul,
             onSil = ::sil,
             onVazgec = { if (!durum.mesgul) durum.onayAcik = false },
+            medya = KaynakHesap.medyaVar(durum.kaynaklar),
         )
     }
 }
@@ -302,3 +327,6 @@ const val VAZGEC_DUGMESI_ETIKETI = "kulis_kaynak_vazgec"
 fun kaynakSatiriEtiketi(k: Kaynak) = "kulis_kaynak_${k.anahtar}"
 fun kaynakDenetimiEtiketi(k: Kaynak) = "kulis_kaynak_denetim_${k.anahtar}"
 fun kaynakGeriAlEtiketi(k: Kaynak) = "kulis_kaynak_geri_al_${k.anahtar}"
+fun kaynakAltAnahtarEtiketi(k: Kaynak) = "kulis_kaynak_alt_anahtar_${k.anahtar}"
+fun kaynakIkinciDugmeEtiketi(k: Kaynak) = "kulis_kaynak_ikinci_dugme_${k.anahtar}"
+fun kaynakTeshisEtiketi(k: Kaynak) = "kulis_kaynak_teshis_${k.anahtar}"

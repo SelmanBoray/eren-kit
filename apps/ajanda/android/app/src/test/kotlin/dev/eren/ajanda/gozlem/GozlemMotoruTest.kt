@@ -117,7 +117,7 @@ class GozlemMotoruTest {
         assertEquals(Hafta.baslangic(GUN), k.hafta.baslangic)
         assertEquals("ilk_perde", k.hafta.ad.anahtar)
         assertNotNull(k.icgoruler.ogreniyor)
-        assertEquals(4, k.kaynaklar.size)
+        assertEquals(Kaynak.entries.size, k.kaynaklar.size)
         assertEquals(k.seriler.size, SeriTuru.entries.size)
         assertTrue(motor.gecmis().isNotEmpty())
     }

@@ -529,7 +529,7 @@ class GozdenGecirmeTest {
         val haberler = ArrayList<List<Kaynak>>()
         motor.kaynakDegisince = { haberler.add(motor.kaynaklar().filter { it.calisiyor }.map { it.kaynak }) }
         for (k in Kaynak.entries) motor.kaynagiAc(k, false)
-        assertEquals(4, haberler.size)
+        assertEquals(Kaynak.entries.size, haberler.size)
         assertTrue(haberler.last().isEmpty())
         motor.kaynagiAc(Kaynak.SARJ, true)
         assertEquals(listOf(Kaynak.SARJ), haberler.last())

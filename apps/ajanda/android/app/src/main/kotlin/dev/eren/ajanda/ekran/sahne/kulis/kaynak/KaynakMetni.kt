@@ -16,6 +16,35 @@ object KaynakMetni {
     const val ADIM_ACIKLAMASI = "Telefonun adım sayacı. Konum kullanılmaz."
     const val SARJ_ACIKLAMASI = "Telefonu ne zaman şarja taktığın; uyku tahminine yardım eder."
 
+    /** KULIS-KAYNAKLAR.md §7.7. İznin genişliği satırın kendisinde söylenir: "Bildirimlerin okunmaz." */
+    const val MEDYA_ACIKLAMASI = "Bu telefonda çalan videonun ve müziğin adı. Bildirimlerin okunmaz."
+
+    /**
+     * Bildirim erişimi verilmemiş. İzin geniştir (teknik olarak bütün bildirimlere yeter); satır onun yalnız ne için
+     * kullanıldığını açıkça yazar.
+     */
+    const val MEDYA_IZIN_GEREKLI =
+        "Ne çaldığını görmem için bildirim erişimi gerekiyor. Bu izin geniştir; Kulis onu yalnız neyin çaldığını görmek için kullanır."
+
+    /** İzin yolunun ilk adımı (bildirim erişimi sistem ayarıdır; çalışma anı penceresi yok). */
+    const val MEDYA_ADIM_1 = "1. “Ayarlardan izin ver”e dokun, açılan sayfada Ajanda'yı aç, sonra buraya dön."
+
+    /**
+     * Mağaza dışından kurulumda Android 13+ önce "kısıtlı ayar" engelini çıkarır; "Kısıtlı ayarlara izin ver" seçeneği
+     * ancak engel bir kez görüldükten sonra uygulama bilgisindeki üç nokta menüsünde belirir.
+     */
+    const val MEDYA_ADIM_KISITLI =
+        "2. Telefon “kısıtlı ayar” diyerek izin vermezse: “Uygulama bilgisini aç”a dokun, sağ üstteki üç noktadan “Kısıtlı ayarlara izin ver”i seç, sonra 1. adımı yinele."
+    const val UYGULAMA_BILGISINI_AC = "Uygulama bilgisini aç"
+
+    /** Çalan medyanın ikinci anahtarı (§7.7). */
+    const val ADLARI_SAKLA = "Video ve müzik adlarını sakla"
+    const val ADLAR_KAPALI = "Kapalıyken yalnız süre ve uygulama saklanır. Saklanmış adlar, sen silene dek durur."
+    const val ADLAR_ACIK = "Adlar 90 gün sonra silinir; süre ve uygulama kalır."
+
+    const val MEDYA_HENUZ_YOK = "Dinleyici bağlı; henüz bir şey çalmadı."
+    const val DINLEYICI_BEKLENIYOR = "Dinleyici henüz bağlanmadı; bağlanana dek çalanlar görünmez."
+
     /** Adım izni reddedildi (§5.11). */
     const val REDDEDILDI = "İzin verilmedi. Ayarlardan açabilirsin."
 
@@ -28,6 +57,12 @@ object KaynakMetni {
     /** Onay penceresindeki silinecekler dökümü: kullanıcı neyin gideceğini görsün. */
     const val SILINECEKLER =
         "Silinecekler: telefon kullanımı, adım ve şarj kayıtları, işlerin bitiş izi, rekor damgaları ve gizlediğin not türleri."
+
+    /** Çalan medya kaynağı olan kurulumda döküm onu da sayar. */
+    const val SILINECEKLER_MEDYALI =
+        "Silinecekler: telefon kullanımı, adım ve şarj kayıtları, çalan medya kayıtları ve adları, işlerin bitiş izi, rekor damgaları ve gizlediğin not türleri."
+
+    fun silinecekler(medya: Boolean): String = if (medya) SILINECEKLER_MEDYALI else SILINECEKLER
 
     /**
      * Verisi olan kaynağın izni sistemden geri alınmış: Kulis izinsiz hâliyle açılır; kullanıcı toplanmış olanın
@@ -54,6 +89,7 @@ object KaynakMetni {
         Kaynak.EKRAN -> KulisMetin.TELEFON_KULLANIMI
         Kaynak.ADIM -> KulisMetin.ADIMLAR
         Kaynak.SARJ -> KulisMetin.SARJ
+        Kaynak.MEDYA -> KulisMetin.CALAN_MEDYA
     }
 
     fun aciklama(k: Kaynak): String = when (k) {
@@ -61,6 +97,7 @@ object KaynakMetni {
         Kaynak.EKRAN -> KULLANIM_ACIKLAMASI
         Kaynak.ADIM -> ADIM_ACIKLAMASI
         Kaynak.SARJ -> SARJ_ACIKLAMASI
+        Kaynak.MEDYA -> MEDYA_ACIKLAMASI
     }
 
     fun cihazdaYok(k: Kaynak): String = when (k) {
@@ -68,7 +105,53 @@ object KaynakMetni {
         Kaynak.EKRAN -> "Bu telefon kullanım verisini vermiyor."
         Kaynak.SARJ -> "Bu telefon şarj bilgisini vermiyor."
         Kaynak.AJANDA -> "Ajanda kayıtları şu an okunamıyor."
+        Kaynak.MEDYA -> "Bu telefon çalan medyayı vermiyor."
     }
+
+    /** "bugün 18:40'tan", "dün 18:40'tan", "9 Mart 18:40'tan" (o günün saatiyle). */
+    private fun andanBeri(ms: Long, bugun: LocalDate, dilim: java.time.ZoneId): String {
+        val z = java.time.Instant.ofEpochMilli(ms).atZone(dilim)
+        val saat = TurkceMetin.saatten(z.toLocalTime())
+        return when (ChronoUnit.DAYS.between(z.toLocalDate(), bugun)) {
+            0L -> saat
+            1L -> "dün $saat"
+            else -> "${TurkceMetin.tarih(z.toLocalDate())} $saat"
+        }
+    }
+
+    /** Dinleyici bağlı değil (sistem ya da pil kısıtı durdurmuş): kapsam boşluğu dürüstçe söylenir (§4.1). */
+    fun dinleyiciKopuk(sonGorulmeMs: Long, bugun: LocalDate, dilim: java.time.ZoneId): String =
+        "Dinleyici ${andanBeri(sonGorulmeMs, bugun, dilim)} beri bağlı değil; o aradan sonrası bilinmiyor."
+
+    /** Verisi varken bildirim erişimi sistemden kapatılmış (§4.1). */
+    fun bildirimErisimiKapandi(sonGorulmeMs: Long?, bugun: LocalDate, dilim: java.time.ZoneId): String =
+        if (sonGorulmeMs == null) "Bildirim erişimi kapandı; çalanlar görünmüyor. Toplanmış olan, sen silene dek durur."
+        else "Bildirim erişimi kapandı; ${andanBeri(sonGorulmeMs, bugun, dilim)} beri çalanlar görünmüyor. Toplanmış olan, sen silene dek durur."
+
+    /**
+     * Son bir günde hangi uygulamadan ne geldiği, tek satır: "Son bir günde: Kısa Video 2 oturum, Müzik 5 oturum,
+     * Tarayıcı 1 oturum (adı gelmiyor)". Uygulama başlık vermiyorsa "(adı gelmiyor)", başlık verip sanatçı ya da kanal
+     * vermiyorsa "(kanalı gelmiyor)". Ad saklama kapalıyken bu ayrım bilinmez, yazılmaz. Oturum yoksa `null`.
+     */
+    fun medyaTeshisi(uygulamalar: List<dev.eren.ajanda.gozlem.MedyaUygulamaTeshisi>, adlarSaklaniyor: Boolean): String? {
+        if (uygulamalar.isEmpty()) return null
+        val parcalar = uygulamalar.take(TESHIS_EN_COK).map { u ->
+            val ek = when {
+                !adlarSaklaniyor -> ""
+                u.baslikli == 0 -> " (adı gelmiyor)"
+                u.baslikli < u.oturum -> " (${u.baslikli} tanesinin adı geldi)"
+                u.sanatcili == 0 -> " (kanalı gelmiyor)"
+                else -> ""
+            }
+            "${u.ad} ${u.oturum} oturum$ek"
+        }
+        val kalan = uygulamalar.size - parcalar.size
+        return "Son bir günde: " + parcalar.joinToString(", ") + (if (kalan > 0) " ve $kalan uygulama daha" else "") + "."
+    }
+
+    /** Dökümde adıyla sayılan en çok uygulama. */
+    const val TESHIS_EN_COK = 4
+
 
     /**
      * Kaynağın kayıtlarının nereden başladığı: "Kayıtlar bugünden başlıyor.", "Kayıtlar dünden başlıyor.", "Kayıtlar üç

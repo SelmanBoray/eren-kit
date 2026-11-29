@@ -57,7 +57,48 @@ class GozlemMotoru(
         val im = kayit.imlec(k)
         val ilk = Defter.entries.filter { it.kaynak == k && it != Defter.IS }.mapNotNull { depo.ilkAn(it) }.minOrNull()
             ?: if (k == Kaynak.AJANDA) im.ilkMs else null
-        KaynakDurumu(k, kayit.acikMi(k), kaynaklar.izin(k), ilk, im.sonMs)
+        val acik = kayit.acikMi(k)
+        val izin = kaynaklar.izin(k)
+        val medya = if (k == Kaynak.MEDYA && acik && izin == IzinDurumu.VAR) medyaDurumu(im) else null
+        KaynakDurumu(k, acik, izin, ilk, im.sonMs, medya)
+    }
+
+    /** Dinleyicinin bağlantısı ve son günün uygulama başına dökümü (cihazda hangi meta verinin geldiğini okumak için). */
+    private fun medyaDurumu(im: GozlemKayitlari.Imlec): MedyaDurumu {
+        val simdiMs = saat().toInstant().toEpochMilli()
+        val bas = simdiMs - MEDYA_TESHIS_MS
+        val kapsam = im.kapsam
+        val veri = MedyaVerisi(
+            KaynakVerisi(kayit.medya(bas, simdiMs + 1), kapsam.lastOrNull(), kapsam),
+            kayit.medyaAdlari(bas, simdiMs + 1),
+            kayit.medyaUygulamalari(),
+        )
+        return MedyaDurumu(
+            bagli = kaynaklar.medya?.bagliBeri() != null,
+            sonGorulmeMs = kapsam.lastOrNull()?.bitMs,
+            adlarSaklaniyor = kayit.medyaAdlariAcik(),
+            uygulamalar = MedyaHesabi.teshis(MedyaHesabi.oturumlar(veri)),
+        )
+    }
+
+    /** Video ve müzik adları saklanıyor mu (kaynak satırının ikinci anahtarı). */
+    fun medyaAdlariSaklaniyor(): Boolean = kayit.medyaAdlariAcik()
+
+    /**
+     * Ad saklamayı açar ya da kapatır. Kapalıyken yalnız süre ve uygulama saklanır; kapatmak önceden saklanmış
+     * adları silmez (silme ayrı eylemdir: [kaynagiSil]).
+     */
+    fun medyaAdlariniSakla(sakla: Boolean) {
+        toplayici.medyaAdlariniSakla(sakla)
+        etkile(ToplamaEtkisi())
+    }
+
+    /**
+     * Dinleyiciden: yeni medya olayları; [olaylar] boşsa yalnız "hâlâ bağlıyım" yoklaması ([MedyaIzleyici],
+     * [GozlemToplayici.medyaOlaylariEtkili]).
+     */
+    fun medyaOlaylari(olaylar: List<MedyaOlayi>, bagliBeriMs: Long) {
+        etkile(toplayici.medyaOlaylariEtkili(olaylar, bagliBeriMs))
     }
 
     /**
@@ -152,6 +193,7 @@ class GozlemMotoru(
      *   son toplamadan bu yana) yalnız bugünü ve dünü yeniden hesaplatır; eski günler yerinde kalır.
      * - **Ajanda kısmı** (çekirdekten; ucuz): ajanda değişince ([ajandaNesli]) önbellekteki gün atılmaz, yalnız
      *   ajandaya bağlı alanları yenilenir ([GunHesabi.ajandaYenile]).
+     * - Medya adlarının ömrü dolunca ([ToplamaEtkisi.budanan]) yalnız adı silinen günler düşer.
      * - Dilim, çalışan kaynaklar (ayar ya da izin) değişince, kaynak silinince ya da depo motorun dışından
      *   değiştirilince hepsi boşalır.
      *
@@ -183,6 +225,12 @@ class GozlemMotoru(
             if (bas != null) {
                 if (bas == Long.MIN_VALUE || dilim == null) gunOnbellegi.clear()
                 else gunOnbellegi.keys.removeAll { gunSonu(it, dilim) + ETKI_PAYI_MS > bas }
+            }
+            // Budanan aralıkla kesişen günler (ömrü dolan medya adları): o günlerin oturumları artık adsız.
+            val budanan = e.budanan
+            if (budanan != null) {
+                if (dilim == null) gunOnbellegi.clear()
+                else gunOnbellegi.keys.removeAll { gunSonu(it, dilim) > budanan.basMs && it.atStartOfDay(dilim).toInstant().toEpochMilli() < budanan.bitMs }
             }
             bilinenSurum = depo.surum
         }
@@ -239,6 +287,7 @@ class GozlemMotoru(
         private val nesiller = onbellegiAc(dilim, calisan, bugun)
         private val durumlar by lazy { kaynaklar() }
         private val uygulamalar by lazy { kayit.uygulamalar() }
+        private val medyaUygulamalari by lazy { kayit.medyaUygulamalari() }
         private val tumIsler by lazy { kaynaklar.ajanda?.tumu().orEmpty() }
         private val isOlaylari by lazy { olaylariOku(simdiMs, nesiller.first) }
         private val bitmisGorulen by lazy { kayit.bitmisGorulenler() }
@@ -299,6 +348,9 @@ class GozlemMotoru(
                 adim = if (Kaynak.ADIM in calisan) veri(Kaynak.ADIM, kayit.adim(uzunBas, uzunSon)) else null,
                 sarj = if (Kaynak.SARJ in calisan) veri(Kaynak.SARJ, kayit.sarj(uzunBas, genisSon)) else null,
                 ajanda = ajandaVerisi(tarih),
+                medya = if (Kaynak.MEDYA in calisan) {
+                    MedyaVerisi(veri(Kaynak.MEDYA, kayit.medya(genisBas, genisSon)), kayit.medyaAdlari(genisBas, genisSon), medyaUygulamalari)
+                } else null,
             )
             return GunHesabi.hesapla(girdi)
         }
@@ -363,6 +415,9 @@ class GozlemMotoru(
 
         /** Haftanın adı için kişisel taban (önceki haftalar; §10.8 "4 haftalık ortalama"). */
         const val ONCEKI_HAFTA = Hafta.TABAN_HAFTA
+
+        /** Kaynak satırındaki medya dökümünün baktığı süre (son bir gün). */
+        const val MEDYA_TESHIS_MS = GozlemToplayici.GUN_MS
 
         /** Adım ve şarj satırlarının günün öncesinden (adımda sonrasından da) okunan payı, gün. */
         const val ADIM_PENCERE_GUN = 3L

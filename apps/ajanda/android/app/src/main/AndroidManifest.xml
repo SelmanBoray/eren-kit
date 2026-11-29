@@ -109,6 +109,28 @@
             android:exported="true"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
+        <!-- Kulis: çalan medya (KULIS-KAYNAKLAR.md §4.1). Android başka uygulamaların medya oturumlarını yalnız bildirim
+             erişimi verilmiş bir bileşene gösterir; servis yalnız bunun için var. Bildirimler okunmaz: servis bildirim
+             geri çağrılarını tanımlamaz (MedyaDinleyiciTest) ve aşağıdaki iki meta veriyle bütün bildirim türlerini
+             kapatır (Android 12+: sistem bu servise bildirim yollamaz, ayar sayfasında türler kapalı görünür). İzni
+             kullanıcı "Bildirim erişimi" ayarından verir; yalnız sistem bağlanabilir (BIND_NOTIFICATION_LISTENER_SERVICE). -->
+        <service
+            android:name=".gozlem.MedyaDinleyici"
+            android:exported="true"
+            android:label="Ajanda: çalan medya"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.service.notification.default_filter_types"
+                android:value="" />
+            <meta-data
+                android:name="android.service.notification.disabled_filter_types"
+                android:value="ongoing|conversations|alerting|silent" />
+        </service>
+
         <!-- Photo Picker geri taşıması: eski Android'de Play hizmetleri, androidx.activity PickMultipleVisualMedia
              için fotoğraf seçici modülünü kendiliğinden kurabilsin (developer.android.com "Photo picker"). -->
         <service

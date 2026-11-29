@@ -6,7 +6,7 @@ import java.time.LocalTime
 /**
  * Gözlem motorunun ham işaret tipleri ve kaynakları (saf; Android'e bağlı değil).
  *
- * Motorun dört kaynağı vardır ([Kaynak]); her biri ayrı açılır, kapanır ve verisi ayrı silinir. Ham işaretler yalnız
+ * Motorun beş kaynağı vardır ([Kaynak]); her biri ayrı açılır, kapanır ve verisi ayrı silinir. Ham işaretler yalnız
  * cihazda, uygulamanın yedeğe girmeyen dizininde durur (`noBackupFilesDir/gozlem`); çekirdeğe, eşitlemeye, dışa
  * aktarmaya ve yedeğe girmez.
  */
@@ -22,6 +22,9 @@ enum class Kaynak(
     ADIM("adim", "Adım", "Telefonun adım sayacı; saat saat kaç adım attığın."),
     SARJ("sarj", "Şarj", "Telefonun şarja takıldığı aralıklar; uyku tahminine yardım eder."),
     AJANDA("ajanda", "Ajanda işleri", "Ajandadaki işlerin ne zaman bittiği ve ertelendiği."),
+
+    /** Telefonda çalan medya (bildirim dinleyicisi üstünden medya oturumları; `Medya.kt`). */
+    MEDYA("medya", "Çalan medya", "Bu telefonda çalan videonun ve müziğin adı. Bildirimlerin okunmaz."),
     ;
 
     companion object {
@@ -53,6 +56,8 @@ data class KaynakDurumu(
     val izin: IzinDurumu,
     val ilkVeriMs: Long?,
     val sonToplamaMs: Long?,
+    /** Yalnız [Kaynak.MEDYA]'da ve kaynak çalışıyorken: dinleyicinin bağlantısı ve son günün dökümü. */
+    val medya: MedyaDurumu? = null,
 ) {
     /** Bu kaynak şimdi toplanıyor ve hesaplara giriyor. */
     val calisiyor: Boolean get() = acik && izin == IzinDurumu.VAR

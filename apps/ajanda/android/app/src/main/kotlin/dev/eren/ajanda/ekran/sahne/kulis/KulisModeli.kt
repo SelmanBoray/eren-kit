@@ -86,14 +86,34 @@ enum class KaynakHali {
     }
 }
 
-/** Kulis'in dört kaynağı (§5.11). Ajanda her zaman açıktır; [ham] motorun durumları (ilk veri anı vb.). */
+/**
+ * Kulis'in kaynakları (§5.11; çalan medya KULIS-KAYNAKLAR.md §4.1). Ajanda her zaman açıktır; [ham] motorun durumları
+ * (ilk veri anı vb.). [medya] [KaynakHali.CIHAZDA_YOK] iken bu yapıda çalan medya kaynağı yoktur: satırı, Repertuvar'ı
+ * ve halkadaki izi hiç görünmez.
+ */
 @Immutable
 data class KulisKaynaklari(
     val kullanim: KaynakHali,
     val adim: KaynakHali,
     val sarj: KaynakHali,
     val ham: List<KaynakDurumu>,
-)
+    val medya: KaynakHali = KaynakHali.CIHAZDA_YOK,
+) {
+    companion object {
+        /** Motorun kaynak durumlarından ([dev.eren.ajanda.gozlem.GozlemMotoru.kaynaklar]). */
+        fun durumlardan(ham: List<KaynakDurumu>): KulisKaynaklari {
+            fun hal(k: dev.eren.ajanda.gozlem.Kaynak) = KaynakHali.durumdan(ham.firstOrNull { it.kaynak == k })
+            return KulisKaynaklari(
+                kullanim = hal(dev.eren.ajanda.gozlem.Kaynak.EKRAN),
+                adim = hal(dev.eren.ajanda.gozlem.Kaynak.ADIM),
+                sarj = hal(dev.eren.ajanda.gozlem.Kaynak.SARJ),
+                ham = ham,
+                // Durumu hiç bildirilmemiş medya kaynağı "izin yok" değil, "yok"tur (satırı çizilmez).
+                medya = ham.firstOrNull { it.kaynak == dev.eren.ajanda.gozlem.Kaynak.MEDYA }?.let { KaynakHali.durumdan(it) } ?: KaynakHali.CIHAZDA_YOK,
+            )
+        }
+    }
+}
 
 /**
  * Pager'ın bütün günleri ve günlerden bağımsız Kulis verisi.
@@ -153,6 +173,29 @@ data class KulisGunu(
     val ilkDokunusDk: Int?,
     /** Son ekranın dakikası; gece yarısını aşabilir (> 1440). */
     val sonEkranDk: Int?,
+    /**
+     * Günün izlenenleri ve dinlenenleri, süreye göre (KULIS-KAYNAKLAR.md §7.4). Çalan medya kaynağı çalışmıyorsa, ad
+     * saklama kapalıysa ya da hiç oturum yoksa boş (bölüm görünmez).
+     */
+    val repertuvar: List<RepertuvarSatiri> = emptyList(),
+)
+
+/**
+ * Repertuvar satırı: gün içinde aynı içeriğin bütün çalınışları tek satırda.
+ * @property baslik içeriğin adı; uygulama ad vermiyorsa `null` (satır uygulamanın adıyla görünür).
+ * @property sanatci sanatçı ya da kanal; yoksa `null`.
+ * @property dk toplam süre (dakika, en az 1).
+ * @property kez kaç ayrı oturumda çaldı.
+ * @property ilkDk ilk oturumun başladığı gün dakikası (satıra dokununca halka buraya döner).
+ */
+@Immutable
+data class RepertuvarSatiri(
+    val baslik: String?,
+    val sanatci: String?,
+    val uygulama: String,
+    val dk: Int,
+    val kez: Int,
+    val ilkDk: Int,
 )
 
 /** Kenar notu (§5.3, §10.4): Kalam, günde en çok bir. [plan] doğruysa mavi kalem, değilse kırmızı. */

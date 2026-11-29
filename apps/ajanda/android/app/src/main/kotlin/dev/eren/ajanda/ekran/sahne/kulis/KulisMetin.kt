@@ -40,6 +40,8 @@ object KulisMetin {
     const val TELEFON_KULLANIMI = "Telefon kullanımı"
     const val ADIMLAR = "Adımlar"
     const val SARJ = "Şarj"
+    const val CALAN_MEDYA = "Çalan medya"
+    const val REPERTUVAR = "Repertuvar"
     const val HER_ZAMAN_ACIK = "her zaman açık"
     const val AYARLARDAN_IZIN_VER = "Ayarlardan izin ver"
     const val IZIN_VER = "İzin ver"

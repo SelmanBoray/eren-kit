@@ -15,6 +15,8 @@ import java.time.LocalTime
  * - `ajanda-iz`: işlerin son görülen hali (erteleme ve bitişi fark etmek için); altıncı sütun bitmiş görülme anı
  *   (yoksa eski biçim: beş sütun).
  * - `sarj-son`: son bilinen şarj hali.
+ * - `medya-uygulamalar`: medya çalan paket -> ad ve tür (`ekran-uygulamalar` telefon kullanımı kaynağınındır ve onunla
+ *   silinir; medya kaynağı kendi tablosunu tutar).
  */
 class GozlemKayitlari(val depo: GozlemDeposu) {
 
@@ -33,7 +35,11 @@ class GozlemKayitlari(val depo: GozlemDeposu) {
      */
     private fun ayarlarYazmaIcin(): LinkedHashMap<String, String> {
         val m = LinkedHashMap(depo.tablo(AYARLAR))
-        if (!depo.tabloSaglamMi(AYARLAR)) for (o in Kaynak.entries) m[o.anahtar] = "0"
+        if (!depo.tabloSaglamMi(AYARLAR)) {
+            for (o in Kaynak.entries) m[o.anahtar] = "0"
+            // Ad saklamayı kullanıcı kapatmış olabilir: bilinmiyorken kapalı sayılır (kullanıcı yeniden açar).
+            m[MEDYA_ADLAR] = "0"
+        }
         return m
     }
 
@@ -70,6 +76,14 @@ class GozlemKayitlari(val depo: GozlemDeposu) {
         m["${k.anahtar}.silindi"] = simdiMs.toString()
         depo.tabloYaz(AYARLAR, m)
     }
+
+    /**
+     * Video ve müzik adları saklansın mı (varsayılan evet). Kapalıyken `medya-ad` defterine hiçbir şey yazılmaz;
+     * kapatmak önceden yazılmış adları silmez. Ayar dosyası bozuksa kapalı sayılır ([acikMi] ile aynı gerekçe).
+     */
+    fun medyaAdlariAcik(): Boolean = depo.tabloSaglamMi(AYARLAR) && depo.tablo(AYARLAR)[MEDYA_ADLAR] != "0"
+
+    fun medyaAdlariYaz(acik: Boolean) = ayarYaz(MEDYA_ADLAR, if (acik) "1" else "0")
 
     // ---- imleçler ------------------------------------------------------------------------------------------------
 
@@ -152,17 +166,70 @@ class GozlemKayitlari(val depo: GozlemDeposu) {
         EkranOlayi(s.anMs, tur, p.getOrNull(1)?.takeIf { it.isNotEmpty() })
     }
 
-    fun uygulamalar(): Map<String, UygulamaBilgisi> = depo.tablo(UYGULAMALAR).mapNotNull { (paket, deger) ->
+    fun uygulamalar(): Map<String, UygulamaBilgisi> = uygulamaTablosu(UYGULAMALAR)
+
+    fun uygulamaYaz(bilgiler: Collection<UygulamaBilgisi>) = uygulamaTablosuYaz(UYGULAMALAR, bilgiler)
+
+    private fun uygulamaTablosu(tablo: String): Map<String, UygulamaBilgisi> = depo.tablo(tablo).mapNotNull { (paket, deger) ->
         val p = deger.split('\t')
         if (p.size < 2) null else paket to UygulamaBilgisi(paket, TsvKacis.coz(p[0]), UygulamaTuru.koddan(p[1]))
     }.toMap()
 
-    fun uygulamaYaz(bilgiler: Collection<UygulamaBilgisi>) {
+    private fun uygulamaTablosuYaz(tablo: String, bilgiler: Collection<UygulamaBilgisi>) {
         if (bilgiler.isEmpty()) return
-        val m = LinkedHashMap(depo.tablo(UYGULAMALAR))
+        val m = LinkedHashMap(depo.tablo(tablo))
         for (b in bilgiler) m[b.paket] = "${TsvKacis.kac(b.ad)}\t${b.tur.kod}"
-        depo.tabloYaz(UYGULAMALAR, m)
+        depo.tabloYaz(tablo, m)
     }
+
+    // ---- medya ---------------------------------------------------------------------------------------------------
+
+    /**
+     * Olayları yazar: "başladı" ve "bitti" `medya` defterine (ad taşımaz); başlık, sanatçı ve içerik uzunluğu
+     * [adlar] doğruysa `medya-ad` defterine, yanlışsa **hiçbir yere**. Döner: yeni yazılan satır sayısı.
+     */
+    fun medyaYaz(olaylar: List<MedyaOlayi>, adlar: Boolean): Int {
+        val satirlar = olaylar.mapNotNull { o ->
+            when (o.tur) {
+                MedyaOlayTuru.BASLADI -> o.paket?.let { HamSatir(o.anMs, "${o.tur.kod}\t${TsvKacis.kac(o.oturum)}\t${TsvKacis.kac(it)}") }
+                MedyaOlayTuru.BITTI -> HamSatir(o.anMs, "${o.tur.kod}\t${TsvKacis.kac(o.oturum)}")
+                MedyaOlayTuru.AD -> null
+            }
+        }
+        var n = depo.ekle(Defter.MEDYA, satirlar)
+        if (adlar) {
+            val adSatirlari = olaylar.filter { it.tur != MedyaOlayTuru.BITTI && (it.baslik != null || it.sanatci != null || it.icerikSureMs != null) }.map { o ->
+                HamSatir(o.anMs, "${TsvKacis.kac(o.oturum)}\t${TsvKacis.kac(o.baslik.orEmpty())}\t${TsvKacis.kac(o.sanatci.orEmpty())}\t${o.icerikSureMs ?: "-"}")
+            }
+            n += depo.ekle(Defter.MEDYA_AD, adSatirlari)
+        }
+        return n
+    }
+
+    /** `medya` defterinin olayları ("başladı", "bitti"); adlar [medyaAdlari]'nda. */
+    fun medya(basMs: Long, bitMs: Long): List<MedyaOlayi> = depo.oku(Defter.MEDYA, basMs, bitMs).mapNotNull { s ->
+        val p = s.govde.split('\t')
+        val tur = p.getOrNull(0)?.let(MedyaOlayTuru::koddan) ?: return@mapNotNull null
+        val oturum = p.getOrNull(1)?.let(TsvKacis::coz)?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+        val paket = p.getOrNull(2)?.let(TsvKacis::coz)?.takeIf { it.isNotEmpty() }
+        if (tur == MedyaOlayTuru.BASLADI && paket == null) null else MedyaOlayi(s.anMs, tur, oturum, paket)
+    }
+
+    fun medyaAdlari(basMs: Long, bitMs: Long): List<MedyaAdi> = depo.oku(Defter.MEDYA_AD, basMs, bitMs).mapNotNull { s ->
+        val p = s.govde.split('\t')
+        val oturum = p.getOrNull(0)?.let(TsvKacis::coz)?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+        MedyaAdi(
+            s.anMs,
+            oturum,
+            p.getOrNull(1)?.let(TsvKacis::coz)?.takeIf { it.isNotEmpty() },
+            p.getOrNull(2)?.let(TsvKacis::coz)?.takeIf { it.isNotEmpty() },
+            p.getOrNull(3)?.toLongOrNull(),
+        )
+    }
+
+    fun medyaUygulamalari(): Map<String, UygulamaBilgisi> = uygulamaTablosu(MEDYA_UYGULAMALAR)
+
+    fun medyaUygulamaYaz(bilgiler: Collection<UygulamaBilgisi>) = uygulamaTablosuYaz(MEDYA_UYGULAMALAR, bilgiler)
 
     // ---- adım ----------------------------------------------------------------------------------------------------
 
@@ -260,5 +327,9 @@ class GozlemKayitlari(val depo: GozlemDeposu) {
         const val UYGULAMALAR = "ekran-uygulamalar"
         const val AJANDA_IZ = "ajanda-iz"
         const val SARJ_SON = "sarj-son"
+        const val MEDYA_UYGULAMALAR = "medya-uygulamalar"
+
+        /** `gozlem-ayarlar`'daki ad saklama anahtarı ("0": kapalı). */
+        const val MEDYA_ADLAR = "medya.adlar"
     }
 }

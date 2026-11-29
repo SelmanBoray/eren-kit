@@ -78,12 +78,7 @@ object KulisEsleyici {
     ): KulisSayfalari {
         val simdi = simdi(ozet.bugun)
         val bugun = ozet.bugun.halka.tarih
-        val kaynaklar = KulisKaynaklari(
-            kullanim = KaynakHali.durumdan(ozet.kaynaklar.firstOrNull { it.kaynak == Kaynak.EKRAN }),
-            adim = KaynakHali.durumdan(ozet.kaynaklar.firstOrNull { it.kaynak == Kaynak.ADIM }),
-            sarj = KaynakHali.durumdan(ozet.kaynaklar.firstOrNull { it.kaynak == Kaynak.SARJ }),
-            ham = ozet.kaynaklar,
-        )
+        val kaynaklar = KulisKaynaklari.durumlardan(ozet.kaynaklar)
         val gunler = sayfaGunleri(gecmis, bugun).dropLast(1).map { gun(gunGetir(it), simdi, kaynaklar, ozet.rekorlar, ozet.hafta) } +
             gun(ozet.bugun, simdi, kaynaklar, ozet.rekorlar, ozet.hafta)
         return KulisSayfalari(
@@ -162,8 +157,35 @@ object KulisEsleyici {
             rekorlar = rekorlar.filter { it.tarih == tarih },
             ilkDokunusDk = o.ilkElAlmaDk,
             sonEkranDk = o.sonKullanimDk,
+            repertuvar = if (repertuvarGorunur(kaynaklar)) repertuvar(g) else emptyList(),
         )
     }
+
+    /**
+     * Repertuvar yalnız çalan medya kaynağı çalışıyorken ve adlar saklanıyorken görünür (KULIS-KAYNAKLAR.md §7.4):
+     * ad saklama kapalıyken satırlar adsız kalırdı; bölüm o zaman hiç çizilmez.
+     */
+    fun repertuvarGorunur(kaynaklar: KulisKaynaklari): Boolean =
+        kaynaklar.medya == KaynakHali.ACIK &&
+            kaynaklar.ham.firstOrNull { it.kaynak == Kaynak.MEDYA }?.medya?.adlarSaklaniyor != false
+
+    /**
+     * Günün repertuvarı: aynı uygulamada aynı başlık tek satır (süreler toplanır, kaç kez çaldığı sayılır); başlıksız
+     * oturumlar uygulama başına tek satır. Sıra süreye göre (eşitlikte önce çalan).
+     */
+    fun repertuvar(g: GunGorunumu): List<RepertuvarSatiri> =
+        g.halka.medya.groupBy { it.paket to it.baslik }.values.map { l ->
+            val sirali = l.sortedBy { it.basMs }
+            val ms = sirali.sumOf { it.sureMs }
+            RepertuvarSatiri(
+                baslik = sirali.first().baslik,
+                sanatci = sirali.lastOrNull { it.sanatci != null }?.sanatci,
+                uygulama = sirali.first().kaynakAdi,
+                dk = ((ms + 30_000) / 60_000).toInt().coerceAtLeast(1),
+                kez = sirali.size,
+                ilkDk = gunBasindan(sirali.first().basMs, g).coerceIn(0, 1439),
+            ) to ms
+        }.sortedWith(compareByDescending<Pair<RepertuvarSatiri, Long>> { it.second }.thenBy { it.first.ilkDk }).map { it.first }
 
     /**
      * Günün adım sayısı yaklaşık mı: adım biliniyor ama motor ona güvenmiyor ([GunOzeti.adimGuvenilir] yok). Eşik

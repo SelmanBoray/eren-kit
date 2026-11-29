@@ -28,6 +28,21 @@ enum class OrnekSenaryo {
     YENI,
 }
 
+/** Örnek motorda çalan medya kaynağının hâli (öteki senaryolardan bağımsız; varsayılan: kaynak yok). */
+enum class OrnekMedya {
+    /** Bu yapıda çalan medya kaynağı yok (eski örnekler; Kulis medyasız hâliyle çizilir). */
+    YOK,
+
+    /** Bildirim erişimi verilmemiş. */
+    IZIN_YOK,
+
+    /** İzin var, dinleyici bağlı; son iki haftada ve bugün çalanlar var (adlı, adsız, yinelenen). */
+    DOLU,
+
+    /** İzin var ama dinleyici bugün 18:40'tan beri bağlı değil (kapsam orada biter). */
+    KOPUK,
+}
+
 /**
  * Uydurma, belirlenimci örnek veriyle kurulmuş motor (gerçek kullanım verisi değildir; uygulama ve iş adları
  * uydurmadır). Bellek deposu ve sahte kaynaklar kullanır; [GozlemMotoru]'nun bütün yüzeyi çalışır ([GozlemMotoru.topla]
@@ -39,9 +54,14 @@ object OrnekGozlem {
     val DILIM: ZoneId = ZoneId.of("Europe/Istanbul")
     val VARSAYILAN_SIMDI: ZonedDateTime = ZonedDateTime.of(2026, 3, 12, 21, 30, 0, 0, DILIM)
 
-    fun motor(senaryo: OrnekSenaryo = OrnekSenaryo.DOLU, simdi: ZonedDateTime = VARSAYILAN_SIMDI): GozlemMotoru {
-        val uretici = Uretici(simdi, senaryo)
+    fun motor(
+        senaryo: OrnekSenaryo = OrnekSenaryo.DOLU,
+        simdi: ZonedDateTime = VARSAYILAN_SIMDI,
+        medya: OrnekMedya = OrnekMedya.YOK,
+    ): GozlemMotoru {
+        val uretici = Uretici(simdi, senaryo, medya)
         uretici.uret()
+        uretici.medyaUret()
         return GozlemMotoru(uretici.depo, uretici.kaynaklar(), { simdi })
     }
 
@@ -69,7 +89,18 @@ object OrnekGozlem {
     )
     private val RANDEVULAR = listOf("Diş randevusu", "Kahve buluşması", "Proje toplantısı", "Kuaför", "Veteriner")
 
-    private class Uretici(val simdi: ZonedDateTime, val senaryo: OrnekSenaryo) {
+    /** Örnek içerik: (uygulama paketi, başlık, sanatçı ya da kanal). Hepsi uydurmadır. */
+    private class Icerik(val paket: String, val baslik: String?, val sanatci: String?)
+
+    private val GECE_TRENI = Icerik("ornek.muzik", "Gece Treni", "Kıyı Orkestrası")
+    private val UZAK_LIMAN = Icerik("ornek.muzik", "Uzak Liman", "Deniz Feneri Üçlüsü")
+    private val YAGMUR = Icerik("ornek.muzik", "Yağmur Sonrası", "Kıyı Orkestrası")
+    private val SEHIR_SESLERI = Icerik("ornek.muzik", "Şehir Sesleri, 12. Bölüm", "Kayıt Odası")
+    private val EKMEK = Icerik("ornek.video", "Fırında Ekşi Maya Ekmek: Baştan Sona Bütün Adımlar ve Sık Yapılan Hatalar", "Mutfak Defteri")
+    private val RADYO = Icerik("ornek.video", "Eski Radyoları Onarmak, 4. Bölüm", "Lehim ve Lamba")
+    private val TARAYICIDA = Icerik("ornek.tarayici", null, null)
+
+    private class Uretici(val simdi: ZonedDateTime, val senaryo: OrnekSenaryo, val medya: OrnekMedya = OrnekMedya.YOK) {
         val depo = BellekGozlemDeposu()
         val kayit = GozlemKayitlari(depo)
         val simdiMs = simdi.toInstant().toEpochMilli()
@@ -157,6 +188,44 @@ object OrnekGozlem {
             if (senaryo == OrnekSenaryo.BOS_GUN) {
                 kayit.acikYaz(Kaynak.AJANDA, false, simdiMs)
             }
+        }
+
+        /** Dinleyicinin örnekteki bağlantı anı (kopuk örnekte bağlı değil). */
+        private val medyaBas: Long get() = ms(bugun.minusDays(13), 7)
+        private val medyaSon: Long get() = if (medya == OrnekMedya.KOPUK) minOf(ms(bugun, 18, 40), simdiMs) else simdiMs
+
+        /** Çalan medya örneği: son iki hafta her gün sabah müzik ve akşam video; bugün Repertuvar'ı dolduran bir gün. */
+        fun medyaUret() {
+            if (medya != OrnekMedya.DOLU && medya != OrnekMedya.KOPUK) return
+            val olaylar = ArrayList<MedyaOlayi>()
+            var sira = 0
+            fun cal(i: Icerik, g: LocalDate, saat: Int, dakika: Int, sureDk: Int) {
+                val bas = ms(g, saat, dakika)
+                val bit = bas + sureDk * 60_000L
+                if (bas >= medyaSon) return
+                val no = "ornek-${++sira}"
+                olaylar.add(MedyaOlayi(bas, MedyaOlayTuru.BASLADI, no, i.paket, i.baslik, i.sanatci, if (i.baslik != null) (sureDk + 2) * 60_000L else null))
+                if (bit <= medyaSon) olaylar.add(MedyaOlayi(bit, MedyaOlayTuru.BITTI, no))
+            }
+            var g = bugun.minusDays(13)
+            while (g.isBefore(bugun)) {
+                val r = Random(g.toEpochDay() * 13 + 5)
+                cal(if (r.nextBoolean()) GECE_TRENI else UZAK_LIMAN, g, 8, r.nextInt(5, 40), r.nextInt(3, 6))
+                cal(if (r.nextBoolean()) EKMEK else RADYO, g, 20, r.nextInt(0, 30), r.nextInt(18, 50))
+                g = g.plusDays(1)
+            }
+            cal(GECE_TRENI, bugun, 8, 12, 4)
+            cal(UZAK_LIMAN, bugun, 8, 16, 5)
+            cal(EKMEK, bugun, 12, 20, 42)
+            cal(GECE_TRENI, bugun, 13, 5, 4)
+            cal(TARAYICIDA, bugun, 16, 10, 25)
+            cal(SEHIR_SESLERI, bugun, 17, 0, 50)
+            cal(GECE_TRENI, bugun, 18, 30, 4)
+            cal(YAGMUR, bugun, 18, 34, 4)
+            cal(RADYO, bugun, 19, 40, 45)
+            kayit.medyaYaz(olaylar, adlar = true)
+            kayit.medyaUygulamaYaz(UYGULAMALAR)
+            kayit.imlecYaz(Kaynak.MEDYA, GozlemKayitlari.Imlec(medyaBas, medyaSon))
         }
 
         private fun uygulamaSec(r: Random, haftaSonu: Boolean): UygulamaBilgisi {
@@ -267,6 +336,15 @@ object OrnekGozlem {
                 ajanda = object : AjandaOkuyucu {
                     override fun gun(tarih: LocalDate) = gunler[tarih].orEmpty()
                     override fun tumu() = tumu
+                },
+                medya = if (medya == OrnekMedya.YOK) null else {
+                    val hal = medya
+                    val bagli = medyaBas
+                    object : MedyaOkuyucu {
+                        override fun izin() = if (hal == OrnekMedya.IZIN_YOK) IzinDurumu.YOK else IzinDurumu.VAR
+                        override fun bagliBeri(): Long? = if (hal == OrnekMedya.DOLU) bagli else null
+                        override fun uygulama(paket: String) = UYGULAMALAR.firstOrNull { it.paket == paket }
+                    }
                 },
             )
         }
