@@ -33,8 +33,39 @@ class HalkaMetniTest {
         assertEquals("Ekran kapalı, bir saat kadardır", oku(dolu, "16:52").satir)
         assertEquals("Ekran kapalı, 1 dakikadır", oku(dolu, "10:08").satir)
         // Kayıt dönemi dışında "kapalı" denmez.
-        val kisa = dolu.copy(ekranKapsam = HalkaAraligi(d("06:00"), 1440.0), uykular = emptyList())
+        val kisa = dolu.copy(ekranKapsamlar = listOf(HalkaAraligi(d("06:00"), 1440.0)), uykular = emptyList())
         assertEquals("Bu saat için ekran kaydı yok", oku(kisa, "05:00").satir)
+    }
+
+    /** Kesintili gözlem (§10.5): her dönem kendi içinde okunur; dönemlerin arası bilinmiyor, "kapalı" değil. */
+    @Test
+    fun kesintiliGozlemdeDonemlerinArasiBilinmiyor() {
+        val g = HalkaGunu(
+            tarih = HalkaOrnekleri.GUN,
+            dilim = HalkaOrnekleri.TR,
+            ekranKapsamlar = listOf(HalkaAraligi(0.0, d("10:00")), HalkaAraligi(d("14:00"), 1440.0)),
+            ekran = listOf(
+                HalkaDilimi(d("09:00"), d("09:30"), HalkaGrubu.SOSYAL, "ornek.akis", "Akış"),
+                HalkaDilimi(d("16:00"), d("16:10"), HalkaGrubu.SOSYAL, "ornek.akis", "Akış"),
+            ),
+        )
+        assertEquals("Ekran kapalı, 20 dakikadır", oku(g, "09:50").satir)
+        val ara = oku(g, "12:00")
+        assertEquals(HalkaMetni.KAYIT_YOK, ara.satir)
+        assertEquals("12:00, bu saat için ekran kaydı yok", ara.erisim)
+        // İkinci dönemin başı: son oturum 09:30'da bitti ama 10:00–14:00 gözlenmedi; süre o aradan sayılmaz.
+        assertEquals("Ekran kapalı", oku(g, "15:00").satir)
+        assertEquals("Ekran kapalı, 50 dakikadır", oku(g, "17:00").satir)
+        // Dönem sınırları: bitiş dışarıda, başlangıç içeride.
+        assertEquals("Ekran kapalı, 29 dakikadır", oku(g, "09:59").satir)
+        assertEquals(HalkaMetni.KAYIT_YOK, oku(g, "10:00").satir)
+        assertEquals(HalkaMetni.KAYIT_YOK, oku(g, "13:59").satir)
+        assertEquals("Ekran kapalı", oku(g, "14:00").satir)
+        // Bugün, şimdi gözlenmeyen aradaysa yalnız "Şimdi": durum uydurulmaz.
+        assertEquals("Şimdi", HalkaMetni.okuma(g.copy(simdiDk = d("12:00")), d("12:00").toInt()).satir)
+        // Telefon kullanımı kaynağı çalışmıyorsa dönemler okunmaz.
+        assertEquals("Ekran bilgisi yok", oku(g.copy(ekranIzni = false), "09:50").satir)
+        assertNull(g.copy(ekranIzni = false).ekranDonemi(d("09:50")))
     }
 
     @Test

@@ -35,6 +35,12 @@ object HalkaMetni {
     const val EYLEM_SIMDI = "Şimdiye dön"
     const val BOS_DOKUM = "Bu gün için kayıt yok."
 
+    /**
+     * Ekranın gözlenmediği anın okuması (izin varken): kaynak o saatte kapalıydı, kaydı silindi ya da gözlem henüz
+     * başlamamıştı. "Ekran kapalı" değildir; bilinmiyor.
+     */
+    const val KAYIT_YOK = "Bu saat için ekran kaydı yok"
+
     /** Adım satırı Gün dökümüne bu sayıdan çok adımlı saatler için girer (yürüyüş ölçüsü). */
     const val DOKUM_ADIM_ESIGI = 1_000
 
@@ -104,7 +110,8 @@ object HalkaMetni {
         val is_ = HalkaHesap.yakindakiIs(g.isler, dk.toDouble())
         val uyku = g.uykular.firstOrNull { it.icerir(m) }
         val ekranAcik = if (g.ekranIzni) g.ekran.firstOrNull { m >= it.basDk && m < it.bitDk } else null
-        val kapsamda = g.ekranIzni && (g.ekranKapsam?.icerir(m) ?: false)
+        // Ekranın o an gözlendiği dönem; yoksa (kaynak kapalıydı, silindi, gözlem başlamamıştı) o an bilinmiyor.
+        val donem = g.ekranDonemi(m)
         when {
             is_ != null -> {
                 val plan = is_.planDk?.let { " (plan ${saat(g, it)})" }.orEmpty()
@@ -120,8 +127,10 @@ object HalkaMetni {
                 kucuk = kucukBasla(buyuk)
                 grupEki = ekranAcik.grup.ad.lowercase(TR)
             }
-            kapsamda -> {
-                val onceki = g.ekran.filter { it.bitDk <= m }.maxOfOrNull { it.bitDk }
+            donem != null -> {
+                // "Ne zamandır kapalı" yalnız bu dönemin içindeki son oturumdan sayılır: dönemin öncesi gözlenmedi,
+                // orada ekranın kapalı kaldığı bilinmez. Dönemde henüz oturum yoksa süre söylenmez.
+                val onceki = g.ekran.filter { it.bitDk <= m && it.bitDk > donem.basDk }.maxOfOrNull { it.bitDk }
                 val sure = onceki?.let { floor(m - it).toInt() } ?: 0
                 buyuk = if (sure >= 1) {
                     val s = insanSuresi(sure)
@@ -132,11 +141,11 @@ object HalkaMetni {
                 kucuk = kucukBasla(buyuk)
             }
             else -> {
-                buyuk = if (g.ekranIzni) "Bu saat için ekran kaydı yok" else "Ekran bilgisi yok"
+                buyuk = if (g.ekranIzni) KAYIT_YOK else "Ekran bilgisi yok"
                 kucuk = kucukBasla(buyuk)
             }
         }
-        val bilinmiyor = is_ == null && uyku == null && ekranAcik == null && !kapsamda
+        val bilinmiyor = is_ == null && uyku == null && ekranAcik == null && donem == null
         if (simdi) {
             val govde = when {
                 bilinmiyor -> ""

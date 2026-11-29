@@ -10,6 +10,10 @@ import dev.eren.ajanda.gozlem.UygulamaTuru
  *
  * - Zaman: anlar günün başından beri dakikaya çevrilir (`(ms - halka.basMs) / 60 000`); yaz saati günü doğru çıkar.
  * - Ekran: 30 sn'den kısa oturum atılır [K]; tür üç gruba ve "Diğer"e iner ([grup]).
+ * - Kapsam: ekranın gözlendiği dönemlerin **hepsi** ([dev.eren.ajanda.gozlem.GunHalkasi.kapsamlar]; motorun
+ *   `gozlendi`'siyle aynı kaynak). Tek `kapsam` kesintili günde yalnız en uzun parçadır: onunla kısa parça "kayıt yok"
+ *   okunuyordu. Dönem listesi verilmemiş halkada (elle kurulan görünüm) motorun `gozlendi`'si gibi tek `kapsam`'a
+ *   düşülür.
  * - İşler: biten işler ([dev.eren.ajanda.gozlem.GunHalkasi.bitenIsler]) ve plan çizelgesinin henüz bitmemiş saatli
  *   işleri (halkada mavi çentik). Saatsiz işin planı halkaya girmez.
  * - Uyku kırpılmaz (önceki geceden gelen uyku eksi dakikayla başlar; çizim kırpar, döküm gerçek saatini yazar).
@@ -59,7 +63,9 @@ object HalkaEsleyici {
             dilim = h.dilim,
             simdiDk = if (bugun) dk(h.simdiMs).coerceIn(0.0, uzunluk) else null,
             ekranIzni = ekranIzni,
-            ekranKapsam = h.kapsam[Kaynak.EKRAN]?.let { HalkaAraligi(dk(it.basMs), dk(it.bitMs)) },
+            ekranKapsamlar = (h.kapsamlar[Kaynak.EKRAN] ?: listOfNotNull(h.kapsam[Kaynak.EKRAN]))
+                .sortedBy { it.basMs }
+                .map { HalkaAraligi(dk(it.basMs), dk(it.bitMs)) },
             ekran = ekran,
             uykular = h.uykular.map { HalkaAraligi(dk(it.basMs), dk(it.bitMs)) },
             sarj = h.sarjDilimleri.map { HalkaAraligi(dk(it.basMs), dk(it.bitMs)) },

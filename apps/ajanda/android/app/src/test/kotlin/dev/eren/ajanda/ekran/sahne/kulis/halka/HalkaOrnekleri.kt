@@ -22,7 +22,7 @@ internal object HalkaOrnekleri {
         dilim = TR,
         simdiDk = null,
         ekranIzni = true,
-        ekranKapsam = HalkaAraligi(0.0, 1440.0),
+        ekranKapsamlar = listOf(HalkaAraligi(0.0, 1440.0)),
         ekran = listOf(
             dilim("07:52", "08:20", HalkaGrubu.SOSYAL, "ornek.sohbet", "Sohbet"),
             dilim("08:20", "08:35", HalkaGrubu.OKU, "ornek.gazete", "Gazete"),
@@ -59,7 +59,7 @@ internal object HalkaOrnekleri {
         fun kes(a: HalkaAraligi) = if (a.basDk >= s) null else a.copy(bitDk = minOf(a.bitDk, s))
         return g.copy(
             simdiDk = s,
-            ekranKapsam = HalkaAraligi(0.0, s),
+            ekranKapsamlar = listOf(HalkaAraligi(0.0, s)),
             ekran = g.ekran.filter { it.basDk < s }.map { it.copy(bitDk = minOf(it.bitDk, s)) },
             uykular = g.uykular.mapNotNull(::kes),
             sarj = g.sarj.mapNotNull(::kes),
@@ -69,5 +69,5 @@ internal object HalkaOrnekleri {
     }
 
     /** Telefon kullanımı izni yok: yalnız ajanda ve adım. */
-    fun izinYok(): HalkaGunu = dolu().copy(ekranIzni = false, ekranKapsam = null, ekran = emptyList(), uykular = emptyList())
+    fun izinYok(): HalkaGunu = dolu().copy(ekranIzni = false, ekranKapsamlar = emptyList(), ekran = emptyList(), uykular = emptyList())
 }
