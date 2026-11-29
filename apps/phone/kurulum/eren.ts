@@ -483,6 +483,8 @@ const komutCalistir = async (argv: readonly string[]): Promise<number> => {
     case "eslestir":
       return eslestirKomutu(geri);
     case "kulis":
+      // Anahtar servisin okuduğu veri köküne yazılmalı: kabuk ile kalıcı ortam ayrı kök gösteriyorsa durur.
+      if (!kaliciOrtamDenetle({ kaliciOrtam: gercekBag.kaliciOrtam }, process.env, "kulis")) return 1;
       return kulisKomutuCalistir(geri);
     case undefined:
     case "yardim":
