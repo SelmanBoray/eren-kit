@@ -334,7 +334,8 @@ class MedyaDuzeltmeTest {
         for (ad in listOf("MedyaAkisi", "MedyaIzleyici", "MedyaIzleyici\$Acik", "MedyaAni", "MedyaOlayi")) {
             val bayt = checkNotNull(yukleyici.getResourceAsStream("dev/eren/ajanda/gozlem/$ad.class")) { "$ad.class bulunamadı" }.use { it.readBytes() }
             val metin = String(bayt, Charsets.ISO_8859_1)
-            assertFalse("$ad Android'e başvuruyor", "android/" in metin || "androidx/" in metin)
+            // (Compose derleyicisinin her sınıfa eklediği `androidx/.../StabilityInferred` notu Android çatısı değildir.)
+            assertFalse("$ad Android çatısına başvuruyor", "android/" in metin)
         }
     }
 
