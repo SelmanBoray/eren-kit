@@ -136,7 +136,12 @@ object KulisEsleyici {
             hikaye = hikaye,
             kenarNotu = if (durum == GunDurumu.AZ_VERI) null else kenarNotu(g, rekorlar, hafta),
             gorunum = g,
-            kocanlar = Kocanlar(o.ekranDk, o.elAlma, o.adim, o.bitenIs, o.planliIs, o.erteleme, planliBiten = o.planliBiten, kalan = o.kalanIs),
+            kocanlar = Kocanlar(
+                o.ekranDk, o.elAlma, o.adim, o.bitenIs, o.planliIs, o.erteleme,
+                planliBiten = o.planliBiten,
+                kalan = o.kalanIs,
+                adimYaklasik = adimYaklasik(o),
+            ),
             plan = g.plan?.satirlar?.map { s ->
                 PlanSatiriModeli(
                     kimlik = s.kimlik,
@@ -160,6 +165,13 @@ object KulisEsleyici {
         )
     }
 
+    /**
+     * Günün adım sayısı yaklaşık mı: adım biliniyor ama motor ona güvenmiyor ([GunOzeti.adimGuvenilir] yok). Eşik
+     * motorunkidir (belirsiz pay günün adımının onda birinden çok): arayüzün "yaklaşık" dediği gün ile motorun rekor ve
+     * içgörüden çıkardığı gün aynı gündür; ikinci bir eşik tutulmaz.
+     */
+    fun adimYaklasik(o: GunOzeti): Boolean = o.adim != null && o.adimGuvenilir == null
+
     /** §6: izin yok > az veri > dolu. */
     fun durum(g: GunGorunumu, kaynaklar: KulisKaynaklari): GunDurumu {
         val o = g.ozet
@@ -171,12 +183,14 @@ object KulisEsleyici {
 
     /**
      * Kenar notu (§10.4), seçim sırası: bu gün kırılan rekor > plan tuttu > en uzun ekransız ara ≥ 3 sa (uyku dışı;
-     * motorun odak blokları zaten uyku dışıdır) > haftanın en çok adımı.
+     * motorun odak blokları zaten uyku dışıdır) > haftanın en çok adımı (yalnız motorun güvendiği sayıyla).
      */
     fun kenarNotu(g: GunGorunumu, rekorlar: List<Rekor>, hafta: HaftaGorunumu): KenarNotu? {
         val tarih = g.halka.tarih
         rekorlar.firstOrNull { it.yeni && it.tarih == tarih }?.let { return KenarNotu(KulisMetin.rekorNotu(it.tur, it.deger), plan = false) }
-        val saatliler = g.plan?.satirlar.orEmpty().filter { it.planSaati != null && it.durum != IsDurumu.IPTAL }
+        // Motorun saatli işleri ([GunOzeti.saatliIs]): bitti ama bitiş saati bilinmeyen iş ne tuttu ne kaçtı, sayılmaz.
+        val saatliler = g.plan?.satirlar.orEmpty()
+            .filter { it.planSaati != null && it.durum != IsDurumu.IPTAL && !(it.durum == IsDurumu.TAMAM && it.farkDk == null) }
         // Başlık zaten "Plan tuttu." (gün sürerken "Plan şimdilik tutuyor.") diyorsa kenar notu aynı şeyi tekrarlamaz.
         if (g.anlati.baslik !in KulisMetin.PLAN_TUTTU_BASLIKLARI && saatliler.size >= PLAN_NOTU_EN_AZ_IS &&
             saatliler.all { it.durum == IsDurumu.TAMAM && it.farkDk != null && abs(it.farkDk!!) <= PLAN_PAYI_DK }
@@ -186,7 +200,8 @@ object KulisEsleyici {
         g.halka.odakBloklari.maxByOrNull { it.sureDk }?.takeIf { it.sureDk >= EKRANSIZ_NOT_DK }?.let { b ->
             return KenarNotu(KulisMetin.ekransizNotu(g.halka.yerel(b.basMs).toLocalTime(), g.halka.yerel(b.bitMs).toLocalTime()), plan = false)
         }
-        val adim = g.ozet.adim
+        // Yaklaşık sayı (bir kısmı komşu günün olabilir) "haftanın en çoğu" diye yazılmaz.
+        val adim = g.ozet.adimGuvenilir
         val adimliGun = hafta.gunler.count { (it.adim ?: 0) > 0 }
         if (adim != null && adim > 0 && hafta.enHareketliGun == tarih && adimliGun >= 3) {
             return KenarNotu(KulisMetin.yuruyusNotu(adim), plan = false)

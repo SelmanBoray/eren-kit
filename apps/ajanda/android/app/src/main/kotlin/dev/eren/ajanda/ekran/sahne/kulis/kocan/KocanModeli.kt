@@ -14,6 +14,7 @@ enum class KocanTuru { EKRAN, ACILIS, ADIM, IS }
  * @property eksik değer yokken kaynağın hâli (izin yok, kapalı, cihazda yok); değer varsa ya da kaynak açıksa `null`.
  * @property gecmis arka yüz (son 7 gün); karşılaştıracak en az iki gün yoksa `null` ve koçan dönmez.
  * @property okunus TalkBack'in ön yüz cümlesi (§12).
+ * @property yaklasik [deger] kesin değil (yalnız adımda; [KocanHesap]): yuvarlanmıştır, [ad] ve [okunus] "yaklaşık" der.
  */
 @Immutable
 data class KocanModeli(
@@ -25,6 +26,7 @@ data class KocanModeli(
     val eksik: KaynakHali?,
     val gecmis: KocanGecmisi?,
     val okunus: String,
+    val yaklasik: Boolean = false,
 ) {
     /** Dokununca Kulisin kaynaklarına gidilir (izin verilebilir ya da açılabilir bir kaynak). */
     val kaynagaGider: Boolean get() = eksik == KaynakHali.IZIN_YOK || eksik == KaynakHali.KAPALI

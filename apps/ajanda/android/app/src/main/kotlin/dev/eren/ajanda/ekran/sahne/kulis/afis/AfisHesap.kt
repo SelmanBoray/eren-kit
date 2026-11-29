@@ -149,7 +149,8 @@ object AfisHesap {
         val turler = haftaninRekorlari.map { it.tur }.toSet()
         val ozet = hafta.gunler.associateBy { it.tarih }
         hafta.enHareketliGun?.let { g ->
-            val adim = ozet[g]?.adim ?: 0
+            // Motorun güvenmediği sayı (bir kısmı komşu günün olabilir; rekora da girmez) "en çok adım" diye yazılmaz.
+            val adim = ozet[g]?.adimGuvenilir ?: 0
             if (adim > 0 && RekorTuru.EN_COK_ADIM !in turler) {
                 l += AfisSatiri("En çok adım", "${gunKucuk(g)}, ${TurkceMetin.sayi(adim)}", ": ",
                     okunus = "En çok adım: ${gunKucuk(g)}, ${TurkceMetin.sayi(adim)} adım")

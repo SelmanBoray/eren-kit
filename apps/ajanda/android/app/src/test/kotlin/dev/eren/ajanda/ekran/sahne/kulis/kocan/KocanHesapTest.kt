@@ -2,9 +2,12 @@ package dev.eren.ajanda.ekran.sahne.kulis.kocan
 
 import dev.eren.ajanda.ekran.sahne.kulis.KaynakHali
 import dev.eren.ajanda.ekran.sahne.kulis.Kocanlar
+import dev.eren.ajanda.ekran.sahne.kulis.KulisEsleyici
+import dev.eren.ajanda.ekran.sahne.kulis.KulisSayfalari
 import dev.eren.ajanda.gozlem.OrnekSenaryo
 import dev.eren.ajanda.gozlem.RekorTuru
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -64,6 +67,62 @@ class KocanHesapTest {
         val m = KocanHesap.kocanlar(dun, s).first { it.tur == KocanTuru.IS }
         assertEquals(dun.kocanlar.planliBiten, m.deger)
         assertEquals(dun.kocanlar.planli, m.payda)
+    }
+
+    // ---- yaklaşık adım ---------------------------------------------------------------------------------------------
+
+    /**
+     * Motorun `adimBelirsiz`'i günün adımının onda birini aşınca (motorun `adimGuvenilir` eşiği: o gün rekora ve içgörüye
+     * de girmez) koçan sayıyı kesinmiş gibi yazmaz: yuvarlar, "yaklaşık" der ve dünle kıyaslamaz.
+     */
+    @Test
+    fun adimBelirsizligiBuyukseYaklasik() {
+        val s = KocanOrnekleri.sayfalar()
+        val dun = s.gunler[s.gunler.lastIndex - 1]
+        assertTrue(dun.kapanmis)
+        fun adimKocani(adim: Int, belirsiz: Int?, sayfalar: KulisSayfalari = s): KocanModeli {
+            val g = dun.gorunum.copy(ozet = dun.gorunum.ozet.copy(adim = adim, adimBelirsiz = belirsiz))
+            val gun = KulisEsleyici.gun(g, s.simdi, s.kaynaklar, s.rekorlar, s.hafta)
+            return KocanHesap.kocanlar(gun, sayfalar).first { it.tur == KocanTuru.ADIM }
+        }
+        // Belirsiz pay tam onda bir: sayı hâlâ kesin yazılır.
+        val kesin = adimKocani(6483, 648)
+        assertEquals(6483, kesin.deger)
+        assertEquals("adım", kesin.ad)
+        assertTrue(kesin.okunus, kesin.okunus.startsWith("6.483 adım."))
+        assertEquals("adım", adimKocani(6483, null).ad)
+        // Onda biri aştı: yaklaşık.
+        val y = adimKocani(6483, 649)
+        assertEquals(6500, y.deger)
+        assertEquals("adım, yaklaşık", y.ad)
+        assertEquals("bir kısmı komşu günün olabilir", y.fark)
+        assertEquals("Yaklaşık 6.500 adım. Bir kısmı komşu günün olabilir.", y.okunus)
+        assertTrue(y.yaklasik)
+        assertFalse(kesin.yaklasik)
+        // Koçanda işaret yok, sözcük var (§5.5).
+        listOf(y.ad, y.fark!!).forEach { assertTrue(it, it.none { c -> c in "~≈±+−-" }) }
+        // Binin altında onluğa yuvarlanır; yüzün altı olduğu gibi kalır.
+        assertEquals(480, adimKocani(483, 100).deger)
+        assertEquals(45, adimKocani(45, 20).deger)
+        assertEquals("Yaklaşık 45 adım. Bir kısmı komşu günün olabilir.", adimKocani(45, 20).okunus)
+        // Süren günde aşılan sınır yalnız dünle olandır.
+        val bugun = KulisEsleyici.gun(
+            s.bugun.gorunum.copy(ozet = s.bugun.gorunum.ozet.copy(adim = 1200, adimBelirsiz = 900)), s.simdi, s.kaynaklar, s.rekorlar, s.hafta,
+        )
+        assertFalse(bugun.kapanmis)
+        val surenGun = KocanHesap.kocanlar(bugun, s).first { it.tur == KocanTuru.ADIM }
+        assertEquals("bir kısmı dünün olabilir", surenGun.fark)
+        assertEquals("Yaklaşık 1.200 adım. Bir kısmı dünün olabilir.", surenGun.okunus)
+        // Öteki koçanlar etkilenmez.
+        val hepsi = KocanHesap.kocanlar(KulisEsleyici.gun(dun.gorunum.copy(ozet = dun.gorunum.ozet.copy(adim = 6483, adimBelirsiz = 649)), s.simdi, s.kaynaklar, s.rekorlar, s.hafta), s)
+        assertEquals(listOf(false, false, true, false), hepsi.map { it.yaklasik })
+        assertEquals(KocanHesap.kocanlar(dun, s).filter { it.tur != KocanTuru.ADIM }, hepsi.filter { it.tur != KocanTuru.ADIM })
+        // Dünün sayısı yaklaşıksa bugünün kesin sayısı onunla kıyaslanmaz.
+        val onceki = dun.tarih.minusDays(1)
+        fun gecmisle(belirsiz: Int) = s.copy(gecmis = s.gecmis.map { if (it.tarih == onceki) it.copy(adim = 5000, adimBelirsiz = belirsiz) else it })
+        assertTrue(s.gecmis.any { it.tarih == onceki && it.tamamlandi })
+        assertEquals("dünden 1.500 fazla", adimKocani(6483, 0, gecmisle(500)).fark)
+        assertNull(adimKocani(6483, 0, gecmisle(501)).fark)
     }
 
     // ---- haftalık ortalama ve arka yüz -----------------------------------------------------------------------------
