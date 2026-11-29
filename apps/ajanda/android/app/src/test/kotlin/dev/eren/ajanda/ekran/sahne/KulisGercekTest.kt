@@ -21,6 +21,8 @@ import dev.eren.ajanda.ekran.sahne.kulis.KULIS_KOCANI
 import dev.eren.ajanda.ekran.sahne.kulis.KulisMetin
 import dev.eren.ajanda.ekran.sahne.kulis.halka.HALKA
 import dev.eren.ajanda.ekran.sahne.kulis.halka.HALKA_IZIN_NOTU
+import dev.eren.ajanda.ekran.sahne.kulis.kaynak.KAYNAKLAR_ETIKETI
+import dev.eren.ajanda.ekran.sahne.kulis.kocan.KOCANLAR
 import dev.eren.ajanda.gozlem.GozlemIsi
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -84,6 +86,9 @@ class KulisGercekTest {
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
         compose.waitUntil(30_000) { !var_(hasTestTag(HALKA_IZIN_NOTU)) }
         assertTrue(var_(hasTestTag(HALKA)))
+        // Gerçek yuvalar: sayfanın sonundaki Kulisin kaynakları da kurulmuş (bölümler gerçek motorla çökmeden çizildi).
+        assertTrue(var_(hasTestTag(KAYNAKLAR_ETIKETI)))
+        assertTrue(var_(hasTestTag(KOCANLAR)))
 
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.waitUntil(10_000) { !var_(kulis) }

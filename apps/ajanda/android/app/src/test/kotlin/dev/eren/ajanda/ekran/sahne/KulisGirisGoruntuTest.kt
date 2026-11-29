@@ -3,6 +3,7 @@ package dev.eren.ajanda.ekran.sahne
 import android.app.Application
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithText
@@ -12,6 +13,8 @@ import androidx.compose.ui.test.performTouchInput
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.eren.ajanda.ekran.sahne.bugun.BugunCekirdegi
 import dev.eren.ajanda.ekran.sahne.bugun.GUN
+import dev.eren.ajanda.ekran.sahne.gezinme.Gezgin
+import dev.eren.ajanda.ekran.sahne.gezinme.Hedef
 import dev.eren.ajanda.ekran.sahne.gezinme.rememberGezgin
 import dev.eren.ajanda.ekran.sahne.kulis.KULIS_KOCANI
 import dev.eren.ajanda.ekran.sahne.kulis.KulisMetin
@@ -31,7 +34,7 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * Kulis'in girişleri bağlanmış Sahne'de (KULIS.md §4): Bugün başındaki koçan (dar telefon: yalnız mini halka; geniş
  * telefon: "Kulis" yazılı; koyu; telefon kullanımı izni yok: boş oluk), perde inince "Kulise geç", perde üstünde açılan
- * Kulis, Bugün'de aşağı çekilen kâğıt (eşik geçildi).
+ * Kulis, Bugün'de aşağı çekilen kâğıt (eşik geçildi), Takvim'de günün başlığındaki koçan.
  *
  * Kaydet:  gradlew recordRoborazziDebug --tests "dev.eren.ajanda.ekran.sahne.KulisGirisGoruntuTest"
  */
@@ -45,6 +48,7 @@ class KulisGirisGoruntuTest {
     val kurallar = etkinlik.zincir
     private val kural get() = etkinlik.compose
 
+    private lateinit var gezgin: Gezgin
     private val DIKEY_LISTE = hasScrollAction().and(SemanticsMatcher.keyIsDefined(SemanticsProperties.CollectionInfo))
 
     private fun ac(saat: String, aksam: Boolean = false, senaryo: OrnekSenaryo = OrnekSenaryo.DOLU, koyu: Boolean = false) {
@@ -54,8 +58,9 @@ class KulisGirisGoruntuTest {
         val kulis = MotorKulisKaynagi(OrnekGozlem.motor(senaryo), toplasin = false)
         kural.setContent {
             SahneTema(koyu = koyu, hareket = SahneHareket.Tam) {
+                gezgin = rememberGezgin()
                 SahneKok(
-                    bugun = GUN, gezgin = rememberGezgin(), bugunDeposu = sahne.depo, saat = { an }, spotDeposu = sahne.spot,
+                    bugun = GUN, gezgin = gezgin, bugunDeposu = sahne.depo, saat = { an }, spotDeposu = sahne.spot,
                     kulisKaynagi = kulis,
                 )
             }
@@ -101,6 +106,28 @@ class KulisGirisGoruntuTest {
         kural.mainClock.autoAdvance = true
         kural.mainClock.advanceTimeBy(4_000)
         kaydet("kulis_giris_perde_kulis")
+    }
+
+    /** G4: Takvim'de seçili günün (bugün) başlığında koçan; mini halka o günün. */
+    @Test
+    fun takvim() {
+        ac("14:20")
+        kural.runOnUiThread { gezgin.sekmeSec(Hedef.Sekme.TAKVIM) }
+        kural.waitUntil(10_000) {
+            kural.onAllNodes(hasTestTag(KULIS_KOCANI).and(SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription)))
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        kural.mainClock.advanceTimeBy(1_500)
+        kaydet("kulis_giris_takvim")
+        // Geçmiş gün: başlıkta koçan ve "Bugün" birlikte (dar telefonda sığmalı).
+        kural.onNode(hasContentDescription("Salı, 10 Mart", substring = true).and(SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)))
+            .performClick()
+        kural.waitUntil(10_000) {
+            kural.onAllNodes(hasTestTag(KULIS_KOCANI).and(SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription)))
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        kural.mainClock.advanceTimeBy(1_500)
+        kaydet("kulis_giris_takvim_gecmis")
     }
 
     /** G3: liste en üstteyken parmak aşağı çekildi, eşik geçildi (parmak henüz kalkmadı). */

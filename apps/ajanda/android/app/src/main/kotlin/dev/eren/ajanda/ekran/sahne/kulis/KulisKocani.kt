@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -233,6 +234,47 @@ fun rememberBugununHalkasi(kaynak: KulisKaynagi?, bugun: LocalDate, arkaPlan: Co
                 }
                 if (yeni != null) gun = yeni
                 delay(KulisTazeleme.dakikaSinirinaKalan(System.currentTimeMillis()))
+            }
+        }
+    }
+    return gun
+}
+
+/**
+ * Kulis'te sayfası olan günler ([KulisEsleyici.sayfaGunleri]; §4 G4: Takvim'de koçan yalnız bunların başlığında).
+ * Arka planda bir kez okunur; okunamazsa ya da [kaynak] `null` ise boş.
+ */
+@Composable
+fun rememberKulisGunleri(kaynak: KulisKaynagi?, bugun: LocalDate, arkaPlan: CoroutineContext = Dispatchers.Default): Set<LocalDate> {
+    val gunler by produceState(emptySet<LocalDate>(), kaynak, bugun) {
+        value = if (kaynak == null) {
+            emptySet()
+        } else {
+            withContext(arkaPlan) {
+                try {
+                    KulisEsleyici.sayfaGunleri(kaynak.gecmis(), bugun).toSet()
+                } catch (e: Exception) {
+                    emptySet()
+                }
+            }
+        }
+    }
+    return gunler
+}
+
+/** Bir günün halkası (Takvim'deki koçanın mini halkası), gün başına bir kez okunur; okunana dek ve okunamazsa `null`. */
+@Composable
+fun rememberGununHalkasi(kaynak: KulisKaynagi?, tarih: LocalDate, arkaPlan: CoroutineContext = Dispatchers.Default): HalkaGunu? {
+    val gun by produceState<HalkaGunu?>(null, kaynak, tarih) {
+        value = if (kaynak == null) {
+            null
+        } else {
+            withContext(arkaPlan) {
+                try {
+                    HalkaEsleyici.esle(kaynak.gun(tarih))
+                } catch (e: Exception) {
+                    null
+                }
             }
         }
     }

@@ -62,6 +62,16 @@ object KulisMetin {
     // ---- Baş (§5.2) ve durumlar (§6) -----------------------------------------------------------------------------
     const val GUN_SURUYOR = "Gün sürüyor; defter akşama kadar yazılmaya devam ediyor."
 
+    /**
+     * Başlığın altındaki "gün sürüyor" notu (§5.2). Motorun başlığı günün sürdüğünü zaten söylüyorsa ("Perşembe henüz
+     * sürüyor.", "Plan şimdilik tutuyor.") not onu yinelemez, yalnız defteri söyler.
+     */
+    fun gunSuruyorNotu(baslik: String): String =
+        if (baslik.endsWith("henüz sürüyor.") || "şimdilik" in baslik) "Defter akşama kadar yazılmaya devam ediyor." else GUN_SURUYOR
+
+    /** Motorun "plan tuttu" başlıkları (§10.2; gün sürerken "şimdilik"): kenar notu aynı şeyi yinelemez. */
+    val PLAN_TUTTU_BASLIKLARI = setOf("Plan tuttu.", "Plan şimdilik tutuyor.")
+
     /** "Gün sürüyor" notunun gösterildiği son saat (hariç): 19:00. */
     val GUN_SURUYOR_SONU: LocalTime = LocalTime.of(19, 0)
 

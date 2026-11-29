@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
@@ -137,6 +138,45 @@ class KulisTazelemeTest {
         kural.onAllNodes(hasText(KulisMetin.DEFTER_ACILIYOR)).fetchSemanticsNodes().let { assertTrue(it.isEmpty()) }
         kural.waitUntil(10_000) { !izinNotuVar() }
         kural.onNode(hasTestTag(HALKA) and bugunde).assertExists()
+    }
+
+    private fun kaydirma(): Float =
+        kural.onNodeWithTag(kagitEtiketi(bugun)).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+
+    /**
+     * İzin verilince geçmiş günler de gelir (sayfa sayısı artar): açık gün yine bugündür ve kaydırması yerinde kalır
+     * (kullanıcı kaynaklar bölümünden döndüğünde sayfa başa ya da en eski güne atlamaz).
+     */
+    @Test
+    fun gunSayisiArtincaBugunVeKaydirmaYerindeKalir() {
+        val k = DegisenKaynak(OrnekSenaryo.YENI)
+        kur(k)
+        assertTrue(izinNotuVar())
+        kural.onNodeWithTag(kagitEtiketi(bugun)).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 700f) }
+        kural.waitForIdle()
+        val once = kaydirma()
+        assertTrue(once > 0f)
+        k.senaryo = OrnekSenaryo.DOLU
+        duraklaDon()
+        kural.waitUntil(10_000) { !izinNotuVar() }
+        kural.waitForIdle()
+        kural.onNodeWithTag(kagitEtiketi(bugun)).assertIsDisplayed()
+        kural.onNodeWithTag(kagitEtiketi(bugun.minusDays(1))).assertExists()
+        assertEquals(once, kaydirma())
+    }
+
+    /** Geçmiş silinince sayfa sayısı azalır: Kulis çökmez, bugünün sayfası açık kalır. */
+    @Test
+    fun gunSayisiAzalincaCokmezBugunKalir() {
+        val k = DegisenKaynak(OrnekSenaryo.DOLU)
+        kur(k)
+        kural.onNodeWithTag(kagitEtiketi(bugun.minusDays(1))).assertExists()
+        k.senaryo = OrnekSenaryo.YENI
+        duraklaDon()
+        kural.waitUntil(10_000) { izinNotuVar() }
+        kural.waitForIdle()
+        kural.onNodeWithTag(kagitEtiketi(bugun)).assertIsDisplayed()
+        kural.onAllNodes(hasTestTag(kagitEtiketi(bugun.minusDays(1)))).fetchSemanticsNodes().let { assertTrue(it.isEmpty()) }
     }
 
     /** Kaynaklar bölümünün kapısından art arda gelen yenileme istekleri tek okumaya iner; öne dönüşle de birleşir. */

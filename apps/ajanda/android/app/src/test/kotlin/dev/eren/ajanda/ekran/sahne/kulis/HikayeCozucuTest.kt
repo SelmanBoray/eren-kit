@@ -44,13 +44,70 @@ class HikayeCozucuTest {
 
     @Test
     fun dunkuGeceninSaatiBuGuneGitmez() {
-        val d = HikayeCozucu.paragraf("Gece 23:01'de telefonu bıraktın, sabah 07:40'ta yeniden eline aldın.", null, setOf("23:01"))
+        val d = HikayeCozucu.paragraf("Telefon 23:01'den beri kenarda; sabah 07:40'ta yeniden dokundun.", null, setOf("23:01"))
             .filterIsInstance<HikayeParcasi.Deger>()
         assertNull(d[0].dakika)
         assertEquals(7 * 60 + 40, d[1].dakika)
-        val a = degerler("Tahminime göre 8 saat uyudun: 22:21–06:27.").last()
+    }
+
+    /** Gece yarısını aşan uyku aralığı bu günün akşamında başlar: halka o saate döner, 00:00'a değil. */
+    @Test
+    fun geceYarisiniAsanAralikBasladigiSaateGider() {
+        val a = degerler("Uyku, tahminen 22:21–06:27.").single()
         assertEquals("22:21–06:27", a.metin)
-        assertEquals(0, a.dakika)
+        assertEquals(22 * 60 + 21, a.dakika)
+    }
+
+    /** Ertesi güne ait saatler (kapanış paragrafı) halkaya bağlanmaz. */
+    @Test
+    fun ertesiGununAraligiVeSaatiBaglanmaz() {
+        val ertesi = setOf("00:55", "07:30")
+        val a = HikayeCozucu.paragraf("Uyku, tahminen 00:55–07:30.", null, ertesiGun = ertesi).filterIsInstance<HikayeParcasi.Deger>().single()
+        assertNull(a.dakika)
+        val s = HikayeCozucu.paragraf("Uyku, tahminen gece yarısından 07:30'a kadar.", null, ertesiGun = ertesi)
+            .filterIsInstance<HikayeParcasi.Deger>().single()
+        assertEquals("07:30", s.metin)
+        assertNull(s.dakika)
+    }
+
+    /** Motor 1–9'u yazıyla söyler (§10.7); onlar da değerdir (§5.3), dokunulmaz ama vurgulu. */
+    @Test
+    fun yaziylaSayilarVurgulanir() {
+        fun metinler(m: String) = degerler(m).map { it.metin }
+        assertEquals(listOf("Dört işin üçü", "iki iş"), metinler("Dört işin üçü kapandı; iki iş de yarına kaydı."))
+        assertEquals(listOf("iki iş"), metinler("Şu ana dek iki iş bitti."))
+        assertEquals(listOf("Üç iş"), metinler("Üç iş açık kaldı; acelesi yok."))
+        assertEquals(listOf("İki işin"), metinler("İki işin hepsi kapandı."))
+        assertEquals(listOf("12 işin 10'u"), metinler("12 işin 10'u kapandı."))
+        assertEquals(listOf("12 işin dokuzu"), metinler("12 işin dokuzu kapandı."))
+        assertEquals(listOf("Rapor", "bir buçuk saate yakın"), metinler("“Rapor” planından bir buçuk saate yakın sonra bitti."))
+        assertEquals(listOf("Rapor", "üç buçuk saat"), metinler("“Rapor” planından üç buçuk saat önce bitti."))
+        assertEquals(listOf("bir saat"), metinler("Planından bir saat kadar sonra bitti."))
+        assertTrue(degerler("Dört işin üçü kapandı; iki iş de yarına kaydı.").all { it.dakika == null })
+        // Sayı olmayan "bir" değer değildir.
+        assertEquals(emptyList<String>(), metinler("Sakin bir sabah, kalabalık bir öğleden sonra. Günün tek işi kapandı."))
+    }
+
+    /** Biten günlerde (örnek veri) kapanış paragrafının uyku aralığı o gecenin başladığı saate bağlanır. */
+    @Test
+    fun ornekVerideBitenGununUykusuAksamaBaglanir() {
+        val motor = OrnekGozlem.motor(OrnekSenaryo.DOLU)
+        val bugun = motor.kulis().bugun.halka.tarih
+        var gorulen = 0
+        for (geri in 1L..10L) {
+            val g = motor.gun(bugun.minusDays(geri))
+            val h = HikayeCozucu.coz(g.anlati.paragraflar, g)
+            val araliklar = h.paragraflar.last().filterIsInstance<HikayeParcasi.Deger>().filter { '–' in it.metin }
+            for (a in araliklar) {
+                val u = g.halka.uykular.first { dev.eren.ajanda.gozlem.TurkceMetin.saat(g.halka.yerel(it.basMs).toLocalTime()) == a.metin.substringBefore('–') }
+                val bas = g.halka.yerel(u.basMs)
+                if (bas.toLocalDate() == g.halka.tarih) assertEquals(bas.hour * 60 + bas.minute, a.dakika) else assertNull(a.dakika)
+                gorulen++
+            }
+            // Hiçbir bağlantı gün dışına çıkmaz.
+            h.degerler.mapNotNull { it.dakika }.forEach { assertTrue(it in 0 until 24 * 60) }
+        }
+        assertTrue("örnek veride kapanışında uyku aralığı olan gün var", gorulen > 0)
     }
 
     @Test

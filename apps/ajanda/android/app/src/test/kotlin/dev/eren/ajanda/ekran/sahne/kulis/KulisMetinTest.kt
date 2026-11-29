@@ -91,12 +91,21 @@ class KulisMetinTest {
         assertNull(Hedef.coz("kulis@bozuk"))
     }
 
+    /** Başlık günün sürdüğünü söylüyorsa alttaki not onu yinelemez (yalnız defter cümlesi). */
+    @Test
+    fun gunSuruyorNotuBasligiYinelemez() {
+        assertEquals("Defter akşama kadar yazılmaya devam ediyor.", KulisMetin.gunSuruyorNotu("Perşembe henüz sürüyor."))
+        assertEquals("Defter akşama kadar yazılmaya devam ediyor.", KulisMetin.gunSuruyorNotu("Plan şimdilik tutuyor."))
+        assertEquals(KulisMetin.GUN_SURUYOR, KulisMetin.gunSuruyorNotu("Ekransız bir öğle."))
+        assertEquals(KulisMetin.GUN_SURUYOR, KulisMetin.gunSuruyorNotu("Kulise bugün pek bir şey düşmedi."))
+    }
+
     @Test
     fun grupEslemesiUcGrupVeDiger() {
         assertEquals(KulisGrubu.SOSYAL, KulisGrubu.turden(UygulamaTuru.MESAJ))
         assertEquals(KulisGrubu.IZLE, KulisGrubu.turden(UygulamaTuru.OYUN))
         assertEquals(KulisGrubu.OKU, KulisGrubu.turden(UygulamaTuru.HARITA))
-        assertEquals(KulisGrubu.DIGER, KulisGrubu.turden(UygulamaTuru.TARAYICI))
+        assertEquals(KulisGrubu.OKU, KulisGrubu.turden(UygulamaTuru.TARAYICI))
         assertEquals(KulisGrubu.DIGER, KulisGrubu.turden(null))
     }
 }

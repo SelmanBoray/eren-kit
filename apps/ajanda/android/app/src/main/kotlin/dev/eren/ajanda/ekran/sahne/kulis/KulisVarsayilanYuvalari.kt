@@ -23,10 +23,10 @@ private val VARSAYILAN = KulisYuvalari(
     suflorunNotlari = { dev.eren.ajanda.ekran.sahne.kulis.notlar.SuflorunNotlariBolumu(it) },
     // §5.9 Rekorlar ve seriler
     rekorlar = { dev.eren.ajanda.ekran.sahne.kulis.rekor.RekorlarBolumu(it) },
-    // §5.10 Haftanın afişi (kart): kulis.afis
-    afisKarti = null,
+    // §5.10 Haftanın afişi (kart)
+    afisKarti = { dev.eren.ajanda.ekran.sahne.kulis.afis.AfisKarti(it) },
     // §5.11 Kulisin kaynakları
     kaynaklar = { dev.eren.ajanda.ekran.sahne.kulis.kaynak.KaynaklarBolumu(it) },
-    // Tam ekran katmanlar (afiş): kulis.afis
-    ustKatman = null,
+    // Tam ekran katmanlar: afiş (§5.10; kart `katmanAc("afis")` der). Gün dökümü kendi penceresinde açılır.
+    ustKatman = { dev.eren.ajanda.ekran.sahne.kulis.afis.AfisKatmani(it) },
 )

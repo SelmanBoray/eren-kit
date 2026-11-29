@@ -67,6 +67,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
@@ -259,7 +260,13 @@ private fun KulisSayfalariIcerigi(
     val hareket = Sahne.hareket
     val ilk = remember(sayfalar) { sayfalar.sayfa(baslangic) }
     val pager = rememberPagerState(initialPage = ilk) { sayfalar.gunler.size }
-    val izleyiciler = remember(sayfalar.gunler.size) { List(sayfalar.gunler.size) { SayfaIzleyici(ScrollState(0)) } }
+    // Sayfaların kaydırması güne bağlıdır (sıraya değil): Kulis açıkken yeniden okununca (izin geldi, geçmiş silindi,
+    // gece yarısı) gün sayısı değişir; açık günün kaydırması yerinde kalır.
+    val izleyiciler = remember { HashMap<LocalDate, SayfaIzleyici>() }
+    fun izleyici(sayfa: Int): SayfaIzleyici {
+        val tarih = sayfalar.gunler[sayfa.coerceIn(0, sayfalar.gunler.lastIndex)].tarih
+        return izleyiciler.getOrPut(tarih) { SayfaIzleyici(ScrollState(0)) }
+    }
     val kapsam = rememberCoroutineScope()
     val titresim = LocalHapticFeedback.current
     var atlama by remember { mutableStateOf<AnAtlama?>(null) }
@@ -269,13 +276,21 @@ private fun KulisSayfalariIcerigi(
     var oturan by remember { mutableIntStateOf(ilk) }
     val ustPx = with(LocalDensity.current) { (WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + KulisOlcu.UST_CUBUK).roundToPx() }
 
+    val gunler by rememberUpdatedState(sayfalar.gunler)
     LaunchedEffect(pager) {
         var onceki = pager.settledPage
+        var oncekiGun = gunler.getOrNull(onceki)?.tarih
         snapshotFlow { pager.settledPage }.drop(1).collect { s ->
             if (s == onceki) return@collect
             val yon = if (s > onceki) 1f else -1f
+            val gun = gunler.getOrNull(s)?.tarih
+            val ayniGun = gun == oncekiGun
             onceki = s
+            oncekiGun = gun
             oturan = s
+            // Veri yenilenince sayfalar kayar (öne günler eklenir ya da silinir) ama açık gün aynıdır: gün değişmedi,
+            // kâğıt oturmaz, telefon tıklamaz.
+            if (ayniGun) return@collect
             atlama = null
             titresim.performHapticFeedback(HapticFeedbackType.SegmentTick)
             if (hareket.uzamsal) {
@@ -285,13 +300,15 @@ private fun KulisSayfalariIcerigi(
         }
     }
 
-    val suankiIz = izleyiciler[pager.currentPage]
+    // Sayfa sayısı azaldıysa pager ilk ölçümde düzelir; o ana dek sıra sınırda tutulur.
+    val sayfaNo = pager.currentPage.coerceIn(0, sayfalar.gunler.lastIndex)
+    val suankiIz = izleyici(sayfaNo)
     val kagitta = kagittaMi(suankiIz.kaydirma)
     LaunchedEffect(kagitta) { onKagitta(kagitta) }
 
     fun halkayaAt(sayfa: Int, dk: Int) {
         kapsam.launch {
-            val iz = izleyiciler[sayfa]
+            val iz = izleyici(sayfa)
             iz.ortala(SayfaIzleyici.HALKA)?.let { hedef ->
                 val goreli = (hedef - iz.kaydirma.value)
                 // Halka zaten görünürse kaydırma yok (§8.4: "görünür değilse önce …").
@@ -307,7 +324,7 @@ private fun KulisSayfalariIcerigi(
 
     /** [izinIcin]: bölümlerin "İzin ver"i (üst çubuğun "Kaynaklar"ı değil). */
     fun kaynaklaraGit(sayfa: Int, izinIcin: Boolean = false) {
-        val iz = izleyiciler[sayfa]
+        val iz = izleyici(sayfa)
         // Kaynaklar bölümü yoksa (bağlanmamış) "İzin ver" doğrudan telefon kullanımı iznini ister: ölü düğme olmasın.
         if (izinIcin && yuvalar.kaynaklar == null && izinIste != null) {
             izinIste(Kaynak.EKRAN)
@@ -321,63 +338,68 @@ private fun KulisSayfalariIcerigi(
 
     KatmanGeriIsleyicisi(acikKatman != null) { acikKatman = null }
 
+    // Tam ekran katman (afiş) açıkken alttaki Kulis ekran okuyucudan gizlenir (§12): odak katmanda kalır, alttaki
+    // sayfa okunmaz. Kapanış hareketi sürerken içerik çoktan geri gelmiştir (katman o sırada kendini gizler).
+    val katmanAcik = acikKatman != null && yuvalar.ustKatman != null
+    val gorunenGun = sayfalar.gunler[sayfaNo]
     Box(Modifier.fillMaxSize()) {
-        HorizontalPager(
-            state = pager,
-            modifier = Modifier.fillMaxSize(),
-            beyondViewportPageCount = 1,
-            key = { sayfalar.gunler[it].tarih.toEpochDay() },
-        ) { i ->
-            val gun = sayfalar.gunler[i]
-            val buIlk = i == ilk
-            val baglam = KulisYuvaBaglami(
-                gun = gun,
-                sayfalar = sayfalar,
-                girisOynasin = girisOynasin && buIlk,
-                girisSaati = if (buIlk) ({ saat().toLong() }) else ({ Long.MAX_VALUE }),
-                atlama = if (i == oturan) atlama else null,
-                anaAtla = { dk -> halkayaAt(i, dk) },
-                kaynaklaraGit = { kaynaklaraGit(i, izinIcin = true) },
-                katmanAc = { acikKatman = it },
+        Box(Modifier.fillMaxSize().then(if (katmanAcik) Modifier.clearAndSetSemantics { } else Modifier)) {
+            HorizontalPager(
+                state = pager,
+                modifier = Modifier.fillMaxSize(),
+                beyondViewportPageCount = 1,
+                key = { sayfalar.gunler.getOrNull(it)?.tarih?.toEpochDay() ?: it },
+            ) { i ->
+                val gun = sayfalar.gunler.getOrNull(i) ?: return@HorizontalPager
+                val buIlk = i == ilk
+                val baglam = KulisYuvaBaglami(
+                    gun = gun,
+                    sayfalar = sayfalar,
+                    girisOynasin = girisOynasin && buIlk,
+                    girisSaati = if (buIlk) ({ saat().toLong() }) else ({ Long.MAX_VALUE }),
+                    atlama = if (i == oturan) atlama else null,
+                    anaAtla = { dk -> halkayaAt(i, dk) },
+                    kaynaklaraGit = { kaynaklaraGit(i, izinIcin = true) },
+                    katmanAc = { acikKatman = it },
+                )
+                KulisGunSayfasi(
+                    gun = gun,
+                    sayfalar = sayfalar,
+                    izleyici = izleyici(i),
+                    yuvalar = yuvalar,
+                    baglam = baglam,
+                    saat = if (buIlk) saat else ({ GIRIS_SONU_MS.toFloat() }),
+                    modifier = Modifier.graphicsLayer {
+                        rotationZ = if (i == oturan) oturma.value else 0f
+                        transformOrigin = TransformOrigin.Center
+                    },
+                )
+            }
+            val ad = KulisMetin.ustGunAdi(gorunenGun.tarih, sayfalar.bugun.tarih)
+            UstCubuk(
+                gunAdi = ad,
+                durum = KulisMetin.sayfaDurumu(ad, sayfaNo + 1, sayfalar.gunler.size),
+                kagitta = kagitta,
+                onKapat = onKapat,
+                onKaynaklar = { kaynaklaraGit(sayfaNo) },
             )
-            KulisGunSayfasi(
-                gun = gun,
-                sayfalar = sayfalar,
-                izleyici = izleyiciler[i],
-                yuvalar = yuvalar,
-                baglam = baglam,
-                saat = if (buIlk) saat else ({ GIRIS_SONU_MS.toFloat() }),
-                modifier = Modifier.graphicsLayer {
-                    rotationZ = if (i == oturan) oturma.value else 0f
-                    transformOrigin = TransformOrigin.Center
+            // Kadrodan seçilen uygulama halkada görünür; halka ekranda değilse üstte küçük bir pusula söyler (§5.7).
+            KadroPusulasi(
+                gun = gorunenGun,
+                izleyici = suankiIz,
+                ustPx = ustPx,
+                vurgu = kadroVurgusu,
+                onHalkaya = {
+                    val iz = suankiIz
+                    kapsam.launch {
+                        val hedef = iz.ortala(SayfaIzleyici.HALKA) ?: return@launch
+                        if (hareket.uzamsal) iz.kaydirma.animateScrollTo(hedef, tween(420, easing = SahneHareket.YUMUSAK)) else iz.kaydirma.scrollTo(hedef)
+                    }
                 },
+                modifier = Modifier.align(Alignment.TopCenter),
             )
         }
-        val gun = sayfalar.gunler[pager.currentPage]
-        val ad = KulisMetin.ustGunAdi(gun.tarih, sayfalar.bugun.tarih)
-        UstCubuk(
-            gunAdi = ad,
-            durum = KulisMetin.sayfaDurumu(ad, pager.currentPage + 1, sayfalar.gunler.size),
-            kagitta = kagitta,
-            onKapat = onKapat,
-            onKaynaklar = { kaynaklaraGit(pager.currentPage) },
-        )
-        // Kadrodan seçilen uygulama halkada görünür; halka ekranda değilse üstte küçük bir pusula söyler (§5.7).
-        KadroPusulasi(
-            gun = gun,
-            izleyici = izleyiciler[pager.currentPage],
-            ustPx = ustPx,
-            vurgu = kadroVurgusu,
-            onHalkaya = {
-                val iz = izleyiciler[pager.currentPage]
-                kapsam.launch {
-                    val hedef = iz.ortala(SayfaIzleyici.HALKA) ?: return@launch
-                    if (hareket.uzamsal) iz.kaydirma.animateScrollTo(hedef, tween(420, easing = SahneHareket.YUMUSAK)) else iz.kaydirma.scrollTo(hedef)
-                }
-            },
-            modifier = Modifier.align(Alignment.TopCenter),
-        )
-        yuvalar.ustKatman?.invoke(KulisUstBaglami(gun, sayfalar, acikKatman) { acikKatman = null })
+        yuvalar.ustKatman?.invoke(KulisUstBaglami(gorunenGun, sayfalar, acikKatman) { acikKatman = null })
     }
 }
 
@@ -505,7 +527,7 @@ private fun KulisGunSayfasi(
 
 /**
  * Baş (§5.2): tarih satırı, 6 dp altında günün başlık cümlesi (en çok 3 satır), bugünse ve 19:00'dan önceyse "Gün
- * sürüyor" notu. Girişte başlık 260. ms'de belirir ve 8 dp yükselir (`yumusak` 360).
+ * sürüyor" notu (başlık günün sürdüğünü zaten söylüyorsa yalnız defter cümlesi, [KulisMetin.gunSuruyorNotu]). Girişte başlık 260. ms'de belirir ve 8 dp yükselir (`yumusak` 360).
  */
 @Composable
 private fun Bas(gun: KulisGunu, saat: () -> Float) {
@@ -530,7 +552,7 @@ private fun Bas(gun: KulisGunu, saat: () -> Float) {
     )
     if (gun.gunSuruyor) {
         Spacer(Modifier.height(8.dp))
-        Metin(KulisMetin.GUN_SURUYOR, stil = y.govde, renk = r.kursun)
+        Metin(KulisMetin.gunSuruyorNotu(gun.baslik), stil = y.govde, renk = r.kursun)
     }
 }
 

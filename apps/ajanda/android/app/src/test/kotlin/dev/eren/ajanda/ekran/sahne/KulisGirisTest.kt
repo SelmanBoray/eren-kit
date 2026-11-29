@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -44,7 +45,8 @@ import java.time.ZonedDateTime
 /**
  * Kulis'in giriş noktaları bağlanmış Sahne'de (KULIS.md §4; sahte çekirdek, örnek gözlem motoru): G2 Bugün başındaki
  * koçan Kulis'i açar, geri Bugün'e (ve odağı koçana) döner; G1 akşam perdesi inince "Kulise geç" Kulis'i perdenin
- * üstünde açar, geri perdeye döner; G3 liste en üstteyken eşiği aşan aşağı çekme Kulis'i açar, kısa çekme açmaz.
+ * üstünde açar, geri perdeye döner; G3 liste en üstteyken eşiği aşan aşağı çekme Kulis'i açar, kısa çekme açmaz; G4
+ * Takvim'de günün başlığındaki koçan o günün Kulis'ini açar, geri Takvim'e döner.
  * Kulis bağlı değilken (kaynak yok) hiçbiri görünmez.
  */
 @RunWith(SahneKosucusu::class)
@@ -118,8 +120,9 @@ class KulisGirisTest {
         kural.waitUntil(10_000) { kural.onAllNodesWithText(KulisMetin.KULISE_GEC).fetchSemanticsNodes().isNotEmpty() }
         kural.onNodeWithText(KulisMetin.KULISE_GEC).performClick()
         kural.waitUntil(10_000) { kulisAcik() }
-        // Perde arkada yerinde; gezinme yığını değişmedi.
-        kural.onNode(perdePenceresi).assertExists()
+        // Perde arkada yerinde (çizili) ama ekran okuyucuya kapalı; gezinme yığını değişmedi.
+        kural.onNode(perdePenceresi, useUnmergedTree = true).assertExists()
+        kural.onAllNodes(perdePenceresi).assertCountEquals(0)
         assertEquals(Hedef.Sekme.BUGUN, gezgin.ust)
 
         kural.runOnUiThread { kural.activity.onBackPressedDispatcher.onBackPressed() }
@@ -138,6 +141,40 @@ class KulisGirisTest {
         kural.onNode(DIKEY_LISTE).performTouchInput { swipeDown(startY = top + 40f, endY = top + 40f + 320.dp2px(this@KulisGirisTest), durationMillis = 600) }
         kural.waitUntil(10_000) { kulisAcik() }
         assertEquals(Hedef.Kulis(), gezgin.ust)
+    }
+
+    /**
+     * G4: Takvim'de Kulis'te sayfası olan günün başlığında koçan durur ve o günün Kulis'ini açar (bugün için bugünün);
+     * geri Takvim'e döner. Sayfası olmayan günde (gelecek) koçan yok.
+     */
+    @Test
+    fun takvimdenGununKulisiAcilirGeriTakvimeDoner() {
+        ac("14:20")
+        fun hucre(okunusBasi: String) =
+            kural.onNode(hasContentDescription(okunusBasi, substring = true).and(SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)))
+        fun kocanVar() = kural.onAllNodesWithTag(KULIS_KOCANI).fetchSemanticsNodes().isNotEmpty()
+        kural.runOnUiThread { gezgin.sekmeSec(Hedef.Sekme.TAKVIM) }
+        kural.waitUntil(10_000) { kocanVar() }
+        kural.onNodeWithTag(KULIS_KOCANI).assertIsDisplayed().performClick()
+        kural.waitUntil(10_000) { kulisAcik() }
+        assertEquals(Hedef.Kulis(), gezgin.ust)
+        kural.runOnUiThread { kural.activity.onBackPressedDispatcher.onBackPressed() }
+        kural.waitUntil(10_000) { !kulisAcik() }
+        assertEquals(Hedef.Sekme.TAKVIM, gezgin.ust)
+
+        // Geçmiş gün (örnek veride sayfası var): o günün Kulis'i.
+        hucre("Salı, 10 Mart").performClick()
+        kural.waitUntil(10_000) { kocanVar() }
+        kural.onNodeWithTag(KULIS_KOCANI).performClick()
+        kural.waitUntil(10_000) { kulisAcik() }
+        assertEquals(Hedef.Kulis(GUN.minusDays(2)), gezgin.ust)
+        kural.runOnUiThread { kural.activity.onBackPressedDispatcher.onBackPressed() }
+        kural.waitUntil(10_000) { !kulisAcik() }
+        assertEquals(Hedef.Sekme.TAKVIM, gezgin.ust)
+
+        // Yarın: Kulis'te sayfası yok, koçan da yok.
+        hucre("Cuma, 13 Mart").performClick()
+        kural.waitUntil(10_000) { !kocanVar() }
     }
 
     private fun Int.dp2px(t: KulisGirisTest): Float = this * t.kural.density.density

@@ -59,6 +59,8 @@ import dev.eren.ajanda.ekran.sahne.kulis.KulisEkrani
 import dev.eren.ajanda.ekran.sahne.kulis.KulisKaynagi
 import dev.eren.ajanda.ekran.sahne.kulis.KulisKocani
 import dev.eren.ajanda.ekran.sahne.kulis.rememberBugununHalkasi
+import dev.eren.ajanda.ekran.sahne.kulis.rememberGununHalkasi
+import dev.eren.ajanda.ekran.sahne.kulis.rememberKulisGunleri
 import dev.eren.ajanda.ekran.sahne.gezinme.LocalHedefKapsami
 import dev.eren.ajanda.gozlem.Kaynak
 import androidx.activity.compose.BackHandler
@@ -66,6 +68,7 @@ import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.key
 import dev.eren.ajanda.ekran.sahne.isik.rememberDakikaAni
 import dev.eren.ajanda.ekran.sahne.isik.rememberGunIsigi
 import dev.eren.ajanda.ekran.sahne.perde.GunPerdesi
@@ -234,6 +237,20 @@ fun SahneKok(
                     bugunDeposu?.takvim, bugun,
                     onKayit = { gezgin.ac(it.ayrintiHedefi()) },
                     onYeni = { gezgin.ac(Hedef.Duzenle.yeniAcilis(it)) },
+                    // G4: seçili günün Kulis'te sayfası varsa başlığında koçan (mini halka o günün); o günün Kulis'ini açar.
+                    kulisKocani = if (kulisKaynagi == null) null else { gun, tam ->
+                        val kulisGunleri = rememberKulisGunleri(kulisKaynagi, bugun)
+                        if (gun in kulisGunleri) {
+                            key(gun) {
+                                KulisKocani(
+                                    rememberGununHalkasi(kulisKaynagi, gun),
+                                    onClick = { gezgin.ac(Hedef.Kulis(gun.takeIf { it != bugun })) },
+                                    modifier = Modifier.padding(start = 8.dp),
+                                    tam = tam,
+                                )
+                            }
+                        }
+                    },
                 )
                 Hedef.Sekme.TARIHSIZ -> TarihsizEkrani(
                     bugunDeposu?.tarihsiz,
@@ -273,6 +290,8 @@ fun SahneKok(
         val perdeHareketi = Sahne.hareket
         AnimatedVisibility(
             visible = perdeGorunur,
+            // Üstünde Kulis açıkken (G1) perde yerinde durur ama ekran okuyucuya kapalıdır: odak Kulis'te kalır.
+            modifier = if (kulisPerdede) Modifier.clearAndSetSemantics {} else Modifier,
             enter = fadeIn(perdeHareketi.solma(220)),
             exit = fadeOut(perdeHareketi.solma(260)),
         ) {

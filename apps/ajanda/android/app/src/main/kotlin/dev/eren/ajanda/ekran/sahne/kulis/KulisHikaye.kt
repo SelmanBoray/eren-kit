@@ -41,6 +41,10 @@ sealed interface HikayeParcasi {
  * yeniden yazılmaz; yalnız işaretlenir. Saf ve belirlenimci.
  */
 object HikayeCozucu {
+    private const val YAZIYLA = "(?:[Bb]ir|[İi]ki|[Üü]ç|[Dd]ört|[Bb]eş|[Aa]ltı|[Yy]edi|[Ss]ekiz|[Dd]okuz)"
+
+    /** "yedi işin beşi", "12 işin 10'u": bütünün parçası sayıyla aynı değerdir. */
+    private const val PARCASI = "(?: (?:biri|ikisi|üçü|dördü|beşi|altısı|yedisi|sekizi|dokuzu|\\d+'\\p{L}+)(?!\\p{L}))?"
     private val DESEN = Regex(
         listOf(
             // “İş adı” (motor iş adlarını Türkçe tırnakla yazar)
@@ -51,26 +55,53 @@ object HikayeCozucu {
             "(?<!\\d)(?<saat>(?<s>[01]\\d|2[0-3]):(?<d>[0-5]\\d))(?![\\d:])",
             // 2 saat 15 dakika, 1 saat, 45 dakika
             "(?<!\\d)(?<sure>\\d+ saat(?: \\d+ dakika)?|\\d+ dakika)",
-            // 8.432 adım, 3 kez, 5 iş (sözcüğün ekleriyle: adımla, işin)
-            "(?<!\\d)(?<sayi>(?:\\d{1,3}(?:\\.\\d{3})+|\\d+) (?:adım|kez|iş)\\p{L}*)",
+            // 8.432 adım, 3 kez, 12 iş (sözcüğün ekleriyle: adımla, işin; "12 işin 10'u")
+            "(?<!\\d)(?<sayi>(?:\\d{1,3}(?:\\.\\d{3})+|\\d+) (?:adım|kez|iş)\\p{L}*$PARCASI)",
+            // Yazıyla sayılar (motor 1–9'u yazıyla söyler, §10.7): "iki iş", "Dört işin üçü", "bir buçuk saate yakın"
+            "(?<![\\p{L}\\d])(?<yazi>$YAZIYLA(?: buçuk)? (?:iş|saat|adım|kez)\\p{L}*$PARCASI(?: yakın(?!\\p{L}))?)",
         ).joinToString("|"),
     )
 
+    /**
+     * Saatlerin günü metinden değil veriden okunur. Sabah cümlesi önceki gecenin saatini anabilir ("Telefon 23:10'dan
+     * beri kenarda"): o saat dünkü güne aittir, bu günün halkasında yeri yok. Kapanış paragrafı (biten günün ikinci
+     * paragrafı) ertesi güne taşabilir: gece yarısından sonra sönen ekran, gece yarısından sonra başlayan uyku ve
+     * uykunun sabahki bitişi ertesi günündür. Bu akşam başlayan uykunun aralığı ("23:21–06:27") ise halkada
+     * başladığı saattedir.
+     */
     fun coz(paragraflar: List<String>, gorunum: GunGorunumu?): Hikaye {
-        // Sabah paragrafı önceki gecenin uykusunu anlatır ("Gece 23:01'de telefonu bıraktın"): o saat dünkü güne
-        // aittir; bu günün halkasında yeri yok. Gece yarısını aşan aralık ("22:21–06:27") halkada gün başından görünür.
-        val oncekiGece = gorunum?.halka?.let { h ->
-            h.uykular.map { h.yerel(it.basMs) }.filter { it.toLocalDate().isBefore(h.tarih) }
+        val dolu = paragraflar.filter { it.isNotBlank() }
+        val h = gorunum?.halka
+        val oncekiGece = h?.let {
+            h.uykular.map { u -> h.yerel(u.basMs) }.filter { it.toLocalDate().isBefore(h.tarih) }
                 .map { TurkceMetin.saat(it.toLocalTime()) }.toSet()
         }.orEmpty()
+        val ertesiGun = h?.let {
+            val anlar = h.uykular.flatMap { u -> listOf(h.yerel(u.basMs), h.yerel(u.bitMs)) } + listOfNotNull(gorunum.ozet.sonKullanim)
+            anlar.filter { it.toLocalDate().isAfter(h.tarih) }.map { TurkceMetin.saat(it.toLocalTime()) }.toSet()
+        }.orEmpty()
         return Hikaye(
-            paragraflar.filter { it.isNotBlank() }.mapIndexed { i, p -> paragraf(p, gorunum, if (i == 0) oncekiGece else emptySet()) },
+            dolu.mapIndexed { i, p ->
+                paragraf(
+                    p, gorunum,
+                    oncekiGece = if (i == 0) oncekiGece else emptySet(),
+                    ertesiGun = if (i > 0 && i == dolu.lastIndex) ertesiGun else emptySet(),
+                )
+            },
         )
     }
 
-    /** [oncekiGece]: bu metinde geçince dünkü güne ait sayılan saatler ("HH:MM"). */
-    fun paragraf(metin: String, gorunum: GunGorunumu?, oncekiGece: Set<String> = emptySet()): List<HikayeParcasi> {
-        // "Telefonu gece yarısını geçe, 00:40'ta bıraktın": o saat ertesi güne aittir, bu günün halkasında yeri yok.
+    /**
+     * [oncekiGece]: bu metinde geçince dünkü güne ait sayılan saatler ("HH:MM"); [ertesiGun]: ertesi güne ait
+     * sayılanlar. İkisi de halkada gösterilemez (dokunulmaz).
+     */
+    fun paragraf(
+        metin: String,
+        gorunum: GunGorunumu?,
+        oncekiGece: Set<String> = emptySet(),
+        ertesiGun: Set<String> = emptySet(),
+    ): List<HikayeParcasi> {
+        // "Işıklar gece yarısını geçe, 00:40'ta söndü": o saat ertesi güne aittir, bu günün halkasında yeri yok.
         val ertesiGunSaati = "gece yarısını geçe" in metin
         val parcalar = ArrayList<HikayeParcasi>()
         var i = 0
@@ -89,17 +120,23 @@ object HikayeCozucu {
                 }
                 g["aralik"] != null -> {
                     duz(m.range.first)
+                    val ilk = m.value.substringBefore('–')
                     val bas = g["a"]!!.value.toInt() * 60 + g["b"]!!.value.toInt()
-                    val bit = m.value.substringAfter('–').let { it.take(2).toInt() * 60 + it.takeLast(2).toInt() }
-                    // Gece yarısını aşan ya da dünkü gece başlayan aralık: halkada gün başında (00:00) görünür.
-                    val dk = if (bit < bas || m.value.substringBefore('–') in oncekiGece) 0 else bas
+                    val dk = when (ilk) {
+                        // Dünkü gece başlayan aralık halkada gün başından (00:00) görünür.
+                        in oncekiGece -> 0
+                        in ertesiGun -> null
+                        // Gece yarısını aşan aralık da ("23:21–06:27") bu günde başladığı saattedir.
+                        else -> bas
+                    }
                     parcalar += HikayeParcasi.Deger(m.value, dk, plan = false)
                     i = m.range.last + 1
                 }
                 g["saat"] != null -> {
                     duz(m.range.first)
                     val s = g["s"]!!.value.toInt()
-                    val dk = if ((ertesiGunSaati && s < 12) || m.value in oncekiGece) null else s * 60 + g["d"]!!.value.toInt()
+                    val baskaGun = (ertesiGunSaati && s < 12) || m.value in oncekiGece || m.value in ertesiGun
+                    val dk = if (baskaGun) null else s * 60 + g["d"]!!.value.toInt()
                     parcalar += HikayeParcasi.Deger(m.value, dk, plan = false)
                     i = m.range.last + 1
                 }

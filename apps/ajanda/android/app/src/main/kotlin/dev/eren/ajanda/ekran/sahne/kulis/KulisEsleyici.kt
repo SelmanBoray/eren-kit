@@ -77,13 +77,7 @@ object KulisEsleyici {
             sarj = KaynakHali.durumdan(ozet.kaynaklar.firstOrNull { it.kaynak == Kaynak.SARJ }),
             ham = ozet.kaynaklar,
         )
-        val enEski = bugun.minusDays((GUN_SAYISI - 1).toLong())
-        val oncekiler = gecmis
-            .filter { !it.bos && it.tarih.isBefore(bugun) && !it.tarih.isBefore(enEski) }
-            .map { it.tarih }
-            .distinct()
-            .sorted()
-        val gunler = oncekiler.map { gun(gunGetir(it), simdi, kaynaklar, ozet.rekorlar, ozet.hafta) } +
+        val gunler = sayfaGunleri(gecmis, bugun).dropLast(1).map { gun(gunGetir(it), simdi, kaynaklar, ozet.rekorlar, ozet.hafta) } +
             gun(ozet.bugun, simdi, kaynaklar, ozet.rekorlar, ozet.hafta)
         return KulisSayfalari(
             simdi = simdi,
@@ -97,6 +91,19 @@ object KulisEsleyici {
             afis = afis(afisHaftasi, simdi),
             gecmis = gecmis,
         )
+    }
+
+    /**
+     * Kulis'te sayfası olan günler, eskiden yeniye: verisi olan son [GUN_SAYISI] günün geçmişte kalanları ve (her zaman,
+     * en sonda) bugün. Takvim'in gün başlığındaki koçan da (§4 G4) yalnız bu günlerde görünür.
+     */
+    fun sayfaGunleri(gecmis: List<GunOzeti>, bugun: LocalDate): List<LocalDate> {
+        val enEski = bugun.minusDays((GUN_SAYISI - 1).toLong())
+        return gecmis
+            .filter { !it.bos && it.tarih.isBefore(bugun) && !it.tarih.isBefore(enEski) }
+            .map { it.tarih }
+            .distinct()
+            .sorted() + bugun
     }
 
     /** Bir günün sayfası. */
@@ -163,8 +170,8 @@ object KulisEsleyici {
         val tarih = g.halka.tarih
         rekorlar.firstOrNull { it.yeni && it.tarih == tarih }?.let { return KenarNotu(KulisMetin.rekorNotu(it.tur, it.deger), plan = false) }
         val saatliler = g.plan?.satirlar.orEmpty().filter { it.planSaati != null && it.durum != IsDurumu.IPTAL }
-        // Başlık zaten "Plan tuttu." diyorsa kenar notu aynı şeyi tekrarlamaz.
-        if (g.anlati.baslik != "Plan tuttu." && saatliler.size >= PLAN_NOTU_EN_AZ_IS &&
+        // Başlık zaten "Plan tuttu." (gün sürerken "Plan şimdilik tutuyor.") diyorsa kenar notu aynı şeyi tekrarlamaz.
+        if (g.anlati.baslik !in KulisMetin.PLAN_TUTTU_BASLIKLARI && saatliler.size >= PLAN_NOTU_EN_AZ_IS &&
             saatliler.all { it.durum == IsDurumu.TAMAM && it.farkDk != null && abs(it.farkDk!!) <= PLAN_PAYI_DK }
         ) {
             return KenarNotu(KulisMetin.PLAN_TUTTU_NOTU, plan = true)

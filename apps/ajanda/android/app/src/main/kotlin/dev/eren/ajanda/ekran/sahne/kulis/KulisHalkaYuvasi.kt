@@ -33,7 +33,7 @@ import java.time.LocalTime
  *   döndürür (§8.4); sayfayı halkaya iskelet kaydırmıştır.
  * - Giriş süpürmesi yalnız Kulis'in açıldığı sayfada ve oturumun ilk açılışında ([KulisYuvaBaglami.girisOynasin]);
  *   gün değiştirmede ve "hareketi azalt"ta halka hemen tam çizilir (§8.8, §9).
- * - İpucu ilk üç oturumda ([LocalKulisIpucu], [KulisAcilisi.ipucu]).
+ * - İpucu ilk üç oturumda ([LocalKulisIpucu], [KulisAcilisi.ipucu]); telefon kullanımı izni yokken gösterilmez.
  * - İzin yokken not halkanın kendisinindir (izin gelince düşer, §8.3); "İzin ver" kaynaklara götürür.
  * - Renkler Kulis temasından ([kulisHalkaRenkleri]).
  */
@@ -63,7 +63,8 @@ internal fun GunHalkasiYuvasi(baglam: KulisYuvaBaglami) {
         },
         durum = durum,
         renk = kulisHalkaRenkleri(),
-        ipucu = LocalKulisIpucu.current,
+        // İzin yokken halka boştur ve alt yarısında izin notu durur: "parmağını gezdir" ipucu o gün için söylenmez.
+        ipucu = LocalKulisIpucu.current && gun.ekranIzni,
         supur = baglam.girisOynasin,
         vurguluPaket = secim?.paket,
         izinVer = baglam.kaynaklaraGit,

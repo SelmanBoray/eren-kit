@@ -139,8 +139,11 @@ internal fun OgreniyorKarti(ogrenme: Ogrenme, modifier: Modifier = Modifier) {
                 yazi(Modifier.weight(1f))
             }
         }
-        Spacer(Modifier.height(18.dp))
-        Cetele(ogrenme.eldekiGun, Modifier.fillMaxWidth())
+        // İlk gün çizilecek çizgi yok: çetele yer de tutmaz (boş şerit bölümden sonra fazladan boşluk bırakıyordu).
+        if (ogrenme.eldekiGun > 0) {
+            Spacer(Modifier.height(18.dp))
+            Cetele(ogrenme.eldekiGun, Modifier.fillMaxWidth())
+        }
     }
 }
 

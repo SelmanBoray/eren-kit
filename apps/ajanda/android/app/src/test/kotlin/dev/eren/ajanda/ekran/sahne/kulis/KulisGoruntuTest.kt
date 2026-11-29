@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -106,12 +107,29 @@ class KulisGoruntuTest {
         ilerle(ms)
     }
 
+    /** Günün kâğıdını, [metin]'i taşıyan düğüm ekran yüksekliğinin [oran]'ına gelecek biçimde kaydırır (bölümler uzadıkça yer değişir). */
+    private fun yaziyaKaydir(tarih: LocalDate, metin: String, oran: Float = 0.36f) {
+        val dugum = kural.onNode(hasText(metin) and hasAnyAncestor(hasTestTag(kagitEtiketi(tarih)))).fetchSemanticsNode()
+        val ekran = kural.onRoot().fetchSemanticsNode().size.height
+        val fark = dugum.positionInRoot.y - ekran * oran
+        kural.onNodeWithTag(kagitEtiketi(tarih)).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, fark) }
+        ilerle(1_200)
+    }
+
     private fun kare(ad: String) =kural.onRoot().captureRoboImage("src/test/screenshots/kulis/kulis_$ad.png")
 
     @Test fun doluAcik() { kur(hal(OrnekSenaryo.DOLU)); kare("dolu_acik") }
 
     @Config(qualifiers = "+night")
     @Test fun doluKoyu() { kur(hal(OrnekSenaryo.DOLU), koyu = true); kare("dolu_koyu") }
+
+    /** Gündüz (14:20; 19:00'dan önce): başlığın altında "gün sürüyor" notu, hikâye şimdiki zamanda. */
+    @Test
+    fun gunduz() {
+        val ogleden = OrnekGozlem.VARSAYILAN_SIMDI.withHour(14).withMinute(20)
+        kur(KulisEsleyici.yukle(MotorKulisKaynagi(OrnekGozlem.motor(OrnekSenaryo.DOLU, ogleden), toplasin = false)))
+        kare("gunduz")
+    }
 
     /** Kâğıt üst çubuğa değdi: çubuk kâğıt zeminli, yazı mürekkep; hikâyenin sonu ve kenar notu. */
     @Test
@@ -151,7 +169,7 @@ class KulisGoruntuTest {
     fun ogreniyor() {
         kur(hal(OrnekSenaryo.OGRENIYOR))
         kare("ogreniyor")
-        kaydir(bugun, 1_750f)
+        yaziyaKaydir(bugun, KulisMetin.SUFLOR_EZBERLIYOR)
         kare("ogreniyor_asagi")
     }
 
@@ -179,7 +197,8 @@ class KulisGoruntuTest {
     @Test
     fun buyukYaziOgreniyor() {
         kur(hal(OrnekSenaryo.OGRENIYOR))
-        kaydir(bugun, 2_250f)
+        // Büyük yazıda gravür yazının üstündedir: başlık da görünsün diye yazı ekranın ortasının altına.
+        yaziyaKaydir(bugun, KulisMetin.SUFLOR_EZBERLIYOR, oran = 0.56f)
         kare("buyuk_yazi_ogreniyor")
     }
 
