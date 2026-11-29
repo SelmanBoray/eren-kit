@@ -36,6 +36,8 @@ Her Agent çağrısında `effort` parametresini **her zaman açıkça** ver (`mo
 
 Seçimi işin zorluğuna göre sen yaparsın:
 
+**Tam tarifli kolay iş: Sonnet ya da düşük eforlu Opus.** Brief'ler mümkün olduğunca açık uçlu kalır, tam tarif edilmiş iş az verilir. Verildiğinde ve iş kolaysa: tümüyle mekanikse `model: "sonnet"`, biraz yargı gerekiyorsa `model: "opus"` ve `effort: "low"`.
+
 **`model: "sonnet"` — çok kolay, mekanik işler.** Sonuç brief'te bütünüyle belli: agent hiçbir karar vermez, doğru cevap tektir ve yanlışı bir bakışta görülür. Örnekler:
 
 - Basit tarama: "şu fonksiyon nerede çağrılıyor", "bu klasörde hangi dosyalar X'i import ediyor", log'da belirli bir kaydı aramak
