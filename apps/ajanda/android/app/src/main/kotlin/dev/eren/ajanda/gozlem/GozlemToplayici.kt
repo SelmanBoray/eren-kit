@@ -67,17 +67,35 @@ data class GozlemKaynaklari(
 data class ToplamaSonucu(val yeniSatir: Map<Kaynak, Int>, val hatalilar: Set<Kaynak>)
 
 /**
+ * Bir değişimin hesaba etkisi: motor bununla önbellekten yalnız etkilenen günleri düşürür.
+ * @property telefonBas telefon kaynaklarının (ekran, adım, şarj) verisi ya da kapsamı bu andan sonrası için değişti;
+ *   `null`: değişmedi. `Long.MIN_VALUE`: nereden değiştiği bilinmiyor (hepsi).
+ * @property ajanda ajanda kayıtları ya da iş olayları değişti (ya da değişip değişmediği bilinmiyor).
+ */
+internal data class ToplamaEtkisi(val telefonBas: Long? = null, val ajanda: Boolean = false)
+
+/**
  * Ham işaretleri kaynaklardan okuyup depoya yazar. Periyodik işten ([GozlemIsi]), uygulama açılışından ve
  * arayüz Kulis'i açınca çağrılır; sık çağrılması zararsızdır (satırlar tekilleşir). Eşzamanlı; ana iş parçacığından
  * çağırma.
+ *
+ * Depoyu değiştiren her şey (toplama, şarj ve ajanda bildirimi, kaynağı açma/kapatma ve **silme**) bu nesnenin
+ * kilidinde sırayla yürür: silme süren bir toplamanın ortasına düşmez, toplama yarım silinmiş depoya yazmaz.
  *
  * Kurallar:
  * - Kapalı ya da izinsiz kaynak okunmaz (imleci de ilerlemez).
  * - Kullanım olayları imleçten (biraz örtüşerek) şimdiye okunur; ilk toplamada [GERI_DOLDURMA_MS] geriye gidilir
  *   (UsageStats birkaç günü saklar). Kullanıcının kapattığı ya da sildiği dönem geri doldurulmaz.
+ * - Gözlenen dönem ([GozlemKayitlari.Imlec.donemler]) yalnız gerçekten okunan aralıkla uzar: kaynak kapatılıp
+ *   açıldıysa, silindiyse ya da sistemin sakladığından uzun süre okunamadıysa yeni dönem başlar; aradaki boşluk
+ *   "gözlendi, ekran kapalıydı" sayılmaz. Adımda yeni dönemin ilk okuması yalnız tabandır (kapalıyken atılan adımlar
+ *   sayaç farkıyla geri gelmez).
  * - Saat geri alındıysa (imleç gelecekte) son bir gün yeniden okunur; tekrar eden satır yazılmaz.
  * - Ajanda: işlerin şimdiki hali son görülenle ([GozlemKayitlari.iz]) karşılaştırılır; bitiş, iptal, yeniden açılma
- *   ve erteleme olayı çıkarılır. İlk toplamada yalnız iz alınır (geçmişe olay uydurulmaz).
+ *   ve erteleme olayı çıkarılır. İlk toplamada yalnız iz alınır (geçmişe olay uydurulmaz). Bitişi **görülmeyen** iş
+ *   (izde yokken bitmiş gelen eski kayıt) için de olay uydurulmaz; iz, işin bitmiş görüldüğü andaki güncelleme
+ *   anını saklar ve [GunHesabi] onu tahmini bitiş olarak kullanır. Tekrar örneğinin geç fark edilen bitişi
+ *   [IsOlayTuru.BITTI_ANSIZ] olarak yazılır (görüldü, anı bilinmiyor).
  */
 class GozlemToplayici(
     private val kayit: GozlemKayitlari,
@@ -86,51 +104,119 @@ class GozlemToplayici(
 ) {
     fun calisiyor(k: Kaynak): Boolean = kayit.acikMi(k) && kaynaklar.izin(k) == IzinDurumu.VAR
 
+    /** Son ajanda okumasının parmak izi (bellekte): aynı kaldıkça ajandaya bağlı hesaplar yenilenmez. */
+    private var ajandaParmagi: Int? = null
+
+    private fun simdiMs(): Long = saat().toInstant().toEpochMilli()
+
     @Synchronized
-    fun topla(): ToplamaSonucu {
+    fun topla(): ToplamaSonucu = toplaEtkili().first
+
+    @Synchronized
+    internal fun toplaEtkili(): Pair<ToplamaSonucu, ToplamaEtkisi> {
         val simdi = saat()
         val ms = simdi.toInstant().toEpochMilli()
+        val oncekiSon = Kaynak.entries.mapNotNull { kayit.imlec(it).sonMs }.maxOrNull()
         val yeni = LinkedHashMap<Kaynak, Int>()
         val hatali = LinkedHashSet<Kaynak>()
+        var telefonBas: Long? = null
+        var ajandaDegisti = false
+        val dokun = { t: Long -> telefonBas = minOf(telefonBas ?: t, t) }
         for (k in Kaynak.entries) {
             if (!calisiyor(k)) continue
             try {
                 yeni[k] = when (k) {
-                    Kaynak.EKRAN -> ekranTopla(ms)
-                    Kaynak.ADIM -> adimTopla(ms)
-                    Kaynak.SARJ -> sarjTopla(ms)
-                    Kaynak.AJANDA -> ajandaTopla(simdi)
+                    Kaynak.EKRAN -> ekranTopla(ms, dokun)
+                    Kaynak.ADIM -> adimTopla(ms, dokun)
+                    Kaynak.SARJ -> sarjTopla(ms, dokun)
+                    Kaynak.AJANDA -> {
+                        val (n, degisti) = ajandaTopla(simdi)
+                        if (degisti) ajandaDegisti = true
+                        n
+                    }
                 }
             } catch (e: Exception) {
                 hatali.add(k)
+                // Yarım yazılmış olabilir: neyin değiştiği bilinmiyor.
+                if (k == Kaynak.AJANDA) {
+                    ajandaParmagi = null
+                    ajandaDegisti = true
+                } else dokun(Long.MIN_VALUE)
             }
         }
-        kayit.depo.buda(ms - HAM_SAKLAMA_GUN * GUN_MS)
-        return ToplamaSonucu(yeni, hatali)
+        budaGerekirse(ms, oncekiSon)
+        return ToplamaSonucu(yeni, hatali) to ToplamaEtkisi(telefonBas, ajandaDegisti)
+    }
+
+    /**
+     * Çok eski ham satırları siler. Saat ileri sıçramışsa (son toplamadan [SICRAMA_MS]'den uzun ara: saat yanlış
+     * ayarlanmış olabilir) budama [BUDAMA_BEKLEME_MS] ertelenir; saat o andan geriye dönerse bekleme kalkar. Yanlışlıkla
+     * yıllar ileri alınmış saat böylece bir toplamada bütün geçmişi silemez.
+     */
+    private fun budaGerekirse(ms: Long, oncekiSon: Long?) {
+        var bekle = kayit.ayar(BUDAMA_BEKLE)?.toLongOrNull()
+        if (bekle != null && (ms < bekle || ms - bekle >= BUDAMA_BEKLEME_MS)) bekle = null
+        if (oncekiSon != null && ms - oncekiSon > SICRAMA_MS) bekle = ms
+        kayit.ayarYaz(BUDAMA_BEKLE, bekle?.toString())
+        // Günde bir kez yeter (her toplamada bütün gün kovalarının adını taramaya gerek yok).
+        val gun = Math.floorDiv(ms, GUN_MS)
+        if (bekle == null && gun != sonBudamaGunu) {
+            kayit.depo.buda(ms - HAM_SAKLAMA_GUN * GUN_MS)
+            sonBudamaGunu = gun
+        }
+    }
+
+    private var sonBudamaGunu = Long.MIN_VALUE
+
+    /** Kaynağı açar ya da kapatır. Toplamayla aynı kilitte. */
+    @Synchronized
+    fun kaynagiAc(k: Kaynak, acik: Boolean) = kayit.acikYaz(k, acik, simdiMs())
+
+    /**
+     * Kaynağın bütün verisini siler. Toplamayla aynı kilittedir: süren toplama biter, sonra silinir (silinen satırlar
+     * geri yazılmaz). Önce silinme anı yazılır, sonra veri silinir: arada süreç ölse de silinen dönem geri doldurulmaz.
+     */
+    @Synchronized
+    fun kaynagiSil(k: Kaynak) {
+        kayit.silindiYaz(k, simdiMs())
+        kayit.depo.sil(k)
+        if (k == Kaynak.AJANDA) ajandaParmagi = null
     }
 
     /** Şarj alıcısından: an kesindir. */
     @Synchronized
     fun sarjDegisti(takili: Boolean, yuzde: Int?) {
-        if (!calisiyor(Kaynak.SARJ)) return
-        val ms = saat().toInstant().toEpochMilli()
+        sarjDegistiEtkili(takili, yuzde)
+    }
+
+    @Synchronized
+    internal fun sarjDegistiEtkili(takili: Boolean, yuzde: Int?): ToplamaEtkisi {
+        if (!calisiyor(Kaynak.SARJ)) return ToplamaEtkisi()
+        val ms = simdiMs()
+        val im = kayit.imlec(Kaynak.SARJ)
         kayit.sarjYaz(listOf(SarjOlayi(ms, takili, yuzde, kesin = true)))
-        kayit.sonSarjYaz(takili)
-        imlecIlerlet(Kaynak.SARJ, ms)
+        if (kayit.sonSarj() != takili) kayit.sonSarjYaz(takili)
+        kayit.imlecYaz(Kaynak.SARJ, im.ilerle(ms, kesikBasi(Kaynak.SARJ, im, ms), saklamaMs = DONEM_SAKLAMA_MS))
+        return ToplamaEtkisi(telefonBas = minOf(im.sonMs ?: ms, ms))
     }
 
     /** Çekirdek gözlemcisinden (kayıt değişti): yalnız ajanda izini yeniler; an fark edildiği andır. */
     @Synchronized
-    fun ajandaDegisti(): Int = if (calisiyor(Kaynak.AJANDA)) ajandaTopla(saat()) else 0
+    fun ajandaDegisti(): Int = if (calisiyor(Kaynak.AJANDA)) ajandaTopla(saat()).first else 0
 
-    private fun imlecIlerlet(k: Kaynak, ms: Long, ilkAday: Long = ms) {
-        val im = kayit.imlec(k)
-        kayit.imlecYaz(k, GozlemKayitlari.Imlec(im.ilkMs ?: ilkAday, ms))
+    /**
+     * Kullanıcı kaynağı son toplamadan sonra kapatıp açtıysa (ya da sildiyse) gözlem kesildi: yeni dönem şimdi başlar
+     * (dönen değer). Kesinti yoksa `null` (süren dönem uzar).
+     */
+    private fun kesikBasi(k: Kaynak, im: GozlemKayitlari.Imlec, ms: Long): Long? {
+        val son = im.sonMs ?: return null
+        val sinir = kayit.geriDoldurmaSiniri(k) ?: return null
+        return if (sinir > son) ms else null
     }
 
     // ---- ekran ---------------------------------------------------------------------------------------------------
 
-    private fun ekranTopla(ms: Long): Int {
+    private fun ekranTopla(ms: Long, dokun: (Long) -> Unit): Int {
         val okuyucu = kaynaklar.kullanim ?: return 0
         val im = kayit.imlec(Kaynak.EKRAN)
         val son = im.sonMs
@@ -139,41 +225,61 @@ class GozlemToplayici(
             son > ms -> ms - GUN_MS
             else -> son - ORTUSME_MS
         }
-        kayit.geriDoldurmaSiniri(Kaynak.EKRAN)?.let { bas = maxOf(bas, it) }
-        bas = maxOf(bas, ms - GERI_DOLDURMA_MS)
+        val sinir = kayit.geriDoldurmaSiniri(Kaynak.EKRAN)
+        sinir?.let { bas = maxOf(bas, it) }
+        bas = minOf(maxOf(bas, ms - GERI_DOLDURMA_MS), ms)
         val olaylar = sikistir(okuyucu.olaylar(bas, ms).filter { it.anMs in bas..ms }.sortedBy { it.anMs })
+        dokun(minOf(bas, son ?: bas))
         val yazilan = kayit.ekranYaz(olaylar)
         val bilinen = kayit.uygulamalar()
         val yeniPaketler = olaylar.mapNotNull { it.paket }.distinct().filter { it !in bilinen }
         kayit.uygulamaYaz(yeniPaketler.mapNotNull { runCatching { okuyucu.uygulama(it) }.getOrNull() })
-        imlecIlerlet(Kaynak.EKRAN, ms, ilkAday = if (im.ilkMs == null) (olaylar.firstOrNull()?.anMs ?: ms) else ms)
+        // Okunan aralık süren dönemin sonundan sonra başlıyorsa arası gözlenmedi ve yeni dönem başlar: kullanıcının
+        // çizdiği sınırdan (kapatıp açma, silme) başlayan okumada o sınırdan; sistemin saklama süresine takılan okumada
+        // (ne kadar geriye verdiği bilinmez) ilk olaydan.
+        val ilkOlay = olaylar.firstOrNull()?.anMs ?: ms
+        val saklamayaTakildi = son != null && son <= ms && bas > son && (sinir == null || sinir < bas)
+        kayit.imlecYaz(
+            Kaynak.EKRAN,
+            im.ilerle(ms, okunanBas = if (saklamayaTakildi) ilkOlay else bas, ilkAday = ilkOlay, saklamaMs = DONEM_SAKLAMA_MS),
+        )
         return yazilan
     }
 
     // ---- adım ve şarj --------------------------------------------------------------------------------------------
 
-    private fun adimTopla(ms: Long): Int {
+    private fun adimTopla(ms: Long, dokun: (Long) -> Unit): Int {
         val o = kaynaklar.adim?.oku() ?: return 0
+        val im = kayit.imlec(Kaynak.ADIM)
+        dokun(minOf(im.sonMs ?: ms, ms))
         val n = kayit.adimYaz(listOf(AdimOrnegi(ms, o.sayac, o.acilistanBeriMs, o.acilisNo)))
-        imlecIlerlet(Kaynak.ADIM, ms)
+        kayit.imlecYaz(Kaynak.ADIM, im.ilerle(ms, kesikBasi(Kaynak.ADIM, im, ms), saklamaMs = DONEM_SAKLAMA_MS))
         return n
     }
 
-    private fun sarjTopla(ms: Long): Int {
+    private fun sarjTopla(ms: Long, dokun: (Long) -> Unit): Int {
         val h = kaynaklar.sarj?.oku() ?: return 0
+        val im = kayit.imlec(Kaynak.SARJ)
+        // Şarj örnekle izlenir: uzun süre örnek alınmadıysa (telefon kapalıydı, uygulama durdurulmuştu) arada takılı
+        // mıydı bilinmez; gözlem kesilmiş sayılır.
+        val kesik = kesikBasi(Kaynak.SARJ, im, ms) ?: im.sonMs?.let { if (ms - it > SARJ_KESINTI_MS) ms else null }
+        dokun(minOf(im.sonMs ?: ms, ms))
         var n = 0
-        if (kayit.sonSarj() != h.takili) {
+        val sonHal = kayit.sonSarj()
+        // Yeni dönemin başında hal yeniden yazılır: önceki dönemin "takılı"sı kapalı aranın ötesine taşınmaz.
+        if (kesik != null || sonHal != h.takili) {
             n = kayit.sarjYaz(listOf(SarjOlayi(ms, h.takili, h.yuzde, kesin = false)))
-            kayit.sonSarjYaz(h.takili)
+            if (sonHal != h.takili) kayit.sonSarjYaz(h.takili)
         }
-        imlecIlerlet(Kaynak.SARJ, ms)
+        kayit.imlecYaz(Kaynak.SARJ, im.ilerle(ms, kesik, saklamaMs = DONEM_SAKLAMA_MS))
         return n
     }
 
     // ---- ajanda --------------------------------------------------------------------------------------------------
 
-    private fun ajandaTopla(simdi: ZonedDateTime): Int {
-        val okuyucu = kaynaklar.ajanda ?: return 0
+    /** Döner: yazılan olay sayısı ve ajandanın (kayıtlar, örnekler, olaylar, iz) son okumadan beri değişip değişmediği. */
+    private fun ajandaTopla(simdi: ZonedDateTime): Pair<Int, Boolean> {
+        val okuyucu = kaynaklar.ajanda ?: return 0 to false
         val ms = simdi.toInstant().toEpochMilli()
         val dilim = simdi.zone
         val bugun = simdi.toLocalDate()
@@ -184,11 +290,16 @@ class GozlemToplayici(
 
         val simdiki = LinkedHashMap<String, AjandaIsi>()
         for (i in tumu) if (i.ornekTarihi == null && !i.tekrarli) simdiki[i.kimlik] = i
+        val ornekler = ArrayList<AjandaIsi>()
         val okunamayanGunler = HashSet<LocalDate>()
         var g = bugun.minusDays(IZ_GERI_GUN)
         while (!g.isAfter(bugun.plusDays(IZ_ILERI_GUN))) {
             val gunun = okuyucu.gun(g)
-            if (gunun == null) okunamayanGunler.add(g) else for (i in gunun) if (i.ornekTarihi != null) simdiki[i.kimlik] = i
+            if (gunun == null) okunamayanGunler.add(g)
+            else for (i in gunun) if (i.ornekTarihi != null) {
+                simdiki[i.kimlik] = i
+                ornekler.add(i)
+            }
             g = g.plusDays(1)
         }
 
@@ -198,15 +309,26 @@ class GozlemToplayici(
             for ((kimlik, i) in simdiki) {
                 val o = onceki[kimlik]
                 val planMs = planAni(i.gun, i.saat, dilim)
-                val an = anTahmini(i.guncellemeMs, sonMs, ms)
+                // Tekrar örneği serinin güncelleme anını taşır: o an yalnız son toplamadan beri ise bu değişimindir.
+                val ornek = i.ornekTarihi != null
                 val kesin = i.guncellemeMs in (sonMs - ORTUSME_MS + 1)..ms
                 if (o == null) {
-                    if (i.durum == IsDurumu.TAMAM) olaylar.add(IsOlayi(i.guncellemeMs.takeIf { it in 1..ms } ?: ms, IsOlayTuru.BITTI, kimlik, planMs, null, kesin))
+                    // İzde yokken bitmiş gelen iş. Tekrarsız kayıt, motor ajandayı izlemeye başladıktan sonra
+                    // değişmişse (başka cihazda açılıp bitirilmiş, eşitlemeyle gelmiş) bitişi izleme dönemindedir:
+                    // kendi son değişimine yazılır. Daha eskisi (eşitlemeyle gelen geçmiş) ve tekrar örneği olaysız
+                    // kalır: bitişini görmedik; tahmini bitişini izdeki bitmiş görülme anı verir.
+                    val izlemedeDegisti = i.guncellemeMs in ((im.ilkMs ?: ms) + 1)..ms
+                    if (i.durum == IsDurumu.TAMAM && !ornek && (kesin || izlemedeDegisti)) {
+                        olaylar.add(IsOlayi(i.guncellemeMs, IsOlayTuru.BITTI, kimlik, planMs, null, kesin))
+                    }
                     continue
                 }
+                val an = anTahmini(i.guncellemeMs, o.guncellemeMs, sonMs, ms)
                 when {
+                    // Geç fark edilen örnek bitişine an uydurulmaz: bitiş görüldü, anı yok (kendi gününde sayılır).
                     o.durum != IsDurumu.TAMAM && i.durum == IsDurumu.TAMAM ->
-                        olaylar.add(IsOlayi(an, IsOlayTuru.BITTI, kimlik, planMs, null, kesin))
+                        if (kesin || !ornek) olaylar.add(IsOlayi(an, IsOlayTuru.BITTI, kimlik, planMs, null, kesin))
+                        else olaylar.add(IsOlayi(ms, IsOlayTuru.BITTI_ANSIZ, kimlik, planMs, null, false))
                     o.durum != IsDurumu.IPTAL && i.durum == IsDurumu.IPTAL ->
                         olaylar.add(IsOlayi(an, IsOlayTuru.IPTAL, kimlik, planMs, null, kesin))
                     o.durum != IsDurumu.ACIK && i.durum == IsDurumu.ACIK ->
@@ -218,16 +340,23 @@ class GozlemToplayici(
             }
         }
 
-        // Yeni iz: şimdiki haller; okunamayan günlerin örnekleri eski haliyle kalır.
+        // Yeni iz: şimdiki haller; okunamayan günlerin örnekleri eski haliyle kalır. Bitmiş kalan işin bitmiş görülme
+        // anı korunur (sonradan düzenlenen eski bitmiş kayıt yeniden "bitti" sayılmasın).
         val yeniIz = LinkedHashMap<String, GozlemKayitlari.IzSatiri>()
         for ((kimlik, o) in onceki) if (o.gun != null && o.gun in okunamayanGunler && kimlik.contains('@')) yeniIz[kimlik] = o
         for ((kimlik, i) in simdiki) {
-            yeniIz[kimlik] = GozlemKayitlari.IzSatiri(i.durum, i.gun, i.saat, planAni(i.gun, i.saat, dilim), i.guncellemeMs)
+            val bitmis = if (i.durum != IsDurumu.TAMAM) null
+            else onceki[kimlik]?.takeIf { it.durum == IsDurumu.TAMAM }?.bitmisMs?.takeIf { it > 0 } ?: i.guncellemeMs
+            yeniIz[kimlik] = GozlemKayitlari.IzSatiri(i.durum, i.gun, i.saat, planAni(i.gun, i.saat, dilim), i.guncellemeMs, bitmis)
         }
-        kayit.izYaz(yeniIz)
+        val izDegisti = yeniIz != onceki
+        if (izDegisti) kayit.izYaz(yeniIz)
         val n = kayit.isYaz(olaylar)
-        imlecIlerlet(Kaynak.AJANDA, ms)
-        return n
+        kayit.imlecYaz(Kaynak.AJANDA, im.ilerle(ms, kesikBasi(Kaynak.AJANDA, im, ms), saklamaMs = DONEM_SAKLAMA_MS))
+        val parmak = 31 * tumu.hashCode() + ornekler.hashCode()
+        val degisti = izDegisti || n > 0 || ajandaParmagi != parmak
+        ajandaParmagi = parmak
+        return n to degisti
     }
 
     companion object {
@@ -235,8 +364,23 @@ class GozlemToplayici(
         const val ORTUSME_MS = 10 * 60_000L
         const val GERI_DOLDURMA_MS = 10 * GUN_MS
 
-        /** Ham satırların saklama süresi (günlük özetler bunlardan her seferinde yeniden hesaplanır). */
+        /** Ham satırların saklama süresi (günlük özetler bunlardan hesaplanır). */
         const val HAM_SAKLAMA_GUN = 400L
+
+        /** Gözlenen dönem kayıtlarının saklama süresi (ham satırlardan biraz uzun). */
+        const val DONEM_SAKLAMA_MS = (HAM_SAKLAMA_GUN + 3) * GUN_MS
+
+        /** Şarjın iki örneği arası bundan uzunsa aradaki hal bilinmez (yeni gözlem dönemi başlar). */
+        const val SARJ_KESINTI_MS = 12 * 3_600_000L
+
+        /** Son toplamadan bu kadar uzun ara "saat sıçradı" şüphesidir: budama ertelenir. */
+        const val SICRAMA_MS = 2 * GUN_MS
+
+        /** Sıçramadan sonra budamanın bekleme süresi (kullanıcının yanlış saati düzeltmesi için pay). */
+        const val BUDAMA_BEKLEME_MS = 7 * GUN_MS
+
+        /** `gozlem-ayarlar`'daki budama beklemesi anahtarı (sıçramanın görüldüğü an). */
+        const val BUDAMA_BEKLE = "buda.bekle"
 
         /** Ajanda izinin tekrar örneklerini kapsayan pencere (bugünden geri ve ileri gün). */
         const val IZ_GERI_GUN = 7L
@@ -265,9 +409,16 @@ class GozlemToplayici(
         fun planAni(gun: LocalDate?, saat: LocalTime?, dilim: ZoneId): Long? =
             gun?.let { ZonedDateTime.of(it, saat ?: LocalTime.MIDNIGHT, dilim).toInstant().toEpochMilli() }
 
-        /** Kaydın güncelleme anı son toplamadan bu yana ise o; değilse şimdi. */
-        internal fun anTahmini(guncellemeMs: Long, sonMs: Long, ms: Long): Long =
-            if (guncellemeMs in (sonMs - ORTUSME_MS + 1)..ms) guncellemeMs else ms
+        /**
+         * Değişimin anı: kaydın güncelleme anı son toplamadan bu yana ise o (kesin). Daha eskiyse ama izde görülenden
+         * yeniyse yine o (değişim başka cihazda yapılmış, eşitlemeyle geç gelmiş: fark edildiği güne yazılmaz;
+         * tahmini). Hiçbiri değilse fark edildiği an.
+         */
+        internal fun anTahmini(guncellemeMs: Long, izGuncellemeMs: Long, sonMs: Long, ms: Long): Long = when {
+            guncellemeMs in (sonMs - ORTUSME_MS + 1)..ms -> guncellemeMs
+            guncellemeMs > izGuncellemeMs && guncellemeMs in 1..ms -> guncellemeMs
+            else -> ms
+        }
 
         /**
          * İş ileri mi alındı: iki ucu saatliyse an karşılaştırılır (dilim değişse de doğru); biri saatsizse gün

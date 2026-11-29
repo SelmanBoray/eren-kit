@@ -41,8 +41,9 @@ data class EkranDilimi(
 }
 
 /**
- * Biten bir ajanda işi. [anMs] bitişin anı; `null`: bittiği bilinir ama anı bilinmez. [kesin] yanlışsa an tahminidir
- * (kaydın son değişimi ya da fark edildiği an).
+ * Biten bir ajanda işi. [anMs] bitişin anı; `null`: bittiği bilinir ama anı bilinmez (motorun görmediği bir tekrar
+ * örneği: yalnız kendi gününde, ansız sayılır). [kesin] yanlışsa an tahminidir (kaydın son değişimi ya da fark
+ * edildiği an).
  */
 data class BitenIs(
     val kimlik: String,
@@ -53,9 +54,17 @@ data class BitenIs(
     /** Planlanan an (saatsiz işte günün başı); tarihsizde `null`. */
     val planMs: Long?,
     val saatli: Boolean,
+    /**
+     * Bitişi motor gördü (olay günlüğünde var). Yanlışsa bitiş kaydın şimdiki halinden kestirildi (motor izlemeye
+     * başlamadan önce ya da görmeden bitmiş iş): gün sayısına girer, rekora girmez ([GunOzeti.gozlenenBiten]).
+     */
+    val gozlendi: Boolean = true,
 )
 
-/** Saat dilimi başına adım (yaz saati gününde 23 ya da 25 dilim). Dağılım örnek aralığı içinde eşittir (yaklaşık). */
+/**
+ * Saat dilimi başına adım (yaz saati gününde 23 ya da 25 dilim). Dağılım örnek aralığı içinde eşittir (yaklaşık);
+ * [GunHesabi.ADIM_KABA_ARALIK_MS]'den uzun okuma aralıkları saatlere dağıtılmaz ([GunHalkasi.kabaAdimlar]).
+ */
 data class AdimDilimi(val basMs: Long, val bitMs: Long, val adim: Int)
 
 enum class Guven { DUSUK, ORTA, YUKSEK }
@@ -108,6 +117,12 @@ data class AnCevabi(
  * @property uykular günle kesişen uykular, kırpılmadan: önceki gece (sabah biter) ve gelecek gece (akşam başlar).
  *   Gün dışına taşabilir; çizimde [oran] uçları 0..1'e kırpar.
  * @property kapsam kaynak başına gözlenen dönem (günle kesişimi); kaynak çalışmıyorsa ya da hiç veri yoksa yok.
+ *   Gün içinde kaynak kapatılıp açıldıysa (gözlem kesintili) yalnız **en uzun** parçadır; hepsi [kapsamlar]'da.
+ * @property kapsamlar kaynak başına gözlenen dönemlerin hepsi (günle kesişimleri, eskiden yeniye). Kaynağın kapalı
+ *   kaldığı, silindiği ya da izinsiz olduğu aralar bunların dışındadır: orada "ekran kapalıydı" denmez, bilinmez.
+ * @property kabaAdimlar saatlere dağıtılamayan adımlar: iki okuma arası [GunHesabi.ADIM_KABA_ARALIK_MS]'den uzun
+ *   aralıkların günle kesişimi ve o kesişime düşen tahmini adım. Bu aralıkların içinde adımın hangi saatte atıldığı
+ *   bilinmez; [adimDilimleri]'ne girmezler, günün toplamına ([GunOzeti.adim]) girerler.
  */
 data class GunHalkasi(
     val tarih: LocalDate,
@@ -124,7 +139,12 @@ data class GunHalkasi(
     val sarjDilimleri: List<Aralik>,
     val odakBloklari: List<OdakBlogu>,
     val kapsam: Map<Kaynak, Aralik>,
+    val kapsamlar: Map<Kaynak, List<Aralik>> = emptyMap(),
+    val kabaAdimlar: List<AdimDilimi> = emptyList(),
 ) {
+    /** [ms] anında [k] gözleniyor muydu ([kapsamlar]; yoksa [kapsam]). */
+    fun gozlendi(k: Kaynak, ms: Long): Boolean = (kapsamlar[k] ?: listOfNotNull(kapsam[k])).any { it.icerir(ms) }
+
     /** Günün uzunluğu (yaz saati gününde 23 ya da 25 saat). */
     val uzunlukMs: Long get() = bitMs - basMs
 
@@ -190,13 +210,32 @@ data class GunOzeti(
     val bitisDakikalari: List<Int> = emptyList(),
     /** Bitiş anı kesin bilinen saatli planlı işlerin plan saati ve sapması. */
     val saatliFarklar: List<SaatliFark> = emptyList(),
-    /** Günün saatli planlı işleri (iptal hariç); ajanda kapalıysa `null`. */
+    /**
+     * Günün saatli planlı işleri (iptal edilenler ve bitiş anı bilinmeyen bitmişler hariç: onlar plan tutma sayımına
+     * ne tuttu ne kaçtı diye girer); ajanda kapalıysa `null`.
+     */
     val saatliIs: Int? = null,
     /** Saatli işlerden planlanan saatin ±[GunHesabi.ZAMANINDA_PAYI_DK] dakikası içinde bitenler. */
     val vaktindeBiten: Int? = null,
     /** Bu gün biten tarihsiz işler. */
     val tarihsizBiten: Int? = null,
+    /**
+     * [bitenIs]'in motorun bitişini gördüğü kısmı ([BitenIs.gozlendi]). Kalanı kaydın halinden kestirilmiştir
+     * (motor izlemeye başlamadan önceki günler); "en çok biten iş" rekoru yalnız bunu sayar. Ajanda kapalıysa `null`.
+     */
+    val gozlenenBiten: Int? = null,
+    /**
+     * [adim]'ın, gün sınırını aşan uzun okuma aralıklarından gelen kısmı: bu kadar adım komşu güne ait olabilir
+     * (iki okuma arasında adımın ne zaman atıldığı bilinmez). Adım bilinmiyorsa `null`; hepsi kesinse 0.
+     */
+    val adimBelirsiz: Int? = null,
 ) {
+    /**
+     * Günlere güvenle yazılabilen adım: [adim], belirsiz payı ([adimBelirsiz]) onda biri aşmıyorsa; aşıyorsa `null`
+     * (rekor ve içgörü bu günü saymaz).
+     */
+    val adimGuvenilir: Int? get() = adim?.takeIf { (adimBelirsiz ?: 0) * 10 <= it }
+
     /**
      * Gece yarısından dakika, **duvar saatiyle** (09:12 → 552; yaz saati gününde de). Ertesi güne taşan an 1440'a
      * eklenir (00:40 → 1480).
@@ -231,6 +270,8 @@ data class SaatliFark(val planDk: Int, val farkDk: Int)
 
 /**
  * Plan ile gerçeğin bir satırı (günün planlanmış işi). [farkDk]: bitiş eksi plan (eksi: erken); saatsizde `null`.
+ * Bitmiş işte ([durum] `TAMAM`) [bitisMs] ve [farkDk] `null` olabilir: iş bitti ama ne zaman bittiği bilinmiyor
+ * (motorun görmediği tekrar örneği, ya da kaydın son değişimi bu günün dışında). O iş ne vaktinde ne geç sayılır.
  * @property ertelemeSayisi işin **başka günden** bu yana taşınma sayısı (her gün değiştiren erteleme bir kez);
  *   gün içinde saati kaydırmak sayılmaz ([gunIciKaydirma]).
  * @property tasindigiGunler işin taşındığı eski plan günleri, eskiden yeniye, tekrarsız (bu gün hariç; tarihsizden

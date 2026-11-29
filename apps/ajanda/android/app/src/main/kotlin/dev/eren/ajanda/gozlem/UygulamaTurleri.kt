@@ -20,6 +20,12 @@ object UygulamaTurleri {
     const val KATEGORI_URETKENLIK = 7
     const val KATEGORI_ERISILEBILIRLIK = 8
 
+    /**
+     * Adı öğrenilemeyen paketin (Android 11+ paket görünürlüğünde görünmeyen bileşen ya da sonradan kaldırılmış
+     * uygulama) arayüzdeki adı. Ham paket adı gösterilmez.
+     */
+    const val BILINMEYEN_AD = "Bilinmeyen uygulama"
+
     private fun esle(tur: UygulamaTuru, vararg paketler: String) = paketler.map { it to tur }
 
     /** Tam paket adı -> tür. */

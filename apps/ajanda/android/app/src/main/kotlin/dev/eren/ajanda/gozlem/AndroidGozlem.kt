@@ -77,7 +77,23 @@ object Gozlem {
             sarj = AndroidSarjOkuyucu(u),
             ajanda = CekirdekAjandaOkuyucu({ CekirdekYuzu.Gercek(CekirdekErisimi.al(u)) }, { ZoneId.systemDefault() }),
         )
-        return GozlemMotoru(DosyaGozlemDeposu(File(u.noBackupFilesDir, DIZIN)), kaynaklar, saat)
+        return GozlemMotoru(DosyaGozlemDeposu(File(u.noBackupFilesDir, DIZIN)), kaynaklar, saat).also { m ->
+            // Kaynak açılıp kapanınca saatlik iş yeniden değerlendirilir (hiçbiri çalışmıyorsa iş iptal edilir).
+            m.kaynakDegisince = { isiAyarla(u, m) }
+        }
+    }
+
+    /**
+     * Saatlik işi çalışan kaynak varsa kurar, yoksa iptal eder (toplayacak bir şey yokken telefon saatte bir
+     * uyandırılmaz). Dosya okur: ana iş parçacığından çağırma.
+     */
+    internal fun isiAyarla(context: Context, motor: GozlemMotoru) {
+        val u = context.applicationContext
+        try {
+            if (motor.kaynaklar().any { it.calisiyor }) GozlemIsi.kur(u) else GozlemIsi.iptal(u)
+        } catch (e: Exception) {
+            Log.w(ETIKET, "periyodik iş ayarlanamadı (${e.javaClass.simpleName})")
+        }
     }
 
     /**
@@ -145,13 +161,18 @@ class GozlemIsi : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         val u = applicationContext
         Gozlem.yurutucu.execute {
+            var motor: GozlemMotoru? = null
             try {
-                Gozlem.motor(u).topla()
+                motor = Gozlem.motor(u)
+                motor.topla()
             } catch (e: Exception) {
                 Log.w("AjandaGozlem", "periyodik toplama düştü (${e.javaClass.simpleName})")
             } finally {
                 jobFinished(params, false)
             }
+            // Çalışan kaynak kalmadıysa (hepsi kapalı ya da izinsiz) iş iptal edilir; kaynak açılınca ya da
+            // uygulama açılınca yeniden kurulur ([Gozlem.kur], [Gozlem.isiAyarla]).
+            motor?.let { Gozlem.isiAyarla(u, it) }
         }
         return true
     }
@@ -271,8 +292,10 @@ internal class AndroidKullanimOkuyucu(private val context: Context) : KullanimOk
             if (Build.VERSION.SDK_INT >= 33) pm.getApplicationInfo(paket, PackageManager.ApplicationInfoFlags.of(0))
             else @Suppress("DEPRECATION") pm.getApplicationInfo(paket, 0)
         } catch (e: PackageManager.NameNotFoundException) {
-            // Paket görünmüyor (Android 11+ paket görünürlüğü) ya da kaldırıldı: yerleşik eşleme ve paket adı.
-            return UygulamaBilgisi(paket, paket, UygulamaTurleri.tur(paket, null, paket in baslaticilar))
+            // Paket görünmüyor (Android 11+ paket görünürlüğü: başlatıcıda simgesi olmayan bileşen) ya da kaldırıldı.
+            // Adı bilinmiyor: ham paket adı ad diye saklanmaz (Kadro'da görünürdü). Hesap böyle paketi
+            // "[UygulamaTurleri.BILINMEYEN_AD]" ve yerleşik türüyle gösterir; paket görünür olursa adı sonra öğrenilir.
+            return null
         }
         val ad = try {
             pm.getApplicationLabel(ai).toString()
@@ -284,10 +307,38 @@ internal class AndroidKullanimOkuyucu(private val context: Context) : KullanimOk
     }
 }
 
-/** `Sensor.TYPE_STEP_COUNTER`: kayıt olup ilk değeri bekler (en çok 10 sn), sonra bırakır. */
+/**
+ * Adım sayacının ilk değerini bekleme süresi (saf). Sayaç çoğu telefonda kayıt olunca son değerini hemen yollar;
+ * yollamadığı durumda (Android 9+ arka plandaki uygulamaya sensör olayı vermeyebilir; bazı telefonlar yeni adım
+ * atılana dek susar) okuma boşa bekler. Toplama bu beklemeyi kilit altında yapar (Kulis'in açılışı ve silme onu
+ * bekler), o yüzden bekleme kısa tutulur ve üst üste başarısızlıkta daha da kısalır; ilk başarıda eski haline döner.
+ */
+internal class AdimBeklemesi(private val olaganMs: Long = OLAGAN_MS, private val kisaMs: Long = KISA_MS) {
+    @Volatile
+    private var sonuncuBosDondu = false
+
+    /** Bu okumada en çok beklenecek süre. */
+    fun sure(): Long = if (sonuncuBosDondu) kisaMs else olaganMs
+
+    fun bitti(degerGeldi: Boolean) {
+        sonuncuBosDondu = !degerGeldi
+    }
+
+    companion object {
+        const val OLAGAN_MS = 2_500L
+        const val KISA_MS = 400L
+    }
+}
+
+/**
+ * `Sensor.TYPE_STEP_COUNTER`: kayıt olup ilk değeri bekler ([AdimBeklemesi]: en çok 2,5 sn, önceki okuma boş döndüyse
+ * 0,4 sn), sonra bırakır. Değer gelmezse `null` (o toplamada adım örneği yazılmaz; sonraki okuma aradaki adımları
+ * tek aralık olarak verir ve hesap uzun aralığı "belirsiz" sayar).
+ */
 internal class AndroidAdimOkuyucu(private val context: Context) : AdimOkuyucu {
     private val sm: SensorManager? get() = context.getSystemService(SensorManager::class.java)
     private fun sensor(): Sensor? = sm?.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
+    private val bekleme = AdimBeklemesi()
 
     override fun izin(): IzinDurumu = when {
         sensor() == null -> IzinDurumu.CIHAZDA_YOK
@@ -309,14 +360,17 @@ internal class AndroidAdimOkuyucu(private val context: Context) : AdimOkuyucu {
         }
         val is_ = HandlerThread("ajanda-adim").apply { start() }
         val v = try {
-            if (!yonetici.registerListener(dinleyici, s, SensorManager.SENSOR_DELAY_NORMAL, Handler(is_.looper))) return null
-            deger.poll(10, TimeUnit.SECONDS)
+            if (yonetici.registerListener(dinleyici, s, SensorManager.SENSOR_DELAY_NORMAL, Handler(is_.looper))) {
+                deger.poll(bekleme.sure(), TimeUnit.MILLISECONDS)
+            } else null
         } catch (e: Exception) {
             null
         } finally {
             yonetici.unregisterListener(dinleyici)
             is_.quitSafely()
-        } ?: return null
+        }
+        bekleme.bitti(v != null)
+        if (v == null) return null
         val acilisNo = try {
             Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT)
         } catch (e: Exception) {

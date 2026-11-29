@@ -180,6 +180,8 @@ object Rekorlar {
      * (§5.9 "bugün kırılan rekor"): adım, biten iş ve en uzun telefonsuz ara gün boyunca yalnız artar; bu sabahın
      * uykusu (sürmüyorsa) ve sabahın ilk dokunuşu kesinleşmiştir. En az ekran günü gün bitmeden bilinmez.
      */
+    // Rekor yalnız gözlenenden kurulur: kaynağın kapalı kaldığı dönem gün kapsamına girmez (en az ekran, en uzun
+    // telefonsuz ara), "en çok biten iş" motorun bitişini gördüğü işleri, "en çok adım" günü belli olan adımları sayar.
     fun hesapla(gunler: List<GunOzeti>, bugun: LocalDate): List<Rekor> {
         val biten = gunler.filter { it.tamamlandi }
         val suren = gunler.firstOrNull { !it.tamamlandi && it.tarih == bugun && !it.bos }
@@ -201,9 +203,12 @@ object Rekorlar {
                 ),
             )
         }
-        rekor(RekorTuru.EN_COK_ADIM, true, true, { it.adim?.takeIf { a -> a > 0 && (it.kapsam[Kaynak.ADIM] ?: 0.0) > 0.5 } }) { "${TurkceMetin.sayi(it)} adım" }
+        // Adım: gün sınırını aşan uzun okuma aralığından gelen payı büyük olan gün rekor adayı değildir (o adımlar
+        // komşu güne ait olabilir).
+        rekor(RekorTuru.EN_COK_ADIM, true, true, { it.adimGuvenilir?.takeIf { a -> a > 0 && (it.kapsam[Kaynak.ADIM] ?: 0.0) > 0.5 } }) { "${TurkceMetin.sayi(it)} adım" }
         rekor(RekorTuru.EN_UZUN_ODAK, true, true, { it.enUzunOdakDk?.takeIf { d -> d > 0 } }) { TurkceMetin.sure(it) }
-        rekor(RekorTuru.EN_COK_BITEN, true, true, { it.bitenIs?.takeIf { b -> b > 0 } }) { "${TurkceMetin.sayi(it)} iş" }
+        // Biten iş: yalnız motorun bitişini gördüğü işler (kaydın halinden kestirilen eski bitişler rekor kırmaz).
+        rekor(RekorTuru.EN_COK_BITEN, true, true, { (it.gozlenenBiten ?: it.bitenIs)?.takeIf { b -> b > 0 } }) { "${TurkceMetin.sayi(it)} iş" }
         rekor(RekorTuru.EN_AZ_EKRAN, false, false, { it.ekranDk?.takeIf { _ -> (it.kapsam[Kaynak.EKRAN] ?: 0.0) >= 0.95 } }) { TurkceMetin.sure(it) }
         rekor(RekorTuru.EN_UZUN_UYKU, true, true, { it.uyku?.takeIf { u -> u.guven != Guven.DUSUK && !u.suruyor }?.sureDk }) { TurkceMetin.sure(it) }
         rekor(RekorTuru.EN_GEC_ILK_EL_ALMA, true, true, { it.ilkElAlmaDk?.takeIf { d -> d <= 12 * 60 } }) {
@@ -240,8 +245,10 @@ object Seriler {
     private enum class Hal { SAGLADI, KACIRDI, NOTR }
 
     private fun hal(t: SeriTuru, g: GunOzeti): Hal = when (t) {
-        SeriTuru.ADIM -> if ((g.adim ?: -1) >= ADIM_HEDEFI) Hal.SAGLADI else Hal.KACIRDI
-        SeriTuru.IS -> if ((g.bitenIs ?: 0) >= 1) Hal.SAGLADI else Hal.KACIRDI
+        // Komşu güne ait olabilecek adımlar ([GunOzeti.adimBelirsiz]) hedefe sayılmaz: bilinmeyeni başarı saymayız.
+        SeriTuru.ADIM -> if ((g.adim ?: -1) - (g.adimBelirsiz ?: 0) >= ADIM_HEDEFI) Hal.SAGLADI else Hal.KACIRDI
+        // Yalnız motorun bitişini gördüğü işler: izlemeye başlamadan önceki günlerin kestirilen bitişleri seri kurmaz.
+        SeriTuru.IS -> if ((g.gozlenenBiten ?: g.bitenIs ?: 0) >= 1) Hal.SAGLADI else Hal.KACIRDI
         // §5.9 plan tutma serisi: saatli işlerin hepsi ±15 dk içinde.
         SeriTuru.PLAN -> when {
             g.saatliIs == null -> Hal.KACIRDI

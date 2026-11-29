@@ -176,7 +176,7 @@ object Icgoruler {
         ),
         Aday(
             "adim__uyku", "Hareket ve o gecenin uykusu",
-            ozellik = { g -> g.adim?.takeIf { (g.kapsam[Kaynak.ADIM] ?: 0.0) >= 0.8 }?.toDouble() },
+            ozellik = { g -> g.adimGuvenilir?.takeIf { (g.kapsam[Kaynak.ADIM] ?: 0.0) >= 0.8 }?.toDouble() },
             hedef = { g -> g.uyku?.takeIf { it.guven != Guven.DUSUK }?.sureDk?.toDouble() }, kayma = 1, birim = IcgoruBirimi.SURE,
             yuksekEtiket = "Hareketli günler", dusukEtiket = "Sakin günler",
             metin = { y, _, _ -> "${if (y) "Hareketli" else "Sakin"} günlerin gecesinde daha uzun uyuyorsun." },
@@ -184,7 +184,7 @@ object Icgoruler {
         ),
         Aday(
             "adim__aksam_ekran", "Hareket ve akşam ekranı",
-            ozellik = { g -> g.adim?.takeIf { (g.kapsam[Kaynak.ADIM] ?: 0.0) >= 0.8 }?.toDouble() },
+            ozellik = { g -> g.adimGuvenilir?.takeIf { (g.kapsam[Kaynak.ADIM] ?: 0.0) >= 0.8 }?.toDouble() },
             hedef = { g -> g.aksamEkranDk?.takeIf { (g.kapsam[Kaynak.EKRAN] ?: 0.0) >= 0.9 }?.toDouble() }, birim = IcgoruBirimi.SURE,
             yuksekEtiket = "Hareketli günler", dusukEtiket = "Sakin günler", sabitUst = true,
             metin = { _, buyuk, f -> "Yürüdüğün günlerde akşam ekranı ${TurkceMetin.insanSuresi(f.roundToInt())} daha ${if (buyuk) "uzun" else "kısa"}." },

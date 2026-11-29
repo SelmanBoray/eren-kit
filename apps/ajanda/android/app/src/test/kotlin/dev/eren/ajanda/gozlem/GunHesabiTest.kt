@@ -92,7 +92,8 @@ class GunHesabiTest {
         for ((tarih, saat) in listOf(LocalDate.of(2026, 3, 29) to 23, LocalDate.of(2026, 10, 25) to 25, LocalDate.of(2026, 6, 1) to 24)) {
             val bas = tarih.atStartOfDay(BERLIN).toInstant().toEpochMilli()
             val son = tarih.plusDays(1).atStartOfDay(BERLIN).toInstant().toEpochMilli()
-            val adim = listOf(AdimOrnegi(bas, 1000, 10 * 3_600_000L, 3), AdimOrnegi(son, 1000L + saat * 100, 10 * 3_600_000L + (son - bas), 3))
+            // Saat başı okuma (uzun aralıklar saatlere dağıtılmaz; bkz. GozdenGecirmeTest).
+            val adim = (0..saat).map { h -> AdimOrnegi(bas + h * 3_600_000L, 1000L + h * 100, (10 + h) * 3_600_000L, 3) }
             val s = hesap(girdi(tarih = tarih, dilim = BERLIN, simdi = son + 86_400_000L, adim = adim, adimKapsam = Aralik(bas, son + 1)))
             assertEquals(saat.toLong() * 3_600_000, s.halka.uzunlukMs)
             assertEquals(saat, s.halka.adimDilimleri.size)
@@ -107,6 +108,7 @@ class GunHesabiTest {
         for (no in listOf(4, null)) {
             val adim = listOf(
                 AdimOrnegi(an("2026-03-12T08:00"), 5000, 10 * 3_600_000L, 3),
+                AdimOrnegi(an("2026-03-12T10:00"), 6000, 12 * 3_600_000L, 3),
                 AdimOrnegi(an("2026-03-12T12:00"), 7000, 14 * 3_600_000L, 3),
                 // 13:00'te yeniden başladı; 14:00 okuması açılıştan beri 300 adım.
                 AdimOrnegi(an("2026-03-12T14:00"), 300, 3_600_000L, no),
