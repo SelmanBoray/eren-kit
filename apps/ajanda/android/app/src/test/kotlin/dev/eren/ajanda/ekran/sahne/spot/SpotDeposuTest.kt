@@ -7,6 +7,7 @@ import dev.eren.ajanda.cekirdek.Hatirlatma
 import dev.eren.ajanda.cekirdek.KayitDurumu
 import dev.eren.ajanda.cekirdek.KayitGovdesi
 import dev.eren.ajanda.cekirdek.KayitTuru
+import dev.eren.ajanda.cekirdek.Sekme
 import dev.eren.ajanda.cekirdek.TakvimOgesi
 import dev.eren.ajanda.ekran.CekirdekYuzu
 import dev.eren.ajanda.ekran.SahteYuz
@@ -448,6 +449,99 @@ class SpotDeposuTest {
         d.uyandir()
         assertEquals("b", d.isik.aday.kayitId)
         assertEquals(listOf("duzenle:a:temelli"), yazmalar())
+    }
+
+    @Test
+    fun kabulleBaslayanOturumEldeKalirKapatincaBiter() {
+        ekle("a")
+        ekle("b")
+        ekle("c")
+        val d = depo()
+        d.uyandir()
+        // Kendiliğinden öneri ve geçme kullanıcının elinde sayılmaz.
+        assertFalse(d.m.sabit)
+        d.gec()
+        assertEquals("b", d.isik.aday.kayitId)
+        assertFalse(d.m.sabit)
+
+        d.bugunAl()
+        assertTrue(d.m is SpotModeli.Alindi && d.m.sabit)
+        // Geri almanın onayı (iş yeniden ışıkta) elde kalır.
+        d.geriAl()
+        assertEquals("b", d.isik.aday.kayitId)
+        assertEquals(SpotMetinleri.GERI_ALINDI, d.isik.not)
+        assertTrue(d.isik.sabit)
+        // Oradan sürdürülen tur da: başkası, dinlenme, bir tur daha.
+        d.gec()
+        assertEquals("c", d.isik.aday.kayitId)
+        assertTrue(d.isik.sabit)
+        d.gec()
+        assertEquals(SpotModeli.Dinleniyor(SpotMetinleri.BASKA_YOK, sabit = true), d.m)
+        d.birTurDaha()
+        assertEquals("a", d.isik.aday.kayitId)
+        assertTrue(d.isik.sabit)
+
+        // Kapatınca biter: yeniden çağrılan ışık yeni oturumdur.
+        d.kapat()
+        assertFalse(d.m.sabit)
+        d.uyandir(zorla = true)
+        assertEquals("a", d.isik.aday.kayitId)
+        assertFalse(d.isik.sabit)
+    }
+
+    @Test
+    fun eldeKalanKartGunDegisinceBiter() {
+        ekle("a")
+        ekle("b")
+        var an = SIMDI
+        val d = SpotDeposu({ yuz }, Hemen, { it() }, { an }, IlkSecici, { dilim })
+        d.uyandir()
+        d.bugunAl()
+        d.geriAl()
+        assertTrue(d.isik.sabit)
+        an = SIMDI.plusDays(1)
+        d.gunuDenetle()
+        assertEquals(SpotModeli.Gizli(SpotModeli.Neden.UYANMADI), d.m)
+        d.uyandir()
+        assertFalse(d.isik.sabit)
+    }
+
+    @Test
+    fun geriAlmadanSonrakiOkumaHataAtsaDaGeriAlmaYazilmisSayilir() {
+        ekle("a")
+        ekle("b")
+        // Geri almanın yazması geçer, ardından gelen her okuma hata atar.
+        var okumaBozuk = false
+        val kirilgan = object : CekirdekYuzu by yuz {
+            override fun kayit(kayitId: String) =
+                if (okumaBozuk) throw dev.eren.ajanda.cekirdek.CekirdekHatasi.KayitYok(kayitId) else yuz.kayit(kayitId)
+
+            override fun liste(sekme: Sekme, kapalilarDahil: Boolean) =
+                if (okumaBozuk) throw dev.eren.ajanda.cekirdek.CekirdekHatasi.KayitYok("liste") else yuz.liste(sekme, kapalilarDahil)
+
+            override fun duzenle(kayitId: String, temel: DuzenlemeTemeli?, govde: KayitGovdesi) {
+                yuz.duzenle(kayitId, temel, govde)
+                if (yuz.duzenlemeler.size == 2) okumaBozuk = true
+            }
+        }
+        val bekleyen = ArrayDeque<Runnable>()
+        val d = SpotDeposu({ kirilgan }, { bekleyen.addLast(it) }, { it() }, { SIMDI }, IlkSecici, { dilim })
+        d.uyandir()
+        bekleyen.removeFirst().run()
+        d.bugunAl()
+        bekleyen.removeFirst().run()
+        assertTrue(d.m is SpotModeli.Alindi)
+
+        // Yazma sürerken kapatılsa da: yazıldı, onayı görünür (kapanıp yutulmaz, "alındı" diye de kalmaz).
+        d.geriAl()
+        d.kapat()
+        bekleyen.removeFirst().run()
+        assertEquals(2, yuz.duzenlemeler.size)
+        assertNull(c.kayitlar.getValue("a").zaman)
+        assertEquals(SpotModeli.Dinleniyor(SpotMetinleri.GERI_ALINDI, sabit = true), d.m)
+        // Onayı gördükten sonra kapatmak kapatır.
+        d.kapat()
+        assertEquals(SpotModeli.Gizli(SpotModeli.Neden.KAPATILDI), d.m)
     }
 
     @Test

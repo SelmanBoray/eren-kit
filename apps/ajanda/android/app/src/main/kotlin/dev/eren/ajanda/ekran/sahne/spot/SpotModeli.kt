@@ -156,8 +156,17 @@ object BosAnHesabi {
 
 /** Spot'un ekranda neyi gösterdiği. */
 sealed interface SpotModeli {
+    /**
+     * Kart kullanıcının elinde: bir kabulün sonucu ya da ardından gelen (geri almanın onayı, oradan sürdürülen tur).
+     * Bugün böyle bir kartı kendiliğinden yanma koşulu (gündüz, yoğun olmayan gün) yokken de gösterir: kullanıcı
+     * bastığı düğmenin sonucunu görür. Işık kapanana ya da gün değişene dek sürer; değeri [SpotDeposu] verir.
+     */
+    val sabit: Boolean
+
     /** Hiçbir şey çizilmez. */
-    data class Gizli(val neden: Neden) : SpotModeli
+    data class Gizli(val neden: Neden) : SpotModeli {
+        override val sabit: Boolean get() = false
+    }
 
     enum class Neden { UYANMADI, BOS_YIGIN, DOLU_AN, KAPATILDI }
 
@@ -176,6 +185,7 @@ sealed interface SpotModeli {
         val notHata: Boolean = false,
         /** Kabul yazılıyor: düğmeler kilitli. */
         val isleniyor: Boolean = false,
+        override val sabit: Boolean = false,
     ) : SpotModeli {
         /** Bu son öneri mi (geçmek ışığı dinlendirir). */
         val sonOneri: Boolean get() = kalanPas <= 0 || !baskasiVar
@@ -192,16 +202,18 @@ sealed interface SpotModeli {
         val not: String? = null,
         val isleniyor: Boolean = false,
     ) : SpotModeli {
+        override val sabit: Boolean get() = true
         val metin: String get() = SpotMetinleri.alindi(aday.baslik, kalanYigin)
     }
 
     /** Işık dinleniyor (hak bitti ya da başka iş yok). */
-    data class Dinleniyor(val metin: String) : SpotModeli
+    data class Dinleniyor(val metin: String, override val sabit: Boolean = false) : SpotModeli
 }
 
 /** Kullanıcıya görünen metinler (tek yer; ton: oyunbaz, suçlamasız). */
 object SpotMetinleri {
-    const val ETIKET = "Spot"
+    /** Kartın el yazısı etiketi (KULIS.md §14, 4. dokunuş): küçük harf, olduğu gibi yazılır ve okunur. */
+    const val ETIKET = "spot sende"
     const val BUGUNE_AL = "Bugüne al"
     const val BASKASI = "Başkası"
     const val SIMDI_DEGIL = "Şimdi değil"

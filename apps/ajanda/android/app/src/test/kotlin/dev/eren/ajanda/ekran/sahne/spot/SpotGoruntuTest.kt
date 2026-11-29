@@ -13,8 +13,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -141,6 +143,18 @@ class SpotGoruntuTest {
         }
         kural.onNodeWithTag(SPOT_KABUL).assertDoesNotExist()
         kural.onNodeWithTag(SPOT_KAPAT).assertDoesNotExist()
+    }
+
+    /** El yazısı etiket düz metindir (eğim yalnız çizimde): TalkBack "spot sende" okur; büyük harfli etiket yok. */
+    @Test
+    fun etiketElYazisiDuzMetinOkunur() {
+        kural.setContent {
+            SahneTema(hareket = SahneHareket.Tam) { Sayfa { SpotSahnesi(isikta(), {}, {}, {}, {}, {}) } }
+        }
+        kural.waitForIdle()
+        assertEquals("spot sende", SpotMetinleri.ETIKET)
+        kural.onNodeWithText(SpotMetinleri.ETIKET).assertIsDisplayed()
+        kural.onAllNodesWithText("SPOT").assertCountEquals(0)
     }
 
     @Test

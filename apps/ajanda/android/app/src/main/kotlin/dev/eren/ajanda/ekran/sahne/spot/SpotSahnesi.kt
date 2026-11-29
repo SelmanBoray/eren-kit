@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -56,7 +57,6 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import dev.eren.ajanda.ekran.sahne.bilesen.HapDugme
 import dev.eren.ajanda.ekran.sahne.bilesen.YuvarlakDugme
 import dev.eren.ajanda.ekran.sahne.cizim.KayitCizimi
@@ -195,11 +195,19 @@ private fun Ust(s: SahneRenk, onKapat: () -> Unit) {
     ) {
         Box(Modifier.size(8.dp).clip(CircleShape).background(s.isik))
         Spacer(Modifier.width(8.dp))
+        // El yazısı etiket (KULIS.md §14, 4. dokunuş): Kalam, hafif eğik. Eğim yalnız çizimde; metin düz metin
+        // olarak kalır, TalkBack olduğu gibi okur.
         Metin(
-            SpotMetinleri.ETIKET.uppercase(java.util.Locale.forLanguageTag("tr-TR")),
-            stil = Sahne.yazi.kucuk.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.16.em),
+            SpotMetinleri.ETIKET,
+            stil = Sahne.kulisYazi.elNotuKucuk,
             renk = s.soluk,
-            modifier = Modifier.weight(1f),
+            satirSiniri = 1,
+            modifier = Modifier
+                .weight(1f)
+                .graphicsLayer {
+                    rotationZ = ETIKET_EGIMI
+                    transformOrigin = TransformOrigin(0f, 0.5f)
+                },
         )
         YuvarlakDugme(
             simge = Simgeler.Kapat,
@@ -479,7 +487,7 @@ private fun KoniSahnesi(
                         val o = 1f + 0.07f * sicrama
                         scaleX = o
                         scaleY = o
-                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
+                        transformOrigin = TransformOrigin(0.5f, 1f)
                     }
                     .clip(RoundedCornerShape(22.dp))
                     .background(takim.zemin),
@@ -511,6 +519,9 @@ private const val LEVHA_EN_BOY = 1.28f
 private const val LAMBA_DP = 22
 private const val HAVUZ_DP = 30
 private const val TOZ_MS = 760
+
+/** El yazısı etiketin eğimi (derece; sol ucundan döner, sağ ucu yukarı kalkar). */
+private const val ETIKET_EGIMI = -3f
 
 /** Tepedeki lamba: gövde ve mercek. Mercek ışıkla yanar. */
 private fun DrawScope.cizLamba(s: SahneRenk, isik: Float, lambaY: Float) {
