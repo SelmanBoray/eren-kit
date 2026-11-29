@@ -117,28 +117,50 @@ class GozlemMotoru(
 
     private fun simdiMs() = saat().toInstant().toEpochMilli()
 
-    /** Biten günlerin görünümü önbellekte durur; depo değişince ya da dilim değişince bayatlar. */
+    /**
+     * Biten günlerin hesabı ve görünümü önbellekte durur; depo değişince ya da dilim değişince bayatlar. Hesap
+     * (sayılar) ile görünüm (anlatı dahil) ayrı tutulur: anlatı önceki günlerin sayılarını ister, görünümlerini değil.
+     */
     private val onbellek = HashMap<LocalDate, GunGorunumu>()
+    private val hesapOnbellegi = HashMap<LocalDate, GunHesabi.Sonuc>()
     private var onbellekAnahtari: Pair<Long, ZoneId>? = null
 
     @Synchronized
     private fun temizle() {
         onbellek.clear()
+        hesapOnbellegi.clear()
         onbellekAnahtari = null
     }
 
     @Synchronized
-    private fun onbellekten(tarih: LocalDate, dilim: ZoneId): GunGorunumu? {
+    private fun anahtarDenetle(dilim: ZoneId) {
         if (onbellekAnahtari != (depo.surum to dilim)) {
             onbellek.clear()
+            hesapOnbellegi.clear()
             onbellekAnahtari = depo.surum to dilim
         }
+    }
+
+    @Synchronized
+    private fun onbellekten(tarih: LocalDate, dilim: ZoneId): GunGorunumu? {
+        anahtarDenetle(dilim)
         return onbellek[tarih]
     }
 
     @Synchronized
     private fun onbellegeYaz(tarih: LocalDate, g: GunGorunumu) {
         onbellek[tarih] = g
+    }
+
+    @Synchronized
+    private fun hesapOnbellekten(tarih: LocalDate, dilim: ZoneId): GunHesabi.Sonuc? {
+        anahtarDenetle(dilim)
+        return hesapOnbellegi[tarih]
+    }
+
+    @Synchronized
+    private fun hesapOnbellegeYaz(tarih: LocalDate, s: GunHesabi.Sonuc) {
+        hesapOnbellegi[tarih] = s
     }
 
     /** Tek bir hesap geçişi: aynı saat, aynı kaynak durumu, ajandanın bütün kayıtları ve iş olayları bir kez okunur. */
@@ -161,16 +183,29 @@ class GozlemMotoru(
             return if (son > ilk) Aralik(ilk, son) else null
         }
 
+        private fun bitti(tarih: LocalDate): Boolean =
+            simdiMs >= tarih.plusDays(1).atStartOfDay(dilim).toInstant().toEpochMilli() + GunHesabi.SONRA_MS
+
         fun gun(tarih: LocalDate): GunGorunumu {
-            val gunSonu = tarih.plusDays(1).atStartOfDay(dilim).toInstant().toEpochMilli()
-            val bitti = simdiMs >= gunSonu + GunHesabi.SONRA_MS
+            val bitti = bitti(tarih)
             if (bitti) onbellekten(tarih, dilim)?.let { return it }
-            val g = hesapla(tarih)
+            val s = sonuc(tarih)
+            val baglam = AnlatiBaglami.gunlerden((1L..7L).map { sonuc(tarih.minusDays(it)).ozet })
+            val g = GunGorunumu(s.halka, s.ozet, s.plan, GunAnlatisi.kur(s.ozet, s.plan, s.halka, baglam), durumlar)
             if (bitti) onbellegeYaz(tarih, g)
             return g
         }
 
-        private fun hesapla(tarih: LocalDate): GunGorunumu {
+        /** Günün sayıları (anlatısız); biten gün önbellekte. */
+        fun sonuc(tarih: LocalDate): GunHesabi.Sonuc {
+            val bitti = bitti(tarih)
+            if (bitti) hesapOnbellekten(tarih, dilim)?.let { return it }
+            val s = hesapla(tarih)
+            if (bitti) hesapOnbellegeYaz(tarih, s)
+            return s
+        }
+
+        private fun hesapla(tarih: LocalDate): GunHesabi.Sonuc {
             val gunBasi = tarih.atStartOfDay(dilim).toInstant().toEpochMilli()
             val gunSonu = tarih.plusDays(1).atStartOfDay(dilim).toInstant().toEpochMilli()
             val genisBas = gunBasi - GunHesabi.ONCE_MS
@@ -188,28 +223,32 @@ class GozlemMotoru(
                     AjandaVerisi(kaynaklar.ajanda?.gun(tarih).orEmpty(), tumIsler, isOlaylari)
                 } else null,
             )
-            val s = GunHesabi.hesapla(girdi)
-            return GunGorunumu(s.halka, s.ozet, s.plan, GunAnlatisi.kur(s.ozet, s.plan, s.halka), durumlar)
+            return GunHesabi.hesapla(girdi)
         }
 
         fun hafta(herhangi: LocalDate): HaftaGorunumu {
             val bas = Hafta.baslangic(herhangi)
-            val gunler = (0L..6L).map { gun(bas.plusDays(it)).ozet }
+            val haftaSonuclari = (0L..6L).map { sonuc(bas.plusDays(it)) }
+            val gunler = haftaSonuclari.map { it.ozet }
             val gecmisler = gunler.filter { !it.tarih.isAfter(bugun) }
             val sayilar = Hafta.sayilar(gecmisler)
             val ilkVeri = ilkVeriGunu()
             val onceki = (1..ONCEKI_HAFTA).mapNotNull { n ->
                 val b = bas.minusWeeks(n.toLong())
                 if (ilkVeri == null || b.plusDays(6).isBefore(ilkVeri)) null
-                else Hafta.sayilar((0L..6L).map { gun(b.plusDays(it)).ozet })
+                else Hafta.sayilar((0L..6L).map { sonuc(b.plusDays(it)).ozet })
             }
+            // §10.8 "Ertelenenlerin Dönüşü": bu hafta biten ve bu haftadan önce ertelenmiş işler.
+            val haftaBasiMs = bas.atStartOfDay(dilim).toInstant().toEpochMilli()
+            val oncedenErtelenen = isOlaylari.filter { it.tur == IsOlayTuru.ERTELENDI && it.anMs < haftaBasiMs }.map { it.kimlik }.toSet()
+            val donen = haftaSonuclari.flatMap { s -> s.halka.bitenIsler.map { it.kimlik } }.distinct().count { it in oncedenErtelenen }
             return HaftaGorunumu(
                 baslangic = bas,
                 bitis = bas.plusDays(6),
                 gunler = gunler,
                 sayilar = sayilar,
                 onceki = onceki.firstOrNull(),
-                ad = Hafta.ad(sayilar, onceki),
+                ad = Hafta.ad(sayilar, onceki, bas, donen),
                 enVerimliGun = gecmisler.filter { (it.bitenIs ?: 0) > 0 }.maxByOrNull { it.bitenIs ?: 0 }?.tarih,
                 enHareketliGun = gecmisler.filter { (it.adim ?: 0) > 0 }.maxByOrNull { it.adim ?: 0 }?.tarih,
             )
@@ -222,13 +261,13 @@ class GozlemMotoru(
         fun gecmis(): List<GunOzeti> {
             val ilk = ilkVeriGunu() ?: return emptyList()
             val bas = maxOf(ilk, bugun.minusDays(GECMIS_GUN))
-            val sonuc = ArrayList<GunOzeti>()
+            val ozetler = ArrayList<GunOzeti>()
             var g = bas
             while (!g.isAfter(bugun)) {
-                sonuc.add(gun(g).ozet)
+                ozetler.add(sonuc(g).ozet)
                 g = g.plusDays(1)
             }
-            return sonuc
+            return ozetler
         }
     }
 
@@ -239,7 +278,7 @@ class GozlemMotoru(
         /** İçgörüler son bu kadar günden (alışkanlıklar değişir; eski günler bugünü anlatmaz). */
         const val ICGORU_GUN = 90L
 
-        /** Haftanın adı için kişisel taban (önceki haftalar). */
-        const val ONCEKI_HAFTA = 8
+        /** Haftanın adı için kişisel taban (önceki haftalar; §10.8 "4 haftalık ortalama"). */
+        const val ONCEKI_HAFTA = Hafta.TABAN_HAFTA
     }
 }

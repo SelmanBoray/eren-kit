@@ -115,7 +115,7 @@ class GozlemMotoruTest {
         val k = motor.kulis()
         assertEquals(GUN, k.bugun.halka.tarih)
         assertEquals(Hafta.baslangic(GUN), k.hafta.baslangic)
-        assertEquals("tanisma", k.hafta.ad.anahtar)
+        assertEquals("ilk_perde", k.hafta.ad.anahtar)
         assertNotNull(k.icgoruler.ogreniyor)
         assertEquals(4, k.kaynaklar.size)
         assertEquals(k.seriler.size, SeriTuru.entries.size)

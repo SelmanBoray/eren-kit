@@ -75,4 +75,34 @@ class TurkceMetinTest {
         assertEquals("a, b ve c", TurkceMetin.liste(listOf("a", "b", "c")))
         assertEquals("a ve b", TurkceMetin.liste(listOf("a", "b")))
     }
+
+    @Test
+    fun iyelikYaziylaVeInsanSuresi() {
+        // §10.7 tablo: okunuşun son sözcüğüne göre iyelik.
+        val beklenen = mapOf(
+            1L to "1'i", 2L to "2'si", 3L to "3'ü", 4L to "4'ü", 5L to "5'i", 6L to "6'sı", 7L to "7'si", 8L to "8'i",
+            9L to "9'u", 10L to "10'u", 19L to "19'u", 20L to "20'si", 30L to "30'u", 40L to "40'ı", 50L to "50'si",
+            60L to "60'ı", 70L to "70'i", 80L to "80'i", 86L to "86'sı", 90L to "90'ı", 100L to "100'ü", 1000L to "1.000'i",
+        )
+        for ((n, s) in beklenen) assertEquals(s, TurkceMetin.iyelik(n))
+        assertEquals("iki", TurkceMetin.yaziyla(2))
+        assertEquals("12", TurkceMetin.yaziyla(12))
+        assertEquals("6.480", TurkceMetin.yaziyla(6480))
+        assertEquals("beşi", TurkceMetin.yaziylaIyelik(5))
+        assertEquals("dördü", TurkceMetin.yaziylaIyelik(4))
+        assertEquals("10'u", TurkceMetin.yaziylaIyelik(10))
+        assertEquals("40 dakika", TurkceMetin.insanSuresi(40))
+        assertEquals("bir saat kadar", TurkceMetin.insanSuresi(70))
+        assertEquals("bir buçuk saate yakın", TurkceMetin.insanSuresi(95))
+        assertEquals("iki saat", TurkceMetin.insanSuresi(125))
+        assertEquals("iki buçuk saat", TurkceMetin.insanSuresi(150))
+        assertEquals("üç saate yakın", TurkceMetin.insanSuresi(170))
+        assertEquals("gece yarısı", TurkceMetin.anda(t("00:00")))
+        assertEquals("09:12'de", TurkceMetin.anda(t("09:12")))
+        assertEquals("gece yarısından", TurkceMetin.andan(t("00:00")))
+        assertEquals("Kasım'ın", TurkceMetin.tamlayan("Kasım"))
+        assertEquals("Mayıs'ın", TurkceMetin.tamlayan("Mayıs"))
+        assertEquals("Ağustos'un", TurkceMetin.tamlayan("Ağustos"))
+        assertEquals("Şubat'ın", TurkceMetin.tamlayan("Şubat"))
+    }
 }

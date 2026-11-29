@@ -168,12 +168,19 @@ data class Kocanlar(
     val biten: Int?,
     /** Günün planlı işleri. */
     val planli: Int?,
+    /** Bu günden başka güne alınan işler (taşınma olayları; gün içi saat kaydırması sayılmaz). */
     val ertelenen: Int?,
+    /** Planlı işlerden bitenler ("5/7"nin 5'i; [biten] plan dışında bitenleri de sayar). */
+    val planliBiten: Int? = null,
+    /** Planlı işlerden açık kalanlar ("2'si yarına kaldı"). */
+    val kalan: Int? = null,
 )
 
 /**
- * Plan ile gerçeğin bir satırı (§5.6). Dakikalar gece yarısından (duvar saati).
- * Motorda bir işin hangi günlerden taşındığı yok; yalnız [ertelemeSayisi] var.
+ * Plan ile gerçeğin bir satırı (§5.6). Dakikalar gece yarısından, duvar saatiyle (yaz saati gününde de; ertesi
+ * güne taşan bitiş 1440'ı aşar).
+ * @property ertelemeSayisi işin başka günlerden bu güne taşınma sayısı (gün içi saat kaydırması sayılmaz).
+ * @property tasindigiGunler taşındığı eski günler, eskiden yeniye ("Pazartesi ve çarşambadan taşındı").
  */
 @Immutable
 data class PlanSatiriModeli(
@@ -185,9 +192,13 @@ data class PlanSatiriModeli(
     val farkDk: Int?,
     val durum: IsDurumu,
     val ertelemeSayisi: Int,
+    val tasindigiGunler: List<LocalDate> = emptyList(),
 )
 
-/** Kadro satırı (§5.7). [oturum]: o uygulamanın ekran dilimi sayısı (motorun dilimlerinden; yaklaşık). */
+/**
+ * Kadro satırı (§5.7). [dk] uygulamanın günlük toplamı; [oturum] halkada çizilen dilimlerinin sayısı (30 sn ve
+ * üstü; uygulama içi etkinlik geçişi dilimi bölmez), yani "9 oturum" halkada dokuz dilim demektir.
+ */
 @Immutable
 data class KadroSatiri(val paket: String, val ad: String, val grup: KulisGrubu, val dk: Int, val oturum: Int)
 
@@ -208,7 +219,8 @@ data class AfisOzeti(
 
 /**
  * Halka ve kadro grubu (§3.3): sabit sıra, döngüsüz. Eşleme motorun [UygulamaTuru]'ndan (motor Android'in
- * kategorisini zaten kendi türüne çevirir).
+ * kategorisini zaten kendi türüne çevirir). Halkanın eşlemesiyle (`halka/HalkaEsleyici.grup`) birebir aynıdır:
+ * tarayıcı "Oku ve üret"tedir (belge tarayıcıyı anmaz; okuma ağırlıklıdır).
  */
 enum class KulisGrubu(val ad: String) {
     SOSYAL("Sosyal ve mesaj"),
@@ -228,7 +240,7 @@ enum class KulisGrubu(val ad: String) {
         fun turden(t: UygulamaTuru?): KulisGrubu = when (t) {
             UygulamaTuru.SOSYAL, UygulamaTuru.MESAJ, UygulamaTuru.ARAMA -> SOSYAL
             UygulamaTuru.VIDEO, UygulamaTuru.MUZIK, UygulamaTuru.OYUN, UygulamaTuru.FOTOGRAF -> IZLE
-            UygulamaTuru.OKUMA, UygulamaTuru.URETKENLIK, UygulamaTuru.HARITA -> OKU
+            UygulamaTuru.OKUMA, UygulamaTuru.URETKENLIK, UygulamaTuru.HARITA, UygulamaTuru.TARAYICI -> OKU
             else -> DIGER
         }
     }
