@@ -1,0 +1,354 @@
+/**
+ * Kulis gözlem günlüğü (KULIS-KAYNAKLAR.md §5.2): `<veri kökü>\kulis\gunluk\<gün>.jsonl` (yalnız eklenen
+ * kayıtlar, satır başına JSON, tek artan sıra numarası) ve `durum.json` (sıra sayacı, günlük kimliği, teslim
+ * geçmişi, PC yoklayıcısının denetim noktası). Ajanda deposuna (`eren.db`) girmez.
+ *
+ * Ömür [K]: telefonun teslim aldığı kayıt teslimden 7 gün sonra silinir (kayıt düzeyinde: gün dosyasının
+ * süresi dolan satırları atılır). Teslim alınmayan kayıt en çok 60 gün bekler, sonra gün dosyasıyla düşer.
+ *
+ * Diske yalnız `satirKur`'un tek tek adını saydığı alanlar yazılır: kayda sonradan eklenen bir alan (ör. ham
+ * başlık) buradan geçemez.
+ */
+import { KULIS_DURUM_DOSYASI, KULIS_GUNLUK_DIZINI, KULIS_SABITLERI } from "./kulis-tipler.ts";
+import type { KulisDiski, KulisKayit, KulisTur, PcHal, SiraliKayit } from "./kulis-tipler.ts";
+
+export interface TeslimNoktasi {
+  /** Bu sıraya kadar olan kayıtlar teslim alındı. */
+  readonly sira: number;
+  readonly an_ms: number;
+}
+
+export interface PcDurumu {
+  /** Yoklayıcı şu an çalışıyor mu (servisin son yazdığı). */
+  readonly calisiyor: boolean;
+  /** Son örnek anı; kullanıcı kaynağı kapattıysa `null` (o aralık sınıflanmaz). */
+  readonly son_ornek_ms: number | null;
+  /** Çökmeye karşı denetim noktası: açık dilim ve hâl, son doğrulanan ana dek. Türetilmiş alanlardır. */
+  readonly acik: readonly KulisKayit[];
+}
+
+export interface KulisDurumu {
+  readonly v: 1;
+  readonly gunluk_id: string;
+  /** Verilen son sıra numarası. */
+  readonly sira: number;
+  readonly son_kayit_ms: number | null;
+  /** Artan sırada; en eskisi 7 günlük silmenin dayanağıdır. */
+  readonly teslim: readonly TeslimNoktasi[];
+  /** Gün dosyası (`YYYY-MM-DD`, UTC) → içindeki sıra aralığı. */
+  readonly dosyalar: Readonly<Record<string, { readonly ilk: number; readonly son: number }>>;
+  readonly pc: PcDurumu;
+}
+
+export interface KulisGunlugu {
+  /** Durumu okur, dosyalarla uzlaştırır. Durum yok ya da bozuksa günlük sıfırlanır (yeni `gunluk_id`). */
+  yukle(): Promise<void>;
+  ekle(kayitlar: readonly KulisKayit[], simdiMs: number): Promise<void>;
+  pcDurumuYaz(pc: PcDurumu): Promise<void>;
+  /** Kanalın teslim onayı (§5.3 değişmez 4): `sira`'ya kadar olanlar teslim alındı. */
+  teslimAl(sira: number, simdiMs: number): Promise<void>;
+  /** `sira`'dan sonraki kayıtlar, en çok `azami` (kanal için). */
+  sonra(sira: number, azami: number): Promise<SiraliKayit[]>;
+  /** Ömür kurallarını uygular; silinen kayıt sayısını döner. */
+  temizle(simdiMs: number): Promise<number>;
+  durum(): KulisDurumu;
+  /** Günlükteki son `pc_dilim` ve son izleme hâli kaydının bitişleri (denetim noktası çakışmasın diye). */
+  sonBitisler(): { readonly dilim: number; readonly hal: number };
+}
+
+const GUN_DESENI = /^(\d{4}-\d{2}-\d{2})\.jsonl$/;
+
+const utcGun = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
+const gunBasiMs = (gun: string): number => Date.parse(`${gun}T00:00:00.000Z`);
+const dosyaAdi = (gun: string): string => `${KULIS_GUNLUK_DIZINI}/${gun}.jsonl`;
+
+const HALLER: ReadonlySet<string> = new Set<PcHal>(["izlendi", "kilitli", "uyku", "kapali"]);
+
+/** Kaydın diske giden biçimi. Alanlar tek tek sayılır; listede olmayan alan yazılmaz. */
+export function satirKur(sira: number, k: KulisKayit): string {
+  if (k.tip === "pc_hal") {
+    return JSON.stringify({ sira, tip: k.tip, bas_ms: k.bas_ms, bit_ms: k.bit_ms, hal: k.hal });
+  }
+  return JSON.stringify({
+    sira,
+    tip: k.tip,
+    bas_ms: k.bas_ms,
+    bit_ms: k.bit_ms,
+    uyg: k.uyg,
+    ad: k.ad,
+    tur: k.tur,
+    site: k.site,
+    proje: k.proje,
+    baslik: k.baslik,
+    sanatci: k.sanatci,
+  });
+}
+
+const sayiMi = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+const metinMi = (v: unknown): v is string => typeof v === "string";
+
+/** Günlük satırını çözer; biçim tutmuyorsa `null`. */
+export function satirCoz(satir: string): SiraliKayit | null {
+  let j: unknown;
+  try {
+    j = JSON.parse(satir);
+  } catch {
+    return null;
+  }
+  if (typeof j !== "object" || j === null) return null;
+  const o = j as Record<string, unknown>;
+  const { sira, bas_ms, bit_ms } = o;
+  if (!sayiMi(sira) || !sayiMi(bas_ms) || !sayiMi(bit_ms)) return null;
+  if (o["tip"] === "pc_hal") {
+    const hal = o["hal"];
+    if (!metinMi(hal) || !HALLER.has(hal)) return null;
+    return { sira, tip: "pc_hal", bas_ms, bit_ms, hal: hal as PcHal };
+  }
+  if (o["tip"] === "pc_dilim") {
+    const { uyg, ad, tur, site, proje, baslik, sanatci } = o;
+    if (!metinMi(uyg) || !metinMi(ad) || !metinMi(tur)) return null;
+    return {
+      sira,
+      tip: "pc_dilim",
+      bas_ms,
+      bit_ms,
+      uyg,
+      ad,
+      tur: tur as KulisTur,
+      ...(metinMi(site) ? { site } : {}),
+      ...(metinMi(proje) ? { proje } : {}),
+      ...(metinMi(baslik) ? { baslik } : {}),
+      ...(metinMi(sanatci) ? { sanatci } : {}),
+    };
+  }
+  return null;
+}
+
+const satirlariCoz = (icerik: string): SiraliKayit[] => {
+  const liste: SiraliKayit[] = [];
+  for (const satir of icerik.split("\n")) {
+    if (satir.trim() === "") continue;
+    const k = satirCoz(satir);
+    if (k !== null) liste.push(k);
+  }
+  return liste;
+};
+
+const BOS_PC: PcDurumu = { calisiyor: false, son_ornek_ms: null, acik: [] };
+
+/** `durum.json` içeriğini doğrular; tutmuyorsa `null` (günlük sıfırlanır). */
+export function durumCoz(icerik: string | null): KulisDurumu | null {
+  if (icerik === null) return null;
+  let j: unknown;
+  try {
+    j = JSON.parse(icerik);
+  } catch {
+    return null;
+  }
+  if (typeof j !== "object" || j === null) return null;
+  const o = j as Record<string, unknown>;
+  if (o["v"] !== 1 || !metinMi(o["gunluk_id"]) || o["gunluk_id"] === "" || !sayiMi(o["sira"]) || o["sira"] < 0) return null;
+  const teslim: TeslimNoktasi[] = [];
+  if (Array.isArray(o["teslim"])) {
+    for (const t of o["teslim"] as unknown[]) {
+      if (typeof t !== "object" || t === null) continue;
+      const { sira, an_ms } = t as Record<string, unknown>;
+      if (sayiMi(sira) && sayiMi(an_ms)) teslim.push({ sira, an_ms });
+    }
+  }
+  teslim.sort((x, y) => x.sira - y.sira);
+  const dosyalar: Record<string, { ilk: number; son: number }> = {};
+  if (typeof o["dosyalar"] === "object" && o["dosyalar"] !== null) {
+    for (const [gun, v] of Object.entries(o["dosyalar"] as Record<string, unknown>)) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(gun) || typeof v !== "object" || v === null) continue;
+      const { ilk, son } = v as Record<string, unknown>;
+      if (sayiMi(ilk) && sayiMi(son) && son >= ilk) dosyalar[gun] = { ilk, son };
+    }
+  }
+  let pc: PcDurumu = BOS_PC;
+  if (typeof o["pc"] === "object" && o["pc"] !== null) {
+    const p = o["pc"] as Record<string, unknown>;
+    const acik: KulisKayit[] = [];
+    if (Array.isArray(p["acik"])) {
+      for (const a of p["acik"] as unknown[]) {
+        // Denetim noktası da günlük satırıyla aynı süzgeçten geçer.
+        const k = satirCoz(JSON.stringify({ ...(typeof a === "object" && a !== null ? a : {}), sira: 0 }));
+        if (k !== null && k.bit_ms > k.bas_ms) {
+          const { sira: _sira, ...kayit } = k;
+          acik.push(kayit as KulisKayit);
+        }
+      }
+    }
+    pc = { calisiyor: p["calisiyor"] === true, son_ornek_ms: sayiMi(p["son_ornek_ms"]) ? p["son_ornek_ms"] : null, acik };
+  }
+  return {
+    v: 1,
+    gunluk_id: o["gunluk_id"],
+    sira: Math.floor(o["sira"]),
+    son_kayit_ms: sayiMi(o["son_kayit_ms"]) ? o["son_kayit_ms"] : null,
+    teslim,
+    dosyalar,
+    pc,
+  };
+}
+
+/** Diskte duran ve henüz teslim alınmamış kayıt sayısı. */
+export function bekleyenSayisi(d: KulisDurumu): number {
+  const teslimSira = d.teslim[d.teslim.length - 1]?.sira ?? 0;
+  let n = 0;
+  for (const { ilk, son } of Object.values(d.dosyalar)) n += Math.max(0, son - Math.max(ilk - 1, teslimSira));
+  return n;
+}
+
+export function kulisGunluguKur(b: { disk: KulisDiski; rastgeleKimlik: () => string }): KulisGunlugu {
+  const { disk } = b;
+  let d: KulisDurumu = { v: 1, gunluk_id: "", sira: 0, son_kayit_ms: null, teslim: [], dosyalar: {}, pc: BOS_PC };
+  let bitisler = { dilim: 0, hal: 0 };
+  let kuyruk: Promise<unknown> = Promise.resolve();
+
+  /** Bütün işlemler tek sırada: ekleme ile temizliğin yeniden yazması çakışmaz. */
+  const sirala = <T>(f: () => Promise<T>): Promise<T> => {
+    const p = kuyruk.then(f, f);
+    kuyruk = p.catch(() => undefined);
+    return p;
+  };
+
+  const durumYaz = (): Promise<void> => disk.atomikYaz(KULIS_DURUM_DOSYASI, `${JSON.stringify(d)}\n`);
+
+  const gunDosyalari = async (): Promise<string[]> => {
+    const gunler: string[] = [];
+    for (const ad of await disk.listele(KULIS_GUNLUK_DIZINI)) {
+      const e = GUN_DESENI.exec(ad);
+      if (e !== null) gunler.push(e[1] as string);
+    }
+    return gunler.sort();
+  };
+
+  const bitisleriIsle = (kayitlar: readonly KulisKayit[]): void => {
+    for (const k of kayitlar) {
+      if (k.tip === "pc_dilim") bitisler.dilim = Math.max(bitisler.dilim, k.bit_ms);
+      else if (k.hal === "izlendi" || k.hal === "kilitli") bitisler.hal = Math.max(bitisler.hal, k.bit_ms);
+    }
+  };
+
+  const yukle = async (): Promise<void> => {
+    const okunan = durumCoz(await disk.oku(KULIS_DURUM_DOSYASI));
+    const gunler = await gunDosyalari();
+    bitisler = { dilim: 0, hal: 0 };
+    if (okunan === null) {
+      // Sayaç ve kimlik yoksa eski dosyaların sıraları güvenilmez: günlük sıfırlanır, telefon baştan çeker.
+      for (const gun of gunler) await disk.sil(dosyaAdi(gun));
+      d = { v: 1, gunluk_id: b.rastgeleKimlik(), sira: 0, son_kayit_ms: null, teslim: [], dosyalar: {}, pc: BOS_PC };
+      await durumYaz();
+      return;
+    }
+    const dosyalar: Record<string, { ilk: number; son: number }> = {};
+    let sira = okunan.sira;
+    for (const [i, gun] of gunler.entries()) {
+      const sonIki = i >= gunler.length - 2;
+      const bilinen = okunan.dosyalar[gun];
+      // Dizinde olmayan ve son iki dosya okunur: çökme, eklemeden sonra ama durum yazılmadan önce olmuş olabilir.
+      if (bilinen !== undefined && !sonIki) {
+        dosyalar[gun] = bilinen;
+        continue;
+      }
+      const kayitlar = satirlariCoz((await disk.oku(dosyaAdi(gun))) ?? "");
+      if (kayitlar.length === 0) {
+        await disk.sil(dosyaAdi(gun));
+        continue;
+      }
+      let ilk = Infinity;
+      let son = 0;
+      for (const k of kayitlar) {
+        ilk = Math.min(ilk, k.sira);
+        son = Math.max(son, k.sira);
+      }
+      dosyalar[gun] = { ilk, son };
+      sira = Math.max(sira, son);
+      if (sonIki) bitisleriIsle(kayitlar);
+    }
+    d = { ...okunan, sira, dosyalar };
+  };
+
+  const ekle = async (kayitlar: readonly KulisKayit[], simdiMs: number): Promise<void> => {
+    const gecerli = kayitlar.filter((k) => k.bit_ms > k.bas_ms);
+    if (gecerli.length === 0) return;
+    const gun = utcGun(simdiMs);
+    let sira = d.sira;
+    const ilk = sira + 1;
+    let metin = "";
+    for (const k of gecerli) metin += `${satirKur(++sira, k)}\n`;
+    await disk.ekle(dosyaAdi(gun), metin);
+    const onceki = d.dosyalar[gun];
+    d = { ...d, sira, son_kayit_ms: simdiMs, dosyalar: { ...d.dosyalar, [gun]: { ilk: onceki?.ilk ?? ilk, son: sira } } };
+    bitisleriIsle(gecerli);
+    await durumYaz();
+  };
+
+  const temizle = async (simdiMs: number): Promise<number> => {
+    // Teslimden 7 gün geçmiş en yüksek sıra: oraya kadar olan her kayıt silinir.
+    let esik = 0;
+    for (const t of d.teslim) if (t.an_ms <= simdiMs - KULIS_SABITLERI.TESLIM_SONRASI_MS) esik = Math.max(esik, t.sira);
+    const dosyalar = { ...d.dosyalar };
+    let silinen = 0;
+    for (const gun of Object.keys(dosyalar).sort()) {
+      const { ilk, son } = dosyalar[gun] as { ilk: number; son: number };
+      const suresiDoldu = gunBasiMs(gun) + KULIS_SABITLERI.AZAMI_BEKLEME_MS <= simdiMs;
+      if (suresiDoldu || son <= esik) {
+        await disk.sil(dosyaAdi(gun));
+        delete dosyalar[gun];
+        silinen += son - ilk + 1;
+      } else if (ilk <= esik) {
+        const kalan = satirlariCoz((await disk.oku(dosyaAdi(gun))) ?? "").filter((k) => k.sira > esik);
+        if (kalan.length === 0) {
+          await disk.sil(dosyaAdi(gun));
+          delete dosyalar[gun];
+        } else {
+          await disk.atomikYaz(dosyaAdi(gun), kalan.map((k) => `${satirKur(k.sira, k)}\n`).join(""));
+          dosyalar[gun] = { ilk: esik + 1, son };
+        }
+        silinen += esik - ilk + 1;
+      }
+    }
+    // Eşiği veren teslim noktası kalır (bir sonraki temizlik aynı eşiği yeniden bulsun), eskileri atılır.
+    const teslim = d.teslim.filter((t) => t.sira >= esik);
+    if (silinen > 0 || teslim.length !== d.teslim.length) {
+      d = { ...d, dosyalar, teslim };
+      await durumYaz();
+    }
+    return silinen;
+  };
+
+  return {
+    yukle: () => sirala(yukle),
+    ekle: (kayitlar, simdiMs) => sirala(() => ekle(kayitlar, simdiMs)),
+    pcDurumuYaz: (pc) =>
+      sirala(async () => {
+        d = { ...d, pc };
+        await durumYaz();
+      }),
+    teslimAl: (sira, simdiMs) =>
+      sirala(async () => {
+        const s = Math.min(Math.floor(sira), d.sira);
+        const son = d.teslim[d.teslim.length - 1];
+        if (!(s > (son?.sira ?? 0))) return;
+        d = { ...d, teslim: [...d.teslim, { sira: s, an_ms: simdiMs }] };
+        await durumYaz();
+      }),
+    sonra: (sira, azami) =>
+      sirala(async () => {
+        const liste: SiraliKayit[] = [];
+        for (const gun of Object.keys(d.dosyalar).sort()) {
+          if ((d.dosyalar[gun]?.son ?? 0) <= sira) continue;
+          for (const k of satirlariCoz((await disk.oku(dosyaAdi(gun))) ?? "")) {
+            if (k.sira > sira) liste.push(k);
+          }
+          if (liste.length >= azami) break;
+        }
+        return liste.sort((x, y) => x.sira - y.sira).slice(0, Math.max(0, azami));
+      }),
+    temizle: (simdiMs) => sirala(() => temizle(simdiMs)),
+    durum: () => d,
+    sonBitisler: () => bitisler,
+  };
+}
