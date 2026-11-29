@@ -1,0 +1,62 @@
+package dev.eren.ajanda.ekran.sahne.kulis.kaynak
+
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.staticCompositionLocalOf
+import dev.eren.ajanda.ekran.sahne.kulis.KulisKaynaklari
+import dev.eren.ajanda.gozlem.Kaynak
+
+/**
+ * Kulisin kaynakları bölümünün dış dünyaya açılan tek kapısı (KULIS.md §5.11): izin sorgusu, izin isteme, ayar ekranı,
+ * kaynağı açıp kapama, geçmişi silme ve Kulis'i yeniden okutma. Bölüm yalnız bunu tanır; testte sahtesi
+ * ([LocalKaynakKapisi]), uygulamada [rememberAndroidKaynakKapisi] verilir.
+ *
+ * Veri cihazdan çıkmaz: hiçbir yöntem ağa, eşitlemeye ya da dışa aktarmaya dokunmaz.
+ */
+@Stable
+interface KaynakKapisi {
+    /**
+     * Kaynakların şimdiki hâli, cihaza yeniden sorularak (motorun `kaynaklar()`'ı; izin durumu dahil). Bölüm bunu
+     * ayar ekranından ya da izin penceresinden dönünce (`ON_RESUME`, araya duraklama girdiyse) ve her eylemden sonra
+     * çağırır; açılışta çağırmaz (o an modelin [KulisKaynaklari]'ı tazedir). Okunamazsa `null`: bölüm eldekini korur.
+     */
+    suspend fun oku(): KulisKaynaklari?
+
+    /**
+     * Çalışma zamanı izni (adım, `ACTIVITY_RECOGNITION`) daha önce reddedildi ve sistem penceresi bir daha
+     * gösterilmeyecek ya da gösterilmesi beklenmiyor: bölüm "İzin ver" yerine "Ayarları aç" der. Ucuz ve eşzamanlı
+     * olmalı (açılışta ve her dönüşte okunur).
+     */
+    fun izinReddedildi(kaynak: Kaynak): Boolean
+
+    /**
+     * Kaynağın çalışma zamanı iznini sistem penceresiyle ister; pencerenin sonucunu döner (`true`: verildi). İzin
+     * gerekmiyorsa (Android 9 ve altı) hemen `true`.
+     */
+    suspend fun izinIste(kaynak: Kaynak): Boolean
+
+    /**
+     * Kaynağın sistem ayarını açar: telefon kullanımında "Kullanım erişimi" sayfası
+     * (`Settings.ACTION_USAGE_ACCESS_SETTINGS`), adımda uygulamanın ayrıntı sayfası (izinler oradan verilir ve geri
+     * alınır). Açılamadıysa `false`.
+     */
+    fun ayarlariAc(kaynak: Kaynak): Boolean
+
+    /** Kaynağı açar ya da kapatır (motorun `kaynagiAc`'ı). Kapalı kaynak toplanmaz; verisi silinene dek durur. */
+    suspend fun acKapat(kaynak: Kaynak, acik: Boolean)
+
+    /**
+     * Kulis'in topladığı bütün geçmişi siler, geri dönüşsüz: motorun dört kaynağının verisi (`kaynagiSil`) ve
+     * bölümlerin yerel tercihleri (`kulis_notlar`, `kulis_damgalar`, `ajanda_kulis`). Ajanda kayıtlarına dokunmaz.
+     * Başarısızsa istisna atar.
+     */
+    suspend fun gecmisiSil()
+
+    /**
+     * Kulis'in geri kalanı yeniden okunsun (halka, koçanlar, hikâye): bir izin verildi ya da geri alındı, bir kaynak
+     * açıldı/kapandı ya da geçmiş silindi. Ana iş parçacığından çağrılır, hemen döner.
+     */
+    fun kulisiYenile()
+}
+
+/** Bölümün kapısı; `null` iken bölüm cihazdakini kurar ([rememberAndroidKaynakKapisi], Kulis yenilenmez). */
+val LocalKaynakKapisi = staticCompositionLocalOf<KaynakKapisi?> { null }

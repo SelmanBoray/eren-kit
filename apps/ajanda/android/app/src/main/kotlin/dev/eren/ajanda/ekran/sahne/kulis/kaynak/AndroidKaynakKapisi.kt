@@ -1,0 +1,168 @@
+package dev.eren.ajanda.ekran.sahne.kulis.kaynak
+
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.platform.LocalContext
+import dev.eren.ajanda.ekran.sahne.kulis.KaynakHali
+import dev.eren.ajanda.ekran.sahne.kulis.KulisKaynaklari
+import dev.eren.ajanda.ekran.sahne.kulis.TercihliAcilisDefteri
+import dev.eren.ajanda.ekran.sahne.kulis.notlar.GizliNotlar
+import dev.eren.ajanda.ekran.sahne.kulis.rekor.TercihDamgaDefteri
+import dev.eren.ajanda.gozlem.Gozlem
+import dev.eren.ajanda.gozlem.Kaynak
+import dev.eren.ajanda.gozlem.KaynakDurumu
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.withContext
+
+/**
+ * [KaynakKapisi]'nın cihazdaki gerçeği: gözlem motoru ([Gozlem]), sistem izin penceresi ve ayar ekranları. Bağlayan
+ * Kulis'i yenileme işini [kulisiYenile] ile verir:
+ *
+ * ```
+ * CompositionLocalProvider(LocalKaynakKapisi provides rememberAndroidKaynakKapisi(kulisiYenile = { yenile() })) { … }
+ * ```
+ *
+ * Motor çağrıları gözlemin tek arka iş parçacığında ([Gozlem.yurutucu]) toplamayla sırayla yürür.
+ */
+@Composable
+fun rememberAndroidKaynakKapisi(kulisiYenile: () -> Unit = {}): KaynakKapisi {
+    val context = LocalContext.current
+    val yenile by rememberUpdatedState(kulisiYenile)
+    val bekleyen = remember { BekleyenIzin() }
+    // İzin penceresi yalnız bir sonuç kaydı sahibi (ComponentActivity) varken; yoksa (önizleme) istek "verilmedi" döner.
+    val pencere: ((String) -> Unit)? = if (LocalActivityResultRegistryOwner.current != null) {
+        val baslatici = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { bekleyen.bitir(it) }
+        remember(baslatici) { { izin: String -> baslatici.launch(izin) } }
+    } else {
+        null
+    }
+    return remember(context, pencere) { AndroidKaynakKapisi(context, pencere, bekleyen) { yenile() } }
+}
+
+/** Sistem penceresinin beklenen sonucu (bir anda en çok bir istek; yenisi eskisini "verilmedi" sayar). */
+internal class BekleyenIzin {
+    private var deger: CompletableDeferred<Boolean>? = null
+
+    fun yeni(): CompletableDeferred<Boolean> {
+        deger?.complete(false)
+        return CompletableDeferred<Boolean>().also { deger = it }
+    }
+
+    fun bitir(verildi: Boolean) {
+        deger?.complete(verildi)
+        deger = null
+    }
+}
+
+internal class AndroidKaynakKapisi(
+    private val context: Context,
+    private val pencere: ((String) -> Unit)?,
+    private val bekleyen: BekleyenIzin,
+    private val yenile: () -> Unit,
+) : KaynakKapisi {
+    private val u: Context = context.applicationContext
+    private val tercih by lazy { u.getSharedPreferences(DOSYA, Context.MODE_PRIVATE) }
+    private val motorIsi by lazy { Gozlem.yurutucu.asCoroutineDispatcher() }
+
+    override suspend fun oku(): KulisKaynaklari? = try {
+        withContext(motorIsi) { kaynaklardan(Gozlem.motor(u).kaynaklar()) }
+    } catch (e: Exception) {
+        null
+    }
+
+    override fun izinReddedildi(kaynak: Kaynak): Boolean {
+        val izin = Gozlem.calismaZamaniIzni(kaynak) ?: return false
+        if (u.checkSelfPermission(izin) == PackageManager.PERMISSION_GRANTED) return false
+        // Android "gerekçe göster" derse bir kez reddedildi; demezse ya hiç sorulmadı ya da kalıcı reddedildi. İkisini
+        // bizim "soruldu" işaretimiz ayırır (alarm/IzinPlani ile aynı kural).
+        val gerekce = context.etkinlik()?.shouldShowRequestPermissionRationale(izin) ?: false
+        return gerekce || tercih.getBoolean(soruldu(kaynak), false)
+    }
+
+    override suspend fun izinIste(kaynak: Kaynak): Boolean {
+        val izin = Gozlem.calismaZamaniIzni(kaynak) ?: return true
+        if (u.checkSelfPermission(izin) == PackageManager.PERMISSION_GRANTED) return true
+        val p = pencere ?: return false
+        tercih.edit().putBoolean(soruldu(kaynak), true).apply()
+        val sonuc = bekleyen.yeni()
+        p(izin)
+        return sonuc.await()
+    }
+
+    override fun ayarlariAc(kaynak: Kaynak): Boolean {
+        val paket = Uri.fromParts("package", u.packageName, null)
+        val adaylar = when (kaynak) {
+            // Android 10+ çoğu telefonda paket verisiyle doğrudan uygulamanın kullanım erişimi anahtarına gider;
+            // gitmezse genel liste.
+            Kaynak.EKRAN -> listOf(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, paket), Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+            else -> listOf(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, paket))
+        }
+        for (niyet in adaylar) {
+            if (context.etkinlik() == null) niyet.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            try {
+                context.startActivity(niyet)
+                return true
+            } catch (_: ActivityNotFoundException) {
+            } catch (_: SecurityException) {
+            }
+        }
+        return false
+    }
+
+    override suspend fun acKapat(kaynak: Kaynak, acik: Boolean) {
+        withContext(motorIsi) { Gozlem.motor(u).kaynagiAc(kaynak, acik) }
+    }
+
+    override suspend fun gecmisiSil() {
+        withContext(motorIsi) {
+            val motor = Gozlem.motor(u)
+            Kaynak.entries.forEach { motor.kaynagiSil(it) }
+            // Anahtarı ayrıca silmek, dinleyen bölümlere (gizli notlar) değişikliği haber verir; clear() anahtarsız gelir.
+            sil(GizliNotlar.DOSYA, GizliNotlar.ANAHTAR)
+            sil(TercihDamgaDefteri.DOSYA, TercihDamgaDefteri.ANAHTAR)
+            sil(TercihliAcilisDefteri.DOSYA, null)
+        }
+    }
+
+    private fun sil(dosya: String, anahtar: String?) {
+        val e = u.getSharedPreferences(dosya, Context.MODE_PRIVATE).edit()
+        if (anahtar != null) e.remove(anahtar)
+        check(e.clear().commit()) { "$dosya silinemedi" }
+    }
+
+    override fun kulisiYenile() = yenile()
+
+    companion object {
+        /** Bu bölümün tek yerel kaydı: çalışma anı izninin bir kez sorulduğu (geçmiş değil; silmede kalır). */
+        const val DOSYA = "kulis_kaynak"
+
+        private fun soruldu(k: Kaynak) = "soruldu_${k.anahtar}"
+
+        fun kaynaklardan(ham: List<KaynakDurumu>) = KulisKaynaklari(
+            kullanim = KaynakHali.durumdan(ham.firstOrNull { it.kaynak == Kaynak.EKRAN }),
+            adim = KaynakHali.durumdan(ham.firstOrNull { it.kaynak == Kaynak.ADIM }),
+            sarj = KaynakHali.durumdan(ham.firstOrNull { it.kaynak == Kaynak.SARJ }),
+            ham = ham,
+        )
+    }
+}
+
+private tailrec fun Context.etkinlik(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.etkinlik()
+    else -> null
+}
