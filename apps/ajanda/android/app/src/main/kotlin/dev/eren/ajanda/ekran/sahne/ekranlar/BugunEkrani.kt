@@ -203,14 +203,15 @@ fun BugunEkrani(
     var bitenlerAcik by rememberSaveable { mutableStateOf(false) }
 
     // Spot: kendiliğinden yanma yalnız gündüz, gün okunmuş ve yoğun değilken; kart yalnız ışık bir şey gösterirken.
-    // Gün değişince yeniden denenir (dünkü durum depoda atılır). Kabulün kartı (onay ve "Geri al") ise koşulsuz
-    // kalır: taşınan iş günü yoğun yapsa ya da akşam olsa da kullanıcı yaptığının sonucunu görür ve geri alabilir.
+    // Gün değişince yeniden denenir (dünkü durum depoda atılır). Kullanıcının elindeki kart (`sabit`: kabulün onayı
+    // ve "Geri al", geri almanın onayı, oradan sürdürülen tur) ise koşulsuz kalır: taşınan iş günü yoğun yapsa ya da
+    // akşam olsa da kullanıcı bastığı düğmenin sonucunu görür.
     val spotModeli = spot?.model?.collectAsState()?.value
     val spotKendiliginden = spot != null && spotVakti && model.yuklendi && !model.gunOkunamadi && !yogun
     if (spot != null) {
         LaunchedEffect(spot, spotKendiliginden, model.bugun) { if (spotKendiliginden) spot.uyandir() }
     }
-    val spotKarti = spotModeli?.takeIf { it is SpotModeli.Alindi || (spotKendiliginden && it !is SpotModeli.Gizli) }
+    val spotKarti = spotModeli?.takeIf { it.sabit || (spotKendiliginden && it !is SpotModeli.Gizli) }
     val gunNoktalari = remember(model.acikler, model.bitenler) { seritNoktalari(model.acikler + model.bitenler) }
 
     val cekme = rememberKulisCekmesi(onKulis)

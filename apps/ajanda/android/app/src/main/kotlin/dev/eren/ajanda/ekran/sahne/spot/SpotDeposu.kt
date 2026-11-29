@@ -35,6 +35,8 @@ import kotlin.random.Random
  *   dilimi; formun "tarih ver"iyle aynı). Kayıt bu arada değiştiyse yazılmaz, yeni hâli gösterilir; silindi, bitti
  *   ya da tarih aldıysa ışık kendiliğinden başka işe döner (hak harcanmaz).
  * - **Geri alma** ([geriAl]): iş eski zamanına (yok ya da belirsiz söz) döner; yalnız zamanı hâlâ yazılan gibiyse.
+ * - **Elde kalan kart** ([SpotModeli.sabit]): kabulle başlar; geri almanın onayı ve oradan sürdürülen tur da
+ *   kullanıcının elindedir. Bugün böyle bir kartı kendiliğinden yanma koşulu yokken de gösterir.
  * - **Değişiklik** ([degisti]): ışıktaki kayıt değiştiyse hemen yeniden okunur (yukarıdaki kural).
  * - **Kapatma** ([kapat]) yazma sürerken gelirse yazmanın sonucunu bekler: yazıldıysa sonuç ve geri alma görünür.
  * - **Gün** ([gunuDenetle]): gün değişince dünkü durum atılır.
@@ -67,12 +69,23 @@ class SpotDeposu(
     private var kapatBekliyor = false
     /** Işığın durumunun ait olduğu gün; gün değişince durum bayattır ([gunuDenetle]). `null`: dokunulmamış. */
     private var durumGunu: LocalDate? = null
+    /**
+     * Bu oturumda bir kabul yazıldı: kart kullanıcının elindedir ([SpotModeli.sabit]). Geri almanın onayı ve oradan
+     * sürdürülen tur ("Başkası", "Bir tur daha") da öyle kalır; ışık kapanınca, gün değişince ya da ışık yeniden
+     * uyandırılınca biter.
+     */
+    private var sabit = false
 
     /** Son kabulün geri alma bilgisi: iş [eski] zamanına döner, yalnız zamanı hâlâ [yeni] ise. */
     private class Kabul(val kayitId: String, val eski: AjandaZamani?, val yeni: AjandaZamani?)
 
+    /** Modeli yayınlar; [SpotModeli.sabit] tek yerden, deponun [sabit]'inden damgalanır. */
     private fun yaz(m: SpotModeli) {
-        _model.value = m
+        _model.value = when (m) {
+            is SpotModeli.Isikta -> if (m.sabit == sabit) m else m.copy(sabit = sabit)
+            is SpotModeli.Dinleniyor -> if (m.sabit == sabit) m else m.copy(sabit = sabit)
+            is SpotModeli.Alindi, is SpotModeli.Gizli -> m
+        }
     }
 
     /**
@@ -133,15 +146,19 @@ class SpotDeposu(
      * Işığı yakar. [zorla] yanlışsa (kendiliğinden, Bugün'ün boş anında) kapatılmış ya da dinlenen ışık yeniden yanmaz
      * ve boş an yoksa ([BosAn.Dolu]) gizli kalır. Işık zaten bir işteyse ya da kabul gösteriliyorsa bir şey yapmaz.
      */
-    fun uyandir(zorla: Boolean = false) {
+    fun uyandir(zorla: Boolean = false) = yak(zorla, surdur = false)
+
+    /** [uyandir]'ın işi. [surdur]: kullanıcının elindeki kartın devamı ([birTurDaha]); değilse yeni oturum, [sabit] biter. */
+    private fun yak(zorla: Boolean, surdur: Boolean) {
         gunuDenetle()
         val m = _model.value
         if (m is SpotModeli.Isikta || m is SpotModeli.Alindi) return
         if (!zorla && (kapatildi || m is SpotModeli.Dinleniyor)) return
         if (zorla) kapatildi = false
+        if (!surdur) sabit = false
         turuSifirla()
         durumGunu = bugun()
-        arkada({ yaz(SpotModeli.Gizli(SpotModeli.Neden.UYANMADI)) }) {
+        arkada({ sabit = false; yaz(SpotModeli.Gizli(SpotModeli.Neden.UYANMADI)) }) {
             val c = yuz()
             val s = saat()
             val liste = adaylar(c, s)
@@ -154,7 +171,10 @@ class SpotDeposu(
             sonra {
                 bosAn = bos
                 when {
-                    secilen == null -> yaz(SpotModeli.Gizli(SpotModeli.Neden.BOS_YIGIN))
+                    secilen == null -> {
+                        sabit = false
+                        yaz(SpotModeli.Gizli(SpotModeli.Neden.BOS_YIGIN))
+                    }
                     !zorla && bos == BosAn.Dolu -> yaz(SpotModeli.Gizli(SpotModeli.Neden.DOLU_AN))
                     else -> isiga(secilen, liste.size > 1, null)
                 }
@@ -218,6 +238,7 @@ class SpotDeposu(
                         sonuc(true) {
                             // Kabulün durumu yazmanın gününe aittir (gece yarısında süren yazma dünkü sayılmasın).
                             durumGunu = s.toLocalDate()
+                            sabit = true
                             kabul = Kabul(aday.kayitId, k.zaman, yeni)
                             yaz(SpotModeli.Alindi(aday, kalan))
                         }
@@ -279,6 +300,7 @@ class SpotDeposu(
     private fun kapatUygula() {
         nesil++
         kapatildi = true
+        sabit = false
         kabul = null
         durumGunu = bugun()
         yaz(SpotModeli.Gizli(SpotModeli.Neden.KAPATILDI))
@@ -295,19 +317,23 @@ class SpotDeposu(
         nesil++
         durumGunu = null
         kapatildi = false
+        sabit = false
         kapatBekliyor = false
         bosAn = null
         turuSifirla()
         yaz(SpotModeli.Gizli(SpotModeli.Neden.UYANMADI))
     }
 
-    /** Dinlenen ya da kabulü gösterilen ışığı yeni bir tura çıkarır (haklar yenilenir). */
+    /**
+     * Dinlenen ya da kabulü gösterilen ışığı yeni bir tura çıkarır (haklar yenilenir). Kart kullanıcının elindeyse
+     * ([sabit]) yeni tur da öyle kalır.
+     */
     fun birTurDaha() {
         val m = _model.value
         if (m is SpotModeli.Isikta) return
         if (m is SpotModeli.Alindi && m.isleniyor) return
         yaz(SpotModeli.Gizli(SpotModeli.Neden.UYANMADI))
-        uyandir(zorla = true)
+        yak(zorla = true, surdur = true)
     }
 
     /**

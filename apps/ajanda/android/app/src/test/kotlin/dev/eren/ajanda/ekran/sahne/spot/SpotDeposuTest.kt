@@ -451,6 +451,61 @@ class SpotDeposuTest {
     }
 
     @Test
+    fun kabulleBaslayanOturumEldeKalirKapatincaBiter() {
+        ekle("a")
+        ekle("b")
+        ekle("c")
+        val d = depo()
+        d.uyandir()
+        // Kendiliğinden öneri ve geçme kullanıcının elinde sayılmaz.
+        assertFalse(d.m.sabit)
+        d.gec()
+        assertEquals("b", d.isik.aday.kayitId)
+        assertFalse(d.m.sabit)
+
+        d.bugunAl()
+        assertTrue(d.m is SpotModeli.Alindi && d.m.sabit)
+        // Geri almanın onayı (iş yeniden ışıkta) elde kalır.
+        d.geriAl()
+        assertEquals("b", d.isik.aday.kayitId)
+        assertEquals(SpotMetinleri.GERI_ALINDI, d.isik.not)
+        assertTrue(d.isik.sabit)
+        // Oradan sürdürülen tur da: başkası, dinlenme, bir tur daha.
+        d.gec()
+        assertEquals("c", d.isik.aday.kayitId)
+        assertTrue(d.isik.sabit)
+        d.gec()
+        assertEquals(SpotModeli.Dinleniyor(SpotMetinleri.BASKA_YOK, sabit = true), d.m)
+        d.birTurDaha()
+        assertEquals("a", d.isik.aday.kayitId)
+        assertTrue(d.isik.sabit)
+
+        // Kapatınca biter: yeniden çağrılan ışık yeni oturumdur.
+        d.kapat()
+        assertFalse(d.m.sabit)
+        d.uyandir(zorla = true)
+        assertEquals("a", d.isik.aday.kayitId)
+        assertFalse(d.isik.sabit)
+    }
+
+    @Test
+    fun eldeKalanKartGunDegisinceBiter() {
+        ekle("a")
+        ekle("b")
+        var an = SIMDI
+        val d = SpotDeposu({ yuz }, Hemen, { it() }, { an }, IlkSecici, { dilim })
+        d.uyandir()
+        d.bugunAl()
+        d.geriAl()
+        assertTrue(d.isik.sabit)
+        an = SIMDI.plusDays(1)
+        d.gunuDenetle()
+        assertEquals(SpotModeli.Gizli(SpotModeli.Neden.UYANMADI), d.m)
+        d.uyandir()
+        assertFalse(d.isik.sabit)
+    }
+
+    @Test
     fun yazmaHatasiNotOlurIsikYerindeKalir() {
         ekle("a")
         val bozuk = object : CekirdekYuzu by yuz {
