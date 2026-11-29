@@ -16,6 +16,26 @@
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Kulis (gozlem/): telefon kullanımı. Özel izin; kullanıcı "Kullanım erişimi" ayarından verir (sistem
+         penceresi yok). Play'de beyan ister (Usage Access). Çalışma anı izni değildir: tools:ignore. -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+    <!-- Kulis: adım sayacı (TYPE_STEP_COUNTER), Android 10+ çalışma anı izni. Konum kullanılmaz. -->
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+
+    <!-- Kulis: hangi uygulamanın açık kaldığının adı ve türü (Android 11+ paket görünürlüğü). Yalnız başlatıcıda
+         görünen uygulamalar ve ana ekran uygulamaları; QUERY_ALL_PACKAGES istenmez. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+    </queries>
 
     <!-- AjandaUygulamasi: ön plan bağlantısını etkinliklerin görünürlüğüne bağlar (ag/GorunurlukSayaci.kt). -->
     <application
@@ -77,6 +97,11 @@
         <!-- K2 -->
         <service
             android:name=".ag.EsitlemeIsi"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <!-- Kulis: saatlik gözlem örneklemesi (JobScheduler, 7311; kalıcı: RECEIVE_BOOT_COMPLETED yukarıda). -->
+        <service
+            android:name=".gozlem.GozlemIsi"
             android:exported="true"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 

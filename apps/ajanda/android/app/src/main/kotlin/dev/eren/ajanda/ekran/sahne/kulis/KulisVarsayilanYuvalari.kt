@@ -5,7 +5,7 @@ package dev.eren.ajanda.ekran.sahne.kulis
  * varsayılan alır; testler kendi [KulisYuvalari]'nı verebilir.
  *
  * Yeni bölüm eklemek tek satırdır: o bölümün `null`'ını giriş noktasıyla değiştir (import gerekmesin diye tam adla),
- * ör. `kocanlar = { dev.eren.ajanda.ekran.sahne.kulis.kocan.KocanlarBolumu(it) },`. Her bölüm kendi satırında ve
+ * ör. `kadro = { dev.eren.ajanda.ekran.sahne.kulis.kadro.KadroBolumu(it) },`. Her bölüm kendi satırında ve
  * aralarında yorum satırı var: paralel dallar birbirine değmeden birleşir.
  */
 fun varsayilanKulisYuvalari(): KulisYuvalari = VARSAYILAN
@@ -13,20 +13,20 @@ fun varsayilanKulisYuvalari(): KulisYuvalari = VARSAYILAN
 private val VARSAYILAN = KulisYuvalari(
     // §5.4 Gün halkası
     halka = { GunHalkasiYuvasi(it) },
-    // §5.5 Koçanlar: kulis.kocan.KocanlarBolumu
-    kocanlar = null,
-    // §5.6 Plan ve gerçek: kulis.plan.PlanVeGercekBolumu
-    planVeGercek = null,
-    // §5.7 Kadro: kulis.kadro.KadroBolumu
-    kadro = null,
-    // §5.8 Suflörün notları: kulis.notlar.SuflorunNotlariBolumu
-    suflorunNotlari = null,
-    // §5.9 Rekorlar ve seriler: kulis.rekor.RekorlarBolumu
-    rekorlar = null,
-    // §5.10 Haftanın afişi (kart)
+    // §5.5 Koçanlar
+    kocanlar = { dev.eren.ajanda.ekran.sahne.kulis.kocan.KocanlarBolumu(it) },
+    // §5.6 Plan ve gerçek
+    planVeGercek = { dev.eren.ajanda.ekran.sahne.kulis.plan.PlanVeGercekBolumu(it) },
+    // §5.7 Kadro
+    kadro = { dev.eren.ajanda.ekran.sahne.kulis.kadro.KadroBolumu(it) },
+    // §5.8 Suflörün notları
+    suflorunNotlari = { dev.eren.ajanda.ekran.sahne.kulis.notlar.SuflorunNotlariBolumu(it) },
+    // §5.9 Rekorlar ve seriler
+    rekorlar = { dev.eren.ajanda.ekran.sahne.kulis.rekor.RekorlarBolumu(it) },
+    // §5.10 Haftanın afişi (kart): kulis.afis
     afisKarti = null,
     // §5.11 Kulisin kaynakları
-    kaynaklar = null,
-    // Tam ekran katmanlar (afiş)
+    kaynaklar = { dev.eren.ajanda.ekran.sahne.kulis.kaynak.KaynaklarBolumu(it) },
+    // Tam ekran katmanlar (afiş): kulis.afis
     ustKatman = null,
 )

@@ -30,6 +30,19 @@ interface KulisKaynagi {
     fun gecmis(): List<GunOzeti>
 }
 
+/**
+ * İlk çağrıda kurulan kaynak (uygulamada `Gozlem.motor(context)` dosya dizinini açar; bu yüzden ana iş parçacığında
+ * değil, ilk okumada, arka planda doğar).
+ */
+class GecikmeliKulisKaynagi(kur: () -> KulisKaynagi) : KulisKaynagi {
+    private val ic by lazy(kur)
+    override fun topla() = ic.topla()
+    override fun ozet(): KulisOzeti = ic.ozet()
+    override fun gun(tarih: LocalDate): GunGorunumu = ic.gun(tarih)
+    override fun hafta(gun: LocalDate): HaftaGorunumu = ic.hafta(gun)
+    override fun gecmis(): List<GunOzeti> = ic.gecmis()
+}
+
 /** Motorun kendisi. [toplasin]: okumadan önce [GozlemMotoru.topla] (örnek motorda zararsız; satırlar tekilleşir). */
 class MotorKulisKaynagi(private val motor: GozlemMotoru, private val toplasin: Boolean = true) : KulisKaynagi {
     override fun topla() {

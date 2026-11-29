@@ -187,7 +187,7 @@ internal fun Cetele(gun: Int, modifier: Modifier = Modifier) {
  * olmadığından not kâğıdının üst kenarı yırtıktır (defterden koparılmış not); hafif eğik.
  */
 @Composable
-fun IzinNotu(onIzinVer: () -> Unit, modifier: Modifier = Modifier) {
+fun IzinNotu(onIzinVer: () -> Unit, modifier: Modifier = Modifier, metin: String = KulisMetin.IZIN_NOTU) {
     val r = Sahne.kulisRenk
     Column(modifier.fillMaxWidth().padding(horizontal = 4.dp).graphicsLayer { rotationZ = -1.5f }) {
         YirtikKenar(Modifier.fillMaxWidth().height(30.dp), zemin = r.kagitKart, doku = 0.5f)
@@ -198,7 +198,7 @@ fun IzinNotu(onIzinVer: () -> Unit, modifier: Modifier = Modifier) {
                 .kagitDokusu(zemin = r.kagitKart, doku = 0.5f)
                 .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
         ) {
-            Metin(KulisMetin.IZIN_NOTU, stil = Sahne.kulisYazi.elNotu, renk = r.murekkep)
+            Metin(metin, stil = Sahne.kulisYazi.elNotu, renk = r.murekkep)
             Spacer(Modifier.height(12.dp))
             KulisDugmesi(KulisMetin.IZIN_VER, onIzinVer, birincil = false)
         }

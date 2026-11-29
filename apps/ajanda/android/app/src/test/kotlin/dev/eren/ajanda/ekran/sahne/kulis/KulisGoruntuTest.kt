@@ -20,6 +20,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -235,6 +236,43 @@ class KulisGoruntuTest {
         kare("halka_azalt")
     }
 
+    // ---- bütün sayfa (bölümlerin birlikte duruşu: aralıklar, ritim, başlıklar) ---------------------------------
+    // Uzun bir ekranda tek kare (mdpi: 1 dp = 1 px); gerçek bölümler, henüz yazılmamışların yerinde yer tutucu.
+
+    @Config(qualifiers = TAM_SAYFA)
+    @Test fun tamSayfaDolu() { kur(hal(OrnekSenaryo.DOLU), sonra = 3_000); kare("tam_sayfa_dolu") }
+
+    @Config(qualifiers = TAM_SAYFA_KOYU)
+    @Test fun tamSayfaDoluKoyu() { kur(hal(OrnekSenaryo.DOLU), koyu = true, sonra = 3_000); kare("tam_sayfa_dolu_koyu") }
+
+    @Config(qualifiers = TAM_SAYFA)
+    @Test fun tamSayfaIzinYok() { kur(hal(OrnekSenaryo.IZIN_YOK), sonra = 3_000); kare("tam_sayfa_izin_yok") }
+
+    @Config(qualifiers = TAM_SAYFA)
+    @Test fun tamSayfaYeniKurulum() { kur(hal(OrnekSenaryo.YENI), sonra = 3_000); kare("tam_sayfa_yeni_kurulum") }
+
+    /**
+     * Kadrodan seçim (§5.7): halka ekranda değilken üstte pusula (mini halkada yalnız seçilenin dilimleri); pusulaya
+     * dokununca sayfa halkaya kayar, halkada yalnız o uygulama tam renkte ve okuma onun özeti.
+     */
+    @Test
+    fun kadroPusulasi() {
+        val h = hal(OrnekSenaryo.DOLU)
+        kur(h)
+        val paket = dev.eren.ajanda.ekran.sahne.kulis.kadro.KadroHesap.diz((h as KulisHali.Hazir).sayfalar.bugun.kadro).first().paket
+        val satir = kural.onNode(hasTestTag(dev.eren.ajanda.ekran.sahne.kulis.kadro.kadroSatiriEtiketi(paket)) and hasAnyAncestor(hasTestTag(kagitEtiketi(bugun))))
+        val ekran = kural.onRoot().fetchSemanticsNode().size.height
+        val fark = satir.fetchSemanticsNode().positionInRoot.y - ekran * 0.6f
+        kural.onNodeWithTag(kagitEtiketi(bugun)).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, fark) }
+        ilerle(1_200)
+        satir.performClick()
+        ilerle(1_200)
+        kare("kadro_pusulasi")
+        kural.onNodeWithTag(KADRO_PUSULASI).performClick()
+        ilerle(2_000)
+        kare("kadro_vurgulu_halka")
+    }
+
     /** Malzeme takımı: kâğıt kart, yırtık kenar, koçan kenarı, damga, izin notu, öğreniyor kartı. */
     @Test
     fun malzeme() {
@@ -257,6 +295,10 @@ class KulisGoruntuTest {
         kare("malzeme_koyu")
     }
 }
+
+/** Bütün sayfanın sığdığı uzun ekran (mdpi: görüntü küçük kalsın). */
+private const val TAM_SAYFA = "w360dp-h4400dp-port-mdpi"
+private const val TAM_SAYFA_KOYU = "w360dp-h4400dp-port-night-mdpi"
 
 @androidx.compose.runtime.Composable
 private fun MalzemeTakimi() {

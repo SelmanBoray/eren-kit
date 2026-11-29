@@ -98,7 +98,9 @@ data class HalkaRenkleri(
             kursun = Color(0xFFA39B8A),
             maviKalem = Color(0xFF93A9EE),
             kirmiziKalem = Color(0xFFF08A96),
-            oluk = Color(0xFF2E2B24),
+            // Belgenin #2E2B24'ü koyu kâğıtta (doku Screen %6) 1.23:1 kalıyor, boş iz seçilmiyordu; 1.47:1. Uyku
+            // (#4A4538) ayrı izde, "Diğer" (#857E70) 2.9:1 uzakta kalır.
+            oluk = Color(0xFF3B372F),
             uyku = Color(0xFF4A4538),
             sosyal = Color(0xFFA97BD6),
             izle = Color(0xFFD08F22),

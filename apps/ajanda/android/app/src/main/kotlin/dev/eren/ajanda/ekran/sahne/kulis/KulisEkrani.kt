@@ -33,7 +33,22 @@ import dev.eren.ajanda.ekran.sahne.gezinme.LocalHedefKapsami
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import dev.eren.ajanda.ekran.sahne.tema.kagit
 import dev.eren.ajanda.ekran.sahne.tema.kulisRenk
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import dev.eren.ajanda.gozlem.Kaynak
+import dev.eren.ajanda.ekran.sahne.kulis.kaynak.KaynakKapisi
+import dev.eren.ajanda.ekran.sahne.kulis.kaynak.LocalKaynakKapisi
+import dev.eren.ajanda.ekran.sahne.kulis.kaynak.rememberAndroidKaynakKapisi
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import kotlin.coroutines.CoroutineContext
@@ -50,6 +65,13 @@ import kotlin.coroutines.CoroutineContext
  *   "Hareketi azalt"ta hiç oynamaz.
  * - [ipucu]: halkanın okuma alanında ipucu; `null`: ilk üç oturumda ([KulisAcilisi.ipucu]).
  * - [acilisDefteri]: açılışları sayan defter (uygulamada kalıcı).
+ * - [izinIste]: telefon kullanımı iznini ister (etkinliğin işi: kullanım erişimi ayarı); hata ekranının "Ayarları
+ *   aç"ı ([onIzinIste] yoksa) ve kaynaklar bölümü bağlı değilken halka notunun "İzin ver"i.
+ *
+ * Tazeleme: öndeyken dakika sınırlarında bugünün sayfası yeniden okunur ([KulisTazeleme.bugunu]). Bütün Kulis'in
+ * sessizce yeniden okunması ([KulisTazeleme.sessiz]) tek yoldan geçer: öne her dönüşte ve kaynaklar bölümünün
+ * kapısı ([LocalKaynakKapisi], uygulamada [rememberAndroidKaynakKapisi]) `kulisiYenile` dediğinde; yakın istekler
+ * birleşir.
  */
 @Composable
 fun KulisEkrani(
@@ -64,15 +86,56 @@ fun KulisEkrani(
     ipucu: Boolean? = null,
     acilisDefteri: KulisAcilisDefteri = rememberKulisAcilisDefteri(),
     arkaPlan: CoroutineContext = Dispatchers.Default,
+    izinIste: ((Kaynak) -> Unit)? = null,
 ) {
     var deneme by remember { mutableIntStateOf(0) }
     var hal by remember { mutableStateOf<KulisHali>(KulisHali.Yukleniyor) }
-    LaunchedEffect(kaynak, deneme) {
+    val yasam = LocalLifecycleOwner.current.lifecycle
+    // Tek yenileme yolu: öne dönüş ve kaynaklar bölümünün kapısı ([KaynakKapisi.kulisiYenile]) buraya istek bırakır;
+    // art arda gelenler birleşir (yakın zamanda gelen ikinci istek ayrı okuma doğurmaz).
+    val istekler = remember { Channel<Unit>(Channel.CONFLATED) }
+    val disKapi = LocalKaynakKapisi.current
+    val kapi: KaynakKapisi = if (disKapi != null) {
+        remember(disKapi, istekler) { YenileyenKapi(disKapi) { istekler.trySend(Unit) } }
+    } else {
+        rememberAndroidKaynakKapisi(kulisiYenile = { istekler.trySend(Unit) })
+    }
+    LaunchedEffect(kaynak, deneme, yasam) {
         if (kaynak == null) return@LaunchedEffect
         if (deneme > 0) hal = KulisHali.Yukleniyor
         hal = withContext(arkaPlan) { KulisEsleyici.yukle(kaynak) }
+        istekler.tryReceive()
+        val kilit = Mutex()
+        coroutineScope {
+            // Sessiz yeniden okuma: okunan sayfa yerinde kalır, "Yükleniyor"a dönülmez; izin geldiyse halka dolar (§8.3),
+            // gittiyse hata görünür.
+            launch {
+                for (i in istekler) {
+                    delay(KulisTazeleme.BIRLESTIRME_MS)
+                    istekler.tryReceive()
+                    kilit.withLock { hal = KulisTazeleme.sessiz(hal, withContext(arkaPlan) { KulisEsleyici.yukle(kaynak) }) }
+                }
+            }
+            // Öndeyken dakika sınırlarında bugünün sayfası tazelenir (halka "şimdi"ye kadar dolu kalsın, §8.9); öne her
+            // dönüşte (izin ayarından, başka uygulamadan) bütün Kulis yeniden okunur.
+            var ilk = true
+            yasam.currentStateFlow.map { it.isAtLeast(Lifecycle.State.RESUMED) }.distinctUntilChanged().collectLatest { onde ->
+                val donus = !ilk
+                ilk = false
+                if (!onde) return@collectLatest
+                if (donus) istekler.trySend(Unit)
+                while (true) {
+                    delay(KulisTazeleme.dakikaSinirinaKalan(System.currentTimeMillis()))
+                    kilit.withLock {
+                        val h = hal as? KulisHali.Hazir
+                        if (h != null) hal = withContext(arkaPlan) { KulisTazeleme.bugunu(h, kaynak) }
+                    }
+                }
+            }
+        }
     }
-    KulisSahnesi(
+    CompositionLocalProvider(LocalKaynakKapisi provides kapi) {
+        KulisSahnesi(
         hal = hal,
         bugun = bugun,
         onKapat = onKapat,
@@ -84,7 +147,17 @@ fun KulisEkrani(
         girisHareketi = girisHareketi,
         ipucu = ipucu,
         acilisDefteri = acilisDefteri,
-    )
+        izinIste = izinIste,
+        )
+    }
+}
+
+/** Dışarıdan verilen kapı (test, önizleme); `kulisiYenile`'si Kulis'in yenileme yoluna da gider. */
+private class YenileyenKapi(private val ic: KaynakKapisi, private val yenile: () -> Unit) : KaynakKapisi by ic {
+    override fun kulisiYenile() {
+        ic.kulisiYenile()
+        yenile()
+    }
 }
 
 /**
@@ -108,6 +181,7 @@ fun KulisSahnesi(
     girisHareketi: Boolean? = null,
     ipucu: Boolean? = null,
     acilisDefteri: KulisAcilisDefteri = rememberKulisAcilisDefteri(),
+    izinIste: ((Kaynak) -> Unit)? = null,
 ) {
     val r = Sahne.kulisRenk
     val hareket = Sahne.hareket
@@ -155,7 +229,7 @@ fun KulisSahnesi(
                     YukleniyorNotu()
                 }
                 is KulisHali.Hata -> TekSayfa(gun ?: bugun, bugun, onKapat, saat = { saat.value }, onKagitta = { kagitta = it }) {
-                    HataIcerigi(hal.tur, onYenidenDene, onIzinIste)
+                    HataIcerigi(hal.tur, onYenidenDene, onIzinIste ?: izinIste?.let { f -> { f(Kaynak.EKRAN) } })
                 }
                 is KulisHali.Hazir -> CompositionLocalProvider(LocalKulisIpucu provides ipucuGoster) {
                     KulisSayfalariGorunumu(
@@ -166,6 +240,7 @@ fun KulisSahnesi(
                         girisOynasin = girisOynasin,
                         saat = { saat.value },
                         onKagitta = { kagitta = it },
+                        izinIste = izinIste,
                     )
                 }
             }

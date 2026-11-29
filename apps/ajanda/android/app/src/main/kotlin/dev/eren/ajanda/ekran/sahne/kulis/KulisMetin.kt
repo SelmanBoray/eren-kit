@@ -23,6 +23,10 @@ object KulisMetin {
     const val GUN_DOKUMU = "Gün dökümü"
     const val PLAN_VE_GERCEK = "Plan ve gerçek"
     const val KADRO = "Kadro"
+
+    /** Kadro vurgusunun pusulası (halka ekranda değilken). */
+    const val HALKAYA_GIT = "Halkada görmek için dokun"
+    fun halkadaYalniz(uygulama: String): String = "Halkada yalnız $uygulama"
     const val SUFLORUN_NOTLARI = "Suflörün notları"
     const val REKORLAR_VE_SERILER = "Rekorlar ve seriler"
     const val HAFTANIN_AFISI = "Haftanın afişi"
@@ -68,6 +72,9 @@ object KulisMetin {
     const val HATA_IZIN = "Telefon kullanım verisine ulaşılamadı. İzin kapatılmış olabilir."
     const val HATA_OKUMA = "Kayıtlar okunurken bir sorun çıktı."
     const val IZIN_NOTU = "Telefon kullanımına izin verirsen bu halka dolar."
+
+    /** Kadronun yerindeki not (halkanınkiyle aynı söz kadronun altında yanlış yeri gösteriyordu). */
+    const val KADRO_IZIN_NOTU = "Telefon kullanımına izin verirsen günün kadrosu burada kurulur."
     const val SUFLER_GRAVURU = "Gravür: suflör kutusundan sahneye bakan suflör."
 
     /** "Dört gün daha izlerse ilk notlarını yazacak." */

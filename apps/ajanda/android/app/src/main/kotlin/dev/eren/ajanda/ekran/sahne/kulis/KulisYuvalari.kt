@@ -84,12 +84,16 @@ class KulisUstBaglami(
  * - [kocanlar] (§5.5): 2 × 2 koçan ([KocanKenari] hazır). Sayılar [KulisGunu.kocanlar]'da.
  * - [planVeGercek] (§5.6): satıra dokununca [KulisYuvaBaglami.anaAtla]. Model [KulisGunu.plan].
  * - [kadro] (§5.7): izin yokken iskelet bu yuvayı çağırmaz, yerine izin notunu koyar. Model [KulisGunu.kadro].
+ *   Seçili uygulama kadro ile halka arasında `kadro.LocalKadroVurgusu`'ndan geçer; iskelet her Kulis açılışına
+ *   kendi tutucusunu verir.
  * - [suflorunNotlari] (§5.8): [KulisSayfalari.ogrenme] doluyken iskelet bu yuvayı çağırmaz, öğreniyor kartını
  *   (§6) kendisi çizer. Model [KulisSayfalari.icgoruler].
  * - [rekorlar] (§5.9): [Damga] hazır. Bugün kırılanlar [KulisGunu.rekorlar].
  * - [afisKarti] (§5.10): iskelet kartın yerini seçer ([AfisOzeti.ustte]: başın hemen altı ya da en alt); tam ekran
  *   afiş [ustKatman]'da, `katmanAc("afis")` ile.
- * - [kaynaklar] (§5.11): üst çubuğun "Kaynaklar" düğmesi buraya kaydırır.
+ * - [kaynaklar] (§5.11): üst çubuğun "Kaynaklar" düğmesi buraya kaydırır. Dış dünyaya `kaynak.LocalKaynakKapisi`'ndan
+ *   çıkar; [KulisEkrani] kapıyı verir ve kapının `kulisiYenile`'si Kulis'in tek yenileme yoluna bağlıdır. Bu yuva
+ *   yokken "İzin ver" (halka notu, koçan) doğrudan telefon kullanımı iznini ister.
  * - [ustKatman]: tam ekran katmanlar ([KulisUstBaglami]).
  */
 @Immutable

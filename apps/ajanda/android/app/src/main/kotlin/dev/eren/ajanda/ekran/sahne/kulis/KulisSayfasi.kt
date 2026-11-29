@@ -1,6 +1,21 @@
 package dev.eren.ajanda.ekran.sahne.kulis
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.semantics.Role
+import dev.eren.ajanda.ekran.sahne.kulis.halka.HalkaEsleyici
+import dev.eren.ajanda.ekran.sahne.kulis.kadro.KadroVurgusu
+import dev.eren.ajanda.ekran.sahne.kulis.kadro.LocalKadroVurgusu
+import dev.eren.ajanda.gozlem.Kaynak
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -220,6 +235,26 @@ internal fun KulisSayfalariGorunumu(
     girisOynasin: Boolean,
     saat: () -> Float,
     onKagitta: (Boolean) -> Unit,
+    izinIste: ((Kaynak) -> Unit)? = null,
+) {
+    // Kadro ile halkanın paylaştığı seçim: her Kulis açılışına kendi tutucusu (süreç boyu tek tutucu değil).
+    val kadroVurgusu = remember { KadroVurgusu() }
+    CompositionLocalProvider(LocalKadroVurgusu provides kadroVurgusu) {
+        KulisSayfalariIcerigi(sayfalar, baslangic, yuvalar, onKapat, girisOynasin, saat, onKagitta, izinIste, kadroVurgusu)
+    }
+}
+
+@Composable
+private fun KulisSayfalariIcerigi(
+    sayfalar: KulisSayfalari,
+    baslangic: LocalDate?,
+    yuvalar: KulisYuvalari,
+    onKapat: () -> Unit,
+    girisOynasin: Boolean,
+    saat: () -> Float,
+    onKagitta: (Boolean) -> Unit,
+    izinIste: ((Kaynak) -> Unit)?,
+    kadroVurgusu: KadroVurgusu,
 ) {
     val hareket = Sahne.hareket
     val ilk = remember(sayfalar) { sayfalar.sayfa(baslangic) }
@@ -270,9 +305,15 @@ internal fun KulisSayfalariGorunumu(
         }
     }
 
-    fun kaynaklaraGit(sayfa: Int) {
+    /** [izinIcin]: bölümlerin "İzin ver"i (üst çubuğun "Kaynaklar"ı değil). */
+    fun kaynaklaraGit(sayfa: Int, izinIcin: Boolean = false) {
+        val iz = izleyiciler[sayfa]
+        // Kaynaklar bölümü yoksa (bağlanmamış) "İzin ver" doğrudan telefon kullanımı iznini ister: ölü düğme olmasın.
+        if (izinIcin && yuvalar.kaynaklar == null && izinIste != null) {
+            izinIste(Kaynak.EKRAN)
+            return
+        }
         kapsam.launch {
-            val iz = izleyiciler[sayfa]
             val hedef = iz.basa(SayfaIzleyici.KAYNAKLAR, ustPx)
             if (hareket.uzamsal) iz.kaydirma.animateScrollTo(hedef, tween(520, easing = SahneHareket.YUMUSAK)) else iz.kaydirma.scrollTo(hedef)
         }
@@ -296,7 +337,7 @@ internal fun KulisSayfalariGorunumu(
                 girisSaati = if (buIlk) ({ saat().toLong() }) else ({ Long.MAX_VALUE }),
                 atlama = if (i == oturan) atlama else null,
                 anaAtla = { dk -> halkayaAt(i, dk) },
-                kaynaklaraGit = { kaynaklaraGit(i) },
+                kaynaklaraGit = { kaynaklaraGit(i, izinIcin = true) },
                 katmanAc = { acikKatman = it },
             )
             KulisGunSayfasi(
@@ -321,9 +362,85 @@ internal fun KulisSayfalariGorunumu(
             onKapat = onKapat,
             onKaynaklar = { kaynaklaraGit(pager.currentPage) },
         )
+        // Kadrodan seçilen uygulama halkada görünür; halka ekranda değilse üstte küçük bir pusula söyler (§5.7).
+        KadroPusulasi(
+            gun = gun,
+            izleyici = izleyiciler[pager.currentPage],
+            ustPx = ustPx,
+            vurgu = kadroVurgusu,
+            onHalkaya = {
+                val iz = izleyiciler[pager.currentPage]
+                kapsam.launch {
+                    val hedef = iz.ortala(SayfaIzleyici.HALKA) ?: return@launch
+                    if (hareket.uzamsal) iz.kaydirma.animateScrollTo(hedef, tween(420, easing = SahneHareket.YUMUSAK)) else iz.kaydirma.scrollTo(hedef)
+                }
+            },
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
         yuvalar.ustKatman?.invoke(KulisUstBaglami(gun, sayfalar, acikKatman) { acikKatman = null })
     }
 }
+
+/**
+ * Kadro vurgusunun pusulası: kadrodan bir uygulama seçiliyken halka ekranın dışındaysa üst çubuğun altında eğik bir
+ * kâğıt etiket belirir: mini halkada yalnız o uygulamanın dilimleri renkli, yanında "Halkada yalnız {uygulama}".
+ * Dokununca sayfa halkaya kayar (halkada seçim tam renkte görünür). Halka göründükçe ya da seçim kalkınca etiket
+ * yukarı çekilir. Sayfa kendiliğinden kaymaz (belge kaydırmayı istemiyor); kullanıcı ne olduğunu yerinde görür.
+ */
+@Composable
+private fun KadroPusulasi(
+    gun: KulisGunu,
+    izleyici: SayfaIzleyici,
+    ustPx: Int,
+    vurgu: KadroVurgusu,
+    onHalkaya: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val hareket = Sahne.hareket
+    val r = Sahne.kulisRenk
+    val y = Sahne.kulisYazi
+    val satir = vurgu.paket(gun.tarih)?.let { p -> gun.kadro.firstOrNull { it.paket == p } }
+    val halkaDisarida by remember(izleyici, ustPx) {
+        derivedStateOf {
+            val k = izleyici.kaydirma.value
+            val (yer, boy) = izleyici.yerler[SayfaIzleyici.HALKA] ?: return@derivedStateOf false
+            yer + boy * 0.6f < k + ustPx || yer + boy * 0.4f > k + izleyici.gorunurPx
+        }
+    }
+    var son by remember { mutableStateOf(satir) }
+    if (satir != null) son = satir
+    val halka = remember(gun.gorunum) { HalkaEsleyici.esle(gun.gorunum) }
+    val ust = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    AnimatedVisibility(
+        visible = satir != null && halkaDisarida,
+        modifier = modifier.padding(top = ust + KulisOlcu.UST_CUBUK + 4.dp),
+        enter = fadeIn(hareket.solma(200)) + if (hareket.uzamsal) slideInVertically(hareket.yay()) { -it } else fadeIn(hareket.solma()),
+        exit = fadeOut(hareket.solma(160)) + if (hareket.uzamsal) slideOutVertically(hareket.oturma()) { -it } else fadeOut(hareket.solma()),
+    ) {
+        val s = son ?: return@AnimatedVisibility
+        val metin = KulisMetin.halkadaYalniz(s.ad)
+        KagitKart(
+            Modifier
+                .heightIn(min = 48.dp)
+                .clickable(role = Role.Button, onClickLabel = KulisMetin.HALKAYA_GIT, onClick = onHalkaya)
+                .semantics(mergeDescendants = true) {}
+                .testTag(KADRO_PUSULASI),
+            egim = -1.2f,
+        ) {
+            Row(Modifier.padding(start = 8.dp, end = 14.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                MiniHalka(halka, Modifier.size(34.dp), vurguluPaket = s.paket, kalinlik = 5.dp)
+                Spacer(Modifier.width(10.dp))
+                Column {
+                    Metin(metin, stil = y.elNotuKucuk, renk = r.murekkep, satirSiniri = 1, enKucukOran = 0.8f)
+                    Metin(KulisMetin.HALKAYA_GIT, stil = y.kucuk, renk = r.kursun, satirSiniri = 1)
+                }
+            }
+        }
+    }
+}
+
+/** Kadro vurgusunun pusulasının test etiketi. */
+const val KADRO_PUSULASI = "kulis_kadro_pusulasi"
 
 /** Bir günün kâğıdı: baş, hikâye ve bölüm yuvaları (§5.1 sırası). */
 @Composable
@@ -368,7 +485,7 @@ private fun KulisGunSayfasi(
         yuvalar.kadro?.let { y ->
             BolumYeri {
                 if (izinYok) {
-                    KulisBolumu(KulisMetin.KADRO) { IzinNotu(onIzinVer = baglam.kaynaklaraGit) }
+                    KulisBolumu(KulisMetin.KADRO) { IzinNotu(onIzinVer = baglam.kaynaklaraGit, metin = KulisMetin.KADRO_IZIN_NOTU) }
                 } else {
                     y(baglam)
                 }

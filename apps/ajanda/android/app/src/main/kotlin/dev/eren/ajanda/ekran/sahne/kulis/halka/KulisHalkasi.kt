@@ -104,6 +104,8 @@ import kotlin.math.roundToInt
  * @param supur ilk girişte izler 00:00'dan şimdiye süpürülsün (§8.2); gün değiştirmede ve ikinci açılışta yanlış.
  * @param vurguluPaket kadrodan seçilen uygulama: yalnız onun dilimleri tam renkte kalır.
  * @param izinVer izin notundaki "İzin ver" (kaynaklara götürür); `null`sa düğme yok.
+ * @param vurguOkumasi kadro vurgusu açıkken boştaki okuma satırı (§5.7: "Akış: bugün 1 sa 05 dk, 9 oturum");
+ *   sürüklerken o dakikanın okuması geçer.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -118,6 +120,7 @@ fun KulisHalkasi(
     supur: Boolean = false,
     vurguluPaket: String? = null,
     izinVer: (() -> Unit)? = null,
+    vurguOkumasi: String? = null,
 ) {
     val kapsam = rememberCoroutineScope()
     val titresim = rememberHalkaTitresimi()
@@ -152,7 +155,7 @@ fun KulisHalkasi(
             .fillMaxWidth()
             .bringIntoViewRequester(getirici),
     ) {
-        HalkaOkumaAlani(gun, durum, renk, ipucu, Modifier.align(Alignment.CenterHorizontally))
+        HalkaOkumaAlani(gun, durum, renk, ipucu, Modifier.align(Alignment.CenterHorizontally), vurguOkumasi)
         BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             val enCok = if (buyukYazi) HalkaOlcu.BUYUK_YAZI_TUVAL.dp else HalkaOlcu.TUVAL.dp
             val boyut = minOf(enCok, maxWidth)
@@ -204,7 +207,14 @@ fun KulisHalkasi(
  * durum metnindedir.
  */
 @Composable
-internal fun HalkaOkumaAlani(gun: HalkaGunu, durum: KulisHalkaDurumu, renk: HalkaRenkleri, ipucu: Boolean, modifier: Modifier = Modifier) {
+internal fun HalkaOkumaAlani(
+    gun: HalkaGunu,
+    durum: KulisHalkaDurumu,
+    renk: HalkaRenkleri,
+    ipucu: Boolean,
+    modifier: Modifier = Modifier,
+    vurguOkumasi: String? = null,
+) {
     val y = Sahne.kulisYazi
     val olcer = rememberTextMeasurer()
     val yogunluk = LocalDensity.current
@@ -217,7 +227,9 @@ internal fun HalkaOkumaAlani(gun: HalkaGunu, durum: KulisHalkaDurumu, renk: Halk
     }
     val dk = durum.gosterilenDk
     val okuma = remember(gun, dk) { HalkaMetni.okuma(gun, dk) }
-    val ipucuGoster = ipucu && durum.bosta && !durum.surukleniyor && durum.okumaHedefi == null
+    val bosta = durum.bosta && !durum.surukleniyor && durum.okumaHedefi == null
+    val vurguSatiri = vurguOkumasi?.takeIf { bosta }
+    val ipucuGoster = ipucu && bosta && vurguSatiri == null
     Box(
         modifier
             .height(yukseklik)
@@ -232,8 +244,12 @@ internal fun HalkaOkumaAlani(gun: HalkaGunu, durum: KulisHalkaDurumu, renk: Halk
         } else {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Metin(okuma.saat, stil = y.okumaSaat, renk = renk.murekkep, satirSiniri = 1)
-                Metin(okuma.satir, stil = y.okumaSatiri.copy(textAlign = TextAlign.Center), renk = renk.murekkep, satirSiniri = 1, enKucukOran = 0.8f)
-                okuma.ek?.let { Metin(it, stil = y.okumaSatiri.copy(textAlign = TextAlign.Center), renk = renk.kursun, satirSiniri = 1) }
+                if (vurguSatiri != null) {
+                    Metin(vurguSatiri, stil = y.okumaSatiri.copy(textAlign = TextAlign.Center), renk = renk.murekkep, satirSiniri = 2, enKucukOran = 0.8f)
+                } else {
+                    Metin(okuma.satir, stil = y.okumaSatiri.copy(textAlign = TextAlign.Center), renk = renk.murekkep, satirSiniri = 1, enKucukOran = 0.8f)
+                    okuma.ek?.let { Metin(it, stil = y.okumaSatiri.copy(textAlign = TextAlign.Center), renk = renk.kursun, satirSiniri = 1) }
+                }
             }
         }
     }

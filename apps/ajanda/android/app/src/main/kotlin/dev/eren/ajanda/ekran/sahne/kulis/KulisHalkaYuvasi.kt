@@ -1,7 +1,14 @@
 package dev.eren.ajanda.ekran.sahne.kulis
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import dev.eren.ajanda.ekran.sahne.kulis.kadro.LocalKadroVurgusu
+import dev.eren.ajanda.ekran.sahne.kulis.kadro.kadroSecimi
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -41,13 +48,26 @@ internal fun GunHalkasiYuvasi(baglam: KulisYuvaBaglami) {
         val dk = a.dakika.coerceIn(0, 24 * 60 - 1)
         durum.atla(LocalTime.of(dk / 60, dk % 60))
     }
+    // Kadrodan seçilen uygulama (§5.7): yalnız onun dilimleri tam renkte, okuma onun özeti. Halkada bir dokunuş
+    // (sürükleme değil) seçimi bırakır; halkanın kendi dokunuşları (merkez, döküm) yine çalışır.
+    val secim = kadroSecimi(baglam)
+    val vurgu = LocalKadroVurgusu.current
+    val tarih = baglam.gun.tarih
     KulisHalkasi(
         gun = gun,
+        modifier = Modifier.pointerInput(vurgu, tarih) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false)
+                if (waitForUpOrCancellation() != null) vurgu.birak(tarih)
+            }
+        },
         durum = durum,
         renk = kulisHalkaRenkleri(),
         ipucu = LocalKulisIpucu.current,
         supur = baglam.girisOynasin,
+        vurguluPaket = secim?.paket,
         izinVer = baglam.kaynaklaraGit,
+        vurguOkumasi = secim?.okuma,
     )
 }
 
@@ -90,7 +110,8 @@ internal fun KulisRenkleri.halkaya(): HalkaRenkleri = HalkaRenkleri(
     kursun = kursun,
     maviKalem = maviKalem,
     kirmiziKalem = kirmiziKalem,
-    oluk = oluk,
+    // Oluk halkaya özgüdür (§5.4): halkanın kendi değeri (koyu temada belgedekinden açık); plan çizgileri Kulis'inkini alır.
+    oluk = (if (koyu) HalkaRenkleri.Koyu else HalkaRenkleri.Acik).oluk,
     uyku = uyku,
     sosyal = sosyal,
     izle = izle,
