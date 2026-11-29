@@ -1009,9 +1009,13 @@ bölüm 7'nin başındaki nottadır. Öteki kurallar geçerlidir.
 - YouTube araştırması (2026-11-30, web araması; ayrıntı `tasarim/KULIS-KAYNAKLAR.md`'deki YouTube bölümünde):
   hesap verisi dışa aktarma API'si Türkiye'de kapalı görünüyor; YouTube Data API izleme geçmişini vermiyor.
   Gerçekçi yol iki parçalı: (a) iPad'de Kestirmeler otomasyonuyla "uygulama açıldı/kapandı" olaylarını PC servisine
-  göndermek (süre verir, ad vermez; güvenilirliği kaynaklarla doğrulanamadı, iPad'de deneme yapılıyor); (b) Google
+  göndermek (süre verir, ad vermez; güvenilirliği kaynaklarla doğrulanamadı); (b) Google
   Takeout izleme geçmişi dosyasını içe aktarmak (ad, kanal, izlenme zamanı var; süre ve cihaz yok). İkisi zaman
   damgasıyla birleştirilir. Kullanıcı iPad'de telefondakiyle aynı Google hesabını kullanıyor.
+  iPad denemesi (2026-11-30): yerel ağ üzerinden Kestirmeler denemesi kuruldu ama kullanıcı beğenmedi ("sadece
+  aynı ağda olunca anlıyor"); deneme kapatıldı (geçici alıcı ve güvenlik duvarı kuralı kaldırıldı). iPad'den hiç
+  olay alınmadı, yani Kestirmeler otomasyonunun güvenilirliği hâlâ ölçülmedi. Karar: iPad verisi iOS uygulamasını
+  bekleyecek; ara çözüm (iPad'e Tailscale kurup aynı otomasyonu oradan göndermek) şimdilik yapılmayacak.
 - Telefon bulgusu (2026-11-30, cihazda ölçüldü): Instagram videoları medya oturumu açmıyor; çalan medya kaynağı
   Instagram'da izleneni göremez, yalnız ekran kaynağı süreyi verir. YouTube uygulaması telefonda henüz sınanmadı.
   APK `d5ee84e` telefona `adb` ile kuruldu (mağaza dışı kurulumu sistem engelliyordu); bildirim erişimi verildi,
@@ -1064,3 +1068,7 @@ bölüm 7'nin başındaki nottadır. Öteki kurallar geçerlidir.
   geliştirici hesabı.
 - Bilinen sınır (2026-11-30 araştırması): iOS/iPadOS'te bir uygulama başka uygulamaların çaldığı medyayı okuyamaz
   ve Ekran Süresi verisi cihazdan dışarı çıkarılamaz. iOS uygulaması tek başına "iPad'de ne izlendi"yi getirmez.
+- iPad kullanımı bu uygulamayla gelecek (2026-11-30). Düşünülen yol: Kestirmeler otomasyonunun ("uygulama
+  açıldı/kapandı") doğrudan uygulamayı tetiklemesi, uygulamanın olayı kendi saatiyle cihazda biriktirmesi ve
+  üyelikle eşitlemesi (ağ olmasa da çalışır, veri gecikmeli gelir). Kullanıcının tercihi: cihazlar arası veri yalnız
+  ev ağında değil her yerde çalışmalı. Video adları için Google Takeout içe aktarması ayrı bir iş olarak duruyor.
