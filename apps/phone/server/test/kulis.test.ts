@@ -215,7 +215,7 @@ describe("kulis: örnekten günlüğe", () => {
     o.disk.askida = null;
     birak();
     await bosalt();
-    await o.besle(EDITOR, 1);
+    await o.besle(EDITOR, 4);
     assert.deepEqual(o.dilimler().map((d) => d.uyg), ["Code.exe", "WindowsTerminal.exe"]);
   });
 });
@@ -581,5 +581,72 @@ describe("kulis: denetim noktası ve boşluk (§5.1, §5.2)", () => {
     await o2.ilerlet(DK);
     assert.deepEqual(o2.kayitlar(), []);
     assert.equal(o2.gunluk.bul("temizlendi").length, 1);
+  });
+});
+
+// Gözden geçirme bulguları 1, 2 ve 4 (K3 son düzeltmeler).
+describe("kulis: elle silme koşulu, dosya kilidi, ekleme hatası", () => {
+  // `eren kulis` yönergesi: "Yoklayıcı satırı çalışmıyor olana dek bekle" (durum.json `pc.calisiyor: false`).
+  // Servisin sırası doluyken kapatma bir dakikadan uzun sürer; koşul sağlanmadan silinen veri geri gelirdi.
+  it("anahtar kapatıldıktan sonra durum 'çalışmıyor' dediyse son dilim yazılmıştır; o andan sonra silinen günlük geri gelmez", async () => {
+    const o = ortam({ ayar: ACIK });
+    await o.kulis.baslat();
+    await o.besle({ exe: "vlc.exe", baslik: "Gizli Film.mkv - VLC media player" }, 4);
+    // Disk takılı: uygulama değişince yazılan dilim sırayı tutar.
+    let birak: () => void = () => undefined;
+    o.disk.askida = new Promise((coz) => {
+      birak = coz;
+    });
+    await o.besle(EDITOR, 4);
+    o.disk.dosyalar.set("ayar.json", KAPALI);
+    // Bir dakikadan fazla geçti; kapatma hâlâ sırada. Durum "çalışmıyor" demiyor: yönerge beklemeyi söyler.
+    await o.ilerlet(DK);
+    await o.ilerlet(30 * SN);
+    assert.equal(o.durum()?.pc.calisiyor, true);
+    o.disk.askida = null;
+    birak();
+    await bosalt();
+    // Koşul sağlandı: son açık dilim günlükte, durum dosyasında PC izi yok.
+    assert.deepEqual(o.durum()?.pc, { calisiyor: false, son_ornek_ms: null, acik: [] });
+    assert.ok(o.dilimler().some((k) => k.uyg === "Code.exe"));
+    assert.ok(o.dilimler().some((k) => k.uyg === "vlc.exe"));
+    // Kullanıcı yönergedeki sırayla siler; servis saatlerce çalışır (dakikalık okuma, saatlik temizlik).
+    for (const ad of [...o.disk.dosyalar.keys()]) if (ad.startsWith("gunluk/")) o.disk.dosyalar.delete(ad);
+    o.disk.dosyalar.delete("durum.json");
+    const once = o.disk.yazilanlar.length;
+    for (let i = 0; i < 130; i++) await o.ilerlet(DK);
+    assert.deepEqual([...o.disk.dosyalar.keys()], ["ayar.json"]);
+    assert.equal(o.disk.yazilanlar.length, once);
+  });
+
+  it("silinemeyen geçici dosya PC gözlemini başlatmayı engellemez; kilit kalkınca süpürülür", async () => {
+    const o = ortam({ ayar: ACIK });
+    o.disk.dosyalar.set("gunluk/2031-03-01.jsonl.4242.8.tmp", "GIZLI");
+    o.disk.silinemeyen.add("gunluk/2031-03-01.jsonl.4242.8.tmp");
+    await o.kulis.baslat();
+    assert.equal(o.yoklayici.calisanSayisi(), 1);
+    assert.equal(o.durum()?.pc.calisiyor, true);
+    assert.deepEqual(o.gunluk.bul("baslatma_hatasi"), []);
+    // Saatlik süpürme kilitliyken atmaz (ömür temizliği de koşar), kilit kalkınca siler.
+    await o.ilerlet(DK);
+    assert.deepEqual(o.gunluk.bul("dakikalik_hatasi"), []);
+    assert.equal(o.disk.dosyalar.has("gunluk/2031-03-01.jsonl.4242.8.tmp"), true);
+    o.disk.silinemeyen.clear();
+    for (let i = 0; i < 60; i++) await o.ilerlet(DK);
+    assert.equal(o.disk.dosyalar.has("gunluk/2031-03-01.jsonl.4242.8.tmp"), false);
+  });
+
+  it("günlüğe ekleme baytlar indikten sonra hata verirse sonraki dilim aynı sırayı almaz", async () => {
+    const o = ortam({ ayar: ACIK });
+    await o.kulis.baslat();
+    await o.besle(EDITOR, 3);
+    o.disk.eklemeSonrasiHata = { hata: Object.assign(new Error("EIO"), { code: "EIO" }) };
+    await o.besle(TERMINAL, 3);
+    await o.besle(EDITOR, 3);
+    await o.kulis.kapat();
+    const siralar = o.kayitlar().map((k) => k.sira);
+    assert.ok(siralar.length >= 3);
+    assert.equal(new Set(siralar).size, siralar.length);
+    assert.deepEqual(o.gunluk.bul("ornek_hatasi").map((g) => g.alanlar), [{ hata_turu: "EIO" }]);
   });
 });

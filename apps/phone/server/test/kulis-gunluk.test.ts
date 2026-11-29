@@ -297,3 +297,105 @@ describe("kulis-gunluk: durum çözme", () => {
     });
   });
 });
+
+// Gözden geçirme bulgusu 1: ekleme, baytlar dosyaya indikten sonra da hata verebilir (diske boşaltma, kapatma)
+// ya da yarıda kalabilir. Telefon sıra numarasıyla artımlı çeker (§5.3): çift sıra ya da atlanan kayıt olmaz.
+describe("kulis-gunluk: ekleme hatasından sonra (§5.3)", () => {
+  const DOSYA = "gunluk/2031-03-04.jsonl";
+  const hata = (): Error => Object.assign(new Error("EIO"), { code: "EIO" });
+  const satirlar = (disk: SahteKulisDiski): string[] => (disk.dosyalar.get(DOSYA) ?? "").split("\n").filter((s) => s !== "");
+  const dosyadakiSiralar = (disk: SahteKulisDiski): number[] => satirlar(disk).flatMap((s) => satirCoz(s)?.sira ?? []);
+  const tekil = (liste: readonly number[]): boolean => new Set(liste).size === liste.length;
+
+  it("baytlar indikten sonra hata: sıra yeniden verilmez, sonra() inmiş kaydı da sonrakini de döner", async () => {
+    const { disk, g } = await kur();
+    await g.ekle([dilim(T0)], T0);
+    disk.eklemeSonrasiHata = { hata: hata() };
+    await assert.rejects(g.ekle([dilim(T0 + 60_000)], T0 + 60_000));
+    await g.ekle([dilim(T0 + 120_000)], T0 + 120_000);
+    assert.deepEqual(dosyadakiSiralar(disk), [1, 2, 3]);
+    assert.deepEqual((await g.sonra(1, 10)).map((k) => [k.sira, k.bas_ms]), [[2, T0 + 60_000], [3, T0 + 120_000]]);
+    assert.deepEqual((await g.sonra(2, 10)).map((k) => k.sira), [3]);
+    // Yeniden yüklemede de aynı: sayaç dosyadaki en büyük sıradan sürer.
+    const { g: g2 } = await kur(disk);
+    await g2.ekle([dilim(T0 + 180_000)], T0 + 180_000);
+    assert.deepEqual(dosyadakiSiralar(disk), [1, 2, 3, 4]);
+  });
+
+  it("hata ile sonraki başarılı ekleme arasında da inmiş kayıt atlanmaz (günün ilk eklemesi dahil)", async () => {
+    const { disk, g } = await kur();
+    disk.eklemeSonrasiHata = { hata: hata() };
+    await assert.rejects(g.ekle([dilim(T0)], T0));
+    assert.deepEqual((await g.sonra(0, 10)).map((k) => k.sira), [1]);
+    disk.eklemeSonrasiHata = { hata: hata() };
+    await assert.rejects(g.ekle([dilim(T0 + 60_000)], T0 + 60_000));
+    assert.deepEqual((await g.sonra(1, 10)).map((k) => k.sira), [2]);
+  });
+
+  it("yarım yazma: sonraki kayıt yarım satıra yapışmaz, okunur kalır; sıralar tekildir", async () => {
+    const { disk, g } = await kur();
+    await g.ekle([dilim(T0)], T0);
+    const ikiSatir = [dilim(T0 + 60_000), dilim(T0 + 120_000)];
+    // İlk satır tam, ikincisi yarıda kesilir.
+    disk.eklemeSonrasiHata = { hata: hata(), yazilan: satirKur(2, ikiSatir[0] as KulisKayit).length + 1 + 25 };
+    await assert.rejects(g.ekle(ikiSatir, T0 + 120_000));
+    assert.equal((disk.dosyalar.get(DOSYA) as string).endsWith("\n"), false);
+    await g.ekle([dilim(T0 + 180_000)], T0 + 180_000);
+    await g.ekle([dilim(T0 + 240_000)], T0 + 240_000);
+    const okunan = dosyadakiSiralar(disk);
+    assert.deepEqual(okunan, [1, 2, 4, 5]);
+    assert.ok(tekil(okunan));
+    // Yalnız yarıda kesilen satır okunmaz; ona yapışan kayıt yoktur.
+    assert.equal(satirlar(disk).filter((s) => satirCoz(s) === null).length, 1);
+    assert.deepEqual((await g.sonra(1, 10)).map((k) => [k.sira, k.bas_ms]), [[2, T0 + 60_000], [4, T0 + 180_000], [5, T0 + 240_000]]);
+    // Onarım bir kezdir: sonraki eklemeler boş satır biriktirmez.
+    assert.equal((disk.dosyalar.get(DOSYA) as string).split("\n\n").length, 1);
+  });
+
+  it("hiçbir bayt inmeden hata: çift sıra olmaz, sonraki kayıtlar okunur (sıra boşluğu zararsız)", async () => {
+    const { disk, g } = await kur();
+    await g.ekle([dilim(T0)], T0);
+    disk.sonrakiYazmaHatasi = hata();
+    await assert.rejects(g.ekle([dilim(T0 + 60_000)], T0 + 60_000));
+    await g.ekle([dilim(T0 + 120_000)], T0 + 120_000);
+    const okunan = dosyadakiSiralar(disk);
+    assert.ok(tekil(okunan));
+    assert.deepEqual((await g.sonra(1, 10)).map((k) => k.bas_ms), [T0 + 120_000]);
+    assert.equal(satirlar(disk).every((s) => satirCoz(s) !== null), true);
+  });
+});
+
+// Gözden geçirme bulgusu 4: başka sürecin tuttuğu dosya (virüs taraması) silinemez; bu, özelliği durdurmaz.
+describe("kulis-gunluk: silinemeyen dosya", () => {
+  it("silinemeyen geçici dosya yüklemeyi durdurmaz; atlanır, kilit kalkınca süpürülür", async () => {
+    const { disk, g } = await kur();
+    await g.ekle([dilim(T0)], T0);
+    disk.dosyalar.set("durum.json.4242.7.tmp", "GIZLI");
+    disk.dosyalar.set("gunluk/2031-03-04.jsonl.4242.8.tmp", "GIZLI");
+    disk.dosyalar.set("gunluk/2031-03-01.jsonl.17.1.tmp", "GIZLI");
+    disk.silinemeyen.add("durum.json.4242.7.tmp");
+    disk.silinemeyen.add("gunluk/2031-03-04.jsonl.4242.8.tmp");
+    const { g: g2 } = await kur(disk);
+    assert.equal(g2.durum().sira, 1);
+    await g2.ekle([dilim(T0 + 60_000)], T0 + 60_000);
+    assert.deepEqual((await g2.sonra(0, 10)).map((k) => k.sira), [1, 2]);
+    // Tutulmayan artık silindi, tutulanlar duruyor; süpürme atmaz.
+    assert.deepEqual([...disk.dosyalar.keys()].sort(), ["durum.json", "durum.json.4242.7.tmp", "gunluk/2031-03-04.jsonl", "gunluk/2031-03-04.jsonl.4242.8.tmp"]);
+    assert.equal(await g2.artikSupur(), 0);
+    disk.silinemeyen.clear();
+    assert.equal(await g2.artikSupur(), 2);
+    assert.deepEqual([...disk.dosyalar.keys()].sort(), ["durum.json", "gunluk/2031-03-04.jsonl"]);
+  });
+
+  it("silinemeyen boş gün dosyası da yüklemeyi durdurmaz; sonraki yüklemede silinir", async () => {
+    const { disk, g } = await kur();
+    await g.ekle([dilim(T0)], T0);
+    disk.dosyalar.set("gunluk/2031-03-05.jsonl", "");
+    disk.silinemeyen.add("gunluk/2031-03-05.jsonl");
+    const { g: g2 } = await kur(disk);
+    assert.deepEqual(Object.keys(g2.durum().dosyalar), ["2031-03-04"]);
+    disk.silinemeyen.clear();
+    await kur(disk);
+    assert.equal(disk.dosyalar.has("gunluk/2031-03-05.jsonl"), false);
+  });
+});

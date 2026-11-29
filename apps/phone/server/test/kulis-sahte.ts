@@ -10,6 +10,13 @@ export interface SahteKulisDiski extends KulisDiski {
   sonrakiYazmaHatasi: Error | null;
   /** Verilirse eklemeler bu söz çözülene dek bekler (takılan disk). */
   askida: Promise<void> | null;
+  /**
+   * Verilirse bir sonraki ekleme içeriği dosyaya yazdıktan SONRA bu hatayla atar (bir kez): diske boşaltma ya da
+   * kapatma hatası. `yazilan` verilirse içeriğin yalnız o kadar karakteri yazılır (yarım yazma).
+   */
+  eklemeSonrasiHata: { readonly hata: Error; readonly yazilan?: number } | null;
+  /** Bu adlardaki dosyalar silinemez (başka süreç tutuyor): `sil` EBUSY ile atar. */
+  readonly silinemeyen: Set<string>;
 }
 
 export function sahteKulisDiski(): SahteKulisDiski {
@@ -20,6 +27,8 @@ export function sahteKulisDiski(): SahteKulisDiski {
     yazilanlar,
     sonrakiYazmaHatasi: null,
     askida: null,
+    eklemeSonrasiHata: null,
+    silinemeyen: new Set<string>(),
     oku: async (ad) => dosyalar.get(ad) ?? null,
     atomikYaz: async (ad, icerik) => {
       hataVarsaAt();
@@ -29,14 +38,19 @@ export function sahteKulisDiski(): SahteKulisDiski {
     ekle: async (ad, icerik) => {
       hataVarsaAt();
       if (disk.askida !== null) await disk.askida;
-      yazilanlar.push(icerik);
-      dosyalar.set(ad, (dosyalar.get(ad) ?? "") + icerik);
+      const sonra = disk.eklemeSonrasiHata;
+      disk.eklemeSonrasiHata = null;
+      const yazilan = sonra?.yazilan === undefined ? icerik : icerik.slice(0, sonra.yazilan);
+      yazilanlar.push(yazilan);
+      dosyalar.set(ad, (dosyalar.get(ad) ?? "") + yazilan);
+      if (sonra !== null) throw sonra.hata;
     },
     listele: async (dizin) => {
       const on = dizin === "" ? "" : `${dizin}/`;
       return [...dosyalar.keys()].filter((ad) => ad.startsWith(on) && !ad.slice(on.length).includes("/")).map((ad) => ad.slice(on.length));
     },
     sil: async (ad) => {
+      if (disk.silinemeyen.has(ad)) throw Object.assign(new Error("dosya kullanımda"), { code: "EBUSY" });
       dosyalar.delete(ad);
     },
   };

@@ -51,13 +51,21 @@ export interface KulisDurumu {
 export type YuklemeSonucu = "yeni" | "okundu" | "yeniden_kuruldu";
 
 export interface KulisGunlugu {
-  /** Durumu okur, dosyalarla uzlaştırır, geçici dosya artıklarını süpürür. Okunur kaydı olan gün dosyasını silmez. */
+  /**
+   * Durumu okur, dosyalarla uzlaştırır, geçici dosya artıklarını süpürür. Okunur kaydı olan gün dosyasını silmez.
+   * Silinemeyen artık ya da boş gün dosyası (başka süreç tutuyor) yüklemeyi durdurmaz.
+   */
   yukle(): Promise<YuklemeSonucu>;
   /**
    * Yeniden adlandıramadan öldürülen yazmadan kalan geçici dosyaları siler (gün dosyasının ya da durumun
    * kopyasını taşırlar; ömür kuralları onları göremez). Hiçbir dosya oluşturmaz; silinen sayısını döner.
+   * Silinemeyen dosya (başka süreç tutuyor) atlanır, sonraki süpürmede yeniden denenir.
    */
   artikSupur(): Promise<number>;
+  /**
+   * Hata verirse kayıtlar yeniden GÖNDERİLMEZ (baytlar diske inmiş olabilir; yeniden yazmak çift sayardı).
+   * Verilen sıra numaraları yakılır: sonraki ekleme yeni sıralarla, yeni bir satırdan başlar.
+   */
   ekle(kayitlar: readonly KulisKayit[], simdiMs: number): Promise<void>;
   pcDurumuYaz(pc: PcDurumu): Promise<void>;
   /** Kanalın teslim onayı (§5.3 değişmez 4): `sira`'ya kadar olanlar teslim alındı. */
@@ -224,6 +232,8 @@ export function kulisGunluguKur(b: { disk: KulisDiski; rastgeleKimlik: () => str
   let d: KulisDurumu = { v: 1, gunluk_id: "", sira: 0, son_kayit_ms: null, teslim: [], dosyalar: {}, pc: BOS_PC };
   let bitisler = { dilim: 0, hal: 0 };
   let kuyruk: Promise<unknown> = Promise.resolve();
+  /** Eklemesi hata vermiş gün dosyaları: sonu yarım satır olabilir, sonraki ekleme yeni satırdan başlar. */
+  const yarim = new Set<string>();
 
   /** Bütün işlemler tek sırada: ekleme ile temizliğin yeniden yazması çakışmaz. */
   const sirala = <T>(f: () => Promise<T>): Promise<T> => {
@@ -252,26 +262,30 @@ export function kulisGunluguKur(b: { disk: KulisDiski; rastgeleKimlik: () => str
 
   const artikSupur = async (): Promise<number> => {
     let silinen = 0;
+    // Dosyayı başka süreç tutuyorsa (virüs taraması) atlanır: süpürme her yüklemede ve saatte bir yeniden koşar.
+    const sil = async (ad: string): Promise<void> => {
+      try {
+        await disk.sil(ad);
+        silinen += 1;
+      } catch {
+        // sonraki süpürmede
+      }
+    };
     // Kökte yalnız durumun kopyaları: `ayar.json`'u başka süreç de (`eren kulis pc`) yazar, onun süren yazması
     // bozulmasın; ayar kopyası kişisel veri de taşımaz. Durumu ve gün dosyalarını yalnız bu süreç yazar ve bütün
     // yazmalar bu sıradadır: burada görülen geçici dosya ölü bir yazmadan kalmıştır.
     for (const ad of await disk.listele("")) {
-      if (ad.startsWith(`${KULIS_DURUM_DOSYASI}.`) && ARTIK_DESENI.test(ad)) {
-        await disk.sil(ad);
-        silinen += 1;
-      }
+      if (ad.startsWith(`${KULIS_DURUM_DOSYASI}.`) && ARTIK_DESENI.test(ad)) await sil(ad);
     }
     for (const ad of await disk.listele(KULIS_GUNLUK_DIZINI)) {
-      if (ARTIK_DESENI.test(ad)) {
-        await disk.sil(`${KULIS_GUNLUK_DIZINI}/${ad}`);
-        silinen += 1;
-      }
+      if (ARTIK_DESENI.test(ad)) await sil(`${KULIS_GUNLUK_DIZINI}/${ad}`);
     }
     return silinen;
   };
 
   const yukle = async (): Promise<YuklemeSonucu> => {
-    await artikSupur();
+    // Süpürme yüklemenin ön koşulu değildir: başarısız olursa günlük yine yüklenir.
+    await artikSupur().catch(() => 0);
     const okunan = durumCoz(await disk.oku(KULIS_DURUM_DOSYASI));
     const gunler = await gunDosyalari();
     bitisler = { dilim: 0, hal: 0 };
@@ -290,7 +304,8 @@ export function kulisGunluguKur(b: { disk: KulisDiski; rastgeleKimlik: () => str
       const icerik = (await disk.oku(dosyaAdi(gun))) ?? "";
       const kayitlar = satirlariCoz(icerik);
       if (kayitlar.length === 0) {
-        await disk.sil(dosyaAdi(gun));
+        // Silinemezse (başka süreç tutuyor) dizine girmeden durur; sonraki yükleme yeniden dener.
+        await disk.sil(dosyaAdi(gun)).catch(() => undefined);
         continue;
       }
       // Yarım kalmış son satır kapatılır: sonraki ekleme onunla aynı satıra düşüp okunmaz olmasın.
@@ -334,9 +349,21 @@ export function kulisGunluguKur(b: { disk: KulisDiski; rastgeleKimlik: () => str
     const ilk = sira + 1;
     let metin = "";
     for (const k of gecerli) metin += `${satirKur(++sira, k)}\n`;
-    await disk.ekle(dosyaAdi(gun), metin);
     const onceki = d.dosyalar[gun];
-    d = { ...d, sira, son_kayit_ms: simdiMs, dosyalar: { ...d.dosyalar, [gun]: { ilk: onceki?.ilk ?? ilk, son: sira } } };
+    const dosyalar = { ...d.dosyalar, [gun]: { ilk: onceki?.ilk ?? ilk, son: sira } };
+    try {
+      await disk.ekle(dosyaAdi(gun), (yarim.has(gun) ? "\n" : "") + metin);
+    } catch (e) {
+      // Hata, baytlar dosyaya indikten sonra da gelebilir (diske boşaltma, kapatma) ya da yazma yarıda kalmış
+      // olabilir; hangisi olduğu bilinemez. Kayıtlar inmiş sayılır: sıraları bir daha verilmez (boşluk zararsız,
+      // çift sıra telefonun artımlı çekişini bozar), dizin onları kapsar (`sonra` atlamasın) ve bu dosyaya
+      // sonraki ekleme yeni satırdan başlar (yarım satıra yapışmasın; boş satır okurken atlanır).
+      yarim.add(gun);
+      d = { ...d, sira, dosyalar };
+      throw e;
+    }
+    yarim.delete(gun);
+    d = { ...d, sira, son_kayit_ms: simdiMs, dosyalar };
     bitisleriIsle(gecerli);
     await durumYaz();
   };
