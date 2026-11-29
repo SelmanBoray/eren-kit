@@ -960,3 +960,19 @@ Gömülü varlıklar tablosuna (dosyalar `res/font`'a kopyalandığında yol gü
 
 Lisanslar tablosunda "SIL OFL 1.1" satırı: "Besley, Ysabeau Office, Kalam" (Bricolage kaldırılınca).
 Görsel künyeleri §11 indirildikten sonra eklenir.
+
+## 17. Uygulamada belgeden ayrılanlar (2026-11-29)
+
+Bu bölüm, belgenin geri kalanı değiştirilmeden, uygulamanın bilinçli olarak ayrıldığı yerleri kaydeder; çelişkide bu bölüm geçerlidir.
+
+| Bölüm | Belge ne diyordu | Uygulama ne yapıyor | Neden |
+|---|---|---|---|
+| §5.8 | Not sağa kaydırılınca kâğıt uçar, tost "Bu tür notu artık göstermeyeceğim. Geri al" | Sağa kaydırma yok; her notun altında "Gizle" bağlantısı, bölümün altında kalıcı "Geri getir" | Sağa kaydırma düne geçme hareketiyle aynı yöndü, yanlışlıkla kalıcı gizlemeye yol açıyordu |
+| §7.2 | Yarıçap 88–170 dp halkasında başlayan sürükleme halkaya aittir, pager kaymaz | Halka bandında belirgin dikey hareket sayfaya bırakılır; yatay hareket, kısa tutup çekme ve tutamaktan sürükleme halkanındır | Bant dar ekranda neredeyse kenardan kenara, sayfayı kaydırmak engelleniyordu |
+| §6 (Hata) | Okuma başarısız ya da izin sonradan geri alındı: "Kulis defteri okunamadı." hata sayfası, "Yeniden dene" / "Ayarları aç" | İzin geri alınınca hata sayfası yok; Kulis izinsiz hâliyle açılır, kaynaklar bölümü ve geçmişi silme erişilir kalır | Hata sayfası kullanıcıyı toplanmış veriyi silemeyeceği bir çıkmaza sokuyordu |
+| §10.3 | En az 10 gün veri; her grup en az 4 gün; fark en az %25 ve mutlak en az 1 iş (ya da 20 dk) | En az 14 gün, grup başına en az 5 gün; permütasyon sınaması ve Holm düzeltmesi; belgenin %25 ve 1 iş / 20 dk şartı ek koşul. Ekran ve sosyal medya süresini biten işle karşılaştıran iki not türü kaldırıldı | 4'e 4 günle sınama hiçbir zaman anlamlı çıkamıyor; kaldırılan türler yargı ima ediyor |
+| §5.10 | Tam ekran afiş ortada, 2:3 | Dolu haftada afiş 2:3'ten uzun (yaklaşık 1:1,65); "Rekor haftası" damgası resmin köşesindeki kâğıt pulun üstüne basılır | Dolu haftada belgedeki bütün satırlar 2:3'e sığmıyor; damga koyu resmin üstünde okunmuyordu |
+| §5.7 | Kadro satırına dokununca halkada yalnız o uygulamanın dilimleri kalır; halkanın ekranda olup olmadığı anılmıyor | Halka ekranda değilse üst çubuğun altında "Halkada yalnız {uygulama}" etiketi çıkar; sayfa kendiliğinden kaymaz | Kadro halkadan çok aşağıda; seçimin halkadaki sonucu ekranda görünmüyordu |
+| §4 (G4) | Takvim'de seçili gün başlığının sağında "Kulis" metin düğmesi | Metin düğmesi yerine koçan | Bugün'deki koçanla (G2) aynı giriş nesnesi; uygulayanın tercihi |
+| §5.8, §8.6 | Notlarda bantlı kâğıt (K9); bant `scale` 1.2 → 1 ile oturur | K9 bant görseli bulunamadı; notlar ve izin notu yırtık kenarlı kâğıtla çizilir, §8.6'daki bant hareketi yok | Görsel bulunamadı |
+| §5.9 | Türler arasında "en erken kapanan gün (son ekran)" ve "Perde serisi (üst üste gün kapatma)" | İkisi yok | Perdenin inişi motorda kaydedilmiyor |

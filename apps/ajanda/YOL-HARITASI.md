@@ -7,7 +7,7 @@ tek yerde toplar. Bir kol, bu dosya ile `apps/phone/docs/AJANDA.md` (ürün söz
 
 Kod bu belgeyle çelişirse kod ve sözleşme kazanır; çelişkiyi koordinatöre bildirin, belge düzeltilir.
 
-Son güncelleme: 2026-11-28 (gece; bu belge commit'inden önceki ana dal ucu `a29b458`).
+Son güncelleme: 2026-11-29 (Kulis ana dalda; bu belge commit'inden önceki ana dal ucu `586aeba`).
 
 ## İçindekiler
 
@@ -23,7 +23,7 @@ Son güncelleme: 2026-11-28 (gece; bu belge commit'inden önceki ana dal ucu `a2
 
 ---
 
-## 1. Bugünkü durum (2026-11-28 gecesi)
+## 1. Bugünkü durum (2026-11-29)
 
 | Parça | Durum |
 |---|---|
@@ -34,12 +34,13 @@ Son güncelleme: 2026-11-28 (gece; bu belge commit'inden önceki ana dal ucu `a2
 | Takvim: Kotlin ekranı (üçüncü sekme) | Ana dalda; bu telefonda kurulu (takvim sekmeli sürüm) |
 | Ana dalda (`17f7fc2`), canlıya ve telefona kurulmadı | D5'in servis dilimi (çok sürümlü çözücü, bağlantı başına sürüm, aşağı uyarlama) ve gözden geçirme düzeltmeleri; D1 (yerel kip: göç 4, yerel yazar, yerel geçmiş, koparma, yerelden bağlanma); D2 (eşleşmeyi kaldırma artık koparmadır, başka servise geçiş veri düşürmez); harness H2 (kurulum soyutlaması); 27-28 Kasım gecesi girenler: H1 (`5c6759f`, harness'tan bağımsız tasdik çerçevesi), T5 süreç eşitliği (`d7bf303`; tasdikin süreç kimliği köprünün ebeveyn süreciyle eşitse tüketilir, bağlantılar arası "bağ" makinesi kalktı, kalıcı kilit yolu kapandı), sözleşme v3 (`3600780`; ayrıntı, bağlantılar, simge, ekler, bölge/varış, ek yedeği servis dilimi, Rust'ta sürüm pazarlığı ve erteleme) ve düzeltme turları (`ad8cb2d`, `b9b5da0`, `17f7fc2`), Codex "yalnız taslak" uyarlayıcısı (`ab3fdd1`), köprü düzeltmeleri ve H4.0 altın kayıtlar (`f9c9952`, `052b147`), Sahne arayüzü (`03766ed`) |
 | 28 Kasım gündüz ve akşam ana dala girenler (hepsi origin'de; canlıya ve telefona kurulmadı) | Kol B R1b (`aee56dd`): geçmiş yoklaması gerçek çekirdekte, ret satırında geri alınabilir/atıldı bayrağı ve v3 özeti, v2'de bölünen eklemenin reddi, silinecek kaydın v3'ü, eski yedekte v3 yokluğu "bilinmiyor", gövdesiz düzeltme reddi. Kol C L1 (`85f5dcd`): liste birleşimi (serviste ve Rust'ta üç yönlü birleşim, `liste_birlesimi` yeteneği ve gönderim anı kapısı, `baglanti_ekle` / `baglanti_cikar`, geri almanın servis birleşimine dayanması) ve `bolge` / `bolge_konumu`'nun serviste tek çift olması. Kol U U3 (`41071a2`): Sahne'de fotoğraf hattı, mezura, ayrıntı ve form çekirdeğe bağlı, izin anı, H1-H9, gözden geçirme düzeltmeleri (katmanın iki kez kapanması, "Bugün"ün gün değişiminde yenilenmesi) ve geçiş kartı (çekirdeğe yazmıyor). Mezura düzeltmesi (`bdab410`): adım dışı saat yazarak giriş alanı değiştirilmeden kapanınca kaymıyor. Kol C geri alma düzeltmesi (L1 G2, birleştirme `8ea518d`): eskimiş temelde atıp geri almada PC'nin atmadan önceki değer değişikliği korunur, PC'nin çıkardığı öğe geri gelmez; doğmamış kaydın liste satırında taban doğum halinden yakalanır; tabansız girdide tekil alan atma sonrasıyla denetlenir. Telefon tabanı meta `liste_temelleri` içinde saklar; göç yok, kablo biçimi ve köprü yüzeyi değişmedi. Kapı 4 bununla kapandı |
-| Sahne sürpriz paketi (28.11 gecesi, `a29b458`, origin'de; telefona gönderilmedi) | Kullanıcının arayüz ve özellik eklemede verdiği yaratıcılık serbestliğiyle (28.11) yapıldı; yalnız Sahne'de üç parça: Işık (gök rengi, gün şeridi ve levha gölgeleri gerçek güneşi izler; salt görüntü), Spot (tarihsiz bir işi önerir; "Bugüne al" veri yazan tek yeni yol, yalnız kaydın zamanını sürüm 2 alanıyla yazar), Perde (19:00-24:00 "Günü kapat" gün sonu kapanışı; salt görüntü). Kapı koşulları değişmedi. Ayrıntı: bölüm 4A |
+| Sahne sürpriz paketi (28.11 gecesi, `a29b458`, origin'de; 28.11 ~23:30'da telefona gönderildi) | Kullanıcının arayüz ve özellik eklemede verdiği yaratıcılık serbestliğiyle (28.11) yapıldı; yalnız Sahne'de üç parça: Işık (gök rengi, gün şeridi ve levha gölgeleri gerçek güneşi izler; salt görüntü), Spot (tarihsiz bir işi önerir; "Bugüne al" veri yazan tek yeni yol, yalnız kaydın zamanını sürüm 2 alanıyla yazar), Perde (19:00-24:00 "Günü kapat" gün sonu kapanışı; salt görüntü). Kapı koşulları değişmedi. Ayrıntı: bölüm 4A |
+| Kulis (29.11, `586aeba`, origin'de) | Ajanda'nın gün istatistiği yüzü; tasarım belgesi `tasarim/KULIS.md`. Cihazda kalan gözlem motoru (`android/.../gozlem/`: telefon kullanımı, adım, şarj ve ajanda kayıtlarından gün/hafta özeti, rekorlar, seriler, içgörüler, Türkçe gün anlatısı) ve Kulis ekranı (`ekran/sahne/kulis/`: kapak görseli, başlık ve gün hikâyesi, 24 saatlik gün halkası, koçanlar, plan ve gerçek, kadro, suflörün notları, rekorlar ve seriler, haftanın afişi (cihazda kalır, paylaşma yok), Kulisin kaynakları ve izin akışı, geçmişi silme dahil). Giriş noktaları: Perde'deki "Kulise geç" (G1), Bugün başındaki Kulis koçanı (G2), Bugün'de aşağı çekme (G3), Takvim'de gün başlığındaki koçan (G4). Yeni yazı takımı gömülü (Besley, Ysabeau Office, Kalam; Bricolage Grotesque kaldırıldı) ve 23 gömülü görsel (kamu malı ve CC0; künyeler `tasarim/LISANSLAR.md`'de). Doğrulama (koordinatörün kendi koşusu, `586aeba` ile aynı `apps/ajanda` ağacında): `testDebugUnitTest` 1796 test, 0 hata, 2 atlanan; `verifyRoborazziDebug` ve `assembleDebug` yeşil. İki bağımsız gözden geçirme (motor/veri/izin ve arayüz/bağlama): engel bulunmadı, önemli kusurlar aynı gün düzeltildi. Yeni manifest girdileri ve Play etkisi: bölüm 5; açık kalanlar: bölüm 8; ayrıntı: bölüm 4A |
 | v3 durumu | Ana dalda; servis bağlantı başına sürüm konuşur. Asistan araçlarındaki v3 alanları `ajanda_arac_v3` ayarıyla açılır, varsayılan kapalı. Açılması için aşağıdaki "v3 kapısı" kapanmalı |
 | Codex uyarlayıcısı | Ana dalda (`ab3fdd1`): ikinci harness Codex CLI; köprü `--uyarlayici codex`, her kayıt taslak doğar; kurulum yalnız yönerge gösterir. Köprü hello "merdiveni"nin düşüşü daraltıldı |
 | Sahne arayüzü (Kol U) | Ana dalda (`03766ed`), yalnız debug derlemesindeki ikinci başlatıcıdan ("Ajanda Sahne") açılır; release'te etkinlik dışa kapalı. Compose zemini, 29 çizimlik takım ve başlıktan çizim önerisi, gerçek veriye bağlı Bugün, Takvim ve Tarihsizler ekranları. U3 ile (`41071a2`) ayrıntı, form, mezura ve fotoğraf hattı da çekirdeğe bağlı; ayarlar yer tutucu. Kapı koşulları gözden geçirmede doğrulandı: Sahne yalnız debug başlatıcısında; v3'e yazan yüz ve "Bekleyen değişikliği at / Yeniden uygula" bağlı değil (`FormKapisi.V3_YAZMA_ACIK` ve `V3_YOLU_BAGLI` kapalı); fotoğraf ekleme kapalı |
 | Canlı servis ve telefon sürümleri | DEĞİŞMEDİ: canlı servis hâlâ PC oturumu yolunun kurulduğu sürümde; telefondaki uygulama takvim sekmeli v2 sürümde. Sonraki canlı kurulum sözleşme v3 ile birlikte planlanıyor |
-| Telefona gönderilen deneme APK'ları | Telegram'dan, koordinatör: 28.11 gece `cfb0687` (ilk Sahne), ardından `60ca53d` (çizimli; tamamlama dokunuş anında, tekrarlı işte seri korunur). İkisi de v3 ÖNCESİ çekirdekle derlendi; yerel şema göçü 4'ü (yerel kip) getirir. Takvim'li APK, Kol U'nun üç düzeltmesi (yanlış örnek, art arda işlem, süresi dolan geri al) kapanınca gönderilecek. Telefon gözlemleri bekleniyor. Sahne dalı artık v3 çekirdeğini içerdiği için sıradaki APK v3 çekirdeğiyle gelir; v3 çekirdeğinin gerçek telefonda canlı v2 servisle ilk çalışması ayrı ve kullanıcıya açıkça söylenen bir adımdır. 28.11 ~20:15: kullanıcının onayıyla `ajanda-sahne-8ea518d.apk` gönderildi (v3 çekirdeğin canlı v2 servisle ilk çalışması). Telefon o akşam servise bağlanamadı; neden uygulama ya da servis değil, telefonun Tailscale tüneli (servis günlüğüne telefondan hiçbir deneme düşmedi, ping zaman aşımı). Kullanıcının telefonda Tailscale'i açması bekleniyor; sonuç doğrulanmadı. Sürpriz paketli yeni debug APK (`a29b458` ağacı) derlendi, gönderilmedi; kullanıcı onayını bekliyor |
+| Telefona gönderilen deneme APK'ları | Telegram'dan, koordinatör: 28.11 gece `cfb0687` (ilk Sahne), ardından `60ca53d` (çizimli; tamamlama dokunuş anında, tekrarlı işte seri korunur). İkisi de v3 ÖNCESİ çekirdekle derlendi; yerel şema göçü 4'ü (yerel kip) getirir. Takvim'li APK, Kol U'nun üç düzeltmesi (yanlış örnek, art arda işlem, süresi dolan geri al) kapanınca gönderilecek. Telefon gözlemleri bekleniyor. Sahne dalı artık v3 çekirdeğini içerdiği için sıradaki APK v3 çekirdeğiyle gelir; v3 çekirdeğinin gerçek telefonda canlı v2 servisle ilk çalışması ayrı ve kullanıcıya açıkça söylenen bir adımdır. 28.11 ~20:15: kullanıcının onayıyla `ajanda-sahne-8ea518d.apk` gönderildi (v3 çekirdeğin canlı v2 servisle ilk çalışması). Telefon o akşam servise bağlanamadı; neden uygulama ya da servis değil, telefonun Tailscale tüneli (servis günlüğüne telefondan hiçbir deneme düşmedi, ping zaman aşımı). Kullanıcının telefonda Tailscale'i açması bekleniyor; sonuç doğrulanmadı. 28.11 ~23:30: sürpriz paketli debug APK (`a29b458` ağacı) Telegram'dan gönderildi. 29.11 ~15:00: kullanıcının onayıyla koordinatör Kulis'li debug APK'yı (`586aeba`, `ajanda-kulis-586aeba.apk`, 18,6 MB) gönderdi; cihazda henüz denenmedi |
 | Dallarda süren işler | Kol C: kapı 4'ün geri alma düzeltmesi ana dala girdi (`8ea518d`); dalda süren iş yok, sırada D8. Kol B: E1 (`ajanda-yerel-e1`; tasarım kararları ve derlenmemiş, sınanmamış çekirdek ara commit'i `c91926a`) ve `C:\eren-kit-yerel` ağacında (dal `ajanda-yerel-r1c`) commit'lenmemiş 12 dosyalık yarım iş; devralınması kullanıcı teyidini bekliyor. Kapı 1'in kalan kısmı başlamadı. Kol H: onay bekleyen işler. Ayrıntı: bölüm 7.1 |
 | Arayüz yönü | Üç yönlü prototipten kullanıcı "Sahne"yi seçti (bölüm 4A); Sahne ve U3 ana dalda (yukarıda); Kol U'da sırada R1 yüzlerinin bağlanması ve U4 |
 | Bölge ölçüm uygulaması (`apps/ajanda-bolge-olcum`) | Ana dalda; telefonda kurulu (kullanıcı 2026-11-28'de teyit etti; 4 günlük kısa plan), rapor bekleniyor |
@@ -109,8 +110,7 @@ ayrıca doğrulanmadı. Kalan iş: madde 1'in telefon tarafı ve madde 5.
 Sıradaki işler, sırayla: (1) kapı 1'in telefon tarafındaki kalan kısmı (yerel birleşme ve yedekten
 dönüşte öğe öğe liste birleşimi); (2) E1 (kapı 5); (3) Kol U'da R1 yüzlerinin bağlanması, StateFlow kilidi, NavigationBackHandler,
 AnchoredDraggable, U4 (Sahne sürpriz paketi ana dalda; Kol U'nun sıradaki küçük işi bölüm 8'deki
-Spot "Geri al" açığı (a)). Kullanıcı onayı bekleyenler: H4.1 ve sonrası, duman `--evet`, sürpriz paketli
-APK'nın (`a29b458`) gönderimi. Telefonun canlı servise bağlanması Tailscale tünelinin açılmasını bekliyor.
+Spot "Geri al" açığı (a)). Kullanıcı onayı bekleyenler: H4.1 ve sonrası, duman `--evet`. Telefonun canlı servise bağlanması Tailscale tünelinin açılmasını bekliyor.
 
 Canlı kurulum için notlar: kurulumdan sonra açık Claude Code oturumları yeniden açılmalı (eski köprüde T5
 zayıf kipte kalır; eski köprü yeni servisin başarı yanıtını tanıyamazsa "yazılmadı" diyebilir, düzeltmesi
@@ -593,6 +593,32 @@ Saat tek kaynaktan gelir (`SahneSaati.kt`). Kapı koşulları değişmedi: sür�
 Doğrulama: Kotlin 1142 / 1 atlanan, `verifyRoborazziDebug` ve `assembleDebug` başarılı; var olan kayıtlı
 görüntü değişmedi. İki tur bağımsız gözden geçirme "alınabilir" dedi. Ertelenen açıklar bölüm 8'de.
 
+### Kulis (gün istatistiği yüzü; 2026-11-29, `586aeba`)
+
+Kulis, Ajanda'nın gün istatistiği yüzüdür; 29.11'de ana dala girdi (birleştirme `586aeba`, origin'de). Tasarım
+belgesi `tasarim/KULIS.md`. Parçalar:
+
+- **Gözlem motoru** (`android/.../gozlem/`): cihazda kalır; telefon kullanımı, adım, şarj ve ajanda
+  kayıtlarından gün/hafta özeti, rekorlar, seriler, içgörüler ve Türkçe gün anlatısı çıkarır.
+- **Kulis ekranı** (`ekran/sahne/kulis/`): kapak görseli, başlık ve gün hikâyesi, 24 saatlik gün halkası,
+  koçanlar, plan ve gerçek, kadro, suflörün notları, rekorlar ve seriler, haftanın afişi (cihazda kalır,
+  paylaşma yok), Kulisin kaynakları ve izin akışı (geçmişi silme dahil).
+- **Giriş noktaları:** Perde'deki "Kulise geç" (G1), Bugün başındaki Kulis koçanı (G2), Bugün'de aşağı çekme
+  (G3), Takvim'de gün başlığındaki koçan (G4).
+- **Yazı ve görsel:** Besley (başlık, afiş), Ysabeau Office (arayüz, rakam), Kalam (el yazısı notlar) gömülü;
+  Bricolage Grotesque kaldırıldı. 23 gömülü görsel (`res/drawable-nodpi/kulis_*.webp`; kamu malı ve CC0),
+  künyeler `tasarim/LISANSLAR.md`'de.
+
+Doğrulama (koordinatörün kendi koşusu): `testDebugUnitTest` 1796 test, 0 hata, 2 atlanan;
+`verifyRoborazziDebug` ve `assembleDebug` yeşil. İki bağımsız gözden geçirme (motor/veri/izin ve
+arayüz/bağlama) engel bulmadı; önemli kusurlar aynı gün düzeltildi. Deneme APK'sı gönderildi, cihazda
+henüz denenmedi (bölüm 1).
+
+Tasarım belgesinden bilinçli ayrılanlar (dokuz yer: notu gizleme, halka bandında hareket, izin geri alınınca
+hata sayfası, içgörü eşiği, afiş oranı, kadro vurgusu etiketi, Takvim koçanı, bant görseli, iki rekor/seri
+türü) `KULIS.md` §17'de gerekçeleriyle tablo hâlinde; çelişkide §17 geçerlidir. Yeni manifest girdileri bölüm
+5'te, açık kalanlar bölüm 8'de.
+
 ---
 
 ## 5. Play Store koşulları
@@ -651,6 +677,17 @@ Güven: **R** resmi kaynakla doğrulandı, **İ** ikincil kaynak, **D** doğrula
 
 **En büyük üç risk:** arka plan konum beyanının reddi (çıkış yolu: ilk sürüm konumsuz); 12 kişilik 14 günlük
 kapalı test; HyperOS'ta alarm ve geofence'in sessizce öldürülmesi.
+
+**Kulis'in getirdiği izinler (2026-11-29, `586aeba`).** Kulis manifeste şunları ekledi; kesin Play koşulları
+henüz araştırılmadı, **yayından önce doğrulanmalı**.
+
+| Girdi | Ne için | Yayın öncesi doğrulanacak |
+|---|---|---|
+| `PACKAGE_USAGE_STATS` | Kullanım erişimi; özel erişim, sistem ayarından verilir | Belirgin açıklama ve Veri güvenliği formu |
+| `ACTIVITY_RECOGNITION` | Adım verisi; çalışma zamanı izni | Adım verisi için form |
+| `<queries>` (MAIN/LAUNCHER ve MAIN/HOME) | Başlatıcıdaki uygulamaların ad ve simgesi | Uygulama görünürlüğü beyanı |
+| `.gozlem.GozlemIsi` (JobService) | Saatlik toplama | Play'e özgü koşul bilinmiyor |
+| `dataExtractionRules` (`res/xml/kulis_veri_kurallari.xml`) | Kulis'in dört tercih dosyası bulut yedeği ve cihazdan cihaza aktarım dışında | Android 12+ cihazdan cihaza aktarımda kural cihazda denenmedi (bölüm 8) |
 
 ---
 
@@ -905,6 +942,24 @@ bölüm 7'nin başındaki nottadır. Öteki kurallar geçerlidir.
 - (d) Yazma işi beklenmedik bir Error atarsa "yazıyor" bayrağı açık kalır ve kart kapatılamaz.
 - (e) Işığın `dropShadow` gölgesi ve Perde'nin hareket ayarları gerçek cihazda denenmedi.
 - (f) Işık sabit konum kullandığı için yurt dışında gök saate uymayabilir.
+
+**Kulis (`586aeba` gözden geçirmesi; bilerek ertelendi)**
+
+- (a) Cihazda denenecekler: adım sayacının arka plandaki saatlik işte okunup okunmadığı; soğuk açılış
+  süresi; halka çevresinde başparmakla sayfa kaydırma hissi; kullanım erişimini Ayarlar'dan kapatıp dönme;
+  afişle TalkBack; kadroda gerçek uygulama simgeleri; Android 12+ cihazdan cihaza aktarımda yedek kuralı.
+- (b) Arayüzün motorun yeni alanlarına uyarlanması: halkanın `kapsamlar` listesine geçmesi (kesintili günde
+  kısa parça "veri yok" okunuyor); plan özetinde saati bilinmeyen "bitti" satırlarının "saatli N iş"ten
+  düşülmesi; adım koçanında `adimBelirsiz` büyükken "yaklaşık" denmesi.
+- (c) Süreç yeniden başlayınca Kulis'in soğuk açılışı bütün geçmişi yeniden hesaplıyor (PC'de 400 günde
+  ~1,6 sn); kalıcı günlük özet ayrı tasarım.
+- (d) Çekirdekte tamamlanma anı yok; motor bitiş anını tahmin ediyor ve motor kurulmadan önceki toplu
+  düzenlemeler o günün "biten iş" sayısını şişirebilir.
+- (e) Uygulama simgesi hâlâ sistemin yer tutucusu (`@android:drawable/ic_menu_agenda`).
+- (f) Sahne için altı dokunuş (`KULIS.md` §14, 2-6) yapılmadı; Spot "Geri al" açığı yukarıdaki Sahne sürpriz
+  paketi başlığında (a). Kullanıcı onaylı sıradaki iş: Sahne'deki ~30 vektör levha çiziminin kamu malı
+  gravürlerle değiştirilmesi.
+- (g) Kalam yazı tipi 427 KB (çoğu Devanagari); alt küme ayrı karar.
 
 **Takvim**
 
