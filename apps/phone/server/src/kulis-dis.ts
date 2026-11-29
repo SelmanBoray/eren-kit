@@ -5,7 +5,7 @@
  */
 import { execFile, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { appendFile, mkdir, readdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
+import { mkdir, open, readdir, readFile, rename, unlink } from "node:fs/promises";
 import win32 from "node:path/win32";
 import { fileURLToPath } from "node:url";
 import { gucSorgusu } from "./kulis-guc.ts";
@@ -43,7 +43,14 @@ export function kulisDiskiKur(kok: string): KulisDiski {
       await mkdir(win32.dirname(hedef), { recursive: true });
       const gecici = `${hedef}.${process.pid}.${++sayac}.tmp`;
       try {
-        await writeFile(gecici, icerik, "utf8");
+        // Yeniden adlandırmadan önce içerik diske iner: elektrik kesilirse hedef boş ya da NUL dolu kalmaz.
+        const f = await open(gecici, "w");
+        try {
+          await f.writeFile(icerik, "utf8");
+          await f.sync();
+        } finally {
+          await f.close();
+        }
         // Hedefi o an başka bir süreç okuyorsa (durum komutu, virüs taraması) Windows yeniden adlandırmayı reddeder.
         for (let deneme = 0; ; deneme++) {
           try {
@@ -63,11 +70,17 @@ export function kulisDiskiKur(kok: string): KulisDiski {
     async ekle(ad, icerik) {
       const hedef = yol(ad);
       await mkdir(win32.dirname(hedef), { recursive: true });
-      await appendFile(hedef, icerik, "utf8");
+      const f = await open(hedef, "a");
+      try {
+        await f.appendFile(icerik, "utf8");
+        await f.sync();
+      } finally {
+        await f.close();
+      }
     },
     async listele(dizin) {
       try {
-        const girdiler = await readdir(yol(dizin), { withFileTypes: true });
+        const girdiler = await readdir(dizin === "" ? kok : yol(dizin), { withFileTypes: true });
         return girdiler.filter((g) => g.isFile()).map((g) => g.name);
       } catch (e) {
         if (yokMu(e)) return [];

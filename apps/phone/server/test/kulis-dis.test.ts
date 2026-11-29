@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
@@ -47,6 +47,17 @@ describe("kulis-dis: gerçek dosya portu", () => {
     await g2.yukle();
     assert.equal(g2.durum().gunluk_id, "0123456789abcdef");
     assert.deepEqual(await g2.sonra(0, 10), [{ sira: 1, tip: "pc_hal", bas_ms: t, bit_ms: t + 1000, hal: "izlendi" }]);
+  });
+
+  it("kök klasör listelenir; öldürülen yazmadan kalan geçici dosyalar gerçek diskte de süpürülür", async () => {
+    const g = kulisGunluguKur({ disk, rastgeleKimlik: () => "baska" });
+    await g.yukle();
+    writeFileSync(join(kok, "kulis", "durum.json.4242.7.tmp"), "GIZLI");
+    writeFileSync(join(kok, "kulis", "gunluk", "2031-03-04.jsonl.4242.8.tmp"), "GIZLI");
+    assert.deepEqual([...(await disk.listele(""))].sort(), ["durum.json", "durum.json.4242.7.tmp"]);
+    assert.equal(await g.artikSupur(), 2);
+    assert.deepEqual(readdirSync(join(kok, "kulis")).sort(), ["durum.json", "gunluk"]);
+    assert.deepEqual(await disk.listele("gunluk"), ["2031-03-04.jsonl"]);
   });
 
   it("yoklayıcı betiği kaynak klasöründe durur", () => {

@@ -112,15 +112,76 @@ describe("kulis-gunluk: yeniden yükleme", () => {
     assert.deepEqual(siralar(disk, "2031-03-04"), [1, 2, 3, 4]);
   });
 
-  it("durum yok ya da bozuksa günlük sıfırlanır: eski dosyalar silinir, kimlik değişir", async () => {
+  it("durum yok ya da bozuksa gün dosyaları silinmez: sayaç ve dizin dosyalardan yeniden kurulur, kimlik değişir", async () => {
+    // Boş, NUL dolu (elektrik kesintisi), yarım JSON ve silinmiş durum dosyası.
+    for (const bozuk of ["", "\0".repeat(200), "{bozuk", null]) {
+      const { disk, g } = await kur();
+      await g.ekle([dilim(T0), hal(T0)], T0);
+      await g.ekle([dilim(T0 + GUN)], T0 + GUN);
+      await g.ekle([dilim(T0 + 2 * GUN), dilim(T0 + 2 * GUN + 1)], T0 + 2 * GUN);
+      await g.teslimAl(2, T0 + GUN);
+      const onceki = await g.sonra(0, 100);
+      if (bozuk === null) disk.dosyalar.delete("durum.json");
+      else disk.dosyalar.set("durum.json", bozuk);
+
+      const g2 = kulisGunluguKur({ disk, rastgeleKimlik: () => "yenikimlik000000" });
+      assert.equal(await g2.yukle(), "yeniden_kuruldu", String(bozuk));
+      assert.deepEqual(await g2.sonra(0, 100), onceki, String(bozuk));
+      assert.deepEqual(g2.durum().dosyalar, {
+        "2031-03-04": { ilk: 1, son: 2 },
+        "2031-03-05": { ilk: 3, son: 3 },
+        "2031-03-06": { ilk: 4, son: 5 },
+      });
+      // Kimlik kurtarılamaz: yenisi verilir, telefon baştan çeker (§5.3 değişmez 2); teslim geçmişi boştur.
+      assert.equal(g2.durum().gunluk_id, "yenikimlik000000");
+      assert.equal(g2.durum().sira, 5);
+      assert.deepEqual(g2.durum().teslim, []);
+      assert.equal(bekleyenSayisi(g2.durum()), 5);
+      // Yeniden kurulan durum diske yazılmıştır ve sayaç sürer.
+      assert.equal(durumCoz(disk.dosyalar.get("durum.json") ?? null)?.sira, 5);
+      await g2.ekle([dilim(T0 + 2 * GUN + 2)], T0 + 2 * GUN);
+      assert.deepEqual(siralar(disk, "2031-03-06"), [4, 5, 6]);
+    }
+  });
+
+  it("durum da gün dosyası da yoksa ya da dosyalarda okunur kayıt yoksa günlük baştan başlar", async () => {
+    const disk = sahteKulisDiski();
+    disk.dosyalar.set("durum.json", "\0\0\0");
+    disk.dosyalar.set("gunluk/2031-03-04.jsonl", "\0\0\0\0");
+    const g = kulisGunluguKur({ disk, rastgeleKimlik: () => "yenikimlik000000" });
+    assert.equal(await g.yukle(), "yeni");
+    assert.equal(g.durum().sira, 0);
+    assert.deepEqual(await disk.listele("gunluk"), []);
+    assert.equal(durumCoz(disk.dosyalar.get("durum.json") ?? null)?.gunluk_id, "yenikimlik000000");
+  });
+
+  it("yarım kalmış ya da NUL ile biten son satır, sonradan eklenen kaydı yutmaz", async () => {
+    for (const kuyruk of ['{"sira":3,"tip":"pc_dil', "\0".repeat(64)]) {
+      const { disk, g } = await kur();
+      await g.ekle([dilim(T0), dilim(T0 + 1)], T0);
+      disk.dosyalar.set("gunluk/2031-03-04.jsonl", (disk.dosyalar.get("gunluk/2031-03-04.jsonl") as string) + kuyruk);
+      const { g: g2 } = await kur(disk);
+      await g2.ekle([dilim(T0 + 2)], T0);
+      assert.deepEqual((await g2.sonra(0, 10)).map((k) => k.sira), [1, 2, 3]);
+      const { g: g3 } = await kur(disk);
+      assert.deepEqual((await g3.sonra(0, 10)).map((k) => k.sira), [1, 2, 3]);
+    }
+  });
+
+  it("öldürülen yazmadan kalan geçici dosyalar süpürülür; gün dosyaları, durum ve ayar kalır", async () => {
     const { disk, g } = await kur();
     await g.ekle([dilim(T0)], T0);
-    disk.dosyalar.set("durum.json", "{bozuk");
-    const g2 = kulisGunluguKur({ disk, rastgeleKimlik: () => "yenikimlik000000" });
-    await g2.yukle();
-    assert.equal(g2.durum().gunluk_id, "yenikimlik000000");
-    assert.equal(g2.durum().sira, 0);
-    assert.deepEqual(await disk.listele("gunluk"), []);
+    disk.dosyalar.set("ayar.json", "{}");
+    disk.dosyalar.set("durum.json.4242.7.tmp", '{"pc":{"acik":[{"ad":"GIZLI"}]}}');
+    disk.dosyalar.set("gunluk/2031-03-04.jsonl.4242.8.tmp", `${satirKur(1, dilim(T0, 60_000, { baslik: "GIZLI" }))}\n`);
+    disk.dosyalar.set("gunluk/2031-03-01.jsonl.17.1.tmp", "GIZLI");
+    assert.equal(await g.artikSupur(), 3);
+    assert.deepEqual([...disk.dosyalar.keys()].sort(), ["ayar.json", "durum.json", "gunluk/2031-03-04.jsonl"]);
+    assert.equal(await g.artikSupur(), 0);
+    // Açılış da süpürür.
+    disk.dosyalar.set("gunluk/2031-03-04.jsonl.4242.9.tmp", "GIZLI");
+    await kur(disk);
+    assert.deepEqual([...disk.dosyalar.keys()].sort(), ["ayar.json", "durum.json", "gunluk/2031-03-04.jsonl"]);
   });
 
   it("son bitişler son dosyalardan okunur; uyku ve kapalı hâl sayılmaz", async () => {

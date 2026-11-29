@@ -33,7 +33,7 @@ export function sahteKulisDiski(): SahteKulisDiski {
       dosyalar.set(ad, (dosyalar.get(ad) ?? "") + icerik);
     },
     listele: async (dizin) => {
-      const on = `${dizin}/`;
+      const on = dizin === "" ? "" : `${dizin}/`;
       return [...dosyalar.keys()].filter((ad) => ad.startsWith(on) && !ad.slice(on.length).includes("/")).map((ad) => ad.slice(on.length));
     },
     sil: async (ad) => {

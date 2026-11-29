@@ -6,6 +6,10 @@
  * Ömür [K]: telefonun teslim aldığı kayıt teslimden 7 gün sonra silinir (kayıt düzeyinde: gün dosyasının
  * süresi dolan satırları atılır). Teslim alınmayan kayıt en çok 60 gün bekler, sonra gün dosyasıyla düşer.
  *
+ * Dayanıklılık: `durum.json` bir dizindir, verinin kendisi gün dosyalarındadır. Durum dosyası kaybolur ya da
+ * bozulursa (elektrik kesintisi) gün dosyaları silinmez; sayaç ve dizin onlardan yeniden kurulur. Kurtarılamayan
+ * tek şey günlük kimliği ve teslim geçmişidir: yeni kimlik verilir, telefon PC defterini baştan çeker (§5.3).
+ *
  * Diske yalnız `satirKur`'un tek tek adını saydığı alanlar yazılır: kayda sonradan eklenen bir alan (ör. ham
  * başlık) buradan geçemez.
  */
@@ -40,9 +44,20 @@ export interface KulisDurumu {
   readonly pc: PcDurumu;
 }
 
+/**
+ * `yeni`: diskte kayıt yoktu, günlük baştan başladı. `okundu`: durum dosyası sağlamdı.
+ * `yeniden_kuruldu`: durum dosyası yok ya da bozuktu; sayaç ve dizin gün dosyalarından kuruldu (yeni `gunluk_id`).
+ */
+export type YuklemeSonucu = "yeni" | "okundu" | "yeniden_kuruldu";
+
 export interface KulisGunlugu {
-  /** Durumu okur, dosyalarla uzlaştırır. Durum yok ya da bozuksa günlük sıfırlanır (yeni `gunluk_id`). */
-  yukle(): Promise<void>;
+  /** Durumu okur, dosyalarla uzlaştırır, geçici dosya artıklarını süpürür. Okunur kaydı olan gün dosyasını silmez. */
+  yukle(): Promise<YuklemeSonucu>;
+  /**
+   * Yeniden adlandıramadan öldürülen yazmadan kalan geçici dosyaları siler (gün dosyasının ya da durumun
+   * kopyasını taşırlar; ömür kuralları onları göremez). Hiçbir dosya oluşturmaz; silinen sayısını döner.
+   */
+  artikSupur(): Promise<number>;
   ekle(kayitlar: readonly KulisKayit[], simdiMs: number): Promise<void>;
   pcDurumuYaz(pc: PcDurumu): Promise<void>;
   /** Kanalın teslim onayı (§5.3 değişmez 4): `sira`'ya kadar olanlar teslim alındı. */
@@ -57,6 +72,8 @@ export interface KulisGunlugu {
 }
 
 const GUN_DESENI = /^(\d{4}-\d{2}-\d{2})\.jsonl$/;
+/** `atomikYaz`'ın geçici dosyası: `<hedef>.<pid>.<n>.tmp`. */
+const ARTIK_DESENI = /\.\d+\.\d+\.tmp$/;
 
 const utcGun = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
 const gunBasiMs = (gun: string): number => Date.parse(`${gun}T00:00:00.000Z`);
@@ -126,7 +143,9 @@ export function satirCoz(satir: string): SiraliKayit | null {
 
 const satirlariCoz = (icerik: string): SiraliKayit[] => {
   const liste: SiraliKayit[] = [];
-  for (const satir of icerik.split("\n")) {
+  for (const ham of icerik.split("\n")) {
+    // Elektrik kesintisinden kalan NUL dizisi, ardından eklenen sağlam kaydı yutmasın.
+    const satir = ham.replace(/^\0+/, "");
     if (satir.trim() === "") continue;
     const k = satirCoz(satir);
     if (k !== null) liste.push(k);
@@ -136,7 +155,7 @@ const satirlariCoz = (icerik: string): SiraliKayit[] => {
 
 const BOS_PC: PcDurumu = { calisiyor: false, son_ornek_ms: null, acik: [] };
 
-/** `durum.json` içeriğini doğrular; tutmuyorsa `null` (günlük sıfırlanır). */
+/** `durum.json` içeriğini doğrular; tutmuyorsa `null` (günlük, gün dosyalarından yeniden kurulur). */
 export function durumCoz(icerik: string | null): KulisDurumu | null {
   if (icerik === null) return null;
   let j: unknown;
@@ -231,43 +250,80 @@ export function kulisGunluguKur(b: { disk: KulisDiski; rastgeleKimlik: () => str
     }
   };
 
-  const yukle = async (): Promise<void> => {
+  const artikSupur = async (): Promise<number> => {
+    let silinen = 0;
+    // Kökte yalnız durumun kopyaları: `ayar.json`'u başka süreç de (`eren kulis pc`) yazar, onun süren yazması
+    // bozulmasın; ayar kopyası kişisel veri de taşımaz. Durumu ve gün dosyalarını yalnız bu süreç yazar ve bütün
+    // yazmalar bu sıradadır: burada görülen geçici dosya ölü bir yazmadan kalmıştır.
+    for (const ad of await disk.listele("")) {
+      if (ad.startsWith(`${KULIS_DURUM_DOSYASI}.`) && ARTIK_DESENI.test(ad)) {
+        await disk.sil(ad);
+        silinen += 1;
+      }
+    }
+    for (const ad of await disk.listele(KULIS_GUNLUK_DIZINI)) {
+      if (ARTIK_DESENI.test(ad)) {
+        await disk.sil(`${KULIS_GUNLUK_DIZINI}/${ad}`);
+        silinen += 1;
+      }
+    }
+    return silinen;
+  };
+
+  const yukle = async (): Promise<YuklemeSonucu> => {
+    await artikSupur();
     const okunan = durumCoz(await disk.oku(KULIS_DURUM_DOSYASI));
     const gunler = await gunDosyalari();
     bitisler = { dilim: 0, hal: 0 };
-    if (okunan === null) {
-      // Sayaç ve kimlik yoksa eski dosyaların sıraları güvenilmez: günlük sıfırlanır, telefon baştan çeker.
-      for (const gun of gunler) await disk.sil(dosyaAdi(gun));
-      d = { v: 1, gunluk_id: b.rastgeleKimlik(), sira: 0, son_kayit_ms: null, teslim: [], dosyalar: {}, pc: BOS_PC };
-      await durumYaz();
-      return;
-    }
     const dosyalar: Record<string, { ilk: number; son: number }> = {};
-    let sira = okunan.sira;
+    let sira = okunan?.sira ?? 0;
+    let sonBitis = 0;
     for (const [i, gun] of gunler.entries()) {
       const sonIki = i >= gunler.length - 2;
-      const bilinen = okunan.dosyalar[gun];
+      const bilinen = okunan?.dosyalar[gun];
       // Dizinde olmayan ve son iki dosya okunur: çökme, eklemeden sonra ama durum yazılmadan önce olmuş olabilir.
+      // Durum yoksa ya da bozuksa hepsi okunur: dizin dosyalardan kurulur, veri silinmez.
       if (bilinen !== undefined && !sonIki) {
         dosyalar[gun] = bilinen;
         continue;
       }
-      const kayitlar = satirlariCoz((await disk.oku(dosyaAdi(gun))) ?? "");
+      const icerik = (await disk.oku(dosyaAdi(gun))) ?? "";
+      const kayitlar = satirlariCoz(icerik);
       if (kayitlar.length === 0) {
         await disk.sil(dosyaAdi(gun));
         continue;
       }
+      // Yarım kalmış son satır kapatılır: sonraki ekleme onunla aynı satıra düşüp okunmaz olmasın.
+      if (!icerik.endsWith("\n")) await disk.ekle(dosyaAdi(gun), "\n");
       let ilk = Infinity;
       let son = 0;
       for (const k of kayitlar) {
         ilk = Math.min(ilk, k.sira);
         son = Math.max(son, k.sira);
+        sonBitis = Math.max(sonBitis, k.bit_ms);
       }
       dosyalar[gun] = { ilk, son };
       sira = Math.max(sira, son);
       if (sonIki) bitisleriIsle(kayitlar);
     }
-    d = { ...okunan, sira, dosyalar };
+    if (okunan !== null) {
+      d = { ...okunan, sira, dosyalar };
+      return "okundu";
+    }
+    // Kimlik ve teslim geçmişi kurtarılamaz: yeni kimlikle telefon baştan çeker, hiçbir kayıt atlanmaz. Eski
+    // kimliği sürdürmek güvenli olmazdı: silinmiş kayıtların sıraları yeniden verilebilir, telefon yenileri atlardı.
+    const kurtarildi = Object.keys(dosyalar).length > 0;
+    d = {
+      v: 1,
+      gunluk_id: b.rastgeleKimlik(),
+      sira,
+      son_kayit_ms: kurtarildi ? sonBitis : null,
+      teslim: [],
+      dosyalar,
+      pc: BOS_PC,
+    };
+    await durumYaz();
+    return kurtarildi ? "yeniden_kuruldu" : "yeni";
   };
 
   const ekle = async (kayitlar: readonly KulisKayit[], simdiMs: number): Promise<void> => {
@@ -321,6 +377,7 @@ export function kulisGunluguKur(b: { disk: KulisDiski; rastgeleKimlik: () => str
 
   return {
     yukle: () => sirala(yukle),
+    artikSupur: () => sirala(artikSupur),
     ekle: (kayitlar, simdiMs) => sirala(() => ekle(kayitlar, simdiMs)),
     pcDurumuYaz: (pc) =>
       sirala(async () => {

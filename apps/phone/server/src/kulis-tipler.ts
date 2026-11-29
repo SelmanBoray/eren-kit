@@ -115,11 +115,14 @@ export interface ZamanAraligi {
 export interface KulisDiski {
   /** UTF-8. Dosya yoksa `null`. */
   oku(ad: string): Promise<string | null>;
-  /** Geçici dosya + yeniden adlandırma. */
+  /**
+   * Geçici dosya (`<ad>.<pid>.<n>.tmp`) diske boşaltılır, sonra yeniden adlandırılır: elektrik kesilse de hedef
+   * ya eski ya yeni içeriktir. Yeniden adlandıramadan öldürülen süreçten geçici dosya kalabilir (günlük süpürür).
+   */
   atomikYaz(ad: string, icerik: string): Promise<void>;
-  /** Sona ekler; dosya ve klasör yoksa oluşturur. */
+  /** Sona ekler ve diske boşaltır; dosya ve klasör yoksa oluşturur. */
   ekle(ad: string, icerik: string): Promise<void>;
-  /** Klasördeki dosya adları; klasör yoksa boş. */
+  /** Klasördeki dosya adları; klasör yoksa boş. `""` kökün kendisidir. */
   listele(dizin: string): Promise<readonly string[]>;
   /** Dosya yoksa sessizce döner. */
   sil(ad: string): Promise<void>;
