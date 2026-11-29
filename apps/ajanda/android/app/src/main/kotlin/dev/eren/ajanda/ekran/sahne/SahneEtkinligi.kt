@@ -16,6 +16,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +46,13 @@ import dev.eren.ajanda.ekran.sahne.veri.FormDeposu
 import dev.eren.ajanda.ekran.sahne.veri.FormEkHatti
 import dev.eren.ajanda.ekran.sahne.veri.FormSonucu
 import dev.eren.ajanda.kimlik.EslestirmeEkrani
+import dev.eren.ajanda.ekran.sahne.kulis.GecikmeliKulisKaynagi
+import kotlinx.coroutines.Dispatchers
+import dev.eren.ajanda.ekran.sahne.kulis.KulisKaynagi
+import dev.eren.ajanda.ekran.sahne.kulis.LocalKapakArkaPlani
+import dev.eren.ajanda.ekran.sahne.kulis.MotorKulisKaynagi
+import dev.eren.ajanda.gozlem.Gozlem
+import dev.eren.ajanda.gozlem.Kaynak
 import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.util.concurrent.ExecutorService
@@ -97,7 +105,9 @@ class SahneEtkinligi : ComponentActivity() {
             // Tek gözlemci kaydı: Bugün deposu ve ardından Spot (ışıktaki iş başka yerden değişirse).
             baglan = { g ->
                 val c = CekirdekErisimi.al(uygulama)
-                val no = c.gozlemciEkle(g.ileBirlikte { d -> spot.degisti(d) })
+                // Kulis'in gözlemi de aynı kayıtla: kayıt değişince ajanda izi yenilenir, bitiş anı kesinleşir.
+                val gozlem = Gozlem.cekirdekGozlemcisi(uygulama)
+                val no = c.gozlemciEkle(g.ileBirlikte { d -> spot.degisti(d) }.ileBirlikte { d -> gozlem.degisti(d) })
                 ({ c.gozlemciCikar(no) })
             },
             bitenleriGizle = tercih.getBoolean("bitenleri_gizle", false),
@@ -132,6 +142,12 @@ class SahneEtkinligi : ComponentActivity() {
             anaya = { f -> ana.post(f) },
             saat = saat,
         )
+
+        /**
+         * Kulis'in verisi: süreç başına tek gözlem motoru (`Gozlem.motor`). Motor ilk okumada, arka planda kurulur
+         * (dizin açar); Kulis açılınca toplar, sonra okur.
+         */
+        val kulis: KulisKaynagi = GecikmeliKulisKaynagi { MotorKulisKaynagi(Gozlem.motor(uygulama)) }
 
         /** İzin anının ayara yönlendiren açıklaması (açıksa); `null`: pencere yok. */
         var izinPenceresi by mutableStateOf<IzinKarari.AyaraYonlendir?>(null)
@@ -170,6 +186,8 @@ class SahneEtkinligi : ComponentActivity() {
             // açılan formda dün "Bugün" görünmez.
             val bugun = sahneBugunu(veri.bugun)
             SahneTema {
+                // Kulis'in kapak görselleri ana iş parçacığında değil arka planda çözülür.
+                CompositionLocalProvider(LocalKapakArkaPlani provides Dispatchers.Default) {
                 SahneKok(
                     bugun = bugun,
                     bugunDeposu = veri.bugun,
@@ -181,7 +199,10 @@ class SahneEtkinligi : ComponentActivity() {
                     onKaydedildi = ::kaydedildi,
                     saat = veri.saat,
                     spotDeposu = veri.spot,
+                    kulisKaynagi = veri.kulis,
+                    kulisIzni = ::kulisIzni,
                 )
+                }
                 veri.izinPenceresi?.let { k ->
                     IzinPenceresi(k, onAyar = { izinAyariAc(k) }, onVazgec = { izinPenceresiKapat(k) })
                 }
@@ -325,6 +346,29 @@ class SahneEtkinligi : ComponentActivity() {
         } catch (_: SecurityException) {
             uygulamaAyrintisi()
         }
+    }
+
+    /**
+     * Kulis'in telefon kullanımı izni (KULIS.md §6 hata "Ayarları aç", halka notunun "İzin ver"i kaynaklar bölümü
+     * yokken): özel izindir, "Kullanım erişimi" ayarı açılır (Android 10+ önce doğrudan bu uygulamanın sayfası). Öteki
+     * kaynakların izni kaynaklar bölümünün kapısındadır (`kulis/kaynak/AndroidKaynakKapisi`). Dönüşte Kulis kendisi
+     * yeniden okur (öne dönüş).
+     */
+    internal fun kulisIzni(k: Kaynak) {
+        if (k != Kaynak.EKRAN) return uygulamaAyrintisi()
+        val niyet = Gozlem.izinNiyeti(Kaynak.EKRAN) ?: return
+        val dogrudan = Intent(niyet).setData(Uri.fromParts("package", packageName, null))
+        val acildi = listOf(dogrudan, niyet).any { n ->
+            try {
+                startActivity(n)
+                true
+            } catch (_: ActivityNotFoundException) {
+                false
+            } catch (_: SecurityException) {
+                false
+            }
+        }
+        if (!acildi) uygulamaAyrintisi()
     }
 
     private fun uygulamaAyrintisi() {

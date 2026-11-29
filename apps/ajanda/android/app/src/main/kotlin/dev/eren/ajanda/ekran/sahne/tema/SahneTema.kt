@@ -30,6 +30,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
 /**
@@ -61,6 +63,7 @@ data class SahneOlculer(
 
 val LocalSahneRenkleri = staticCompositionLocalOf { SahneRenkleri.Acik }
 val LocalSahneYazi = staticCompositionLocalOf { SahneYazi.Varsayilan }
+val LocalKulisYazi = staticCompositionLocalOf { KulisYazi.Varsayilan }
 val LocalSahneHareket = staticCompositionLocalOf { SahneHareket.Tam }
 val LocalSahneOlculer = staticCompositionLocalOf { SahneOlculer() }
 
@@ -71,6 +74,7 @@ val LocalSahneMetinStili = staticCompositionLocalOf { TextStyle.Default }
 object Sahne {
     val renk: SahneRenkleri @Composable @ReadOnlyComposable get() = LocalSahneRenkleri.current
     val yazi: SahneYazi @Composable @ReadOnlyComposable get() = LocalSahneYazi.current
+    val kulisYazi: KulisYazi @Composable @ReadOnlyComposable get() = LocalKulisYazi.current
     val hareket: SahneHareket @Composable @ReadOnlyComposable get() = LocalSahneHareket.current
     val olcu: SahneOlculer @Composable @ReadOnlyComposable get() = LocalSahneOlculer.current
 
@@ -108,7 +112,11 @@ fun SahneTema(
     )
 }
 
-/** Temanın yazı tabanıyla metin. [renk] verilmezse içinde bulunduğu yüzeyin yazı rengi ([LocalSahneMetinStili]). */
+/**
+ * Temanın yazı tabanıyla metin. [renk] verilmezse içinde bulunduğu yüzeyin yazı rengi ([LocalSahneMetinStili]).
+ * [enKucukOran] verilirse metin sığmadığında stilin boyundan bu orana kadar küçülür (tek satırlık geniş
+ * Besley başlıklar dar ekranda kesilmesin diye).
+ */
 @Composable
 fun Metin(
     metin: String,
@@ -116,12 +124,22 @@ fun Metin(
     stil: TextStyle = LocalSahneMetinStili.current,
     renk: Color = Color.Unspecified,
     satirSiniri: Int = Int.MAX_VALUE,
+    enKucukOran: Float? = null,
 ) {
     val taban = LocalSahneMetinStili.current
     val son = taban.merge(stil).let { if (renk != Color.Unspecified) it.copy(color = renk) else it }
-    BasicText(text = metin, modifier = modifier, style = son, maxLines = satirSiniri, softWrap = true,
+    // Besley'li başlıkta rakamlar Ysabeau Office ile (KULIS.md §2.3, §2.4).
+    val metinA = remember(metin, son.fontFamily) { rakamlariAyir(metin, son) }
+    val boy = son.fontSize
+    val otomatik = if (enKucukOran != null && boy.isSp) {
+        TextAutoSize.StepBased(minFontSize = (boy.value * enKucukOran).sp, maxFontSize = boy, stepSize = 0.5.sp)
+    } else {
+        null
+    }
+    BasicText(text = metinA, modifier = modifier, style = son, maxLines = satirSiniri, softWrap = true,
         overflow = if (satirSiniri == Int.MAX_VALUE) androidx.compose.ui.text.style.TextOverflow.Clip
-        else androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        else androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        autoSize = otomatik)
 }
 
 /** İçindeki [Metin]'lerin rengini (ve isterse stilini) değiştirir: levha üstünde yazı levha takımının rengini alır. */

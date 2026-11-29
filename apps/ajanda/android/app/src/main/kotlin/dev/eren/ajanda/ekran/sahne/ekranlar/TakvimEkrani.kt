@@ -138,6 +138,10 @@ internal class TakvimKumandasi(
  * - **Yeni kayıt**: güne uzun basmak o günü seçer ve [onYeni] ile o güne formu açar (TalkBack'te hücrenin özel
  *   eylemi "Bu güne yeni kayıt"). Alt çubuğun artısı da seçili güne açar (SahneKok).
  *
+ * - **Kulis**: [kulisKocani] seçili günün başlığının sağına çizilir (KULIS.md §4 G4; o günün Kulis'ine giriş koçanı,
+ *   yalnız Kulis'te sayfası olan günlerde bir şey çizer; `tam` yanlışsa yanında "Bugün" düğmesi de vardır, dar
+ *   çizilmelidir). `null`: yok.
+ *
  * [depo] `null` ise yer tutucu örneklerle çizilir (iskelet testleri); seçim yerel, işlemler veriyi değiştirmez.
  */
 @Composable
@@ -147,6 +151,7 @@ fun TakvimEkrani(
     onKayit: (BugunKaydi) -> Unit,
     modifier: Modifier = Modifier,
     onYeni: ((LocalDate) -> Unit)? = null,
+    kulisKocani: (@Composable (gun: LocalDate, tam: Boolean) -> Unit)? = null,
 ) {
     val bag = if (depo != null) depoyaBagla(depo) else vitrineBagla(bugun)
     val secim = bag.secim
@@ -190,6 +195,9 @@ fun TakvimEkrani(
                         stil = Sahne.yazi.takvimGun,
                         modifier = Modifier.weight(1f).semantics { heading() },
                     )
+                    // O günün Kulis'ine giriş (KULIS.md §4 G4); verisi olmayan günde yuva boş kalır.
+                    // "Bugün" düğmesi de varken koçan dar çizilir (yalnız mini halka): başlık tek satırda kalsın.
+                    kulisKocani?.invoke(secim.secili, secim.bugunde)
                     if (!secim.bugunde) {
                         Box(Modifier.padding(start = 8.dp).semantics(mergeDescendants = true) { contentDescription = "Bugüne dön" }) {
                             HapDugme("Bugün", onClick = kumanda.bugune, dolu = false)
@@ -294,6 +302,8 @@ private fun AyBasi(secim: TakvimDurumu, kumanda: TakvimKumandasi, modifier: Modi
                     ayAdi(ay),
                     stil = if (buyukYazi) Sahne.yazi.gunBasligi else Sahne.yazi.ayBasligi,
                     satirSiniri = 1,
+                    // Besley geniş: uzun ay adı ("Ağustos") dar ekranda kesilmesin, gerekirse küçülsün.
+                    enKucukOran = 0.6f,
                     modifier = Modifier.weight(1f, fill = false),
                 )
                 Metin(

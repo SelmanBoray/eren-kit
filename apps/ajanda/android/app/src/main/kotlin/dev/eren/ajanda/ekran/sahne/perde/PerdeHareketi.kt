@@ -150,6 +150,8 @@ class PerdeDurumu(private val azalt: Boolean, oyuncuSayisi: Int) {
         if (azalt || evre != PerdeEvresi.ACILIYOR) return
         coroutineScope {
             delay(PerdeZamani.BEKLEME_MS.toLong())
+            // Beklerken perde indirildiyse açılış yok (yoksa inik perde ardından yeniden kalkardı).
+            if (evre != PerdeEvresi.ACILIYOR) return@coroutineScope
             launch {
                 delay(PerdeZamani.GIRIS_GECIKME_MS.toLong())
                 // Giriş sürerken kadro büyürse yeni gelenler de sırayla girer.

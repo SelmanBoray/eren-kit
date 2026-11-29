@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import dev.eren.ajanda.ekran.sahne.tema.SahneHareket
+import dev.eren.ajanda.ekran.sahne.tema.kagit
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -227,6 +228,16 @@ private fun AnimatedContentTransitionScope<Hedef>.gecisBicimi(gezgin: Gezgin, ha
             )
     }
     val geri = gezgin.geriMi(once, sonra)
+    // Kulis (KULIS.md §8.2): kâğıdın kayması, eğikliği ve karartma Kulis'in kendisinde (geçişe bağlı); burada yalnız
+    // açan ekran 0,94'e çekilir ve Kulis kapanana dek altta kalır.
+    if (!geri && sonra is Hedef.Kulis) {
+        return (EnterTransition.None togetherWith (scaleOut(hareket.kagit(), targetScale = 0.94f) + ExitTransition.KeepUntilTransitionsFinished))
+            .apply { targetContentZIndex = 1f }
+    }
+    if (geri && once is Hedef.Kulis) {
+        return (scaleIn(hareket.kapanis(), initialScale = 0.94f) togetherWith ExitTransition.KeepUntilTransitionsFinished)
+            .apply { targetContentZIndex = -1f }
+    }
     // Yeni kayıt: kendi dairesi açar ve kapatır (yukarıda); alttaki yerinde solar, geri dönüşte yerine oturur.
     if (!geri && sonra is Hedef.Duzenle) {
         return (EnterTransition.None togetherWith (fadeOut(hareket.solma(420)) + scaleOut(hareket.oturma(), targetScale = 0.97f)))

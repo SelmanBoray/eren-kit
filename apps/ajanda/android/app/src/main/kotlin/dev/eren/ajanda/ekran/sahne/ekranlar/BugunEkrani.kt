@@ -46,7 +46,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -74,6 +76,7 @@ import dev.eren.ajanda.ekran.sahne.bilesen.YuvarlakDugme
 import dev.eren.ajanda.ekran.sahne.bilesen.cizimYuvasiOnbellekli
 import dev.eren.ajanda.ekran.sahne.bilesen.kesikCerceve
 import dev.eren.ajanda.ekran.sahne.isik.GunSeridi
+import dev.eren.ajanda.ekran.sahne.kulis.KOCAN_TAM_EN
 import dev.eren.ajanda.ekran.sahne.isik.Isik
 import dev.eren.ajanda.ekran.sahne.isik.IsikSahnesi
 import dev.eren.ajanda.ekran.sahne.isik.SeritNoktasi
@@ -127,6 +130,9 @@ class BugunEylemleri(
  * - [onGunuKapat]: akşam (perde açılabilirken) verilir; davet gün şeridinin gece yarısı ucunun altında durur.
  * - [spot], [spotVakti]: gündüz, günün verisi okunmuş ve gün yoğun değilken ışık kendiliğinden yanmayı dener (boş an
  *   kuralı depoda); yanarsa kartı mozaiğin (ya da boş günün) altında durur, günün işlerinin önüne geçmez.
+ * - [kulisKocani]: Kulis'e giriş koçanı (KULIS.md §4 G2), başta göstergenin solunda; `tam` yer varsa doğrudur.
+ *   `null`: koçan yok (Kulis bağlı değil; eski görüntüler).
+ * - [onKulis]: liste en üstteyken aşağı çekip bırakmak Kulis'i açar (§4 G3, [KulisCekmesi]); `null`: çekme yok.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -141,6 +147,8 @@ fun BugunEkrani(
     onGunuKapat: (() -> Unit)? = null,
     spot: SpotDeposu? = null,
     spotVakti: Boolean = false,
+    kulisKocani: (@Composable (tam: Boolean) -> Unit)? = null,
+    onKulis: (() -> Unit)? = null,
 ) {
     val modelDurumu: State<BugunModeli> = depo?.model?.collectAsState() ?: remember(bugun) { mutableStateOf(vitrinModeli(bugun)) }
     val hareket = Sahne.hareket
@@ -205,7 +213,8 @@ fun BugunEkrani(
     val spotKarti = spotModeli?.takeIf { it is SpotModeli.Alindi || (spotKendiliginden && it !is SpotModeli.Gizli) }
     val gunNoktalari = remember(model.acikler, model.bitenler) { seritNoktalari(model.acikler + model.bitenler) }
 
-    IsikSahnesi(isik, modifier.fillMaxSize(), acilis = acilis.tuket(AcilisHareketi.Parca.ISIK)) {
+    val cekme = rememberKulisCekmesi(onKulis)
+    IsikSahnesi(isik, modifier.fillMaxSize().kulisCekmesi(cekme), acilis = acilis.tuket(AcilisHareketi.Parca.ISIK)) {
         LazyColumn(
             Modifier.fillMaxSize(),
             state = rememberLazyListState(),
@@ -215,7 +224,7 @@ fun BugunEkrani(
             item(key = "bas") {
                 BugunBasi(
                     model, acilis.tuket(AcilisHareketi.Parca.BAS), onAyarlar, onDurum = { durumAcik = true },
-                    isik = isik, noktalar = gunNoktalari, onGunuKapat = onGunuKapat,
+                    isik = isik, noktalar = gunNoktalari, onGunuKapat = onGunuKapat, kulisKocani = kulisKocani,
                 )
             }
             if (gecisKarti != null && depo != null) {
@@ -285,6 +294,7 @@ fun BugunEkrani(
                 .windowInsetsPadding(WindowInsets.navigationBars)
                 .padding(start = 16.dp, end = 16.dp, bottom = 96.dp),
         )
+        KulisCekmeKagidi(cekme)
     }
 
     if (durumAcik) {
@@ -361,6 +371,7 @@ private fun BugunBasi(
     isik: Isik,
     noktalar: List<SeritNoktasi>,
     onGunuKapat: (() -> Unit)?,
+    kulisKocani: (@Composable (tam: Boolean) -> Unit)? = null,
 ) {
     val hareket = Sahne.hareket
     val d = LocalDensity.current
@@ -386,10 +397,23 @@ private fun BugunBasi(
                 translationY = (1f - giris.value) * with(d) { 18.dp.toPx() }
             },
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Metin(model.tarih, stil = Sahne.yazi.etiket, renk = Sahne.renk.soluk, modifier = Modifier.weight(1f), satirSiniri = 2)
-            GostergeHapi(g.kisa, g.ton.sahne(), onClick = onDurum, modifier = Modifier.padding(start = 8.dp))
-            YuvarlakDugme(Simgeler.Ayar, aciklama = "Ayarlar", onClick = onAyarlar, modifier = Modifier.padding(start = 4.dp))
+        if (kulisKocani == null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Metin(model.tarih, stil = Sahne.yazi.etiket, renk = Sahne.renk.soluk, modifier = Modifier.weight(1f), satirSiniri = 2)
+                GostergeHapi(g.kisa, g.ton.sahne(), onClick = onDurum, modifier = Modifier.padding(start = 8.dp))
+                YuvarlakDugme(Simgeler.Ayar, aciklama = "Ayarlar", onClick = onAyarlar, modifier = Modifier.padding(start = 4.dp))
+            }
+        } else {
+            BasSatiri(
+                tarih = { Metin(model.tarih, stil = Sahne.yazi.etiket, renk = Sahne.renk.soluk, satirSiniri = 2) },
+                kocan = kulisKocani,
+                sag = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        GostergeHapi(g.kisa, g.ton.sahne(), onClick = onDurum)
+                        YuvarlakDugme(Simgeler.Ayar, aciklama = "Ayarlar", onClick = onAyarlar, modifier = Modifier.padding(start = 4.dp))
+                    }
+                },
+            )
         }
         if (model.cumle.isNotEmpty()) {
             Metin(
@@ -412,6 +436,35 @@ private fun BugunBasi(
                 isik, Modifier.padding(top = 16.dp), noktalar = noktalar, acilis = acilis,
                 son = onGunuKapat?.let { f -> { GunuKapatDugmesi(f) } },
             )
+        }
+    }
+}
+
+/**
+ * Baş satırı, kulis koçanıyla (KULIS.md §4 G2): solda tarih, sağda PC göstergesi ve ayarlar, koçan göstergenin hemen
+ * solunda. Tarih tek satırda sığarken koçan tam boy (104 dp, "Kulis" yazılı) sığıyorsa tam, sığmıyorsa dar (yalnız
+ * delikli kenar ve mini halka): dar telefonda tarih iki satıra kırılıp göstergeyle yarışmasın.
+ */
+@Composable
+private fun BasSatiri(tarih: @Composable () -> Unit, kocan: @Composable (tam: Boolean) -> Unit, sag: @Composable () -> Unit) {
+    SubcomposeLayout { k ->
+        val bosluk = 8.dp.roundToPx()
+        val serbest = k.copy(minWidth = 0, minHeight = 0)
+        val sagP = subcompose("sag", sag).map { it.measure(serbest) }
+        val sagG = sagP.maxOfOrNull { it.width } ?: 0
+        val tarihM = subcompose("tarih", tarih)
+        val tarihDogal = tarihM.maxOfOrNull { it.maxIntrinsicWidth(Constraints.Infinity) } ?: 0
+        val kalan = k.maxWidth - sagG - 2 * bosluk
+        val tam = kalan - tarihDogal >= KOCAN_TAM_EN.roundToPx()
+        val kocanP = subcompose("kocan") { kocan(tam) }.map { it.measure(serbest) }
+        val kocanG = kocanP.maxOfOrNull { it.width } ?: 0
+        val tarihP = tarihM.map { it.measure(serbest.copy(maxWidth = (kalan - kocanG).coerceAtLeast(0))) }
+        val h = maxOf(sagP.maxOfOrNull { it.height } ?: 0, kocanP.maxOfOrNull { it.height } ?: 0, tarihP.maxOfOrNull { it.height } ?: 0)
+        layout(k.maxWidth, h) {
+            tarihP.forEach { it.place(0, (h - it.height) / 2) }
+            val sagX = k.maxWidth - sagG
+            sagP.forEach { it.place(sagX, (h - it.height) / 2) }
+            kocanP.forEach { it.place(sagX - bosluk - kocanG, (h - it.height) / 2) }
         }
     }
 }

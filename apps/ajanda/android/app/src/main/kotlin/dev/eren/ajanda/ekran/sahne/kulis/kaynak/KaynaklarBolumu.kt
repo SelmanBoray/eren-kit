@@ -1,0 +1,304 @@
+package dev.eren.ajanda.ekran.sahne.kulis.kaynak
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import dev.eren.ajanda.ekran.sahne.kulis.KaynakHali
+import dev.eren.ajanda.ekran.sahne.kulis.KulisBolumu
+import dev.eren.ajanda.ekran.sahne.kulis.KulisKaynaklari
+import dev.eren.ajanda.ekran.sahne.kulis.KulisMetin
+import dev.eren.ajanda.ekran.sahne.kulis.KulisYuvaBaglami
+import dev.eren.ajanda.ekran.sahne.tema.Metin
+import dev.eren.ajanda.ekran.sahne.tema.Sahne
+import dev.eren.ajanda.ekran.sahne.tema.kulisRenk
+import dev.eren.ajanda.gozlem.Kaynak
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.ZoneId
+
+/**
+ * Kulisin kaynakları (KULIS.md §5.11, §6, §9, §12): Kulis'in neyi nereden öğrendiği, her kaynağın izni, verme ve geri
+ * alma yolu, toplanan geçmişi silme. Yuva sözleşmesinin girişi; dış dünya [LocalKaynakKapisi]'ndan.
+ *
+ * Gösterilen hâl modelden ([KulisYuvaBaglami.sayfalar] `.kaynaklar`) başlar; ayar ekranından ya da izin penceresinden
+ * dönünce (`ON_RESUME`) ve her eylemden sonra bölüm kaynakları kapıdan yeniden okur, bir şey değiştiyse
+ * [KaynakKapisi.kulisiYenile] der. Model yenilenince (Kulis yeniden okundu) yeni model esas alınır.
+ */
+@Composable
+fun KaynaklarBolumu(baglam: KulisYuvaBaglami) {
+    val kapi = LocalKaynakKapisi.current ?: rememberAndroidKaynakKapisi()
+    val simdi = baglam.sayfalar.simdi
+    KulisinKaynaklari(
+        model = baglam.sayfalar.kaynaklar,
+        kapi = kapi,
+        bugun = simdi.toLocalDate(),
+        dilim = simdi.zone,
+    )
+}
+
+/** Bölümün canlı hâli: kapıdan okunan kaynaklar, bu oturumda izni gelenler, süren iş ve son bildiri. */
+@Stable
+internal class KaynakDurumu(ilk: KulisKaynaklari, reddedildi: Boolean) {
+    var kaynaklar by mutableStateOf(ilk)
+    var adimReddedildi by mutableStateOf(reddedildi)
+    var izniGelenler by mutableStateOf(emptySet<Kaynak>())
+    var mesgul by mutableStateOf(false)
+    var bildiri by mutableStateOf<String?>(null)
+    var onayAcik by mutableStateOf(false)
+
+    /**
+     * Kapıdan yeniden okur. Hâli değişen kaynak varsa (ya da [zorla]) Kulis'in geri kalanı yenilensin diye kapıya
+     * haber verir. Reddedilme bu oturumda bir kez öğrenildiyse kalır (yalnız izin yokken gösterilir).
+     */
+    suspend fun tazele(kapi: KaynakKapisi, zorla: Boolean = false) {
+        val yeni = try {
+            kapi.oku()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+        adimReddedildi = adimReddedildi || kapi.izinReddedildi(Kaynak.ADIM)
+        var degisti = zorla
+        if (yeni != null) {
+            val eski = kaynaklar
+            izniGelenler = izniGelenler + KaynakHesap.izniGelenler(eski, yeni)
+            degisti = degisti || KaynakHesap.degisenler(eski, yeni).isNotEmpty()
+            kaynaklar = yeni
+        }
+        if (degisti) kapi.kulisiYenile()
+    }
+}
+
+/** Bölümün çizimi (testler modeli ve kapıyı doğrudan verir). */
+@Composable
+internal fun KulisinKaynaklari(
+    model: KulisKaynaklari,
+    kapi: KaynakKapisi,
+    bugun: LocalDate,
+    dilim: ZoneId,
+    modifier: Modifier = Modifier,
+) {
+    val r = Sahne.kulisRenk
+    val y = Sahne.kulisYazi
+    val durum = remember(kapi) { KaynakDurumu(model, kapi.izinReddedildi(Kaynak.ADIM)) }
+    // Kulis yeniden okundu: yeni model esas (kapının son okumasıyla aynı ya da daha yeni).
+    LaunchedEffect(model) { if (durum.kaynaklar !== model) durum.kaynaklar = model }
+    val kapsam = rememberCoroutineScope()
+
+    DonusuDinle { kapsam.launch { durum.tazele(kapi) } }
+
+    fun anahtar(k: Kaynak, acik: Boolean) {
+        if (durum.mesgul) return
+        val onceki = durum.kaynaklar
+        durum.kaynaklar = KaynakHesap.degistir(onceki, k, if (acik) KaynakHali.ACIK else KaynakHali.KAPALI)
+        durum.mesgul = true
+        kapsam.launch {
+            val oldu = try {
+                kapi.acKapat(k, acik)
+                true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                durum.kaynaklar = onceki
+                false
+            }
+            // Anahtar zaten yer değiştirdi; okuma aynısını söylese de Kulis'in geri kalanı yenilenmeli.
+            durum.tazele(kapi, zorla = oldu)
+            durum.mesgul = false
+        }
+    }
+
+    fun denetim(s: KaynakSatiri) {
+        when (s.denetim) {
+            Denetim.AYARLARDAN_IZIN_VER, Denetim.AYARLARI_AC ->
+                if (!kapi.ayarlariAc(s.kaynak)) durum.bildiri = KaynakMetni.AYAR_ACILAMADI
+            Denetim.IZIN_VER -> {
+                if (durum.mesgul) return
+                durum.mesgul = true
+                kapsam.launch {
+                    val verildi = try {
+                        kapi.izinIste(s.kaynak)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        false
+                    }
+                    if (!verildi && s.kaynak == Kaynak.ADIM) durum.adimReddedildi = true
+                    durum.tazele(kapi)
+                    durum.mesgul = false
+                }
+            }
+            else -> Unit
+        }
+    }
+
+    fun sil() {
+        if (durum.mesgul) return
+        durum.mesgul = true
+        kapsam.launch {
+            val basardi = try {
+                kapi.gecmisiSil()
+                true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                false
+            }
+            durum.onayAcik = false
+            durum.bildiri = if (basardi) KaynakMetni.SILINDI else KaynakMetni.SILINEMEDI
+            if (basardi) durum.tazele(kapi, zorla = true)
+            durum.mesgul = false
+        }
+    }
+
+    val satirlar = KaynakHesap.satirlar(durum.kaynaklar, durum.adimReddedildi, bugun, dilim)
+    val kademe = remember { Kademe() }
+
+    KulisBolumu(KulisMetin.KULISIN_KAYNAKLARI, modifier.testTag(KAYNAKLAR_ETIKETI)) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            satirlar.forEachIndexed { i, s ->
+                KaynakKarti(
+                    satir = s,
+                    sira = i,
+                    kademe = kademe,
+                    izniGeldi = s.kaynak in durum.izniGelenler && s.acik,
+                    mesgul = durum.mesgul,
+                    onAnahtar = { anahtar(s.kaynak, it) },
+                    onDenetim = { denetim(s) },
+                    onGeriAl = { if (!kapi.ayarlariAc(s.kaynak)) durum.bildiri = KaynakMetni.AYAR_ACILAMADI },
+                )
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Metin(KulisMetin.GIZLILIK, stil = y.kucuk, renk = r.kursun)
+        Spacer(Modifier.height(6.dp))
+        Box(
+            Modifier
+                .heightIn(min = 48.dp)
+                .clickable(role = Role.Button, enabled = !durum.mesgul) {
+                    durum.bildiri = null
+                    durum.onayAcik = true
+                }
+                .testTag(GECMISI_SIL_ETIKETI),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Metin(
+                KulisMetin.KULIS_GECMISINI_SIL,
+                stil = y.dugme.copy(textDecoration = TextDecoration.Underline),
+                renk = r.kirmiziKalem,
+            )
+        }
+        AnimatedVisibility(
+            visible = durum.bildiri != null,
+            enter = fadeIn(Sahne.hareket.solma()) + expandVertically(Sahne.hareket.yumusak(360)),
+            exit = fadeOut(Sahne.hareket.solma()) + shrinkVertically(Sahne.hareket.yumusak(360)),
+        ) {
+            var son by remember { mutableStateOf("") }
+            durum.bildiri?.let { son = it }
+            Metin(
+                son,
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 2.dp, bottom = 4.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite }
+                    .testTag(BILDIRI_ETIKETI),
+                stil = y.govde,
+                renk = r.murekkep,
+            )
+        }
+    }
+
+    if (durum.onayAcik) {
+        SilmeOnayi(
+            mesgul = durum.mesgul,
+            onSil = ::sil,
+            onVazgec = { if (!durum.mesgul) durum.onayAcik = false },
+        )
+    }
+}
+
+/**
+ * Uygulamaya dönüşü dinler: `ON_PAUSE` ya da `ON_STOP`'tan sonraki `ON_RESUME` (ayar ekranı, izin penceresi). İlk
+ * `ON_RESUME` sayılmaz (o an model tazedir).
+ */
+@Composable
+private fun DonusuDinle(donus: () -> Unit) {
+    val yasam = LocalLifecycleOwner.current.lifecycle
+    val son by rememberUpdatedState(donus)
+    DisposableEffect(yasam) {
+        var durdu = false
+        val gozcu = LifecycleEventObserver { _, olay ->
+            when (olay) {
+                Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> durdu = true
+                Lifecycle.Event.ON_RESUME -> if (durdu) {
+                    durdu = false
+                    son()
+                }
+                else -> Unit
+            }
+        }
+        yasam.addObserver(gozcu)
+        onDispose { yasam.removeObserver(gozcu) }
+    }
+}
+
+/** Aynı anda görünür olan kartların girişi arası 70 ms (§8.1 `yazilis` kademesiyle aynı ritim). */
+internal class Kademe {
+    private var son = Long.MIN_VALUE / 2
+
+    fun al(simdiMs: Long): Long {
+        val bas = maxOf(simdiMs, son + ADIM_MS)
+        son = bas
+        return bas - simdiMs
+    }
+
+    companion object {
+        const val ADIM_MS = 70L
+    }
+}
+
+const val KAYNAKLAR_ETIKETI = "kulis_kaynaklar"
+const val GECMISI_SIL_ETIKETI = "kulis_kaynak_gecmisi_sil"
+const val BILDIRI_ETIKETI = "kulis_kaynak_bildiri"
+const val SIL_ONAYI_ETIKETI = "kulis_kaynak_sil_onayi"
+const val SIL_DUGMESI_ETIKETI = "kulis_kaynak_sil"
+const val VAZGEC_DUGMESI_ETIKETI = "kulis_kaynak_vazgec"
+
+fun kaynakSatiriEtiketi(k: Kaynak) = "kulis_kaynak_${k.anahtar}"
+fun kaynakDenetimiEtiketi(k: Kaynak) = "kulis_kaynak_denetim_${k.anahtar}"
+fun kaynakGeriAlEtiketi(k: Kaynak) = "kulis_kaynak_geri_al_${k.anahtar}"

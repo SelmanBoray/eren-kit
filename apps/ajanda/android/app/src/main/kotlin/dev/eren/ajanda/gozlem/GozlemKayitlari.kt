@@ -1,0 +1,264 @@
+package dev.eren.ajanda.gozlem
+
+import java.time.LocalDate
+import java.time.LocalTime
+
+/**
+ * Ham işaretlerin depo satırına çevrilmesi ve geri okunması, ayarlar ve imleçler (saf; [GozlemDeposu] üstünde).
+ *
+ * Tablolar:
+ * - `gozlem-ayarlar`: kaynak başına açık/kapalı, son açılış ve son silinme anı (veri silinse de ayar kalır);
+ *   motorun kendi ayarları (`buda.bekle`).
+ * - `<kaynak>-imlec`: `ilk` (kapsamın başı), `son` (son toplamanın anı), `kapsam` (gözlenen dönemler,
+ *   `bas:bit,bas:bit`; yoksa eski biçim: tek dönem `ilk`–`son`).
+ * - `ekran-uygulamalar`: paket -> ad ve tür.
+ * - `ajanda-iz`: işlerin son görülen hali (erteleme ve bitişi fark etmek için); altıncı sütun bitmiş görülme anı
+ *   (yoksa eski biçim: beş sütun).
+ * - `sarj-son`: son bilinen şarj hali.
+ */
+class GozlemKayitlari(val depo: GozlemDeposu) {
+
+    // ---- ayarlar -------------------------------------------------------------------------------------------------
+
+    /**
+     * Varsayılan açık: kullanıcı istemedikçe kapanmaz; izin yoksa zaten toplanmaz. Ayar dosyası bozuksa (yarım
+     * yazım) hiçbir kaynak açık sayılmaz: kullanıcının kapattığı kaynak kendiliğinden toplanmaya başlamasın;
+     * kullanıcı kaynağı yeniden açınca dosya onarılır.
+     */
+    fun acikMi(k: Kaynak): Boolean = depo.tabloSaglamMi(AYARLAR) && depo.tablo(AYARLAR)[k.anahtar] != "0"
+
+    /**
+     * Ayarların yazılacak kopyası. Dosya bozuksa bütün kaynaklar açıkça "kapalı" yazılır: yoksa üstüne yazılan dosya
+     * sağlam görünür ve anahtarı olmayan (kapalılığı kaybolmuş) kaynak açık sayılırdı.
+     */
+    private fun ayarlarYazmaIcin(): LinkedHashMap<String, String> {
+        val m = LinkedHashMap(depo.tablo(AYARLAR))
+        if (!depo.tabloSaglamMi(AYARLAR)) for (o in Kaynak.entries) m[o.anahtar] = "0"
+        return m
+    }
+
+    fun acikYaz(k: Kaynak, acik: Boolean, simdiMs: Long) {
+        val m = ayarlarYazmaIcin()
+        val onceki = m[k.anahtar] != "0"
+        m[k.anahtar] = if (acik) "1" else "0"
+        if (acik && !onceki) m["${k.anahtar}.acildi"] = simdiMs.toString()
+        depo.tabloYaz(AYARLAR, m)
+    }
+
+    /** Motorun kendi ayarı (kaynak anahtarı olmayan ad; ör. budama beklemesi). */
+    fun ayar(ad: String): String? = depo.tablo(AYARLAR)[ad]
+
+    /** `null` değer anahtarı siler; değer aynıysa yazılmaz. */
+    fun ayarYaz(ad: String, deger: String?) {
+        if (depo.tablo(AYARLAR)[ad] == deger) return
+        val m = ayarlarYazmaIcin()
+        if (deger == null) m.remove(ad) else m[ad] = deger
+        depo.tabloYaz(AYARLAR, m)
+    }
+
+    /**
+     * Bu andan eski veri geri doldurulmaz: kaynak kapalıyken ya da silinmeden önceki dönem (UsageStats birkaç günü
+     * geriye verir; kullanıcı kapattığı ya da sildiği dönemi geri istemedi). `null`: sınır yok.
+     */
+    fun geriDoldurmaSiniri(k: Kaynak): Long? {
+        val m = depo.tablo(AYARLAR)
+        return listOfNotNull(m["${k.anahtar}.acildi"]?.toLongOrNull(), m["${k.anahtar}.silindi"]?.toLongOrNull()).maxOrNull()
+    }
+
+    fun silindiYaz(k: Kaynak, simdiMs: Long) {
+        val m = ayarlarYazmaIcin()
+        m["${k.anahtar}.silindi"] = simdiMs.toString()
+        depo.tabloYaz(AYARLAR, m)
+    }
+
+    // ---- imleçler ------------------------------------------------------------------------------------------------
+
+    fun imlec(k: Kaynak): Imlec {
+        val m = depo.tablo("${k.anahtar}-imlec")
+        val donemler = m["kapsam"]?.split(',')?.mapNotNull { p ->
+            val uc = p.split(':')
+            val bas = uc.getOrNull(0)?.toLongOrNull() ?: return@mapNotNull null
+            val bit = uc.getOrNull(1)?.toLongOrNull() ?: return@mapNotNull null
+            if (bit >= bas) Aralik(bas, bit) else null
+        }
+        return Imlec(m["ilk"]?.toLongOrNull(), m["son"]?.toLongOrNull(), donemler)
+    }
+
+    fun imlecYaz(k: Kaynak, imlec: Imlec) {
+        val m = LinkedHashMap<String, String>()
+        imlec.ilkMs?.let { m["ilk"] = it.toString() }
+        imlec.sonMs?.let { m["son"] = it.toString() }
+        imlec.donemler?.takeIf { it.isNotEmpty() }?.let { l -> m["kapsam"] = l.joinToString(",") { "${it.basMs}:${it.bitMs}" } }
+        depo.tabloYaz("${k.anahtar}-imlec", m)
+    }
+
+    /**
+     * Kaynağın imleci: [ilkMs] verinin bilinen başı, [sonMs] son toplamanın anı, [donemler] kaynağın gerçekten
+     * gözlendiği dönemler (eskiden yeniye; sonuncusu süren dönemdir ve sıfır uzunlukta olabilir). Kaynak kapatılıp
+     * açıldığında, silindiğinde ya da sistemin sakladığından uzun süre okunamadığında yeni dönem başlar: aradaki
+     * boşluk gözlenmemiştir ("ekran kapalıydı" değil, bilinmiyor).
+     *
+     * Eski biçim (dönem yazılmamış tablo: yalnız `ilk` ve `son`) tek dönem olarak okunur.
+     */
+    data class Imlec(val ilkMs: Long?, val sonMs: Long?, val donemler: List<Aralik>? = null) {
+        private val ham: List<Aralik>
+            get() = donemler ?: if (ilkMs != null) listOf(Aralik(ilkMs, maxOf(ilkMs, sonMs ?: ilkMs))) else emptyList()
+
+        /** Gözlenen dönemler (boş olmayanlar), eskiden yeniye. */
+        val kapsam: List<Aralik> get() = ham.filter { it.sureMs > 0 }
+
+        /**
+         * [ms] anındaki toplamadan sonraki imleç.
+         * @param okunanBas bu toplamanın kapsadığı en eski an; `null`: süren dönem [ms]'e uzar. Verilmişse ve süren
+         *   dönemin sonundan büyükse (arada gözlenmeyen boşluk var) yeni dönem oradan başlar.
+         * @param ilkAday hiç dönem yokken ilk dönemin başı.
+         * @param saklamaMs bundan eski biten dönemler atılır.
+         */
+        fun ilerle(ms: Long, okunanBas: Long? = null, ilkAday: Long = ms, saklamaMs: Long = Long.MAX_VALUE): Imlec {
+            // Saat geri alındıysa gelecekte kalan dönemler düşer, taşan kırpılır.
+            val l = ArrayList(ham.filter { it.basMs <= ms }.map { Aralik(it.basMs, minOf(it.bitMs, ms)) }.sortedBy { it.basMs })
+            val son = l.lastOrNull()
+            when {
+                son == null -> l.add(Aralik(minOf(ilkAday, ms), ms))
+                okunanBas != null && okunanBas > son.bitMs -> l.add(Aralik(minOf(okunanBas, ms), ms))
+                else -> l[l.size - 1] = Aralik(son.basMs, ms)
+            }
+            // Örtüşen dönemler birleşir; çok eski dönemler atılır (süren dönem kalır).
+            val birlesik = ArrayList<Aralik>()
+            for (a in l) {
+                val o = birlesik.lastOrNull()
+                if (o != null && a.basMs <= o.bitMs) birlesik[birlesik.size - 1] = Aralik(o.basMs, maxOf(o.bitMs, a.bitMs)) else birlesik.add(a)
+            }
+            val sinir = if (saklamaMs == Long.MAX_VALUE) Long.MIN_VALUE else ms - saklamaMs
+            val kalan = birlesik.filterIndexed { i, a -> i == birlesik.size - 1 || a.bitMs >= sinir }.takeLast(AZAMI_DONEM)
+            return Imlec(kalan.first().basMs, ms, kalan)
+        }
+
+        companion object {
+            /** Saklanan en çok dönem (her kapatıp açma bir dönem ekler). */
+            const val AZAMI_DONEM = 200
+        }
+    }
+
+    // ---- ekran ---------------------------------------------------------------------------------------------------
+
+    fun ekranYaz(olaylar: List<EkranOlayi>): Int = depo.ekle(Defter.EKRAN, olaylar.map {
+        HamSatir(it.anMs, if (it.paket == null) it.tur.kod else "${it.tur.kod}\t${it.paket}")
+    })
+
+    fun ekran(basMs: Long, bitMs: Long): List<EkranOlayi> = depo.oku(Defter.EKRAN, basMs, bitMs).mapNotNull { s ->
+        val p = s.govde.split('\t')
+        val tur = EkranOlayTuru.koddan(p[0]) ?: return@mapNotNull null
+        EkranOlayi(s.anMs, tur, p.getOrNull(1)?.takeIf { it.isNotEmpty() })
+    }
+
+    fun uygulamalar(): Map<String, UygulamaBilgisi> = depo.tablo(UYGULAMALAR).mapNotNull { (paket, deger) ->
+        val p = deger.split('\t')
+        if (p.size < 2) null else paket to UygulamaBilgisi(paket, TsvKacis.coz(p[0]), UygulamaTuru.koddan(p[1]))
+    }.toMap()
+
+    fun uygulamaYaz(bilgiler: Collection<UygulamaBilgisi>) {
+        if (bilgiler.isEmpty()) return
+        val m = LinkedHashMap(depo.tablo(UYGULAMALAR))
+        for (b in bilgiler) m[b.paket] = "${TsvKacis.kac(b.ad)}\t${b.tur.kod}"
+        depo.tabloYaz(UYGULAMALAR, m)
+    }
+
+    // ---- adım ----------------------------------------------------------------------------------------------------
+
+    fun adimYaz(ornekler: List<AdimOrnegi>): Int = depo.ekle(Defter.ADIM, ornekler.map {
+        HamSatir(it.anMs, "${it.sayac}\t${it.acilistanBeriMs}\t${it.acilisNo ?: "-"}")
+    })
+
+    fun adim(basMs: Long, bitMs: Long): List<AdimOrnegi> = depo.oku(Defter.ADIM, basMs, bitMs).mapNotNull { s ->
+        val p = s.govde.split('\t')
+        val sayac = p.getOrNull(0)?.toLongOrNull() ?: return@mapNotNull null
+        val beri = p.getOrNull(1)?.toLongOrNull() ?: return@mapNotNull null
+        AdimOrnegi(s.anMs, sayac, beri, p.getOrNull(2)?.toIntOrNull())
+    }
+
+    // ---- şarj ----------------------------------------------------------------------------------------------------
+
+    fun sarjYaz(olaylar: List<SarjOlayi>): Int = depo.ekle(Defter.SARJ, olaylar.map {
+        HamSatir(it.anMs, "${if (it.takili) 1 else 0}\t${it.yuzde ?: "-"}\t${if (it.kesin) "k" else "t"}")
+    })
+
+    fun sarj(basMs: Long, bitMs: Long): List<SarjOlayi> = depo.oku(Defter.SARJ, basMs, bitMs).mapNotNull { s ->
+        val p = s.govde.split('\t')
+        val takili = when (p.getOrNull(0)) {
+            "1" -> true
+            "0" -> false
+            else -> return@mapNotNull null
+        }
+        SarjOlayi(s.anMs, takili, p.getOrNull(1)?.toIntOrNull(), p.getOrNull(2) != "t")
+    }
+
+    fun sonSarj(): Boolean? = when (depo.tablo(SARJ_SON)["takili"]) {
+        "1" -> true
+        "0" -> false
+        else -> null
+    }
+
+    fun sonSarjYaz(takili: Boolean) = depo.tabloYaz(SARJ_SON, mapOf("takili" to if (takili) "1" else "0"))
+
+    // ---- iş olayları ve ajanda izi -------------------------------------------------------------------------------
+
+    fun isYaz(olaylar: List<IsOlayi>): Int = depo.ekle(Defter.IS, olaylar.map {
+        HamSatir(
+            it.anMs,
+            "${it.tur.kod}\t${TsvKacis.kac(it.kimlik)}\t${it.planMs ?: "-"}\t${it.yeniPlanMs ?: "-"}\t${if (it.kesin) "k" else "t"}",
+        )
+    })
+
+    fun isOlaylari(basMs: Long, bitMs: Long): List<IsOlayi> = depo.oku(Defter.IS, basMs, bitMs).mapNotNull { s ->
+        val p = s.govde.split('\t')
+        val tur = p.getOrNull(0)?.let(IsOlayTuru::koddan) ?: return@mapNotNull null
+        val kimlik = p.getOrNull(1)?.let(TsvKacis::coz) ?: return@mapNotNull null
+        IsOlayi(s.anMs, tur, kimlik, p.getOrNull(2)?.toLongOrNull(), p.getOrNull(3)?.toLongOrNull(), p.getOrNull(4) == "k")
+    }
+
+    /**
+     * İşin son görülen hali (iz).
+     * @property guncellemeMs kaydın son görülen güncelleme anı.
+     * @property bitmisMs yalnız bitmiş işte: işin **bitmiş olarak ilk görüldüğü** andaki güncelleme anı. İş bitmiş
+     *   kaldıkça değişmez: sonradan düzenlenen (başlığı değişen, eşitlemeyle yeniden gelen) eski bitmiş kayıt "bugün
+     *   bitti" sayılmaz. Bitişi günlükte olmayan işin tahmini bitiş anı budur.
+     */
+    data class IzSatiri(
+        val durum: IsDurumu,
+        val gun: LocalDate?,
+        val saat: LocalTime?,
+        val planMs: Long?,
+        val guncellemeMs: Long,
+        val bitmisMs: Long? = null,
+    )
+
+    /** Eski biçim (beş sütun, [IzSatiri.bitmisMs] yok) okunur: bitmiş işte güncelleme anı bitmiş görülme anıdır. */
+    fun iz(): Map<String, IzSatiri> = depo.tablo(AJANDA_IZ).mapNotNull { (kimlik, d) ->
+        val p = d.split('\t')
+        val durum = p.getOrNull(0)?.let { a -> IsDurumu.entries.firstOrNull { it.name == a } } ?: return@mapNotNull null
+        val gun = p.getOrNull(1)?.takeIf { it != "-" }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        val saat = p.getOrNull(2)?.takeIf { it != "-" }?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
+        val guncelleme = p.getOrNull(4)?.toLongOrNull() ?: 0
+        val bitmis = if (durum == IsDurumu.TAMAM) p.getOrNull(5)?.toLongOrNull() ?: guncelleme else null
+        kimlik to IzSatiri(durum, gun, saat, p.getOrNull(3)?.toLongOrNull(), guncelleme, bitmis)
+    }.toMap()
+
+    fun izYaz(iz: Map<String, IzSatiri>) = depo.tabloYaz(AJANDA_IZ, iz.mapValues { (_, s) ->
+        "${s.durum.name}\t${s.gun ?: "-"}\t${s.saat?.let(TurkceMetin::saat) ?: "-"}\t${s.planMs ?: "-"}\t${s.guncellemeMs}\t${s.bitmisMs ?: "-"}"
+    })
+
+    /** Bitmiş görülen işler: kimlik -> bitmiş olarak ilk görüldüğü andaki güncelleme anı ([IzSatiri.bitmisMs]). */
+    fun bitmisGorulenler(): Map<String, Long> {
+        val m = HashMap<String, Long>()
+        for ((kimlik, s) in iz()) if (s.durum == IsDurumu.TAMAM) s.bitmisMs?.takeIf { it > 0 }?.let { m[kimlik] = it }
+        return m
+    }
+
+    companion object {
+        const val AYARLAR = "gozlem-ayarlar"
+        const val UYGULAMALAR = "ekran-uygulamalar"
+        const val AJANDA_IZ = "ajanda-iz"
+        const val SARJ_SON = "sarj-son"
+    }
+}

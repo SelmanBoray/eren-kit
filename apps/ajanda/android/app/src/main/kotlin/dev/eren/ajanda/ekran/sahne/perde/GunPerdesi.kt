@@ -75,6 +75,9 @@ import dev.eren.ajanda.ekran.sahne.tema.LevhaRengi
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import dev.eren.ajanda.ekran.sahne.tema.YaziRengi
+import dev.eren.ajanda.ekran.sahne.kulis.KulisMetin
+import dev.eren.ajanda.ekran.sahne.tema.KulisRenkleri
+import androidx.compose.ui.text.style.TextDecoration
 import dev.eren.ajanda.ekran.sahne.veri.BugunModeli
 import java.time.LocalTime
 
@@ -98,14 +101,14 @@ import java.time.LocalTime
  * Tam ekran katman olarak tasarlandı (kenardan kenara; durum ve gezinme çubuğu payını kendisi bırakır).
  */
 @Composable
-fun GunPerdesi(model: BugunModeli, saat: LocalTime, onKapat: () -> Unit, modifier: Modifier = Modifier) {
+fun GunPerdesi(model: BugunModeli, saat: LocalTime, onKapat: () -> Unit, modifier: Modifier = Modifier, onKulis: (() -> Unit)? = null) {
     val ozet = remember(model, saat) { PerdeOzeti.kur(model, saat) }
-    GunPerdesi(ozet, onKapat, modifier)
+    GunPerdesi(ozet, onKapat, modifier, onKulis)
 }
 
 /** [PerdeOzeti]'nden perde (önizleme ve testler için; asıl giriş noktası modeli alan biçimdir). */
 @Composable
-fun GunPerdesi(ozet: PerdeOzeti, onKapat: () -> Unit, modifier: Modifier = Modifier) {
+fun GunPerdesi(ozet: PerdeOzeti, onKapat: () -> Unit, modifier: Modifier = Modifier, onKulis: (() -> Unit)? = null) {
     val azalt = Sahne.hareket.azalt
     val n = ozet.sahnedekiler.size
     // Durum oyuncu sayısına bağlanmaz: perde açıkken başka cihazdan bir iş biterse perde baştan oynamaz, inikse kalkmaz.
@@ -155,7 +158,7 @@ fun GunPerdesi(ozet: PerdeOzeti, onKapat: () -> Unit, modifier: Modifier = Modif
             }
         }
 
-        PerdeKatmani(ozet, durum, r) { kapat() }
+        PerdeKatmani(ozet, durum, r, onKulis) { kapat() }
 
         // Çerçeve (sahne ağzı): yan perdeler ve saçak hep önde; dokunmayı almaz, TalkBack okumaz.
         Canvas(Modifier.fillMaxSize()) {
@@ -446,7 +449,7 @@ private fun Karakalem(o: Oyuncu, r: PerdeRenkleri) {
 // -------------------------------------------------------------------------------------------------
 
 @Composable
-private fun PerdeKatmani(ozet: PerdeOzeti, durum: PerdeDurumu, r: PerdeRenkleri, onKapat: () -> Unit) {
+private fun PerdeKatmani(ozet: PerdeOzeti, durum: PerdeDurumu, r: PerdeRenkleri, onKulis: (() -> Unit)?, onKapat: () -> Unit) {
     val gorunur by remember(durum) { derivedStateOf { durum.perde.value > 0.0005f } }
     if (!gorunur) return
     val acilis = durum.evre == PerdeEvresi.ACILIYOR
@@ -498,6 +501,24 @@ private fun PerdeKatmani(ozet: PerdeOzeti, durum: PerdeDurumu, r: PerdeRenkleri,
                 Metin(ozet.kapanis, stil = yazi.gunBasligi.copy(textAlign = TextAlign.Center), renk = r.sirma)
                 Spacer(Modifier.height(12.dp))
                 Metin(ozet.kapanisAlt, stil = yazi.govde.copy(textAlign = TextAlign.Center), renk = r.sirma.copy(alpha = 0.85f))
+                // G1 (KULIS.md §4): kapanış sözünün altında ikincil, çerçevesiz "Kulise geç"; kâğıt rengi yazı.
+                if (onKulis != null) {
+                    Spacer(Modifier.height(10.dp))
+                    Box(
+                        Modifier
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .clickable(role = Role.Button, onClick = onKulis)
+                            .padding(horizontal = 12.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Metin(
+                            KulisMetin.KULISE_GEC,
+                            stil = Sahne.kulisYazi.dugme.copy(textDecoration = TextDecoration.Underline),
+                            renk = KulisRenkleri.Acik.kagit,
+                        )
+                    }
+                }
             }
             Box(
                 Modifier

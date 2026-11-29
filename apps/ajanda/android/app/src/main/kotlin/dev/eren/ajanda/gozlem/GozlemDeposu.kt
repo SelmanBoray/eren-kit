@@ -1,0 +1,340 @@
+package dev.eren.ajanda.gozlem
+
+import java.io.File
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.time.LocalDate
+
+/** Zamanlı ham işaret defterleri; her biri bir kaynağa aittir ([sil] kaynağın bütün defterlerini siler). */
+enum class Defter(val anahtar: String, val kaynak: Kaynak) {
+    EKRAN("ekran", Kaynak.EKRAN),
+    ADIM("adim", Kaynak.ADIM),
+    SARJ("sarj", Kaynak.SARJ),
+    IS("is", Kaynak.AJANDA),
+}
+
+/** Defterin bir satırı: an ve gövde (gövde satır sonu içermez). */
+data class HamSatir(val anMs: Long, val govde: String)
+
+/**
+ * Gözlemin kalıcı deposu. İki tür içerik:
+ * - **Defterler** ([Defter]): zamanlı ham satırlar; aynı satır ikinci kez yazılmaz (toplamalar örtüşebilir).
+ * - **Tablolar**: küçük anahtar-değer kümeleri (ayarlar, imleçler, uygulama adları, ajanda izi). Ad `"<kaynak>-..."`
+ *   ile başlayan tablo o kaynağındır ve [sil] ile gider; `"gozlem-..."` motorun kendisinindir.
+ *
+ * Bütün yöntemler eşzamanlıdır ve iş parçacığı güvenlidir; ana iş parçacığından çağırma (dosya okur).
+ */
+interface GozlemDeposu {
+    /** Döner: yeni yazılan satır sayısı (var olanlar atlanır). */
+    fun ekle(defter: Defter, satirlar: List<HamSatir>): Int
+
+    /** `[basMs, bitMs)` aralığındaki satırlar, an sırasıyla (aynı anda yazılış sırasıyla). */
+    fun oku(defter: Defter, basMs: Long, bitMs: Long): List<HamSatir>
+
+    /** Defterin en eski satırının anı; boşsa `null`. */
+    fun ilkAn(defter: Defter): Long?
+
+    fun tablo(ad: String): Map<String, String>
+
+    /** Tabloyu bütünüyle değiştirir (boş harita tabloyu siler). */
+    fun tabloYaz(ad: String, icerik: Map<String, String>)
+
+    /**
+     * Tablo ya hiç yazılmamış ya da bütünüyle okunabiliyor mu. Yanlış: dosya var ama yarım ya da boş (yazım sırasında
+     * güç kesildi); [tablo] o zaman eksik döner ve içeriğine güvenilmez (ayarlarda "kapalı" bilgisi kaybolmuş
+     * olabilir).
+     */
+    fun tabloSaglamMi(ad: String): Boolean = true
+
+    /** Kaynağın bütün defterlerini ve `"<kaynak.anahtar>-"` ile başlayan tablolarını siler. */
+    fun sil(kaynak: Kaynak)
+
+    /** [oncesiMs]'den eski ham satırları siler (gün kovası bütünüyle eskiyse). */
+    fun buda(oncesiMs: Long)
+
+    /** Her yazımda artar; hesap önbellekleri bununla bayatlar. */
+    val surum: Long
+}
+
+/** Tablo ve satır gövdelerinde sekme ve satır sonu kaçışı (saf). */
+object TsvKacis {
+    fun kac(s: String): String = buildString(s.length) {
+        for (c in s) when (c) {
+            '\\' -> append("\\\\")
+            '\t' -> append("\\t")
+            '\n' -> append("\\n")
+            '\r' -> append("\\r")
+            else -> append(c)
+        }
+    }
+
+    fun coz(s: String): String {
+        if ('\\' !in s) return s
+        val b = StringBuilder(s.length)
+        var i = 0
+        while (i < s.length) {
+            val c = s[i]
+            if (c == '\\' && i + 1 < s.length) {
+                when (s[i + 1]) {
+                    't' -> b.append('\t')
+                    'n' -> b.append('\n')
+                    'r' -> b.append('\r')
+                    else -> b.append(s[i + 1])
+                }
+                i += 2
+            } else {
+                b.append(c)
+                i++
+            }
+        }
+        return b.toString()
+    }
+}
+
+private const val GUN_MS = 86_400_000L
+
+/** Satırın kovası: anın UTC günü (yerel gün okunurken komşu kovalar da okunur). */
+internal fun kovaGunu(anMs: Long): LocalDate = LocalDate.ofEpochDay(Math.floorDiv(anMs, GUN_MS))
+
+/**
+ * Dosya deposu. Düzen: `<kok>/<defter>/<UTC gün>.tsv` (satır: `an \t gövde`), `<kok>/tablolar/<ad>.tsv` (satır:
+ * kaçışlı `anahtar \t değer`). Üretimde kök `noBackupFilesDir/gozlem`: Android yedeğine ve cihazdan cihaza aktarıma
+ * girmez; uygulamanın dışa aktarması ve eşitlemesi bu dizine hiç bakmaz.
+ *
+ * Yarım kalmış yazım (süreç ölümü) son satırı bozabilir: okurken ayrıştırılamayan satır atlanır, sonraki yazım yeni
+ * satırdan başlar. Tablo geçici dosyaya yazılıp yerine taşınır.
+ */
+class DosyaGozlemDeposu(private val kok: File) : GozlemDeposu {
+    @Volatile
+    private var _surum = 0L
+    override val surum: Long get() = _surum
+
+    private companion object {
+        /** İmleç tablolarının ad eki (`<kaynak>-imlec`). */
+        const val IMLEC_EKI = "-imlec"
+    }
+
+    private fun defterDizini(d: Defter) = File(kok, d.anahtar)
+    private fun tabloDizini() = File(kok, "tablolar")
+    private fun kovaDosyasi(d: Defter, gun: LocalDate) = File(defterDizini(d), "$gun.tsv")
+
+    @Synchronized
+    override fun ekle(defter: Defter, satirlar: List<HamSatir>): Int {
+        if (satirlar.isEmpty()) return 0
+        var yeni = 0
+        for ((gun, grup) in satirlar.groupBy { kovaGunu(it.anMs) }) {
+            val f = kovaDosyasi(defter, gun)
+            f.parentFile?.mkdirs()
+            val mevcutMetin = if (f.isFile) f.readText(Charsets.UTF_8) else ""
+            val mevcut = mevcutMetin.lineSequence().filter { it.isNotEmpty() }.toHashSet()
+            val eklenecek = StringBuilder()
+            if (mevcutMetin.isNotEmpty() && !mevcutMetin.endsWith("\n")) eklenecek.append('\n')
+            var bu = 0
+            for (s in grup) {
+                val satir = "${s.anMs}\t${s.govde.replace('\n', ' ')}"
+                if (mevcut.add(satir)) {
+                    eklenecek.append(satir).append('\n')
+                    bu++
+                }
+            }
+            if (bu > 0) {
+                f.appendText(eklenecek.toString(), Charsets.UTF_8)
+                yeni += bu
+            }
+        }
+        if (yeni > 0) _surum++
+        return yeni
+    }
+
+    @Synchronized
+    override fun oku(defter: Defter, basMs: Long, bitMs: Long): List<HamSatir> {
+        if (bitMs <= basMs) return emptyList()
+        val sonuc = ArrayList<HamSatir>()
+        // Kısa aralıkta günler tek tek; uzun aralıkta (geçmişin tamamı) dizindeki dosyalar süzülür.
+        val dosyalar: List<File> = if (bitMs - basMs <= 8 * GUN_MS) {
+            val l = ArrayList<File>()
+            var gun = kovaGunu(basMs)
+            val son = kovaGunu(bitMs - 1)
+            while (!gun.isAfter(son)) {
+                l.add(kovaDosyasi(defter, gun))
+                gun = gun.plusDays(1)
+            }
+            l
+        } else {
+            val ilk = basMs / GUN_MS - 1
+            val son = bitMs / GUN_MS + 1
+            defterDizini(defter).listFiles().orEmpty().filter { f ->
+                val g = runCatching { LocalDate.parse(f.name.removeSuffix(".tsv")).toEpochDay() }.getOrNull()
+                g != null && g in ilk..son
+            }
+        }
+        for (f in dosyalar) {
+            if (!f.isFile) continue
+            f.forEachLine(Charsets.UTF_8) { satir ->
+                val sekme = satir.indexOf('\t')
+                if (sekme > 0) {
+                    val an = satir.substring(0, sekme).toLongOrNull()
+                    if (an != null && an >= basMs && an < bitMs) sonuc.add(HamSatir(an, satir.substring(sekme + 1)))
+                }
+            }
+        }
+        sonuc.sortBy { it.anMs }
+        return sonuc
+    }
+
+    @Synchronized
+    override fun ilkAn(defter: Defter): Long? {
+        val dosyalar = defterDizini(defter).listFiles()?.filter { it.isFile && it.name.endsWith(".tsv") } ?: return null
+        for (f in dosyalar.sortedBy { it.name }) {
+            val enKucuk = f.readLines(Charsets.UTF_8).mapNotNull { it.substringBefore('\t').toLongOrNull() }.minOrNull()
+            if (enKucuk != null) return enKucuk
+        }
+        return null
+    }
+
+    @Synchronized
+    override fun tablo(ad: String): Map<String, String> {
+        val f = File(tabloDizini(), "$ad.tsv")
+        if (!f.isFile) return emptyMap()
+        val m = LinkedHashMap<String, String>()
+        f.forEachLine(Charsets.UTF_8) { satir ->
+            val sekme = satir.indexOf('\t')
+            if (sekme >= 0) m[TsvKacis.coz(satir.substring(0, sekme))] = TsvKacis.coz(satir.substring(sekme + 1))
+        }
+        return m
+    }
+
+    @Synchronized
+    override fun tabloYaz(ad: String, icerik: Map<String, String>) {
+        val dizin = tabloDizini()
+        val f = File(dizin, "$ad.tsv")
+        if (icerik.isEmpty()) {
+            f.delete()
+            _surum++
+            return
+        }
+        dizin.mkdirs()
+        val gecici = File(dizin, "$ad.tsv.yeni")
+        val metin = icerik.entries.joinToString("") { "${TsvKacis.kac(it.key)}\t${TsvKacis.kac(it.value)}\n" }
+        // Veri diske inmeden yerine taşınırsa güç kesintisinde boş dosya kalabilir (ayar "kapalı"yı unutur): önce
+        // eşitle, sonra taşı. Eşitleme desteklenmiyorsa (bazı dosya sistemleri) yazım yine de geçerlidir. İmleçler
+        // her toplamada yazılır ve kaybı zararsızdır (boş imleç: kaynak yeni başlamış sayılır, kapatılan ve silinen
+        // dönemin sınırı ayarlarda durur); onlar eşitlenmez.
+        java.io.FileOutputStream(gecici).use { akis ->
+            akis.write(metin.toByteArray(Charsets.UTF_8))
+            akis.flush()
+            if (!ad.endsWith(IMLEC_EKI)) {
+                try {
+                    akis.fd.sync()
+                } catch (e: java.io.IOException) {
+                    // eşitlenemedi; taşıma yine atomik
+                }
+            }
+        }
+        try {
+            Files.move(gecici.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        } catch (e: AtomicMoveNotSupportedException) {
+            Files.move(gecici.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        }
+        _surum++
+    }
+
+    @Synchronized
+    override fun tabloSaglamMi(ad: String): Boolean {
+        val f = File(tabloDizini(), "$ad.tsv")
+        if (!f.isFile) return true
+        // Sağlam tablo en az bir satırdır (boş tablo silinir), satır sonuyla biter ve her satırında sekme vardır.
+        val metin = f.readText(Charsets.UTF_8)
+        if (metin.isEmpty() || !metin.endsWith("\n")) return false
+        return metin.lineSequence().filter { it.isNotEmpty() }.all { it.indexOf('\t') >= 0 }
+    }
+
+    @Synchronized
+    override fun sil(kaynak: Kaynak) {
+        for (d in Defter.entries) if (d.kaynak == kaynak) defterDizini(d).deleteRecursively()
+        tabloDizini().listFiles()?.filter { it.name.startsWith("${kaynak.anahtar}-") }?.forEach { it.delete() }
+        _surum++
+    }
+
+    @Synchronized
+    override fun buda(oncesiMs: Long) {
+        val sinir = kovaGunu(oncesiMs)
+        var silindi = false
+        for (d in Defter.entries) {
+            defterDizini(d).listFiles()?.forEach { f ->
+                val gun = runCatching { LocalDate.parse(f.name.removeSuffix(".tsv")) }.getOrNull()
+                if (gun != null && gun.isBefore(sinir)) silindi = f.delete() || silindi
+            }
+        }
+        if (silindi) _surum++
+    }
+}
+
+/** Bellek deposu: testler, önizleme ve örnek veri ([OrnekGozlem]) için. Davranışı [DosyaGozlemDeposu] ile aynı. */
+class BellekGozlemDeposu : GozlemDeposu {
+    private val defterler = HashMap<Defter, MutableList<HamSatir>>()
+    private val anahtarlar = HashMap<Defter, HashSet<String>>()
+    private val tablolar = HashMap<String, Map<String, String>>()
+
+    @Volatile
+    private var _surum = 0L
+    override val surum: Long get() = _surum
+
+    @Synchronized
+    override fun ekle(defter: Defter, satirlar: List<HamSatir>): Int {
+        val liste = defterler.getOrPut(defter) { ArrayList() }
+        val gorulen = anahtarlar.getOrPut(defter) { HashSet() }
+        var yeni = 0
+        for (s in satirlar) {
+            val t = s.copy(govde = s.govde.replace('\n', ' '))
+            if (gorulen.add("${t.anMs}\t${t.govde}")) {
+                liste.add(t)
+                yeni++
+            }
+        }
+        if (yeni > 0) _surum++
+        return yeni
+    }
+
+    @Synchronized
+    override fun oku(defter: Defter, basMs: Long, bitMs: Long): List<HamSatir> =
+        defterler[defter].orEmpty().filter { it.anMs >= basMs && it.anMs < bitMs }.sortedBy { it.anMs }
+
+    @Synchronized
+    override fun ilkAn(defter: Defter): Long? = defterler[defter]?.minOfOrNull { it.anMs }
+
+    @Synchronized
+    override fun tablo(ad: String): Map<String, String> = tablolar[ad].orEmpty()
+
+    @Synchronized
+    override fun tabloYaz(ad: String, icerik: Map<String, String>) {
+        if (icerik.isEmpty()) tablolar.remove(ad) else tablolar[ad] = LinkedHashMap(icerik)
+        _surum++
+    }
+
+    @Synchronized
+    override fun sil(kaynak: Kaynak) {
+        for (d in Defter.entries) if (d.kaynak == kaynak) {
+            defterler.remove(d)
+            anahtarlar.remove(d)
+        }
+        tablolar.keys.removeAll { it.startsWith("${kaynak.anahtar}-") }
+        _surum++
+    }
+
+    @Synchronized
+    override fun buda(oncesiMs: Long) {
+        val sinir = kovaGunu(oncesiMs)
+        var degisti = false
+        for ((d, liste) in defterler) {
+            val silinecek = liste.filter { kovaGunu(it.anMs).isBefore(sinir) }
+            if (silinecek.isNotEmpty()) {
+                liste.removeAll(silinecek.toSet())
+                anahtarlar[d]?.removeAll(silinecek.map { "${it.anMs}\t${it.govde}" }.toSet())
+                degisti = true
+            }
+        }
+        if (degisti) _surum++
+    }
+}

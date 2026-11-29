@@ -141,7 +141,10 @@ class SahneEtkilesimTest {
             "Mozilla Public License Version 2.0",
             "libffi - Copyright (c) 1996-2022",
             "Copyright (c) 2014 The rusqlite developers",
-            "SIL OPEN FONT LICENSE",
+            // Üç yazı tipinin OFL metni (telif satırı yalnız lisans metninde bu biçimde geçer).
+            "Authors (https://github.com/indestructible-type/Besley)",
+            "Authors (https://github.com/CatharsisFonts/Ysabeau)",
+            "Indian Type Foundry (info@indiantypefoundry.com).",
         )) {
             kural.onNodeWithText(parca, substring = true).performScrollTo().assertExists()
         }

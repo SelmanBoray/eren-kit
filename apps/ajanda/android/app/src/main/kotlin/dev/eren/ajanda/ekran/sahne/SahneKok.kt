@@ -55,6 +55,22 @@ import dev.eren.ajanda.ekran.sahne.gezinme.Hedef
 import dev.eren.ajanda.ekran.sahne.gezinme.SahneGezinme
 import dev.eren.ajanda.ekran.sahne.gezinme.rememberGezgin
 import dev.eren.ajanda.ekran.sahne.isik.Isik
+import dev.eren.ajanda.ekran.sahne.kulis.KapaklariIsit
+import dev.eren.ajanda.ekran.sahne.kulis.KulisEkrani
+import dev.eren.ajanda.ekran.sahne.kulis.KulisKaynagi
+import dev.eren.ajanda.ekran.sahne.kulis.KulisKocani
+import dev.eren.ajanda.ekran.sahne.kulis.rememberBugununHalkasi
+import dev.eren.ajanda.ekran.sahne.kulis.rememberGununHalkasi
+import dev.eren.ajanda.ekran.sahne.kulis.rememberKulisGunleri
+import dev.eren.ajanda.ekran.sahne.kulis.rememberMiniHalkaSupurmesi
+import dev.eren.ajanda.ekran.sahne.gezinme.LocalHedefKapsami
+import dev.eren.ajanda.gozlem.Kaynak
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.key
 import dev.eren.ajanda.ekran.sahne.isik.rememberDakikaAni
 import dev.eren.ajanda.ekran.sahne.isik.rememberGunIsigi
 import dev.eren.ajanda.ekran.sahne.perde.GunPerdesi
@@ -91,7 +107,8 @@ import java.time.ZonedDateTime
  * - [spotDeposu]: Spot; Bugün'de gündüz boş anda, Tarihsizler'de çağrılınca. `null`: Spot yok.
  * - Perde: akşam Bugün'deki davetle açılır; bütün sahnenin (alt çubuk dahil) üstünde tam ekran bir katmandır, geri
  *   tuşu ve "Kapat" kaldırır. Vakti geçerse (gece yarısı) kendiliğinden kalkar. Hiçbir kaydı değiştirmez. Açıkken
- *   altındakiler dokunuş almaz (perde tutar) ve TalkBack'e kapalıdır.
+ *   altındakiler dokunuş almaz (perde tutar) ve TalkBack'e kapalıdır. Perdeden açılan Kulis perde kalksa da açık
+ *   kalır (kullanıcı kapatır).
  */
 @Composable
 fun SahneKok(
@@ -107,6 +124,10 @@ fun SahneKok(
     onKaydedildi: (FormSonucu.Kaydedildi) -> Unit = {},
     saat: (() -> ZonedDateTime)? = null,
     spotDeposu: SpotDeposu? = null,
+    /** Kulis'in verisi (`Hedef.Kulis`); `null`: Kulis açılırsa "Yükleniyor"da kalır (henüz bağlanmadı). */
+    kulisKaynagi: KulisKaynagi? = null,
+    /** Kulis'in izin isteği (etkinliğin işi: kullanım erişimi ayarı, adım izni penceresi). */
+    kulisIzni: ((Kaynak) -> Unit)? = null,
 ) {
     // Formun zemininin takımı (sistem çubukları için) ve hangi form hedefine ait olduğu.
     var formRengi by remember { mutableStateOf<Pair<String, LevhaRengi>?>(null) }
@@ -122,15 +143,34 @@ fun SahneKok(
     var perdeAcik by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(perdeOlur) { if (!perdeOlur) perdeAcik = false }
     val perdeGorunur = perdeAcik && perdeOlur
+    // Perde'den Kulis'e (G1): Kulis perdenin üstünde açılır; kapanınca perde (kapanış sözü) yerinde durur.
+    var perdedenKulis by rememberSaveable { mutableStateOf(false) }
+    // Perdenin vakti geçince (gece yarısı) ya da günün verisi okunamaz olunca perde kalkar; üstünde açık duran Kulis
+    // ise kendiliğinden kapanmaz (okuyan kullanıcının önünden sayfa hareketsiz kaybolurdu): kullanıcı kapatır, altında
+    // ne varsa ona döner.
+    val kulisPerdede = perdedenKulis && kulisKaynagi != null
+    // Koçandan açılan Kulis kapanınca odak koçana döner (G2).
+    var kocandanAcildi by remember { mutableStateOf(false) }
+    // Bugün başındaki koçanın mini halkası burada yaşar (koçan liste satırındadır; satır kaydırılıp geri gelince
+    // yeniden okunmasın, süpürme yeniden oynamasın). Yalnız Bugün üstteyken ve Kulis kapalıyken tazelenir: Kulis
+    // açıkken toplamayı o yapar, iki döngü birlikte çalışmaz.
+    val miniHalka = rememberBugununHalkasi(
+        kulisKaynagi, bugun,
+        etkin = gezgin.ust == Hedef.Sekme.BUGUN && !kulisPerdede && !perdeGorunur,
+    )
+    val miniSupurme = rememberMiniHalkaSupurmesi()
+    // Kulis açılmadan bugünün kapağı arka planda çözülür (açılışın ilk karesi görsel çözmeyi beklemesin).
+    if (kulisKaynagi != null) KapaklariIsit(remember(bugun) { listOf(bugun) })
     // Gün değişince Spot'un dünkü durumu (kabul ve geri alması, dinlenme) bugüne kalmaz.
     val gun = an?.toLocalDate()
     LaunchedEffect(spotDeposu, gun) { if (gun != null) spotDeposu?.gunuDenetle() }
 
-    SistemCubuklari(gezgin, bugunDeposu, formRengi, perde = perdeAcik)
+    SistemCubuklari(gezgin, bugunDeposu, formRengi, perde = perdeAcik, kulisUstte = kulisPerdede)
     LaunchedEffect(acilacakKayit) {
         if (acilacakKayit != null) {
             // Bildirimden gelen kayıt perdenin arkasında açılmasın.
             perdeAcik = false
+            perdedenKulis = false
             gezgin.ac(Hedef.Ayrinti(acilacakKayit))
             kayitAcildi()
         }
@@ -157,8 +197,8 @@ fun SahneKok(
     Box(modifier.fillMaxSize().background(Sahne.renk.zemin)) {
         SahneGezinme(
             gezgin,
-            // Perde açıkken altındakiler TalkBack'e de kapalı (dokunuşu perdenin kendisi tutar).
-            modifier = if (perdeGorunur) Modifier.clearAndSetSemantics {} else Modifier,
+            // Perde (ya da perdeden açılmış Kulis) açıkken altındakiler TalkBack'e de kapalı (dokunuşu üstteki tutar).
+            modifier = if (perdeGorunur || kulisPerdede) Modifier.clearAndSetSemantics {} else Modifier,
             katmanUstu = { gecis ->
                 val hareket = Sahne.hareket
                 gecis.AnimatedVisibility(
@@ -193,11 +233,39 @@ fun SahneKok(
                     onGunuKapat = if (perdeOlur) ({ perdeAcik = true }) else null,
                     spot = spotDeposu,
                     spotVakti = spotVakti,
+                    kulisKocani = if (kulisKaynagi == null) null else { tam ->
+                        KulisKocani(
+                            miniHalka,
+                            onClick = {
+                                kocandanAcildi = true
+                                gezgin.ac(Hedef.Kulis())
+                            },
+                            tam = tam,
+                            odakIste = kocandanAcildi && gezgin.ust == Hedef.Sekme.BUGUN,
+                            onOdakIstendi = { kocandanAcildi = false },
+                            supurme = miniSupurme,
+                        )
+                    },
+                    onKulis = if (kulisKaynagi == null) null else ({ gezgin.ac(Hedef.Kulis()) }),
                 )
                 Hedef.Sekme.TAKVIM -> TakvimEkrani(
                     bugunDeposu?.takvim, bugun,
                     onKayit = { gezgin.ac(it.ayrintiHedefi()) },
                     onYeni = { gezgin.ac(Hedef.Duzenle.yeniAcilis(it)) },
+                    // G4: seçili günün Kulis'te sayfası varsa başlığında koçan (mini halka o günün); o günün Kulis'ini açar.
+                    kulisKocani = if (kulisKaynagi == null) null else { gun, tam ->
+                        val kulisGunleri = rememberKulisGunleri(kulisKaynagi, bugun)
+                        if (gun in kulisGunleri) {
+                            key(gun) {
+                                KulisKocani(
+                                    rememberGununHalkasi(kulisKaynagi, gun),
+                                    onClick = { gezgin.ac(Hedef.Kulis(gun.takeIf { it != bugun })) },
+                                    modifier = Modifier.padding(start = 8.dp),
+                                    tam = tam,
+                                )
+                            }
+                        }
+                    },
                 )
                 Hedef.Sekme.TARIHSIZ -> TarihsizEkrani(
                     bugunDeposu?.tarihsiz,
@@ -230,18 +298,40 @@ fun SahneKok(
                     onTakimRengi = { formRengi = h.anahtar to it },
                 )
                 Hedef.Ayarlar -> AyarlarYerTutucu(onKapat = { gezgin.kapat(h) })
+                is Hedef.Kulis -> KulisEkrani(kulisKaynagi, bugun, onKapat = { gezgin.kapat(h) }, gun = h.gun, izinIste = kulisIzni)
             }
         }
         // Günün perdesi: her şeyin (alt çubuk dahil) üstünde. Perde kapalı gelir, kendisi kalkar; inişi de kendisinin.
         val perdeHareketi = Sahne.hareket
         AnimatedVisibility(
             visible = perdeGorunur,
+            // Üstünde Kulis açıkken (G1) perde yerinde durur ama ekran okuyucuya kapalıdır: odak Kulis'te kalır.
+            modifier = if (kulisPerdede) Modifier.clearAndSetSemantics {} else Modifier,
             enter = fadeIn(perdeHareketi.solma(220)),
             exit = fadeOut(perdeHareketi.solma(260)),
         ) {
             val m = bugunModeli?.value ?: return@AnimatedVisibility
             val s = an ?: return@AnimatedVisibility
-            GunPerdesi(m, s.toLocalTime(), onKapat = { perdeAcik = false })
+            GunPerdesi(
+                m, s.toLocalTime(),
+                onKapat = { perdeAcik = false },
+                onKulis = if (kulisKaynagi == null) null else ({ perdedenKulis = true }),
+            )
+        }
+        // G1: Kulis perdenin üstünde; perde kumaşı yerinde kalır, kâğıt alttan kayar (KULIS.md §8.2). Giriş ve kapanış
+        // hareketi Kulis'in kendisinde, bu katmanın geçişine bağlı (gezinmedeki gibi). Geri tuşu yalnız Kulis'i kapatır.
+        val kulisHareketi = Sahne.hareket
+        AnimatedVisibility(
+            visible = kulisPerdede,
+            enter = if (kulisHareketi.uzamsal) EnterTransition.None else fadeIn(kulisHareketi.solma(150)),
+            // Çıkış: Kulis'in kendi kapanış hareketi bu geçişe bağlı; geçiş o bitince biter (içerik ancak o zaman kalkar).
+            exit = if (kulisHareketi.uzamsal) ExitTransition.None else fadeOut(kulisHareketi.solma(150)),
+        ) {
+            val kapsam = this
+            CompositionLocalProvider(LocalHedefKapsami provides kapsam) {
+                KulisEkrani(kulisKaynagi, bugun, onKapat = { perdedenKulis = false }, izinIste = kulisIzni)
+            }
+            BackHandler(enabled = transition.targetState == EnterExitState.Visible) { perdedenKulis = false }
         }
     }
 }
@@ -281,7 +371,13 @@ private fun ayrintiOnizlemesi(depo: BugunDeposu?, hedef: Hedef.Ayrinti, sekme: H
  * ([perde]) salon her temada koyudur: simgeler açık.
  */
 @Composable
-private fun SistemCubuklari(gezgin: Gezgin, depo: BugunDeposu?, formRengi: Pair<String, LevhaRengi>?, perde: Boolean = false) {
+private fun SistemCubuklari(
+    gezgin: Gezgin,
+    depo: BugunDeposu?,
+    formRengi: Pair<String, LevhaRengi>?,
+    perde: Boolean = false,
+    kulisUstte: Boolean = false,
+) {
     if (LocalInspectionMode.current) return
     val view = LocalView.current
     val pencere = (view.context as? Activity)?.window ?: return
@@ -305,11 +401,16 @@ private fun SistemCubuklari(gezgin: Gezgin, depo: BugunDeposu?, formRengi: Pair<
     SideEffect {
         val denetci = WindowCompat.getInsetsController(pencere, view)
         // Açık görünüm = koyu simge. Kapak yazısı koyuysa (açık zemin) simgeler koyu olmalı.
-        denetci.isAppearanceLightStatusBars = if (perde) false else ustYazi?.let { it.luminance() < 0.5f } ?: !koyuZemin
+        // Kulis durum çubuğunu kendisi yönetir (kapak üstünde açık, kâğıtta temaya göre); burada ezilmez.
+        val kulisAcik = kulisUstte || ust is Hedef.Kulis
+        if (!kulisAcik) {
+            denetci.isAppearanceLightStatusBars = if (perde) false else ustYazi?.let { it.luminance() < 0.5f } ?: !koyuZemin
+        }
         // API 26-28: gezinme çubuğu (3 tuş) sistemin perdesinde durur (SahneEtkinligi); simge rengi o perdeye
         // göre sistemde kalır, kapağa göre değiştirilirse koyu levha üstünde tuşlar kaybolur.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             denetci.isAppearanceLightNavigationBars = when {
+                kulisAcik -> !koyuZemin
                 perde -> false
                 ust is Hedef.Duzenle -> (ustYazi?.luminance() ?: 1f) < 0.5f
                 else -> !koyuZemin

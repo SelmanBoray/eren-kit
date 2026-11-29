@@ -1,0 +1,230 @@
+package dev.eren.ajanda.ekran.sahne.kulis
+
+import dev.eren.ajanda.gozlem.GunGorunumu
+import dev.eren.ajanda.gozlem.GunOzeti
+import dev.eren.ajanda.gozlem.HaftaGorunumu
+import dev.eren.ajanda.gozlem.IsDurumu
+import dev.eren.ajanda.gozlem.Kaynak
+import dev.eren.ajanda.gozlem.KulisOzeti
+import dev.eren.ajanda.gozlem.Rekor
+import dev.eren.ajanda.gozlem.duvarDakikasi
+import java.time.DayOfWeek
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZonedDateTime
+import java.time.temporal.IsoFields
+import kotlin.math.abs
+
+/**
+ * Motor çıktısını Kulis'in arayüz modeline çevirir (KULIS.md §13 "eşleyici"). Saf; saat motorun görünümünden gelir
+ * ([dev.eren.ajanda.gozlem.GunHalkasi.simdiMs]). Hikâye ve başlık motorun anlatısıdır; burada yalnız az veri
+ * durumunun cümlesi (§6) ve kenar notu (§10.4, motorda yok) eklenir.
+ */
+object KulisEsleyici {
+    /** Pager'daki en çok gün (bugün dahil; §5.1 "sola 13 gün geriye"). */
+    const val GUN_SAYISI = 14
+
+    /** Az veri: günde bundan az ekran dakikası ve [AZ_AJANDA_OLAYI]'ndan az ajanda olayı (§6). */
+    const val AZ_EKRAN_DK = 30
+    const val AZ_AJANDA_OLAYI = 2
+
+    /** Kenar notu eşikleri (§10.4): plan tuttu için en az saatli iş, ekransız ara (dk). */
+    const val PLAN_NOTU_EN_AZ_IS = 2
+    const val PLAN_PAYI_DK = 15
+    const val EKRANSIZ_NOT_DK = 180
+
+    /** Kadronun oturum sayısına giren en kısa dilim: halka bundan kısasını çizmez (`HalkaEsleyici`, [K] 30 sn). */
+    const val KADRO_EN_KISA_MS = 30_000L
+
+    /** Kenar notu "{iş} sonunda bitti ({kez}. ertelemeden sonra)": en az bu kadar taşınmış iş. */
+    const val SONUNDA_EN_AZ_ERTELEME = 2
+
+    /**
+     * Yeni işaretleri toplar, sonra bütün Kulis'i okur ([oku]). Toplama uzun sürebilir (bazı telefonlarda adım sensörü
+     * ilk adıma dek susar): Kulis açılırken önce [oku] ile eldeki veri gösterilir, bu ardından gelir.
+     */
+    fun yukle(kaynak: KulisKaynagi): KulisHali = try {
+        kaynak.topla()
+        oku(kaynak)
+    } catch (e: Exception) {
+        KulisHali.Hata(HataTuru.OKUMA)
+    }
+
+    /**
+     * Kaynaktaki (toplanmış) veriden bütün Kulis'i okur; toplamaz. Okuma atarsa [HataTuru.OKUMA] (§6).
+     *
+     * Telefon kullanımı verisi varken izin kapatılmışsa bu bir hata sayfası **değildir** (belgeden sapma, §6): Kulis
+     * izinsiz hâliyle açılır ([GunDurumu.IZIN_YOK]) ki kullanıcı kaynaklar bölümüne ulaşıp izni yeniden verebilsin ya
+     * da toplanmış geçmişi silebilsin; satır iznin kapatıldığını söyler (`kaynak.KaynakMetni.IZIN_KAPATILDI`).
+     */
+    fun oku(kaynak: KulisKaynagi): KulisHali = try {
+        val ozet = kaynak.ozet()
+        val simdi = simdi(ozet.bugun)
+        val afisHaftasi = if (simdi.dayOfWeek == DayOfWeek.MONDAY) kaynak.hafta(simdi.toLocalDate().minusDays(1)) else ozet.hafta
+        KulisHali.Hazir(sayfalar(ozet, kaynak.gecmis(), afisHaftasi, kaynak::gun))
+    } catch (e: Exception) {
+        KulisHali.Hata(HataTuru.OKUMA)
+    }
+
+    /**
+     * Sayfalar: verisi olan son [GUN_SAYISI] gün (§6 "veri silinmiş gün pager'da yok"), son sayfa her zaman bugün.
+     * [gunGetir] geçmiş günlerin görünümünü verir.
+     */
+    fun sayfalar(
+        ozet: KulisOzeti,
+        gecmis: List<GunOzeti>,
+        afisHaftasi: HaftaGorunumu = ozet.hafta,
+        gunGetir: (LocalDate) -> GunGorunumu,
+    ): KulisSayfalari {
+        val simdi = simdi(ozet.bugun)
+        val bugun = ozet.bugun.halka.tarih
+        val kaynaklar = KulisKaynaklari(
+            kullanim = KaynakHali.durumdan(ozet.kaynaklar.firstOrNull { it.kaynak == Kaynak.EKRAN }),
+            adim = KaynakHali.durumdan(ozet.kaynaklar.firstOrNull { it.kaynak == Kaynak.ADIM }),
+            sarj = KaynakHali.durumdan(ozet.kaynaklar.firstOrNull { it.kaynak == Kaynak.SARJ }),
+            ham = ozet.kaynaklar,
+        )
+        val gunler = sayfaGunleri(gecmis, bugun).dropLast(1).map { gun(gunGetir(it), simdi, kaynaklar, ozet.rekorlar, ozet.hafta) } +
+            gun(ozet.bugun, simdi, kaynaklar, ozet.rekorlar, ozet.hafta)
+        return KulisSayfalari(
+            simdi = simdi,
+            gunler = gunler,
+            kaynaklar = kaynaklar,
+            ogrenme = ozet.icgoruler.ogreniyor,
+            icgoruler = ozet.icgoruler,
+            rekorlar = ozet.rekorlar,
+            seriler = ozet.seriler,
+            hafta = ozet.hafta,
+            afis = afis(afisHaftasi, simdi),
+            gecmis = gecmis,
+        )
+    }
+
+    /**
+     * Kulis'te sayfası olan günler, eskiden yeniye: verisi olan son [GUN_SAYISI] günün geçmişte kalanları ve (her zaman,
+     * en sonda) bugün. Takvim'in gün başlığındaki koçan da (§4 G4) yalnız bu günlerde görünür.
+     */
+    fun sayfaGunleri(gecmis: List<GunOzeti>, bugun: LocalDate): List<LocalDate> {
+        val enEski = bugun.minusDays((GUN_SAYISI - 1).toLong())
+        return gecmis
+            .filter { !it.bos && it.tarih.isBefore(bugun) && !it.tarih.isBefore(enEski) }
+            .map { it.tarih }
+            .distinct()
+            .sorted() + bugun
+    }
+
+    /** Bir günün sayfası. */
+    fun gun(g: GunGorunumu, simdi: ZonedDateTime, kaynaklar: KulisKaynaklari, rekorlar: List<Rekor>, hafta: HaftaGorunumu): KulisGunu {
+        val o = g.ozet
+        val tarih = g.halka.tarih
+        val bugunMu = tarih == simdi.toLocalDate()
+        val durum = durum(g, kaynaklar)
+        val tumHikaye = HikayeCozucu.coz(g.anlati.paragraflar, g)
+        val hikaye = if (durum == GunDurumu.AZ_VERI) {
+            // Az veride tek cümle (§10.1): motorun ilk cümlesi.
+            HikayeCozucu.coz(listOfNotNull(ilkCumle(g.anlati.paragraflar.firstOrNull())), g)
+        } else {
+            tumHikaye
+        }
+        return KulisGunu(
+            tarih = tarih,
+            bugunMu = bugunMu,
+            durum = durum,
+            kapanmis = o.tamamlandi,
+            baslik = if (durum == GunDurumu.AZ_VERI) KulisMetin.azVeriBasligi(bugunMu) else g.anlati.baslik,
+            gunSuruyor = bugunMu && simdi.toLocalTime().isBefore(KulisMetin.GUN_SURUYOR_SONU),
+            hikaye = hikaye,
+            kenarNotu = if (durum == GunDurumu.AZ_VERI) null else kenarNotu(g, rekorlar, hafta),
+            gorunum = g,
+            kocanlar = Kocanlar(o.ekranDk, o.elAlma, o.adim, o.bitenIs, o.planliIs, o.erteleme, planliBiten = o.planliBiten, kalan = o.kalanIs),
+            plan = g.plan?.satirlar?.map { s ->
+                PlanSatiriModeli(
+                    kimlik = s.kimlik,
+                    baslik = s.baslik,
+                    planDk = s.planSaati?.let { it.hour * 60 + it.minute },
+                    bitisDk = s.bitisMs?.let { gunBasindan(it, g) },
+                    bitisKesin = s.bitisKesin,
+                    farkDk = s.farkDk,
+                    durum = s.durum,
+                    ertelemeSayisi = s.ertelemeSayisi,
+                    tasindigiGunler = s.tasindigiGunler,
+                )
+            },
+            kadro = o.enCokUygulamalar.filter { it.tur.sayilir }.take(5).map { u ->
+                val oturum = g.halka.ekranDilimleri.count { it.paket == u.paket && it.sureMs >= KADRO_EN_KISA_MS }
+                KadroSatiri(u.paket, u.ad, KulisGrubu.turden(u.tur), u.dakika, oturum)
+            },
+            rekorlar = rekorlar.filter { it.tarih == tarih },
+            ilkDokunusDk = o.ilkElAlmaDk,
+            sonEkranDk = o.sonKullanimDk,
+        )
+    }
+
+    /** §6: izin yok > az veri > dolu. */
+    fun durum(g: GunGorunumu, kaynaklar: KulisKaynaklari): GunDurumu {
+        val o = g.ozet
+        if (kaynaklar.kullanim != KaynakHali.ACIK) return GunDurumu.IZIN_YOK
+        if (o.bos) return GunDurumu.AZ_VERI
+        val ajandaOlayi = (o.bitenIs ?: 0) + (o.erteleme ?: 0)
+        return if ((o.ekranDk ?: 0) < AZ_EKRAN_DK && ajandaOlayi < AZ_AJANDA_OLAYI) GunDurumu.AZ_VERI else GunDurumu.DOLU
+    }
+
+    /**
+     * Kenar notu (§10.4), seçim sırası: bu gün kırılan rekor > plan tuttu > en uzun ekransız ara ≥ 3 sa (uyku dışı;
+     * motorun odak blokları zaten uyku dışıdır) > haftanın en çok adımı.
+     */
+    fun kenarNotu(g: GunGorunumu, rekorlar: List<Rekor>, hafta: HaftaGorunumu): KenarNotu? {
+        val tarih = g.halka.tarih
+        rekorlar.firstOrNull { it.yeni && it.tarih == tarih }?.let { return KenarNotu(KulisMetin.rekorNotu(it.tur, it.deger), plan = false) }
+        val saatliler = g.plan?.satirlar.orEmpty().filter { it.planSaati != null && it.durum != IsDurumu.IPTAL }
+        // Başlık zaten "Plan tuttu." (gün sürerken "Plan şimdilik tutuyor.") diyorsa kenar notu aynı şeyi tekrarlamaz.
+        if (g.anlati.baslik !in KulisMetin.PLAN_TUTTU_BASLIKLARI && saatliler.size >= PLAN_NOTU_EN_AZ_IS &&
+            saatliler.all { it.durum == IsDurumu.TAMAM && it.farkDk != null && abs(it.farkDk!!) <= PLAN_PAYI_DK }
+        ) {
+            return KenarNotu(KulisMetin.PLAN_TUTTU_NOTU, plan = true)
+        }
+        g.halka.odakBloklari.maxByOrNull { it.sureDk }?.takeIf { it.sureDk >= EKRANSIZ_NOT_DK }?.let { b ->
+            return KenarNotu(KulisMetin.ekransizNotu(g.halka.yerel(b.basMs).toLocalTime(), g.halka.yerel(b.bitMs).toLocalTime()), plan = false)
+        }
+        val adim = g.ozet.adim
+        val adimliGun = hafta.gunler.count { (it.adim ?: 0) > 0 }
+        if (adim != null && adim > 0 && hafta.enHareketliGun == tarih && adimliGun >= 3) {
+            return KenarNotu(KulisMetin.yuruyusNotu(adim), plan = false)
+        }
+        // §10.4 "{is} sonunda bitti ({kez}. ertelemeden sonra)": bu gün biten, en az iki kez taşınmış iş.
+        g.plan?.satirlar.orEmpty().filter { it.durum == IsDurumu.TAMAM && it.ertelemeSayisi >= SONUNDA_EN_AZ_ERTELEME }
+            .maxByOrNull { it.ertelemeSayisi }?.let { s ->
+                return KenarNotu("${s.baslik} sonunda bitti (${s.ertelemeSayisi}. ertelemeden sonra)", plan = false)
+            }
+        return null
+    }
+
+    /** Haftanın afişi kartı (§5.10); haftada hiç veri yoksa kart yok. */
+    fun afis(hafta: HaftaGorunumu, simdi: ZonedDateTime): AfisOzeti? {
+        if (hafta.sayilar.veriliGun == 0) return null
+        val gun = simdi.dayOfWeek
+        val ustte = gun == DayOfWeek.MONDAY || (gun == DayOfWeek.SUNDAY && !simdi.toLocalTime().isBefore(KulisMetin.GUN_SURUYOR_SONU))
+        return AfisOzeti(
+            ad = hafta.ad.ad,
+            altSatir = hafta.ad.neden,
+            baslangic = hafta.baslangic,
+            bitis = hafta.bitis,
+            gorselNo = hafta.baslangic.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR) % 7 + 1,
+            ustte = ustte,
+        )
+    }
+
+    /** Motorun "şimdi"si (bugünün halkasından). */
+    fun simdi(bugun: GunGorunumu): ZonedDateTime = Instant.ofEpochMilli(bugun.halka.simdiMs).atZone(bugun.halka.dilim)
+
+    /** Paragrafın ilk cümlesi (nokta, soru ya da ünlemle biten). */
+    internal fun ilkCumle(paragraf: String?): String? {
+        paragraf ?: return null
+        val m = Regex("""^.*?[.!?…](?=\s|$)""").find(paragraf.trim())
+        return m?.value ?: paragraf.trim().ifEmpty { null }
+    }
+
+    /** Günün dakikası, duvar saatiyle (yaz saati gününde de; gece yarısını aşan bitiş > 1440). */
+    private fun gunBasindan(ms: Long, g: GunGorunumu): Int =
+        duvarDakikasi(Instant.ofEpochMilli(ms).atZone(g.halka.dilim), g.halka.tarih)
+}
