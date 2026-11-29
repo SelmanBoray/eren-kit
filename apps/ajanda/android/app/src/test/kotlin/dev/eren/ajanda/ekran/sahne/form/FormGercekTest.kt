@@ -100,7 +100,7 @@ class FormGercekTest {
 
             // Çekirdeğin son sözü (ön denetimden geçen ama çekirdeğin reddettiği): alanına çevrilir.
             var hs: FormSonucu? = null
-            depo.kaydet(FormIstegi(), FormHali.yeni(bugun, dilim, emptyList(), true).baslikVer("\u200B\u200B")) { hs = it }
+            depo.kaydet(FormIstegi(), FormHali.yeni(bugun, bugun, dilim, emptyList(), true).baslikVer("\u200B\u200B")) { hs = it }
             bekle()
             val sorun = (hs as FormSonucu.Sorunlu).sorun
             assertEquals(FormAlani.BASLIK, sorun.alan)

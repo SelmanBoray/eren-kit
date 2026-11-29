@@ -40,7 +40,10 @@ import java.time.LocalTime
 class FormHaliTest {
     private val gun = LocalDate.of(2026, 3, 12)
     private val dilim = "Europe/Istanbul"
-    private fun yeni() = FormHali.yeni(gun, dilim, listOf(Hatirlatma.Once(60)), true)
+    private fun yeni() = FormHali.yeni(gun, gun, dilim, listOf(Hatirlatma.Once(60)), true)
+
+    /** [gun] bugünken ileri bir günle açılan yeni kayıt (Takvim'de güne uzun basma ya da seçili güne artı). */
+    private fun ileri(gunSonra: Long = 5) = FormHali.yeni(gun.plusDays(gunSonra), gun, dilim, listOf(Hatirlatma.Once(60)), true)
 
     // ----------------------------------------------------------------------------------------------
     // Eski formun doğrulama kuralları
@@ -68,14 +71,176 @@ class FormHaliTest {
         assertEquals(listOf(FormAlani.ACIKLAMA), FormDenetimi.temizle(iki, FormAlani.BASLIK).map { it.alan })
     }
 
+    // ----------------------------------------------------------------------------------------------
+    // Yeni kayıt: bugün saatsiz, ileri gün önerilen saatle (SAHNE.md §3.8)
+    // ----------------------------------------------------------------------------------------------
+
     @Test
-    fun yeniKayitTarihliVeSaatsizAcilirVarsayilanHatirlatmayla() {
-        val h = FormHali.yeni(gun.plusDays(5), dilim, listOf(Hatirlatma.Once(60)), true)
+    fun yeniKayitBugunSaatsizIleriGunOnerilenSaatleAcilir() {
+        // Bugün: eskisi gibi saatsiz "gün içinde", varsayılan hatırlatmayla.
+        val b = yeni()
+        assertEquals(gun, b.form.tarih)
+        assertNull(b.form.saat)
+        assertEquals(ZamanTuru.GUN_ICINDE, b.zamanTuru)
+        assertFalse(b.saatOneri)
+        assertEquals(listOf(Hatirlatma.Once(60)), b.form.hatirlatmalar)
+        assertEquals(AjandaZamani.Gun(gun.toString(), null, dilim, null), b.govde().zaman)
+        // İleri gün: saatli, önerilen saat günün başı (bugünün saatinden türemez), öneri olduğu bilinir.
+        val h = ileri()
         assertEquals(gun.plusDays(5), h.form.tarih)
-        assertNull(h.form.saat)
-        assertEquals(ZamanTuru.GUN_ICINDE, h.zamanTuru)
+        assertEquals(LocalTime.of(9, 0), FormHali.ILERI_GUN_SAATI)
+        assertEquals(FormHali.ILERI_GUN_SAATI, h.form.saat)
+        assertEquals(ZamanTuru.SAATLI, h.zamanTuru)
+        assertTrue(h.saatOneri)
         assertEquals(listOf(Hatirlatma.Once(60)), h.form.hatirlatmalar)
+        assertEquals(AjandaZamani.An(gun.plusDays(5).toString(), "09:00", null, dilim, null), h.govde().zaman)
+        // Yarın da ileri gündür; geçmiş bir gün (Takvim'de eski güne uzun basma) bugün gibi saatsiz.
+        assertEquals(ZamanTuru.SAATLI, ileri(1).zamanTuru)
+        val gecmis = ileri(-3)
+        assertEquals(ZamanTuru.GUN_ICINDE, gecmis.zamanTuru)
+        assertNull(gecmis.form.saat)
+    }
+
+    @Test
+    fun ileriGundeTekDokunuslaGunIcineDonulurVeKayitSaatsizOlur() {
+        val h = ileri().zamanTuruVer(ZamanTuru.GUN_ICINDE, gun, LocalTime.of(14, 45))
+        assertEquals(ZamanTuru.GUN_ICINDE, h.zamanTuru)
+        assertFalse(h.saatOneri)
         assertEquals(AjandaZamani.Gun(gun.plusDays(5).toString(), null, dilim, null), h.govde().zaman)
+        // Bilerek saatsize dönüldü: gün değişse de saat geri gelmez.
+        val baskaGun = h.tarihVer(gun.plusDays(9), gun)
+        assertEquals(AjandaZamani.Gun(gun.plusDays(9).toString(), null, dilim, null), baskaGun.govde().zaman)
+        // Yeniden "Saatli": gün ileri olduğu için bugünün saati (14:45) değil günün başı önerilir; artık kullanıcının seçimi.
+        val yine = baskaGun.zamanTuruVer(ZamanTuru.SAATLI, gun, LocalTime.of(14, 45))
+        assertEquals(LocalTime.of(9, 0), yine.form.saat)
+        assertFalse(yine.saatOneri)
+    }
+
+    @Test
+    fun formdaGunDegisinceDokunulmamisTurGuneUyar() {
+        // Bugün -> ileri gün: mezura önerilen saatle açılır.
+        val yarin = yeni().tarihVer(gun.plusDays(1), gun)
+        assertEquals(ZamanTuru.SAATLI, yarin.zamanTuru)
+        assertEquals(LocalTime.of(9, 0), yarin.form.saat)
+        assertTrue(yarin.saatOneri)
+        // İleri gün -> başka ileri gün: öneri durur.
+        val sonra = yarin.tarihVer(gun.plusDays(20), gun)
+        assertEquals(AjandaZamani.An(gun.plusDays(20).toString(), "09:00", null, dilim, null), sonra.govde().zaman)
+        assertTrue(sonra.saatOneri)
+        // İleri gün -> bugün: öneri kalkar, form bugünkü hâline (saatsiz) döner; yeniden ileri gün yine önerir.
+        val bugune = sonra.tarihVer(gun, gun)
+        assertEquals(yeni(), bugune)
+        assertTrue(bugune.tarihVer(gun.plusDays(2), gun).saatOneri)
+        // Geçmiş gün bugün gibi.
+        assertNull(yarin.tarihVer(gun.minusDays(1), gun).form.saat)
+    }
+
+    /** Mezuraya dokunup saati değiştirmemek (ibrenin altındaki çentik, "09:00"ı olduğu gibi onaylama) öneriyi sahiplenmektir. */
+    @Test
+    fun saatiDegistirmedenDokunmakOneriyiSahiplenir() {
+        val oneri = ileri()
+        assertTrue(oneri.saatOneri)
+        val benim = oneri.saatiSahiplen()
+        assertFalse(benim.zamanOtomatik)
+        assertFalse(benim.saatOneri)
+        assertNull(FormMetinleri.saatOnerisi(benim))
+        assertEquals("Ekle", FormMetinleri.ekle(benim))
+        // Kayda dokunmaz: gövde aynı, yalnız "öneri" işareti kalktı.
+        assertEquals(oneri.govde(), benim.govde())
+        assertEquals(oneri.copy(zamanOtomatik = false), benim)
+        // Artık kullanıcının: gün değişince (bugün dahil) saat durur.
+        assertEquals(LocalTime.of(9, 0), benim.tarihVer(gun, gun).form.saat)
+        // Öneri yokken hiçbir şey yapmaz (aynı nesne): saatsiz yeni form, sahiplenilmiş saat, düzenleme.
+        assertSame(benim, benim.saatiSahiplen())
+        val bugun = yeni()
+        assertSame(bugun, bugun.saatiSahiplen())
+        assertTrue(bugun.zamanOtomatik)
+        val duzenleme = FormHali(KayitFormu.yeni(KayitTuru.GOREV, gun.plusDays(5), dilim, emptyList()).saatVer(LocalTime.of(9, 0)))
+        assertSame(duzenleme, duzenleme.saatiSahiplen())
+    }
+
+    @Test
+    fun kullanicininZamanSecimiGunDegisinceEzilmez() {
+        // Saati kendisi ayarladı: ileri günden bugüne ve başka güne geçince saat durur.
+        val ayarli = ileri().saatVer(LocalTime.of(14, 30))
+        assertFalse(ayarli.saatOneri)
+        assertEquals(AjandaZamani.An(gun.toString(), "14:30", null, dilim, null), ayarli.tarihVer(gun, gun).govde().zaman)
+        assertEquals(LocalTime.of(14, 30), ayarli.tarihVer(gun, gun).tarihVer(gun.plusDays(2), gun).form.saat)
+        // Önerilen saati "Saatli"ye dokunarak onayladı ya da bitiş ekledi: saat artık onun.
+        val onayli = ileri().zamanTuruVer(ZamanTuru.SAATLI, gun, LocalTime.of(14, 45))
+        assertFalse(onayli.saatOneri)
+        assertEquals(LocalTime.of(9, 0), onayli.tarihVer(gun, gun).form.saat)
+        val bitisli = ileri().bitisVer(LocalTime.of(10, 30))
+        assertFalse(bitisli.saatOneri)
+        assertEquals(AjandaZamani.An(gun.toString(), "09:00", 90, dilim, null), bitisli.tarihVer(gun, gun).govde().zaman)
+        // Bugünde "Saatli"yi kendisi seçti (öneri şimdiden): ileri güne geçince saat 09:00'a çekilmez.
+        val bugunSaatli = yeni().zamanTuruVer(ZamanTuru.SAATLI, gun, LocalTime.of(14, 45))
+        assertEquals(LocalTime.of(14, 45), bugunSaatli.tarihVer(gun.plusDays(1), gun).form.saat)
+        // Bugünde gün bölümü seçti ya da "Gün içinde"ye kendisi dokundu: ileri güne geçince saat açılmaz, bölüm durur.
+        val aksam = yeni().bolumVer(GunBolumu.AKSAM).tarihVer(gun.plusDays(1), gun)
+        assertEquals(AjandaZamani.Gun(gun.plusDays(1).toString(), GunBolumu.AKSAM, dilim, null), aksam.govde().zaman)
+        val gunIci = yeni().zamanTuruVer(ZamanTuru.GUN_ICINDE, gun, LocalTime.of(14, 45)).tarihVer(gun.plusDays(1), gun)
+        assertEquals(ZamanTuru.GUN_ICINDE, gunIci.zamanTuru)
+    }
+
+    @Test
+    fun tarihsizdenDonusKullanicininSecimidir() {
+        // Tarihsiz yalnız dokunarak seçilir; oradan dönülen tür de öyle: sonra seçilen ileri gün türü değiştirmez.
+        val tarihsiz = ileri().zamanTuruVer(ZamanTuru.TARIHSIZ, gun, LocalTime.of(14, 45))
+        assertNull(tarihsiz.govde().zaman)
+        assertFalse(tarihsiz.saatOneri)
+        val gunIci = tarihsiz.zamanTuruVer(ZamanTuru.GUN_ICINDE, gun, LocalTime.of(14, 45))
+        assertEquals(AjandaZamani.Gun(gun.toString(), null, dilim, null), gunIci.govde().zaman)
+        assertEquals(ZamanTuru.GUN_ICINDE, gunIci.tarihVer(gun.plusDays(3), gun).zamanTuru)
+        // Tarihsizden saatliye: gün bugün olur, öneri şimdiden türer (bugün için anlamlı olan o).
+        val saatli = tarihsiz.zamanTuruVer(ZamanTuru.SAATLI, gun, LocalTime.of(14, 45))
+        assertEquals(AjandaZamani.An(gun.toString(), "14:45", null, dilim, null), saatli.govde().zaman)
+        assertFalse(saatli.saatOneri)
+    }
+
+    @Test
+    fun duzenlemedeVeRetDuzeltmedeZamanKendiligindenDegismez() {
+        // Saatsiz ileri tarihli eski kayıt: saatsiz açılır, dokunulmadıkça gövdesi temelin aynısı.
+        val ileriGun = gun.plusDays(4).toString()
+        val h = FormHali.kayittan(kayit("k1", "Fatura", AjandaZamani.Gun(ileriGun, null, dilim, null)), dilim)
+        assertFalse(h.zamanOtomatik)
+        assertFalse(h.saatOneri)
+        assertEquals(ZamanTuru.GUN_ICINDE, h.zamanTuru)
+        assertEquals(h.temel!!.govde, h.govde())
+        // Gün değiştirilince de saat açılmaz (bugüne, ileri güne).
+        assertEquals(AjandaZamani.Gun(gun.plusDays(6).toString(), null, dilim, null), h.tarihVer(gun.plusDays(6), gun).govde().zaman)
+        assertEquals(AjandaZamani.Gun(gun.toString(), null, dilim, null), h.tarihVer(gun, gun).govde().zaman)
+        // Saatli kayıt bugüne taşınınca saati düşmez.
+        val saatli = FormHali.kayittan(kayit("k2", "Diş", an(ileriGun, "17:00")), dilim)
+        assertEquals(LocalTime.of(17, 0), saatli.tarihVer(gun, gun).form.saat)
+        // Ret düzeltme de var olan gövdedir.
+        val ret = FormHali.retten(h.govde(), dilim, true, "Ekleme", "PC kaydı reddetti")
+        assertFalse(ret.zamanOtomatik)
+        assertNull(ret.tarihVer(gun.plusDays(2), gun).form.saat)
+    }
+
+    @Test
+    fun onerilenSaatDondurmedeOneriKalirVeEkranSoyler() {
+        val h = ileri().baslikVer("Dişçi")
+        // Döndürme ve süreç ölümü: öneri öneri olarak geri gelir (sonra seçilen bugün yine saatsize döndürür).
+        val geri = FormHaliKaydi.duzden(FormHaliKaydi.duz(h))
+        assertEquals(h, geri)
+        assertTrue(geri!!.saatOneri)
+        assertNull(geri.tarihVer(gun, gun).form.saat)
+        val elle = h.saatVer(LocalTime.of(16, 0))
+        assertEquals(elle, FormHaliKaydi.oku(FormHaliKaydi.yaz(elle)))
+        // Düğme önerilen saati söyler; kullanıcı saati sahiplenince ya da saat yokken düz "Ekle".
+        assertEquals("Ekle · 09:00", FormMetinleri.ekle(h))
+        assertEquals("Ekle", FormMetinleri.ekle(elle))
+        assertEquals("Ekle", FormMetinleri.ekle(yeni()))
+        // Not: saatin öneri olduğu ve iki çıkış; "Bitti"den sonra nedeni de.
+        assertEquals("Önerilen saat. Kaydırarak değiştir; saati yoksa “Gün içinde”yi seç.", FormMetinleri.saatOnerisi(h))
+        assertEquals(
+            "Kaydetmeden önce saate bak: 09:00 yalnızca öneri. Kaydırarak değiştir; saati yoksa “Gün içinde”yi seç.",
+            FormMetinleri.saatOnerisi(h, vurgulu = true),
+        )
+        assertNull(FormMetinleri.saatOnerisi(elle))
+        assertNull(FormMetinleri.saatOnerisi(yeni()))
     }
 
     // ----------------------------------------------------------------------------------------------

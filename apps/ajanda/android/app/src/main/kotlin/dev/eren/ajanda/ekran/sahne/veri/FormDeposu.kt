@@ -117,8 +117,9 @@ class FormDeposu(
         val dilim = cihazDilimi()
         val y: FormYuklemesi = when (istek.kip) {
             FormIstegi.Kip.YENI -> {
-                val gun = istek.tarih ?: saat().toLocalDate()
-                FormYuklemesi.Hazir(FormHali.yeni(gun, dilim, c.varsayilanHatirlatmalar(), dilimGecerli(dilim)))
+                // İleri günle açılan form saatli ve önerilen saatle gelir (FormHali.yeni); bugünle açılan saatsiz.
+                val bugun = saat().toLocalDate()
+                FormYuklemesi.Hazir(FormHali.yeni(istek.tarih ?: bugun, bugun, dilim, c.varsayilanHatirlatmalar(), dilimGecerli(dilim)))
             }
             FormIstegi.Kip.DUZENLE -> {
                 val g = c.kayit(istek.kayitId!!)

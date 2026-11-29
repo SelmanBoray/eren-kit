@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -51,6 +53,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.heading
@@ -80,6 +83,7 @@ import dev.eren.ajanda.ekran.sahne.veri.FormHali
 import dev.eren.ajanda.ekran.sahne.veri.FormHaliKaydi
 import dev.eren.ajanda.ekran.sahne.veri.FormIstegi
 import dev.eren.ajanda.ekran.sahne.veri.FormKapisi
+import dev.eren.ajanda.ekran.sahne.veri.FormMetinleri
 import dev.eren.ajanda.ekran.sahne.veri.FormSonucu
 import dev.eren.ajanda.ekran.sahne.veri.FormYuklemesi
 import dev.eren.ajanda.ekran.sahne.veri.V3Eylemi
@@ -136,9 +140,12 @@ private fun FormPaneli.alanlar(): Set<FormAlani> = when (this) {
  *
  * Hızlı yol kısa: açılınca başlık odaklanır, klavye açılır; başlık yazılırken çizim ve renk kendiliğinden gelir (150 ms
  * yazma durunca); klavyenin "Bitti"si ya da alttaki "Ekle" kaydeder. Gün, Takvim'den açıldıysa o gündür ([istek]
- * `tarih`), değilse bugün; tür "gün içinde" (yanlış bir saat kurulmasın). Saat, tür, hatırlatma, tekrar ve not özet
- * hap'larının altında açılır. v3 alanları (çizim, fotoğraf, bağlantı, yer) [v3Acik] ile görünür ve kaydedilmez
- * ([FormKapisi]).
+ * `tarih`), değilse bugün. Bugünde tür "gün içinde" (yanlış bir saat kurulmasın); ileri bir günde, açılışta da formda gün
+ * değişince de, mezura önerilen saatle açık gelir ([FormHali.zamanOtomatik]) ve tek dokunuşla "Gün içinde"ye dönülür.
+ * Önerilen saat kullanıcı fark etmeden kaydedilmez ([FormHali.saatOneri]): mezuranın altında öneri olduğu yazar, düğme
+ * saati söyler ("Ekle · 09:00") ve klavyenin "Bitti"si kaydetmek yerine klavyeyi kapatıp saati gösterir. Tür, hatırlatma,
+ * tekrar ve not özet hap'larının altında açılır. v3 alanları (çizim, fotoğraf, bağlantı, yer) [v3Acik] ile görünür ve
+ * kaydedilmez ([FormKapisi]).
  *
  * Kaydedilmemiş içerik döndürmede ve süreç ölümünde `rememberSaveable` ile korunur ([FormHaliKaydi]). Çekirdek işleri
  * [depo]'da (arka iş parçacığı). Başarıda tostu depo gösterir (yeni kayıtta "Geri al" siler), sonra [onKaydedildi]
@@ -180,13 +187,22 @@ fun FormEkrani(
     var sallanma by remember { mutableIntStateOf(0) }
     var onizleme by remember { mutableStateOf<Pair<KayitGovdesi, HatirlatmaOnizlemesi?>?>(null) }
     val baslikOdagi = remember { FocusRequester() }
+    // Önerilen saat: klavyenin "Bitti"si onu kaydetmez, saati gösterir (not belirginleşir, zaman bölümü görünür yere gelir).
+    // Vurgu o önerinindir: öneri kalkınca (sahiplenme, saatsize ya da bugüne dönüş) söner, yeni öneri soluk notla gelir.
+    var saatVurgusu by rememberSaveable { mutableStateOf(false) }
+    var saatiGoster by remember { mutableIntStateOf(0) }
+    val zamanYeri = remember { BringIntoViewRequester() }
+    val odakYoneticisi = LocalFocusManager.current
+    LaunchedEffect(saatiGoster) {
+        if (saatiGoster > 0) zamanYeri.bringIntoView()
+    }
     val acikPanel = acikPanelAdi?.let { a -> FormPaneli.entries.firstOrNull { it.name == a } }
 
     // Yükleme: yeni durum yoksa kurulur; geri gelen formda yalnız kaydın hâli tazelenir (bu arada silinmiş olabilir).
     LaunchedEffect(istek) {
         val h = hali
         when {
-            h == null && depo == null -> hali = FormHali.yeni(istek.tarih ?: bugun, cihazDilimi, listOf(Hatirlatma.Once(60)), true)
+            h == null && depo == null -> hali = FormHali.yeni(istek.tarih ?: bugun, bugun, cihazDilimi, listOf(Hatirlatma.Once(60)), true)
             h == null -> depo!!.yukle(istek) { y ->
                 when (y) {
                     is FormYuklemesi.Hazir -> hali = y.hali
@@ -222,7 +238,9 @@ fun FormEkrani(
 
     fun degistir(vararg alan: FormAlani, f: (FormHali) -> FormHali) {
         val h = hali ?: return
-        hali = f(h)
+        val yeni = f(h)
+        hali = yeni
+        if (saatVurgusu && !yeni.saatOneri) saatVurgusu = false
         if (alan.isNotEmpty() && sorunlar.any { it.alan in alan }) sorunlar = FormDenetimi.temizle(sorunlar, *alan)
     }
 
@@ -251,6 +269,22 @@ fun FormEkrani(
         val b = java.util.UUID.randomUUID().toString()
         bekleyenKayit = b
         depo.kaydetVeTeslimEt(b, istek, h, onayla)
+    }
+
+    /**
+     * Klavyenin "Bitti"si (ve Enter). Formdaki saat dokunulmamış bir öneriyse kaydetmez: klavye açıkken mezura çoğu zaman
+     * görünmez, kullanıcının görmediği bir saat kurulmasın. Klavyeyi kapatır, zaman bölümünü görünür yere getirir ve notu
+     * belirginleştirir; öneriyi saati üstünde yazan düğme kaydeder. Başka sorun varsa (boş başlık) her zamanki yol.
+     */
+    fun klavyedenKaydet() {
+        val h = hali ?: return
+        if (h.saatOneri && FormDenetimi.denetle(h).isEmpty()) {
+            saatVurgusu = true
+            saatiGoster++
+            odakYoneticisi.clearFocus()
+        } else {
+            kaydet()
+        }
     }
 
     // Kaydetmenin sonucu bu formun **şimdiki** hâline gelir: döndürmede kaydetmeyi başlatan kompozisyon gider, eski
@@ -385,7 +419,9 @@ fun FormEkrani(
                                 }
                             },
                             degistir = ::degistir,
-                            kaydet = { kaydet() },
+                            klavyedenKaydet = ::klavyedenKaydet,
+                            saatVurgusu = saatVurgusu,
+                            zamanYeri = zamanYeri,
                         )
                     }
                 }
@@ -419,7 +455,9 @@ private fun FormGovdesi(
     fotograflarSecildi: (List<String>) -> Unit,
     ekCikar: (String) -> Unit,
     degistir: (Array<out FormAlani>, (FormHali) -> FormHali) -> Unit,
-    kaydet: () -> Unit,
+    klavyedenKaydet: () -> Unit,
+    saatVurgusu: Boolean,
+    zamanYeri: BringIntoViewRequester,
 ) {
     val r = LocalFormRenkleri.current
     fun s(vararg a: FormAlani) = sorunu(a)
@@ -449,7 +487,7 @@ private fun FormGovdesi(
 
         Column(Modifier.kademeliGiris(sira++, acilisOynasin), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             FormEtiketi("Ne yapacaksın?", Modifier.semantics { heading() })
-            BaslikAlani(h, s(FormAlani.BASLIK), sallanma, baslikOdagi, d(FormAlani.BASLIK), kaydet)
+            BaslikAlani(h, s(FormAlani.BASLIK), sallanma, baslikOdagi, d(FormAlani.BASLIK), klavyedenKaydet)
             FormSorunMetni(s(FormAlani.BASLIK) ?: FormDenetimi.sayac(h), soluk = s(FormAlani.BASLIK) == null)
         }
 
@@ -474,7 +512,8 @@ private fun FormGovdesi(
             simdi = simdi,
             degistir = d(FormAlani.ZAMAN, FormAlani.DILIM, FormAlani.TEKRAR),
             sorun = s(FormAlani.ZAMAN, FormAlani.DILIM, FormAlani.TEKRAR),
-            modifier = Modifier.kademeliGiris(sira++, acilisOynasin),
+            modifier = Modifier.bringIntoViewRequester(zamanYeri).kademeliGiris(sira++, acilisOynasin),
+            saatVurgusu = saatVurgusu,
         )
         DilimSatiri(h, cihazDilimi, s(FormAlani.DILIM)) { z -> degistir(arrayOf(FormAlani.DILIM)) { it.dilimVer(z) } }
 
@@ -509,7 +548,9 @@ private fun FormGovdesi(
 
 /**
  * Başlık alanı (SAHNE.md §3.8): zeminsiz, alt çizgi 3 dp, `yeniGiris`; ipucu "Yaz ya da aşağıdan seç" %45. Mantıken tek
- * satır: klavyenin "Bitti"si ve Enter kaydeder (§8.6), görünüşte kaydırır. TalkBack: "Başlık", sorun varsa hata olarak.
+ * satır: klavyenin "Bitti"si ve Enter [kaydet]'i çağırır (§8.6), görünüşte kaydırır. [kaydet] formun klavye yoludur
+ * (`klavyedenKaydet`): formdaki saat dokunulmamış bir öneriyse kaydetmez, saati gösterir (§3.8). TalkBack: "Başlık", sorun
+ * varsa hata olarak.
  */
 @Composable
 private fun BaslikAlani(
@@ -577,7 +618,8 @@ private fun AltDugmeler(h: FormHali?, istek: FormIstegi, bulunamadi: Boolean, me
                 else -> FormBuyukDugme(
                     when {
                         mesgul -> "Kaydediliyor…"
-                        istek.kip == FormIstegi.Kip.YENI -> "Ekle"
+                        // Önerilen saat dokunulmadan duruyorsa düğme onu söyler: saat fark edilmeden kaydedilmez.
+                        istek.kip == FormIstegi.Kip.YENI -> FormMetinleri.ekle(h)
                         istek.kip == FormIstegi.Kip.RET -> "Düzelt ve gönder"
                         else -> "Kaydet"
                     },

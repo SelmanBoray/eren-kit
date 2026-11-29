@@ -319,6 +319,36 @@ seçili olmayanın saydamlığı %72. Seçili sekmenin arkasında `s-bg` rengind
     listeye girer."
   - "Ekle": 58 dp, tam yuvarlak, `i` zemin, `b` yazı, 700 19 sp.
 - Takvimdeyken eklenen kayıt seçili güne, Bugün'deyken bugüne düşer (`js:276`).
+- **[Ö] Açılış türü güne göre** (prototipte yok; ürün kararı, 29.11.2026). Yeni kayıtta, kullanıcı zamana
+  dokunana dek türü form seçer (`FormHali.zamanOtomatik`):
+  - **Bugün** (ve geçmiş bir gün): "Gün içinde", saatsiz. Hızlı yol başlık + "Ekle"dir; yanlış bir saat kurulmaz.
+  - **İleri bir gün**: "Saatli"; mezura kendiliğinden açık ve **09:00** önerisiyle gelir (ileri güne konan iş
+    çoğunlukla saatlidir). Öneri bugünün saatinden türetilmez: günün başıdır, hep aynıdır ve saatsiz günün gün
+    hatırlatmasıyla aynı saattir. Tek dokunuşla "Gün içinde"ye dönülür; kayıt saatsiz olur.
+  - Forma her girişte geçerlidir: alt çubuktaki artı (Takvim'de seçili güne), Takvim'de güne uzun basma, formda
+    gün şeridinden ya da "Başka gün…"den gün değiştirme. Dokunulmamış formda gün ileri bir güne geçince mezura
+    önerilen saatle açılır, bugüne dönünce öneri kalkar ve form saatsize döner. Gün şeridi iki günlü türde
+    ortaktır; tür değişirken yerinde durur.
+  - **Kullanıcının seçimi ezilmez.** Tür seçicisine (seçili türe yeniden dokunmak dahil), mezuraya, bitişe ya da
+    gün bölümüne ilk dokunuştan sonra tür ve saat kullanıcınındır; gün değişse de değişmez. "Tarihsiz" yalnız
+    dokunarak seçilir, oradan dönülen tür de kullanıcının seçimidir. Kullanıcı "Saatli"ye kendisi dokununca
+    önerilen saat, gün bugünse şimdiden 20 dakika sonrası (§8.4), başka bir günse 09:00'dır.
+  - **Önerilen saat fark edilmeden kaydedilmez** (yanlış saatli iş, yanlış saatte hatırlatma doğmasın). Saat
+    dokunulmamış bir öneriyken: mezuranın altında "Önerilen saat. Kaydırarak değiştir; saati yoksa “Gün
+    içinde”yi seç." yazar (`etiket`, %70; TalkBack'te canlı bölge); düğme saati söyler: **"Ekle · 09:00"**;
+    klavyenin "Bitti"si (§8.6) kaydetmez, klavyeyi kapatır, zaman bölümünü görünür yere getirir ve notu
+    belirginleştirir ("Kaydetmeden önce saate bak: 09:00 yalnızca öneri. …", kalın ve işaretli). Kural: önerilen
+    saati yalnız saati üstünde yazan düğme kaydeder. Kullanıcı saati sahiplenince not kalkar, düğme "Ekle"ye
+    döner, "Bitti" yine kaydeder.
+  - **Sahiplenmek için saati değiştirmek gerekmez; saate baktığını göstermek yeter.** Mezuraya yapılan her
+    kullanıcı hareketi sayılır, saat aynı kalsa da: şeride dokunma (ibrenin altındaki çentik dahil), sürükleme,
+    klavye ve TalkBack adımı, okumaya dokunup saati yazarak onaylama ("09:00"ı olduğu gibi bırakıp ya da "9"
+    yazıp "Bitti"; alandan çıkınca kendiliğinden onay da). Sayılmayanlar: mezuranın ilk çizimi, saatin dışarıdan
+    gelmesi (gün değişti), sayfanın mezuranın üstünden kaydırılması, yazma alanından vazgeçme (Esc, geçersiz yazı).
+  - Belirgin not o önerinindir: öneri kalkınca (sahiplenme, "Gün içinde", bugüne dönüş) söner; sonradan gelen
+    yeni öneri yine soluk notla başlar.
+  - **Düzenlemede ve ret düzeltmede** hiçbir şey kendiliğinden değişmez: saatsiz ileri tarihli kayıt saatsiz
+    açılır, günü değişince de saat gelmez.
 
 ## 4. Hareket ilkeleri ve eğriler
 
@@ -913,7 +943,10 @@ seçili sekme dolu. Ayrıntılar: not, varış kutusu, tür/zaman/ekleyen. Sekme
 
 - Her yıkıcı ya da durum değiştiren işlem (tamamla, vazgeç) tostla geri alınabilir (`js:81`, `js:95`).
 - Başlık alanında klavyenin "bitti" tuşu (`enterkeyhint=done`, `js:232`) formu gönderir:
-  `KeyboardOptions(imeAction = ImeAction.Done)` + `onDone = { ekle() }`.
+  `KeyboardOptions(imeAction = ImeAction.Done)` + `onDone = { ekle() }`. Donanım klavyesinin Enter'ı da aynıdır.
+  **[Ö] Tek istisna** (§3.8): formdaki saat dokunulmamış bir öneriyse "bitti" ve Enter göndermez; klavyeyi
+  kapatır, zaman bölümünü görünür yere getirir ve öneri notunu belirginleştirir. Kullanıcı saati sahiplenince
+  ya da saatsize dönünce yine gönderir.
 - Yeni kayıt açılınca başlık alanı **[Ö]** odaklanır ve klavye açılır (prototipte açılmıyor).
 
 ## 9. Yoğun gün [Ö]

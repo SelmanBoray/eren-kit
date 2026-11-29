@@ -7,8 +7,14 @@ import java.time.LocalTime
 
 /**
  * Formun saat seçicisi: mezura (SAHNE.md §8.4; `bilesen/Mezura.kt`), şerit önerilen takımdan boyanır. Ürün kararı:
- * 00:00–23:45, 5 dakika adım, sistem saat seçicisi yok (yazarak seçmek mezuranın okumasından).
+ * 00:00–23:45, 5 dakika adım, sistem saat seçicisi yok (yazarak seçmek mezuranın okumasından). [dokunuldu]: kullanıcı
+ * mezuraya dokundu, saat değişmese de (mezuranın `kullaniciDokundu`'su).
  */
 @Composable
-internal fun FormSaati(deger: LocalTime?, degisti: (LocalTime) -> Unit, modifier: Modifier = Modifier, etiket: String = "Saat") =
-    MezuraSaatSecici(deger, degisti, modifier, etiket, takim = LocalFormRenkleri.current.takim)
+internal fun FormSaati(
+    deger: LocalTime?,
+    degisti: (LocalTime) -> Unit,
+    modifier: Modifier = Modifier,
+    etiket: String = "Saat",
+    dokunuldu: () -> Unit = {},
+) = MezuraSaatSecici(deger, degisti, modifier, etiket, takim = LocalFormRenkleri.current.takim, kullaniciDokundu = dokunuldu)

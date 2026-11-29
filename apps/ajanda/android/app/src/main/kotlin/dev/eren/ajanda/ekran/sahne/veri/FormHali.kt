@@ -249,10 +249,24 @@ data class FormHali(
     val oneri: String = CizimOnerisi.GENEL,
     val v3: FormV3 = FormV3(),
     val meta: FormMeta = FormMeta(),
+    /**
+     * Zaman türünü hâlâ form mu seçiyor (SAHNE.md §3.8). Yalnız yeni kayıtta ([yeni]) ve kullanıcı zamana dokunana dek
+     * açıktır: gün bugünse (ya da geçmişse) "gün içinde", ileri bir günse saatli ve [ILERI_GUN_SAATI] önerisiyle
+     * ([tarihVer]). Tür seçicisine, saate, bitişe ya da gün bölümüne ilk dokunuşta kapanır; ondan sonra gün değişse de tür
+     * ve saat kullanıcınındır. Saate dokunmak onu değiştirmek demek değildir: önerilen saati görüp olduğu gibi bırakmak
+     * da sayılır ([saatiSahiplen]). Düzenlemede ve ret düzeltmede hiç açılmaz: var olan kayıtta hiçbir şey kendiliğinden değişmez.
+     */
+    val zamanOtomatik: Boolean = false,
 ) {
     // -------------------------------------------------------------------------------------------
     // Okuma
     // -------------------------------------------------------------------------------------------
+
+    /**
+     * Formdaki saat formun önerisi mi (kullanıcı ne saate ne türe dokundu). Ekran bunu söyler ([FormMetinleri.saatOnerisi],
+     * [FormMetinleri.ekle]); klavyenin "Bitti"si böyle bir saati kaydetmez, yalnız saati üstünde yazan düğme kaydeder.
+     */
+    val saatOneri: Boolean get() = zamanOtomatik && form.saat != null
 
     /** Sahnede çizilen anahtar: elle seçim, sonra kaydın simgesi, sonra başlıktan öneri. */
     val cizim: String
@@ -316,36 +330,62 @@ data class FormHali(
     fun turVer(t: KayitTuru) = copy(form = form.copy(tur = t))
 
     /**
-     * Zaman türünü değiştirir. Saatliye geçişte gün yoksa [bugun], saat yoksa [varsayilanSaat]; gün içine geçişte saat ve
-     * süre kalkar; tarihsize geçişte gün, saat, süre ve bölüm kalkar (tekrar varsa doğrulama "gün seçilmeli" der).
+     * Zaman türünü değiştirir (kullanıcının tür seçicisine dokunuşu: tür artık onundur, [zamanOtomatik] kapanır; seçili
+     * türe yeniden dokunmak da öneriyi onaylar). Saatliye geçişte gün yoksa [bugun]; saat yoksa gün bugünse
+     * [varsayilanSaat] (şimdiden türeyen öneri), başka bir günse [ILERI_GUN_SAATI] (bugünün saati o günü anlatmaz). Gün
+     * içine geçişte saat ve süre kalkar; tarihsize geçişte gün, saat, süre ve bölüm kalkar (tekrar varsa doğrulama "gün
+     * seçilmeli" der).
      */
-    fun zamanTuruVer(t: ZamanTuru, bugun: LocalDate, varsayilanSaat: LocalTime): FormHali = if (t == zamanTuru) this else when (t) {
-        ZamanTuru.TARIHSIZ -> copy(form = form.tarihVer(null), sureDk = null)
-        ZamanTuru.GUN_ICINDE -> {
-            val f = if (form.tarih == null) form.tarihVer(bugun) else form
-            copy(form = f.saatVer(null), sureDk = null)
-        }
-        ZamanTuru.SAATLI -> {
-            val f = if (form.tarih == null) form.tarihVer(bugun) else form
-            copy(form = if (f.saat == null) f.saatVer(varsayilanSaat) else f)
+    fun zamanTuruVer(t: ZamanTuru, bugun: LocalDate, varsayilanSaat: LocalTime): FormHali {
+        val h = if (zamanOtomatik) copy(zamanOtomatik = false) else this
+        if (t == zamanTuru) return h
+        return when (t) {
+            ZamanTuru.TARIHSIZ -> h.copy(form = form.tarihVer(null), sureDk = null)
+            ZamanTuru.GUN_ICINDE -> {
+                val f = if (form.tarih == null) form.tarihVer(bugun) else form
+                h.copy(form = f.saatVer(null), sureDk = null)
+            }
+            ZamanTuru.SAATLI -> {
+                val f = if (form.tarih == null) form.tarihVer(bugun) else form
+                h.copy(form = if (f.saat == null) f.saatVer(if (f.tarih == bugun) varsayilanSaat else ILERI_GUN_SAATI) else f)
+            }
         }
     }
 
-    /** Gün seçimi; tür değişmez (tarihsizse gün içine geçer). */
-    fun tarihVer(t: LocalDate) = copy(form = form.tarihVer(t))
+    /**
+     * Gün seçimi. Zamana kullanıcı dokunmadıysa ([zamanOtomatik]) tür güne uyar: ileri gün saatli olur ve
+     * [ILERI_GUN_SAATI] önerilir, bugün (ya da geçmiş bir gün) saatsiz "gün içinde" olur; yani öneri bugüne dönünce
+     * kalkar. Dokunduysa tür ve saat değişmez (tarihsizse gün içine geçer).
+     */
+    fun tarihVer(t: LocalDate, bugun: LocalDate): FormHali {
+        val f = form.tarihVer(t)
+        return when {
+            !zamanOtomatik -> copy(form = f)
+            t.isAfter(bugun) -> copy(form = if (f.saat == null) f.saatVer(ILERI_GUN_SAATI) else f)
+            else -> copy(form = f.saatVer(null), sureDk = null)
+        }
+    }
 
-    fun saatVer(s: LocalTime) = copy(form = form.saatVer(s))
+    /** Saat seçimi (mezura): saat artık kullanıcınındır. */
+    fun saatVer(s: LocalTime) = copy(form = form.saatVer(s), zamanOtomatik = false)
+
+    /**
+     * Kullanıcı mezuraya dokundu ama saati değiştirmedi (ibrenin altındaki çentiğe dokundu, önerilen saati yazma alanında
+     * olduğu gibi onayladı): önerilen saat artık onundur, [saatOneri] kapanır. Kaydın kendisine dokunmaz (saat, süre,
+     * `zamanDegisti` aynı kalır); öneri yoksa (düzenleme, saatsiz form, zaten sahiplenilmiş) aynı nesne döner.
+     */
+    fun saatiSahiplen(): FormHali = if (saatOneri) copy(zamanOtomatik = false) else this
 
     /** Bitiş (aralık); [b] `null` bitişi kaldırır. Başlangıçla aynı saat süre vermez (bitiş kalkar). */
     fun bitisVer(b: LocalTime?): FormHali {
         val s = form.saat ?: return this
-        if (b == null) return copy(sureDk = null, form = form.copy(zamanDegisti = true))
+        if (b == null) return copy(sureDk = null, form = form.copy(zamanDegisti = true), zamanOtomatik = false)
         var d = java.time.Duration.between(s, b).toMinutes().toInt()
         if (d <= 0) d += GUN_DK
-        return copy(sureDk = d.takeIf { it in 1 until GUN_DK }, form = form.copy(zamanDegisti = true))
+        return copy(sureDk = d.takeIf { it in 1 until GUN_DK }, form = form.copy(zamanDegisti = true), zamanOtomatik = false)
     }
 
-    fun bolumVer(b: GunBolumu) = copy(form = form.bolumVer(b))
+    fun bolumVer(b: GunBolumu) = copy(form = form.bolumVer(b), zamanOtomatik = false)
 
     fun hatirlatmaDegistir(h: Hatirlatma) = copy(form = form.hatirlatmaDegistir(h))
 
@@ -376,11 +416,20 @@ data class FormHali(
         }
 
         /**
-         * Yeni kayıt: [tarih] günü (Takvim'deki seçili gün ya da bugün), saatsiz; varsayılan hatırlatmalar çekirdekten.
-         * Hızlı yol başlık + "Ekle"dir: yanlış bir saat kurmamak için tür "gün içinde" açılır.
+         * İleri bir güne önerilen başlangıç: günün başı. Bugünün saatinden türetilmez (formun ne zaman açıldığı o günü
+         * anlatmaz), hep aynıdır (öğrenilir) ve saatsiz günün gün hatırlatmasıyla aynı saattir.
          */
-        fun yeni(tarih: LocalDate, dilim: String, varsayilan: List<Hatirlatma>, dilimTanindi: Boolean): FormHali =
-            FormHali(KayitFormu.yeni(KayitTuru.GOREV, tarih, dilim, varsayilan), dilimTanindi = dilimTanindi)
+        val ILERI_GUN_SAATI: LocalTime = LocalTime.of(9, 0)
+
+        /**
+         * Yeni kayıt: [tarih] günü (Takvim'deki seçili gün ya da bugün); varsayılan hatırlatmalar çekirdekten. Tür güne
+         * göre açılır ([zamanOtomatik], [tarihVer]): [bugun]de saatsiz "gün içinde" (hızlı yol başlık + "Ekle"dir; yanlış
+         * bir saat kurulmasın), ileri bir günde saatli ve [ILERI_GUN_SAATI] önerisiyle (ileri güne konan iş çoğunlukla
+         * saatlidir; öneri görünür kalır, [saatOneri]).
+         */
+        fun yeni(tarih: LocalDate, bugun: LocalDate, dilim: String, varsayilan: List<Hatirlatma>, dilimTanindi: Boolean): FormHali =
+            FormHali(KayitFormu.yeni(KayitTuru.GOREV, tarih, dilim, varsayilan), dilimTanindi = dilimTanindi, zamanOtomatik = true)
+                .tarihVer(tarih, bugun)
 
         /** Var olan kayıttan (düzenleme): temel formun açıldığı hâl, simge ve v3 alanları kayıttan. */
         fun kayittan(k: dev.eren.ajanda.cekirdek.AjandaKaydi, cihazDilimi: String): FormHali {
@@ -474,6 +523,7 @@ object FormHaliKaydi {
         t.retIslem?.let { m["s.m.retIslem"] = it }
         t.retNedeni?.let { m["s.m.retNeden"] = it }
         if (t.kapali) m["s.m.kapali"] = "1"
+        if (h.zamanOtomatik) m["s.zo"] = "1"
         return m
     }
 
@@ -502,6 +552,7 @@ object FormHaliKaydi {
                 oneri = m["s.oneri"] ?: CizimOnerisi.GENEL,
                 v3 = FormV3(m["s.cizim"], m["s.bolge"] ?: "", baglantilar, ekler, m["s.kapak"], eylemler),
                 meta = FormMeta(m["s.m.taslak"] == "1", m["s.m.silindi"] == "1", m["s.m.simge"], m["s.m.retIslem"], m["s.m.retNeden"], m["s.m.kapali"] == "1"),
+                zamanOtomatik = m["s.zo"] == "1",
             )
         } catch (_: Exception) {
             null
@@ -584,6 +635,19 @@ object FormMetinleri {
         val s = h.tekrarSecimi
         return if (s == TekrarSecimi.OZEL) TekrarSecimi.ozelAdi(h.form.tekrar!!) else s.ad
     }
+
+    /**
+     * Önerilen saatin notu (mezuranın altında; [FormHali.saatOneri] değilse `null`): saatin öneri olduğunu ve iki çıkışı
+     * söyler. [vurgulu]: klavyenin "Bitti"si saati kaydetmeyip buraya getirdiğinde nedenini de söyler.
+     */
+    fun saatOnerisi(h: FormHali, vurgulu: Boolean = false): String? {
+        if (!h.saatOneri) return null
+        val nasil = "Kaydırarak değiştir; saati yoksa “Gün içinde”yi seç."
+        return if (vurgulu) "Kaydetmeden önce saate bak: ${EkranMetinleri.saat(h.form.saat!!)} yalnızca öneri. $nasil" else "Önerilen saat. $nasil"
+    }
+
+    /** Yeni kayıt düğmesi: önerilen saat dokunulmadan duruyorsa düğme o saati söyler ("Ekle · 09:00"). */
+    fun ekle(h: FormHali): String = if (h.saatOneri) "Ekle · ${EkranMetinleri.saat(h.form.saat!!)}" else "Ekle"
 
     fun kisa(s: String) = s.trim().let { if (it.length > 40) it.take(39) + "…" else it }
 }

@@ -223,12 +223,14 @@ class SahneBaglamaTest {
         kural.waitForIdle()
         assertEquals(Hedef.Duzenle.yeni(GUN.plusDays(1)), yeniForm())
         baslikAlani().performTextReplacement("Kitap al")
-        kural.onNodeWithText("Ekle").performClick()
+        // İleri güne açılan form saatli ve önerilen saatle gelir; düğme saati söyler (SAHNE.md §3.8).
+        kural.onNodeWithText("Ekle · 09:00").performClick()
         kural.waitForIdle()
         // Kaydedilen kayıt o günde; Takvim'e dönülür, gün seçili, yeni levha şeritte.
         val s = kaydedilenler.single()
         assertEquals(GUN.plusDays(1), s.tarih)
-        assertEquals(t(1), (sahte.kayitlar.getValue(s.kayitId).zaman as AjandaZamani.Gun).tarih)
+        val zaman = sahte.kayitlar.getValue(s.kayitId).zaman as AjandaZamani.An
+        assertEquals(t(1) to "09:00", zaman.tarih to zaman.saat)
         assertEquals(Hedef.Sekme.TAKVIM, gezgin.ust)
         assertEquals(GUN.plusDays(1), depo.takvim.secim.value.secili)
         levha("Kitap al").assertIsDisplayed()

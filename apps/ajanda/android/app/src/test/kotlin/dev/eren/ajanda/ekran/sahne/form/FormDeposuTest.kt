@@ -59,13 +59,43 @@ class FormDeposuTest {
 
     @Test
     fun tarihliAcilisOGuneVarsayilanHatirlatmayla() {
+        // İleri güne açılan yeni kayıt saatli ve önerilen saatle gelir (bugün: depo saati).
         val h = (yukle(FormIstegi(tarih = GUN.plusDays(5))) as FormYuklemesi.Hazir).hali
         assertEquals(GUN.plusDays(5), h.form.tarih)
-        assertEquals(ZamanTuru.GUN_ICINDE, h.zamanTuru)
+        assertEquals(ZamanTuru.SAATLI, h.zamanTuru)
+        assertEquals(LocalTime.of(9, 0), h.form.saat)
+        assertTrue(h.saatOneri)
         assertEquals(listOf(Hatirlatma.Once(60)), h.form.hatirlatmalar)
         assertEquals("Europe/Istanbul", h.form.dilim)
-        // Tarihsiz istek bugüne açılır (depo saati).
-        assertEquals(GUN, (yukle(FormIstegi()) as FormYuklemesi.Hazir).hali.form.tarih)
+        // Tarihsiz istek bugüne açılır (depo saati), eskisi gibi saatsiz; bugünün kendisi istenince de.
+        val b = (yukle(FormIstegi()) as FormYuklemesi.Hazir).hali
+        assertEquals(GUN, b.form.tarih)
+        assertEquals(ZamanTuru.GUN_ICINDE, b.zamanTuru)
+        assertEquals(ZamanTuru.GUN_ICINDE, (yukle(FormIstegi(tarih = GUN)) as FormYuklemesi.Hazir).hali.zamanTuru)
+    }
+
+    @Test
+    fun onerilenSaatleKaydedilenKayitSaatliGunIcineDonulenSaatsiz() {
+        val istek = FormIstegi(tarih = GUN.plusDays(5))
+        val h = (yukle(istek) as FormYuklemesi.Hazir).hali.baslikVer("Veli toplantısı")
+        val s = kaydet(istek, h) as FormSonucu.Kaydedildi
+        assertEquals(GUN.plusDays(5), s.tarih)
+        assertTrue(s.hatirlatmaVar)
+        assertEquals(AjandaZamani.An(GUN.plusDays(5).toString(), "09:00", null, "Europe/Istanbul", null), c.eklenenler.single().zaman)
+        // Tek dokunuşla "Gün içinde": kayıt saatsiz.
+        kaydet(istek, h.zamanTuruVer(ZamanTuru.GUN_ICINDE, GUN, LocalTime.NOON))
+        assertEquals(AjandaZamani.Gun(GUN.plusDays(5).toString(), null, "Europe/Istanbul", null), c.eklenenler.last().zaman)
+    }
+
+    @Test
+    fun duzenlemeYuklemesiSaatsizIleriKaydiSaatsizBirakir() {
+        val zaman = AjandaZamani.Gun(GUN.plusDays(5).toString(), null, "Europe/Istanbul", null)
+        c.sahte.kayitlar["k1"] = kayit("k1", "Fatura", zaman).copy(revizyon = 2)
+        val h = (yukle(FormIstegi(kayitId = "k1")) as FormYuklemesi.Hazir).hali
+        assertEquals(ZamanTuru.GUN_ICINDE, h.zamanTuru)
+        assertFalse(h.saatOneri)
+        kaydet(FormIstegi(kayitId = "k1"), h.baslikVer("Faturayı öde"))
+        assertEquals(zaman, c.duzenlenenler.single().third.zaman)
     }
 
     @Test

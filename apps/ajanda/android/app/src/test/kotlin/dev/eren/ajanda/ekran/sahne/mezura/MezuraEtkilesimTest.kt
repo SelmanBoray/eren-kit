@@ -74,6 +74,9 @@ class MezuraEtkilesimTest {
         var deger by mutableStateOf(ilk)
         val gelen = mutableListOf<LocalTime>()
         var titresim = 0
+
+        /** `kullaniciDokundu` kaç kez geldi (değer değişmese de gelen "kullanıcı dokundu" haberi). */
+        var dokunus = 0
     }
 
     private fun kur(ilk: LocalTime?, hareket: SahneHareket = SahneHareket.Tam, bos: LocalTime = t("09:00")): Durum {
@@ -84,7 +87,12 @@ class MezuraEtkilesimTest {
         kural.setContent {
             SahneTema(koyu = false, hareket = hareket) {
                 CompositionLocalProvider(LocalHapticFeedback provides sayac) {
-                    MezuraSaatSecici(deger = d.deger, degisti = { d.gelen += it; d.deger = it }, bosKonum = bos)
+                    MezuraSaatSecici(
+                        deger = d.deger,
+                        degisti = { d.gelen += it; d.deger = it },
+                        bosKonum = bos,
+                        kullaniciDokundu = { d.dokunus++ },
+                    )
                 }
             }
         }
@@ -424,6 +432,82 @@ class MezuraEtkilesimTest {
         d.deger = null
         kural.waitForIdle()
         assertEquals("seçilmedi", durumMetni())
+    }
+
+    /**
+     * "Kullanıcı dokundu" haberi değerden ayrıdır: saat aynı kalan hareketlerde de gelir (form, önerdiği saatin görülüp
+     * bırakıldığını buradan anlar), değer bildirimi ise gelmez.
+     */
+    @Test
+    fun degerDegismedenDokunmakHaberVerir() {
+        val d = kur(t("09:00"))
+        assertEquals("ilk çizim haber vermez", 0, d.dokunus)
+        // İbrenin altındaki çentiğe dokunma.
+        serit.performTouchInput { click(center) }
+        kural.waitForIdle()
+        assertEquals(1, d.dokunus)
+        // Yazma alanını açıp değiştirmeden "Bitti".
+        dokunmadanYaz { kural.onNodeWithTag(MEZURA_ALAN).performImeAction() }
+        assertEquals(2, d.dokunus)
+        // Aynı saati yeniden yazıp "Bitti" ("9" → 09:00).
+        kural.onNodeWithTag(MEZURA_OKUMA).performClick()
+        kural.waitForIdle()
+        kural.onNodeWithTag(MEZURA_ALAN).performTextReplacement("9")
+        kural.onNodeWithTag(MEZURA_ALAN).performImeAction()
+        kural.waitForIdle()
+        assertEquals(3, d.dokunus)
+        // Alanı açıp başka yere geçmek (kendiliğinden onay).
+        dokunmadanYaz { serit.performSemanticsAction(SemanticsActions.RequestFocus) }
+        assertEquals(4, d.dokunus)
+        assertTrue("değer değişmedi, bildirilmedi: ${d.gelen}", d.gelen.isEmpty())
+        assertEquals("09:00", durumMetni())
+    }
+
+    /** Değer değişen her kullanıcı hareketi de haber verir: hareket başına bir kez (sürüklemenin ara adımlarında değil). */
+    @Test
+    fun kullaniciHareketiBirKezHaberVerir() {
+        val d = kur(t("10:00"))
+        surukle(6)
+        assertEquals(t("10:30"), d.gelen.last())
+        assertEquals(1, d.dokunus)
+        serit.performTouchInput { click(Offset(centerX + 12.dp.toPx() * 5, centerY)) }
+        kural.waitForIdle()
+        assertEquals(2, d.dokunus)
+        serit.performCustomAccessibilityActionWithLabel(EYLEM_5_ILERI)
+        kural.waitForIdle()
+        assertEquals(3, d.dokunus)
+        serit.performSemanticsAction(SemanticsActions.SetProgress) { it(870f) }
+        kural.waitForIdle()
+        assertEquals(4, d.dokunus)
+        serit.performSemanticsAction(SemanticsActions.RequestFocus)
+        serit.performKeyInput { pressKey(Key.DirectionRight) }
+        kural.waitForIdle()
+        assertEquals(5, d.dokunus)
+        assertEquals(t("14:35"), d.gelen.last())
+    }
+
+    /** Kullanıcının yapmadığı hiçbir şey haber vermez: dışarıdan değer, boşaltma, yazma alanından vazgeçme, geçersiz yazı. */
+    @Test
+    fun kullaniciDokunmadanHaberGelmez() {
+        val d = kur(t("10:00"))
+        d.deger = t("15:00")
+        kural.waitForIdle()
+        d.deger = null
+        kural.waitForIdle()
+        d.deger = t("09:00")
+        kural.waitForIdle()
+        assertEquals("09:00", durumMetni())
+        // Alan açıldı, Esc ile vazgeçildi.
+        dokunmadanYaz { kural.onNodeWithTag(MEZURA_ALAN).performKeyInput { pressKey(Key.Escape) } }
+        // Geçersiz yazı onaylanmaz.
+        kural.onNodeWithTag(MEZURA_OKUMA).performClick()
+        kural.waitForIdle()
+        kural.onNodeWithTag(MEZURA_ALAN).performTextReplacement("2530")
+        kural.onNodeWithTag(MEZURA_ALAN).performImeAction()
+        kural.waitForIdle()
+        kural.onNodeWithText(HATA_METNI).assertIsDisplayed()
+        assertEquals(0, d.dokunus)
+        assertTrue(d.gelen.isEmpty())
     }
 
     @Test

@@ -29,6 +29,11 @@ import kotlin.math.abs
  * adım geçişi anında bildirilir (okuma ve form canlı kalır), hareket bitince son adım bir kez daha.
  * Klavye, TalkBack ve yazarak girişte hedef hemen bildirilir; şerit ardından yayla oraya kayar.
  *
+ * Değerden ayrı ikinci bir haber vardır: [kullaniciDokundu]. Kullanıcının mezuraya yaptığı her harekette, değer
+ * aynı kalsa da, bir kez çağrılır (şeride dokunma, sürüklemenin başı, klavye ve TalkBack adımı, yazarak onay). İlk
+ * çizimde, dışarıdan gelen değerde ve yarım kalan basmada (üst kaydırma hareketi aldı) çağrılmaz. Formun önerdiği
+ * saati "kullanıcı gördü ve bıraktı" diye sahiplendirmek içindir; [degisti] bunu söyleyemez, çünkü değer değişmedi.
+ *
  * Fırlatma iki evrelidir: (1) hedef adıma tam varacak biçimde ayarlanmış üstel yavaşlama (parmağın hızıyla
  * başlar), (2) son yarım adımda yaylı oturma (çentiğe "tık" diye girer). "Hareketi azalt"ta momentum ve yay
  * yoktur: bırakılan yerin en yakın adımına anında oturur (parmağı izlemek azaltılmaz; SAHNE.md §6).
@@ -49,6 +54,7 @@ internal class MezuraDurumu(ilkKonum: Float, ilkDeger: LocalTime?, private val k
     // Her kompozisyonda güncellenir: hareket işleyicileri hep güncel olanı görür.
     var hareket: SahneHareket = SahneHareket.Tam
     var degisti: (LocalTime) -> Unit = {}
+    var kullaniciDokundu: () -> Unit = {}
     var titresim: HapticFeedback? = null
     var pxDk: Float = 1f
     var zipla: () -> Unit = {}
@@ -69,6 +75,12 @@ internal class MezuraDurumu(ilkKonum: Float, ilkDeger: LocalTime?, private val k
         val d = deger?.let { MezuraHesap.dakika(it) }
         return if (d != null && konum == d.toFloat()) d else adim
     }
+
+    /**
+     * Kullanıcı mezuraya dokundu (değer değişsin değişmesin). Hareket girişlerinden ve yazma alanının onayından
+     * çağrılır; [bildir]'den değil: yarım kalan basmanın oturması da bildirir ama kullanıcının saate dokunuşu değildir.
+     */
+    fun dokundu() = kullaniciDokundu()
 
     private fun bildir(dk: Int) {
         val t = MezuraHesap.saat(dk)
@@ -148,6 +160,7 @@ internal class MezuraDurumu(ilkKonum: Float, ilkDeger: LocalTime?, private val k
         durdur()
         surukleniyor = true
         kullanici = true
+        dokundu()
         // Uç dışındaki değer (23:59) sürüklemenin başında 23:45'e inmez; geri sürüklenince adım geçişleri bildirir.
         if (ucDisiDeger(konum) != null) yerelSecim = true else bildir(adim)
     }
@@ -216,6 +229,7 @@ internal class MezuraDurumu(ilkKonum: Float, ilkDeger: LocalTime?, private val k
      * altına gelir ("saat yok" durumunda ilk seçim böyle de yapılır).
      */
     fun dokunuldu(xPx: Float, enPx: Float, kayiyordu: Boolean) {
+        dokundu()
         val varis = if (kayiyordu) konum else konum + (xPx - enPx / 2f) / pxDk
         ucDisiDeger(varis)?.let { d ->
             ucDisinaDon(d)
@@ -234,6 +248,7 @@ internal class MezuraDurumu(ilkKonum: Float, ilkDeger: LocalTime?, private val k
     /** [dk]'ya git: hemen bildirir, şerit yayla kayar (ara adımlar bildirilmez). */
     fun git(dk: Int) {
         val h = dk.coerceIn(MezuraHesap.EN_AZ_DK, MezuraHesap.EN_COK_DK)
+        dokundu()
         bildir(h)
         baslat(false) { otur(h, 0f, hareket.yayHizli()) }
         hedef = h
@@ -243,7 +258,10 @@ internal class MezuraDurumu(ilkKonum: Float, ilkDeger: LocalTime?, private val k
     fun adimAt(fark: Int, deger: LocalTime?) {
         val taban = hedef ?: gosterilen(deger)
         // 23:45'ten sonraki değerden ileri gidilmez (ileride çentik yok); geri adım şeride döner.
-        if (ucDisiDeger((taban + fark).toFloat()) != null) return
+        if (ucDisiDeger((taban + fark).toFloat()) != null) {
+            dokundu()
+            return
+        }
         git(MezuraHesap.adimla(taban, fark))
     }
 

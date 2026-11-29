@@ -36,7 +36,8 @@ import java.time.LocalTime
 
 /**
  * Yeni kayıt ve düzenleme formunun cihazsız ekran görüntüleri: boş, başlık yazılmış (çizim gelmiş), saatli, aralıklı,
- * tekrarlı, hata, düzenleme, v3 bayrağı açık (fotoğraflı, bağlantılı) × açık, koyu, büyük yazı (2.0) ve 320 dp (yazı 1.3).
+ * tekrarlı, hata, düzenleme, ileri günle açılmış (mezura önerilen saatle açık), v3 bayrağı açık (fotoğraflı, bağlantılı)
+ * × açık, koyu, büyük yazı (2.0) ve 320 dp (yazı 1.3).
  *
  * Kaydet:  gradlew recordRoborazziDebug --tests "dev.eren.ajanda.ekran.sahne.form.FormGoruntuTest"
  */
@@ -51,9 +52,9 @@ class FormGoruntuTest {
     private val kural get() = etkinlik.compose
 
     private val dilim = "Europe/Istanbul"
-    private fun bos() = FormHali.yeni(GUN, dilim, listOf(Hatirlatma.Once(60)), true)
+    private fun bos() = FormHali.yeni(GUN, GUN, dilim, listOf(Hatirlatma.Once(60)), true)
 
-    private enum class Sahne { BOS, BASLIK, SAATLI, ARALIK, TEKRAR, HATA, DUZENLEME, V3_FOTO, V3_BAGLANTI }
+    private enum class Sahne { BOS, BASLIK, SAATLI, ARALIK, TEKRAR, HATA, DUZENLEME, ILERI_GUN, V3_FOTO, V3_BAGLANTI }
 
     private fun ciz(s: Sahne, ek: String) {
         val c = FormCekirdegi()
@@ -65,9 +66,11 @@ class FormGoruntuTest {
             Sahne.BASLIK -> bos().baslikVer("Arabayı yıkat").oneriyiGuncelle()
             Sahne.SAATLI -> bos().baslikVer("Kahve, Elif ile").oneriyiGuncelle().zamanTuruVer(ZamanTuru.SAATLI, GUN, LocalTime.of(15, 30))
             Sahne.ARALIK -> bos().baslikVer("Spor salonu").oneriyiGuncelle().zamanTuruVer(ZamanTuru.SAATLI, GUN, LocalTime.of(18, 0))
-                .tarihVer(GUN.plusDays(2)).bitisVer(LocalTime.of(19, 30))
+                .tarihVer(GUN.plusDays(2), GUN).bitisVer(LocalTime.of(19, 30))
             Sahne.TEKRAR -> bos().baslikVer("Çiçekleri sula").oneriyiGuncelle().tekrarVer(TekrarSecimi.HAFTA_ICI)
             Sahne.DUZENLEME -> null
+            // Yarınla açılan yeni kayıt (Takvim'den): saatli, önerilen saat ve notu, düğmede saat.
+            Sahne.ILERI_GUN -> FormHali.yeni(GUN.plusDays(1), GUN, dilim, listOf(Hatirlatma.Once(60)), true).baslikVer("Dişçi").oneriyiGuncelle()
             Sahne.V3_FOTO, Sahne.V3_BAGLANTI -> bos().baslikVer("Kamp hazırlığı").oneriyiGuncelle().v3Degistir {
                 it.copy(bolge = "Belgrad Ormanı")
                     .ekEkle(FormEki("e_dag", bayt = 1, ozet = "a".repeat(64), olusturmaMs = 1))
@@ -78,7 +81,11 @@ class FormGoruntuTest {
                     .baglantiEkle(FormBaglantisi("https://hava.example/belgrad"))
             }
         }
-        val istek = if (s == Sahne.DUZENLEME) FormIstegi(kayitId = "k1") else FormIstegi()
+        val istek = when (s) {
+            Sahne.DUZENLEME -> FormIstegi(kayitId = "k1")
+            Sahne.ILERI_GUN -> FormIstegi(tarih = GUN.plusDays(1))
+            else -> FormIstegi()
+        }
         kural.setContent {
             SahneTema(hareket = SahneHareket.Tam) {
                 FormEkrani(
@@ -107,6 +114,7 @@ class FormGoruntuTest {
             Sahne.V3_FOTO -> kural.onNodeWithText("kapak için fotoğrafa dokun", substring = true).performScrollTo()
             Sahne.V3_BAGLANTI -> kural.onNode(hasSetTextAction().and(hasContentDescription("Bağlantı başlığı"))).performScrollTo()
             Sahne.ARALIK -> kural.onNodeWithText("Bitişi kaldır").performScrollTo()
+            Sahne.ILERI_GUN -> kural.onNodeWithText("Bitiş ekle").performScrollTo()
             else -> Unit
         }
         kural.waitForIdle()
@@ -121,6 +129,7 @@ class FormGoruntuTest {
     @Test fun tekrarAcik() = ciz(Sahne.TEKRAR, "acik")
     @Test fun hataAcik() = ciz(Sahne.HATA, "acik")
     @Test fun duzenlemeAcik() = ciz(Sahne.DUZENLEME, "acik")
+    @Test fun ileriGunAcik() = ciz(Sahne.ILERI_GUN, "acik")
     @Test fun v3FotoAcik() = ciz(Sahne.V3_FOTO, "acik")
     @Test fun v3BaglantiAcik() = ciz(Sahne.V3_BAGLANTI, "acik")
 
@@ -131,6 +140,7 @@ class FormGoruntuTest {
     @Config(qualifiers = "+night") @Test fun tekrarKoyu() = ciz(Sahne.TEKRAR, "koyu")
     @Config(qualifiers = "+night") @Test fun hataKoyu() = ciz(Sahne.HATA, "koyu")
     @Config(qualifiers = "+night") @Test fun duzenlemeKoyu() = ciz(Sahne.DUZENLEME, "koyu")
+    @Config(qualifiers = "+night") @Test fun ileriGunKoyu() = ciz(Sahne.ILERI_GUN, "koyu")
     @Config(qualifiers = "+night") @Test fun v3FotoKoyu() = ciz(Sahne.V3_FOTO, "koyu")
     @Config(qualifiers = "+night") @Test fun v3BaglantiKoyu() = ciz(Sahne.V3_BAGLANTI, "koyu")
 
@@ -141,6 +151,7 @@ class FormGoruntuTest {
     @Config(fontScale = 2f) @Test fun tekrarBuyukYazi() = ciz(Sahne.TEKRAR, "buyuk_yazi")
     @Config(fontScale = 2f) @Test fun hataBuyukYazi() = ciz(Sahne.HATA, "buyuk_yazi")
     @Config(fontScale = 2f) @Test fun duzenlemeBuyukYazi() = ciz(Sahne.DUZENLEME, "buyuk_yazi")
+    @Config(fontScale = 2f) @Test fun ileriGunBuyukYazi() = ciz(Sahne.ILERI_GUN, "buyuk_yazi")
     @Config(fontScale = 2f) @Test fun v3FotoBuyukYazi() = ciz(Sahne.V3_FOTO, "buyuk_yazi")
     @Config(fontScale = 2f) @Test fun v3BaglantiBuyukYazi() = ciz(Sahne.V3_BAGLANTI, "buyuk_yazi")
 
@@ -151,6 +162,7 @@ class FormGoruntuTest {
     @Config(qualifiers = KUCUK, fontScale = 1.3f) @Test fun tekrarKucuk() = ciz(Sahne.TEKRAR, "320dp")
     @Config(qualifiers = KUCUK, fontScale = 1.3f) @Test fun hataKucuk() = ciz(Sahne.HATA, "320dp")
     @Config(qualifiers = KUCUK, fontScale = 1.3f) @Test fun duzenlemeKucuk() = ciz(Sahne.DUZENLEME, "320dp")
+    @Config(qualifiers = KUCUK, fontScale = 1.3f) @Test fun ileriGunKucuk() = ciz(Sahne.ILERI_GUN, "320dp")
     @Config(qualifiers = KUCUK, fontScale = 1.3f) @Test fun v3FotoKucuk() = ciz(Sahne.V3_FOTO, "320dp")
     @Config(qualifiers = KUCUK, fontScale = 1.3f) @Test fun v3BaglantiKucuk() = ciz(Sahne.V3_BAGLANTI, "320dp")
 

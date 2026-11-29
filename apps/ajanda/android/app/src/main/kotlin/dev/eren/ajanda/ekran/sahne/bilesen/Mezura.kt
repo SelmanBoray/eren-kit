@@ -100,6 +100,11 @@ import java.time.LocalTime
  * takımın `b` zemini üstünde olduğu için form takımı geçirmeli. Verilmezse Cetvel'in sarı şeridi.
  * [etiketGoster] okumanın üstüne [etiket]'i yazar (aralıkta "Başlangıç" / "Bitiş" için).
  *
+ * [kullaniciDokundu]: kullanıcı mezuraya dokundu, saat aynı kalsa da (şeride dokunma, sürükleme, klavye ve TalkBack
+ * adımı, yazma alanını onaylama; değiştirmeden onay dahil). [degisti] yalnız değer değişince gelir; ikisi ayrıdır.
+ * İlk çizimde, [deger] dışarıdan değişince, sayfa mezuranın üstünden kaydırılırken ve yazma alanından vazgeçilince
+ * çağrılmaz. Önerilen bir saatin "görüldü ve bırakıldı" sayılması içindir (SAHNE.md §3.8); verilmezse hiçbir şey değişmez.
+ *
  * Saat dilimi ve yaz saati bu bileşenin işi değildir; yalnız duvar saati seçer.
  */
 @Composable
@@ -111,6 +116,7 @@ fun MezuraSaatSecici(
     takim: LevhaTakimi? = null,
     bosKonum: LocalTime? = null,
     etiketGoster: Boolean = false,
+    kullaniciDokundu: () -> Unit = {},
 ) {
     val hareket = Sahne.hareket
     val renk = mezuraRenkleri(takim)
@@ -130,6 +136,7 @@ fun MezuraSaatSecici(
     val ziplaPx = with(yogunluk) { 2.dp.toPx() }
     durum.hareket = hareket
     durum.degisti = degisti
+    durum.kullaniciDokundu = kullaniciDokundu
     durum.titresim = titresim
     durum.pxDk = with(yogunluk) { MezuraOlcu.ADIM.toPx() } / MezuraHesap.ADIM_DK
     durum.zipla = {
@@ -166,6 +173,8 @@ fun MezuraSaatSecici(
         if (acilan.isNotEmpty() && alan.text == acilan) {
             hata = false
             yaziyor = false
+            // Değer aynı kaldı, bildirilmez; ama kullanıcı saati görüp onayladı.
+            durum.dokundu()
             true
         } else if (t == null) {
             hata = true
