@@ -18,7 +18,8 @@ function sahteDisk(ilk: Readonly<Record<string, string>> = {}): KulisDiski & { d
     ekle: async (ad, icerik) => {
       dosyalar.set(ad, (dosyalar.get(ad) ?? "") + icerik);
     },
-    listele: async (dizin) => [...dosyalar.keys()].filter((ad) => ad.startsWith(`${dizin}/`)).map((ad) => ad.slice(dizin.length + 1)),    sil: async (ad) => {
+    listele: async (dizin) => [...dosyalar.keys()].filter((ad) => ad.startsWith(`${dizin}/`)).map((ad) => ad.slice(dizin.length + 1)),
+    sil: async (ad) => {
       dosyalar.delete(ad);
     },
   };
@@ -73,9 +74,10 @@ describe("eren kulis durum", () => {
       "  Bekleyen     : 40 kayıt (telefon henüz teslim almadı)",
       "  Teslim       : sıra 200, 2 sa 0 dk önce",
       "  Günlük       : kimlik 01234567, 2 gün dosyası",
+      "  Toplanan     : uygulama adı (exe adıyla), başlangıç ve bitiş anı, tanınan site adı; PC'nin açık (izlenen), kilitli, uykuda ve kapalı olduğu aralıklar",
       "  Tarayıcı     : gizli pencere yalnız Edge ve Firefox'ta tanınır; Chrome, Brave, Opera ve Vivaldi'de site adı yazılır",
       "  Saklama      : teslim alınmayan kayıt PC'de 60 güne kadar durur; teslim alınan 7 gün sonra silinir",
-      "  Elle silme   : eren kulis pc kapat, 1 dakika bekle, sonra gunluk klasörünü ve durum.json dosyasını sil",
+      '  Elle silme   : eren kulis pc kapat; Yoklayıcı satırı "çalışmıyor" olana dek bekle (erken silinirse servis son açık kaydı yeniden yazar); sonra gunluk klasörünü ve durum.json dosyasını sil',
     ]);
   });
 
@@ -153,9 +155,60 @@ describe("eren kulis pc", () => {
   it("kapat iletisi: kayıtların kendiliğinden hemen silinmediğini, 60 günü ve elle silme yolunu söyler", async () => {
     const cikti = (await calistir(["pc", "kapat"])).cikti.join("\n");
     assert.equal(cikti.includes("ömür kuralıyla silinir"), false);
-    for (const soz of ["silinmez", "60 gün", "silme komutu henüz yok", "1 dakika bekle", "C:\\ornek\\eren-kit\\kulis\\gunluk", "C:\\ornek\\eren-kit\\kulis\\durum.json"]) {
+    for (const soz of ["silinmez", "60 gün", "silme komutu henüz yok", 'Yoklayıcı satırı "çalışmıyor" olana dek bekle', "C:\\ornek\\eren-kit\\kulis\\gunluk", "C:\\ornek\\eren-kit\\kulis\\durum.json"]) {
       assert.ok(cikti.includes(soz), soz);
     }
+  });
+
+  // Toplananın tamamı söylenir: süre değil başlangıç ve bitiş anı, PC'nin hâl aralıkları, Spotify'da sanatçı.
+  it("ac, yardım ve durum: başlangıç-bitiş anını, PC'nin kilitli/uyku/kapalı aralıklarını ve sanatçı adını söyler", async () => {
+    const ac = (await calistir(["pc", "ac"])).cikti.join("\n");
+    const yardim = (await calistir(["yardim"])).cikti.join("\n");
+    const durum = durumSatirlari({ kok: "K", ayar: { pc: { acik: true, basliklar: true } }, durum: DURUM, gunDosyasi: 2, simdiMs: T }).join("\n");
+    for (const [ad, metin] of [["ac", ac], ["yardim", yardim], ["durum", durum]] as const) {
+      for (const soz of ["başlangıç ve bitiş anı", "kilitli", "uykuda", "kapalı olduğu aralıklar", "sanatçı adı", "exe adıyla"]) {
+        assert.ok(metin.includes(soz), `${ad}: ${soz}`);
+      }
+      assert.equal(metin.includes("adı ve süresi"), false, ad);
+    }
+    for (const metin of [ac, yardim]) assert.ok(metin.includes("Windows olay günlüğünden"));
+    // Başlıksızken sanatçı yazılmaz; hâl aralıkları ve başlangıç-bitiş yine söylenir.
+    const basliksiz = (await calistir(["pc", "ac", "--basliksiz"])).cikti.join("\n");
+    for (const soz of ["başlangıç ve bitiş anı", "kilitli", "uykuda", "sanatçı ve dosya adı yazılmaz"]) assert.ok(basliksiz.includes(soz), soz);
+  });
+
+  // Elle silme yönergesi süre değil doğrulanabilir koşul söyler (servisin sırası doluyken 1 dakika yetmez).
+  it("elle silme yönergesi: bekleme süresi değil 'Yoklayıcı çalışmıyor' koşulu; erken silmenin sonucu yazılı", async () => {
+    const metinler = [
+      (await calistir(["pc", "ac"])).cikti.join("\n"),
+      (await calistir(["pc", "kapat"])).cikti.join("\n"),
+      (await calistir(["yardim"])).cikti.join("\n").replaceAll("\n", " "),
+      durumSatirlari({ kok: "K", ayar: { pc: { acik: true, basliklar: true } }, durum: DURUM, gunDosyasi: 2, simdiMs: T }).join("\n"),
+    ];
+    for (const metin of metinler) {
+      assert.ok(metin.includes('Yoklayıcı satırı "çalışmıyor" olana dek bekle'), metin);
+      assert.ok(metin.includes("son açık kaydı yeniden yazar"), metin);
+      assert.equal(metin.includes("1 dakika bekle"), false);
+      assert.equal(metin.includes("en geç 1 dakika"), false);
+    }
+  });
+
+  it("durum: anahtar kapalı ama servis henüz durdurmadıysa 'çalışmıyor' denmez; durdurunca denir", () => {
+    const yoklayici = (acik: boolean, pc: KulisDurumu["pc"]): string =>
+      durumSatirlari({ kok: "K", ayar: { pc: { acik, basliklar: true } }, durum: { ...DURUM, pc }, gunDosyasi: 1, simdiMs: T })[2] as string;
+    // `pc kapat` yazıldı, servis henüz uygulamadı: durum.json hâlâ `calisiyor: true` (nabız taze ya da bayat).
+    for (const nabiz of [T - 12_000, T - 3_600_000, null]) {
+      const satir = yoklayici(false, { calisiyor: true, son_ornek_ms: nabiz, acik: [] });
+      assert.ok(satir.startsWith("  Yoklayıcı    : durmayı bekliyor"), satir);
+      assert.equal(satir.includes("çalışmıyor"), false, satir);
+    }
+    assert.equal(yoklayici(false, { calisiyor: false, son_ornek_ms: null, acik: [] }), "  Yoklayıcı    : çalışmıyor");
+  });
+
+  it("durum dosyası okunamıyorsa yoklayıcı 'çalışmıyor' sayılmaz: bilinmiyor denir", async () => {
+    const s = await calistir(["durum"], sahteDisk({ "durum.json": "{", "gunluk/2031-03-03.jsonl": "x\n" }));
+    assert.ok(s.cikti.includes("  Yoklayıcı    : bilinmiyor (durum dosyası okunamadı)"));
+    assert.equal(s.cikti.join("\n").includes("Yoklayıcı    : çalışmıyor"), false);
   });
 
   it("yardım metni de başlığın kapsamını ve saklama süresini söyler", async () => {

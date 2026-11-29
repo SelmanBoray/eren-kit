@@ -17,28 +17,39 @@ import type { Ortam } from "./ortam.ts";
 export const KULIS_YARDIM = `Kullanım: eren kulis <komut>
   durum                 PC gözleminin durumu: anahtar, yoklayıcı, son kayıt, bekleyen kayıt (içerik göstermez)
   pc ac [--basliksiz]   PC kullanımını toplamayı açar (--basliksiz: medya başlıkları saklanmaz)
-  pc kapat              toplamayı kapatır (servis en geç 1 dakikada uygular); yazılmış kayıtları silmez
-Saklanan: öndeki uygulamanın adı ve süresi, tanınan sitenin adı. Medya başlıkları açıksa video ve müzik
-sitelerinde ve oynatıcılarda pencere başlığının tamamı da yazılır: video ve parça adının yanında o sitedeki
-arama sorgusu, hesap sayfası başlığı ve oynatıcıda açılan dosya adı.
+  pc kapat              toplamayı kapatır (servis çoğunlukla 1 dakikada uygular); yazılmış kayıtları silmez
+Saklanan: öndeki uygulamanın adı (exe adıyla), başlangıç ve bitiş anı, tanınan sitenin adı; ayrıca PC'nin
+açık (izlenen), kilitli, uykuda ve kapalı olduğu aralıklar (uyku ve kapanış Windows olay günlüğünden okunur).
+Medya başlıkları açıksa video ve müzik sitelerinde ve oynatıcılarda pencere başlığının tamamı da yazılır:
+video ve parça adının yanında o sitedeki arama sorgusu, hesap sayfası başlığı ve oynatıcıda açılan dosya adı;
+Spotify uygulamasında parça adıyla birlikte sanatçı adı.
 Gizli pencere yalnız Edge ve Firefox'ta tanınır; Chrome, Brave, Opera ve Vivaldi'de tanınmaz.
 Kayıtlar telefon teslim alana dek PC'de en çok 60 gün durur (teslimden 7 gün sonra silinir). Silme komutu
-henüz yok; elle silmek için: eren kulis pc kapat, 1 dakika bekle, sonra kulis klasöründeki gunluk klasörünü
-ve durum.json dosyasını sil (klasörün yolu: eren kulis durum).`;
+henüz yok; elle silmek için: eren kulis pc kapat, sonra eren kulis durum çıktısında Yoklayıcı satırı
+"çalışmıyor" olana dek bekle (çoğunlukla 1 dakika; daha erken silersen servis son açık kaydı yeniden yazar),
+sonra kulis klasöründeki gunluk klasörünü ve durum.json dosyasını sil (klasörün yolu: eren kulis durum).`;
 
 /**
  * Kullanıcıya gösterilen metinler toplananı olduğundan dar anlatmaz (`test/kulis.test.ts` sabitler). Toplama
- * kuralı değişirse (`kulis-tur.ts`: medya başlığı, gizli pencere işaretleri; `kulis-gunluk.ts`: ömür) bunlar da değişir.
+ * kuralı değişirse (`kulis-tur.ts`: medya başlığı, sanatçı, gizli pencere işaretleri; `kulis-gunluk.ts`: saklanan
+ * alanlar, hâl kayıtları, ömür) bunlar da değişir.
+ *
+ * Elle silme yönergesi süre değil koşul söyler: servis kapatmayı uygularken (`kulis.ts` `pcDurdur`) önce son açık
+ * dilimi günlüğe, SONRA `durum.json`'a `calisiyor: false` yazar; ondan sonra kapalıyken günlüğe hiçbir şey yazmaz.
+ * "Yoklayıcı: çalışmıyor" görülmeden silinen günlüğe o son yazma geri gelir (servisin sırası doluyken kapatma
+ * bir dakikadan uzun sürebilir).
  */
+const SAKLANAN =
+  "  Saklanan: öndeki uygulamanın adı (exe adıyla), başlangıç ve bitiş anı, tanınan sitenin adı; ayrıca PC'nin açık (izlenen), kilitli, uykuda ve kapalı olduğu aralıklar (uyku ve kapanış Windows olay günlüğünden okunur).";
 const BASLIK_ACIK =
-  "  Medya başlıkları saklanır: video ve müzik sitelerinde (YouTube, Netflix, Spotify gibi) ve oynatıcılarda (VLC, mpv, PotPlayer) pencere başlığının tamamı yazılır. Bu yalnız video ve parça adı değildir: o sitedeki arama sorgusu, hesap sayfası başlığı ve oynatıcıda açılan dosyanın adı da yazılır. İstemiyorsan: eren kulis pc ac --basliksiz";
-const BASLIK_KAPALI = "  Medya başlıkları saklanmaz. Uygulamanın adı ve süresi ile tanınan sitenin adı saklanır.";
+  "  Medya başlıkları saklanır: video ve müzik sitelerinde (YouTube, Netflix, Spotify gibi) ve oynatıcılarda (VLC, mpv, PotPlayer) pencere başlığının tamamı yazılır. Bu yalnız video ve parça adı değildir: o sitedeki arama sorgusu, hesap sayfası başlığı ve oynatıcıda açılan dosyanın adı da yazılır; Spotify uygulamasında parça adıyla birlikte sanatçı adı yazılır. İstemiyorsan: eren kulis pc ac --basliksiz";
+const BASLIK_KAPALI = "  Medya başlıkları saklanmaz: video, parça, sanatçı ve dosya adı yazılmaz.";
 const gizliPencere = (basliklar: boolean): string =>
   `  Gizli pencere yalnız Edge ve Firefox'ta tanınır. Chrome, Brave, Opera ve Vivaldi'nin gizli penceresinde site adı${basliklar ? " ve medya başlığı" : ""} normal penceredeki gibi yazılır.`;
 const SAKLAMA_SURESI =
   "telefon teslim alana dek PC'de en çok 60 gün durur, teslimden 7 gün sonra silinir. Telefona teslim henüz yok: şimdilik her kayıt 60 güne kadar durur.";
 const elleSilme = (kok: string, kapatildi: boolean): string =>
-  `  Elle silmek için (silme komutu henüz yok): ${kapatildi ? "" : "eren kulis pc kapat, "}1 dakika bekle, sonra ${kok}\\${KULIS_GUNLUK_DIZINI} klasörünü ve ${kok}\\${KULIS_DURUM_DOSYASI} dosyasını sil.`;
+  `  Elle silmek için (silme komutu henüz yok): ${kapatildi ? "" : "eren kulis pc kapat, sonra "}eren kulis durum çıktısında Yoklayıcı satırı "çalışmıyor" olana dek bekle (çoğunlukla 1 dakika; daha erken silersen servis son açık kaydı yeniden yazar), sonra ${kok}\\${KULIS_GUNLUK_DIZINI} klasörünü ve ${kok}\\${KULIS_DURUM_DOSYASI} dosyasını sil.`;
 
 /** Yoklayıcının son nabzı bundan eskiyse "durmuş görünüyor" denir (durum dakikada bir yazılır). */
 const NABIZ_BAYAT_MS = 150_000;
@@ -66,17 +77,18 @@ export function durumSatirlari(g: {
   const { ayar, durum: d, simdiMs } = g;
   const satirlar = [`Kulis PC gözlemi (${g.kok})`];
   const basliklar = ayar.pc.basliklar
-    ? "medya başlıkları saklanıyor: video ve parça adı, arama sorgusu, hesap sayfası başlığı ve oynatıcıdaki dosya adı dahil"
+    ? "medya başlıkları saklanıyor: video ve parça adı, sanatçı adı, arama sorgusu, hesap sayfası başlığı ve oynatıcıdaki dosya adı dahil"
     : "medya başlıkları saklanmıyor";
   satirlar.push(`  PC kullanımı : ${ayar.pc.acik ? `açık (${basliklar})` : "kapalı (hiçbir şey toplanmıyor)"}`);
   const tarayici = ayar.pc.acik
     ? [
+        "  Toplanan     : uygulama adı (exe adıyla), başlangıç ve bitiş anı, tanınan site adı; PC'nin açık (izlenen), kilitli, uykuda ve kapalı olduğu aralıklar",
         `  Tarayıcı     : gizli pencere yalnız Edge ve Firefox'ta tanınır; Chrome, Brave, Opera ve Vivaldi'de site adı${ayar.pc.basliklar ? " ve medya başlığı" : ""} yazılır`,
       ]
     : [];
   const saklama = [
     "  Saklama      : teslim alınmayan kayıt PC'de 60 güne kadar durur; teslim alınan 7 gün sonra silinir",
-    "  Elle silme   : eren kulis pc kapat, 1 dakika bekle, sonra gunluk klasörünü ve durum.json dosyasını sil",
+    '  Elle silme   : eren kulis pc kapat; Yoklayıcı satırı "çalışmıyor" olana dek bekle (erken silinirse servis son açık kaydı yeniden yazar); sonra gunluk klasörünü ve durum.json dosyasını sil',
   ];
   if (d === null) {
     if (g.durumBozuk !== true && g.gunDosyasi === 0) {
@@ -86,12 +98,14 @@ export function durumSatirlari(g: {
     satirlar.push(
       `  Günlük       : durum dosyası okunamadı; ${g.gunDosyasi} gün dosyası duruyor (servis dizini bunlardan yeniden kurar)`,
     );
-    satirlar.push(...tarayici, ...saklama);
+    satirlar.push("  Yoklayıcı    : bilinmiyor (durum dosyası okunamadı)", ...tarayici, ...saklama);
     return satirlar;
   }
   const nabiz = d.pc.son_ornek_ms;
   let yoklayici: string;
   if (!d.pc.calisiyor) yoklayici = "çalışmıyor";
+  // "çalışmıyor" sözü yalnız servis durdurduğunda geçer: elle silme yönergesi o sözü bekletir.
+  else if (!ayar.pc.acik) yoklayici = "durmayı bekliyor (servis kapatmayı henüz uygulamadı; ajanda servisi kapalıysa beklemek gerekmez)";
   else if (nabiz === null) yoklayici = "başlatıldı, henüz nabız yok";
   else if (simdiMs - nabiz <= NABIZ_BAYAT_MS) yoklayici = `çalışıyor (son nabız ${sure(simdiMs - nabiz)} önce)`;
   else yoklayici = `durmuş görünüyor (son nabız ${sure(simdiMs - nabiz)} önce)`;
@@ -143,14 +157,15 @@ export async function kulisKomutu(args: readonly string[], b: KulisKomutBaglari)
     await b.disk.atomikYaz(KULIS_AYAR_DOSYASI, kulisAyariYaz(yeni));
     if (yeni.pc.acik) {
       b.yaz(
-        `PC kullanımı açıldı (medya başlıkları ${yeni.pc.basliklar ? "saklanır" : "saklanmaz"}). Servis en geç 1 dakika içinde yoklayıcıyı başlatır.`,
+        `PC kullanımı açıldı (medya başlıkları ${yeni.pc.basliklar ? "saklanır" : "saklanmaz"}). Servis çoğunlukla 1 dakika içinde yoklayıcıyı başlatır.`,
       );
+      b.yaz(SAKLANAN);
       b.yaz(yeni.pc.basliklar ? BASLIK_ACIK : BASLIK_KAPALI);
       b.yaz(gizliPencere(yeni.pc.basliklar));
       b.yaz(`  Kayıtlar ${SAKLAMA_SURESI}`);
       b.yaz(elleSilme(b.kok, false));
     } else {
-      b.yaz("PC kullanımı kapatıldı. Servis en geç 1 dakika içinde yoklayıcıyı durdurur.");
+      b.yaz("PC kullanımı kapatıldı. Servis yoklayıcıyı çoğunlukla 1 dakika içinde durdurur; durduğunu eren kulis durum gösterir.");
       b.yaz(`  Yazılmış kayıtlar kapatınca silinmez: ${SAKLAMA_SURESI}`);
       b.yaz(elleSilme(b.kok, true));
     }
