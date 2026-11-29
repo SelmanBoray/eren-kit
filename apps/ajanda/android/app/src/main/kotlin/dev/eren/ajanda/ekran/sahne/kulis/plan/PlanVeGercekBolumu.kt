@@ -134,9 +134,9 @@ internal fun PlanVeGercekIcerigi(defter: PlanDefteri, onSatir: (dakika: Int) -> 
                 ) {
                     HepsiniGoster(n) { acik = true }
                 }
-                if (defter.saatsiz > 0) {
+                remember(defter) { PlanMetni.dipnot(defter) }?.let { dipnot ->
                     Metin(
-                        PlanMetni.saatsizNotu(defter.saatsiz),
+                        dipnot,
                         Modifier.fillMaxWidth().padding(top = 10.dp),
                         stil = y.kucuk,
                         renk = r.kursun,

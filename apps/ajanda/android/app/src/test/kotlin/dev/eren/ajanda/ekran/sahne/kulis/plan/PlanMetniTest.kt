@@ -170,11 +170,59 @@ class PlanMetniTest {
         )
     }
 
+    /** Bitti ama bitiş saati bilinmiyor (motorun görmediği tekrar örneği): modelde bitiş de fark da yok. */
+    private fun saatiBilinmeyen(kimlik: String, plan: String) =
+        bitti(kimlik, "İş $kimlik", plan, plan).copy(bitisDk = null, bitisKesin = false, farkDk = null)
+
+    @Test
+    fun saatiBilinmeyenBitisSaatliSayisindanDuser() {
+        fun ozet(vararg s: dev.eren.ajanda.ekran.sahne.kulis.PlanSatiriModeli) =
+            PlanMetni.ozet(PlanHesap.defter(GUN, false, false, null, s.toList()))
+        // Dört satırın biri ne tuttu ne kaçtı: "saatli üç iş", dört değil.
+        assertEquals(
+            "Saatli üç işin ikisi planlanan saatin 15 dakika içinde bitti. Biri geç bitti.",
+            ozet(bitti("1", "A", "09:00", "09:05"), bitti("2", "B", "10:00", "10:10"), bitti("3", "C", "11:00", "11:40"), saatiBilinmeyen("4", "12:00")),
+        )
+        // "Hepsi" saati bilinenlerin hepsidir; bilinmeyen onu bozmaz.
+        assertEquals(
+            "Saatli iki işin hepsi planlanan saatin 15 dakika içinde bitti.",
+            ozet(bitti("1", "A", "09:00", "09:05"), bitti("2", "B", "10:00", "10:10"), saatiBilinmeyen("4", "12:00")),
+        )
+        assertEquals("Tek saatli iş planlanan saatin 15 dakika içinde bitti.", ozet(bitti("1", "A", "09:00", "09:05"), saatiBilinmeyen("4", "12:00")))
+        assertEquals("Tek saatli iş bitmedi.", ozet(acik("1", "A", "09:00"), saatiBilinmeyen("4", "12:00")))
+        // Karşılaştırılacak iş kalmadıysa özet bunu söyler; "saatli N iş" demez.
+        assertEquals("Bir iş bitti; bitiş saati bilinmiyor.", ozet(saatiBilinmeyen("4", "12:00")))
+        assertEquals("İki iş bitti; bitiş saatleri bilinmiyor.", ozet(saatiBilinmeyen("4", "12:00"), saatiBilinmeyen("5", "13:00")))
+    }
+
+    @Test
+    fun saatiBilinmeyenBitisDipnottaVeSatirda() {
+        fun defter(vararg s: dev.eren.ajanda.ekran.sahne.kulis.PlanSatiriModeli) = PlanHesap.defter(GUN, false, false, null, s.toList())
+        val karisik = defter(bitti("1", "A", "09:00", "09:05"), saatiBilinmeyen("4", "12:00"), acik("s", "Saatsiz", null))
+        assertEquals(listOf("A"), karisik.karsilastirilan.map { it.baslik })
+        assertEquals(1, karisik.saatiBilinmeyen)
+        // Sayıdan düşen iş sessizce kaybolmaz: dipnot söyler.
+        assertEquals("Saatsiz bir iş ve bitiş saati bilinmeyen bir iş bu karşılaştırmaya girmedi.", PlanMetni.dipnot(karisik))
+        assertEquals(
+            "Bitiş saati bilinmeyen iki iş bu karşılaştırmaya girmedi.",
+            PlanMetni.dipnot(defter(bitti("1", "A", "09:00", "09:05"), saatiBilinmeyen("4", "12:00"), saatiBilinmeyen("5", "13:00"))),
+        )
+        // Karşılaştırılacak iş kalmadıysa özet söylemiştir; dipnot yinelemez.
+        assertNull(PlanMetni.dipnot(defter(saatiBilinmeyen("4", "12:00"))))
+        assertNull(PlanMetni.dipnot(defter(bitti("1", "A", "09:00", "09:05"))))
+        // Satır: saat yazılmaz, not nedenini söyler; TalkBack de.
+        val k = karisik.kalemler.single { it.sonuc == PlanSonucu.BITTI }
+        assertEquals("plan 12:00, bitti", PlanMetni.planSatiri(k, GUN, false, tekSatir = true).duz())
+        assertEquals("saati bilinmiyor" to NotTonu.KURSUN, not(k))
+        assertEquals("İş 4. Plan 12:00, bitti, saati bilinmiyor.", PlanMetni.erisim(k, GUN, false))
+    }
+
     @Test
     fun bosVeSaatsiz() {
         assertEquals("Bugün saatli iş yok; plan ile gerçek karşılaştırılacak bir şey yok.", PlanMetni.bosSatir(true))
         assertEquals("O gün saatli iş yoktu; plan ile gerçek karşılaştırılacak bir şey kalmadı.", PlanMetni.bosSatir(false))
-        assertEquals("Saatsiz iki iş bu karşılaştırmaya girmedi.", PlanMetni.saatsizNotu(2))
+        assertEquals("Saatsiz iki iş bu karşılaştırmaya girmedi.", PlanMetni.dipnot(PlanOrnekleri.saatsiz()))
+        assertEquals("Saatsiz bir iş bu karşılaştırmaya girmedi.", PlanMetni.dipnot(PlanOrnekleri.dolu()))
         assertEquals(0, PlanOrnekleri.saatsiz().kalemler.size)
         assertEquals(2, PlanOrnekleri.saatsiz().saatsiz)
     }

@@ -78,12 +78,18 @@ internal object PlanMetni {
         return if (tekSatir) "$plan, $ikinci" else "$plan\n$ikinci"
     }
 
-    /** Çizelgenin sağındaki not (§5.6): "+40 dk" kırmızı, "tam vaktinde" kurşun, "20 dk erken" mavi, "açık" kurşun. */
+    /** Bitti ama bitiş saati bilinmeyen satırın notu (satır "plan 14:00, bitti" der; not nedenini söyler). */
+    const val SAATI_BILINMIYOR = "saati bilinmiyor"
+
+    /**
+     * Çizelgenin sağındaki not (§5.6): "+40 dk" kırmızı, "tam vaktinde" kurşun, "20 dk erken" mavi, "açık" kurşun;
+     * bitiş saati bilinmeyende "saati bilinmiyor" kurşun.
+     */
     fun not(k: PlanKalemi): PlanNotu = when (k.sonuc) {
         PlanSonucu.ZAMANINDA -> PlanNotu("tam vaktinde", NotTonu.KURSUN)
         PlanSonucu.GEC -> PlanNotu(gecNotu(k.farkDk ?: 0, k.bitisDk), NotTonu.KIRMIZI)
         PlanSonucu.ERKEN -> PlanNotu(erkenNotu(k.farkDk ?: 0, k.bitisDk), NotTonu.MAVI)
-        PlanSonucu.BITTI -> PlanNotu("bitti", NotTonu.KURSUN)
+        PlanSonucu.BITTI -> PlanNotu(SAATI_BILINMIYOR, NotTonu.KURSUN)
         PlanSonucu.ACIK -> PlanNotu("açık", NotTonu.KURSUN)
         PlanSonucu.ACIK_KALDI -> PlanNotu("açık kaldı", NotTonu.KURSUN)
         PlanSonucu.SIRADA -> PlanNotu("sırada", NotTonu.KURSUN)
@@ -173,7 +179,7 @@ internal object PlanMetni {
             PlanSonucu.ZAMANINDA -> "$plan, $bitti, tam vaktinde."
             PlanSonucu.GEC -> "$plan, $bitti, ${TurkceMetin.sure(fark)} geç."
             PlanSonucu.ERKEN -> "$plan, $bitti, ${TurkceMetin.sure(fark)} erken."
-            PlanSonucu.BITTI -> "$plan, $bitti."
+            PlanSonucu.BITTI -> "$plan, $bitti, $SAATI_BILINMIYOR."
             PlanSonucu.ACIK -> "$plan, henüz bitmedi."
             PlanSonucu.ACIK_KALDI -> "$plan, açık kaldı."
             PlanSonucu.SIRADA -> "$plan, saati henüz gelmedi."
@@ -191,22 +197,38 @@ internal object PlanMetni {
         if (bugunMu) "Bugün saatli iş yok; plan ile gerçek karşılaştırılacak bir şey yok."
         else "O gün saatli iş yoktu; plan ile gerçek karşılaştırılacak bir şey kalmadı."
 
-    /** Dipnot: "Saatsiz iki iş bu karşılaştırmaya girmedi." */
-    fun saatsizNotu(n: Int): String = "Saatsiz ${KulisMetin.sayiYaziyla(n)} iş bu karşılaştırmaya girmedi."
+    /**
+     * Çizelgenin altındaki dipnot: karşılaştırmaya girmeyen işler. "Saatsiz iki iş bu karşılaştırmaya girmedi.",
+     * "Bitiş saati bilinmeyen bir iş bu karşılaştırmaya girmedi." ya da ikisi birden. Karşılaştırılan iş yoksa bitiş
+     * saati bilinmeyenleri özet zaten söylemiştir ([ozet]); burada yinelenmez. Yoksa `null`.
+     */
+    fun dipnot(d: PlanDefteri): String? {
+        val bilinmeyen = if (d.karsilastirilan.isEmpty()) 0 else d.saatiBilinmeyen
+        val parcalar = listOfNotNull(
+            if (d.saatsiz > 0) "saatsiz ${KulisMetin.sayiYaziyla(d.saatsiz)} iş" else null,
+            if (bilinmeyen > 0) "bitiş saati bilinmeyen ${KulisMetin.sayiYaziyla(bilinmeyen)} iş" else null,
+        )
+        if (parcalar.isEmpty()) return null
+        return TurkceMetin.buyukBasla(parcalar.joinToString(" ve ")) + " bu karşılaştırmaya girmedi."
+    }
 
     /**
      * Özet (§5.6, `hikaye`): "Saatli beş işin üçü planlanan saatin 15 dakika içinde bitti." Ardından kalanlar
      * ("İkisi geç bitti; biri açık kaldı.") ve başka güne alınanlar. Süren günde "şimdilik". En çok üç cümle.
      * "15 dakika içinde": farkın mutlak değeri [PlanHesap.PAY_DK]'yı aşmayan bitişler (40 dk erken biten "içinde" değil).
+     *
+     * "Saatli N iş" yalnız karşılaştırılabilenleri sayar ([PlanDefteri.karsilastirilan]): bitti ama bitiş saati
+     * bilinmeyen iş ne "içinde" ne "geç"tir, sayıya girmez ([dipnot] söyler). Geriye karşılaştırılacak iş kalmadıysa
+     * özet yalnız bunu söyler: "Bir iş bitti; bitiş saati bilinmiyor."
      */
     fun ozet(d: PlanDefteri): String {
-        val gunun = d.kalemler.filter { it.sonuc != PlanSonucu.TASINDI && it.sonuc != PlanSonucu.IPTAL }
+        val gunun = d.karsilastirilan
         val n = gunun.size
         val farklar = gunun.mapNotNull { it.farkDk }
         val ic = farklar.count { abs(it) <= PlanHesap.PAY_DK }
         val gec = farklar.count { it > PlanHesap.PAY_DK }
         val erken = farklar.count { it < -PlanHesap.PAY_DK }
-        val biten = gunun.count { it.farkDk != null || it.sonuc == PlanSonucu.BITTI }
+        val biten = farklar.size
         val acik = gunun.count { it.sonuc == PlanSonucu.ACIK }
         val kaldi = gunun.count { it.sonuc == PlanSonucu.ACIK_KALDI }
         val sirada = gunun.count { it.sonuc == PlanSonucu.SIRADA }
@@ -225,10 +247,10 @@ internal object PlanMetni {
                 ic == n -> "$saatli $adet işin hepsi $icinde bitti."
                 ic > 0 -> "$saatli $adet işin ${KulisMetin.iyelikli(ic)} $icinde bitti."
                 biten > 0 && n == 1 -> {
-                    val f = farklar.firstOrNull() ?: 0
+                    // Tek iş, bitti ve "içinde" değil: fark sıfır olamaz.
+                    val f = farklar.first()
                     if (f > 0) "$tek planlanan saatten ${TurkceMetin.sure(f)} sonra bitti."
-                    else if (f < 0) "$tek planlanan saatten ${TurkceMetin.sure(-f)} önce bitti."
-                    else "$tek bitti."
+                    else "$tek planlanan saatten ${TurkceMetin.sure(-f)} önce bitti."
                 }
                 biten > 0 -> "$saatli $adet işin hiçbiri $icinde bitmedi."
                 su && sirada == n -> if (n == 1) "Tek saatli işin sırası henüz gelmedi." else "Saatli $adet işin sırası henüz gelmedi."
@@ -251,6 +273,9 @@ internal object PlanMetni {
                 if (acikParca.isNotEmpty() && (biten > 0 || acikParca.size > 1)) gruplar += TurkceMetin.liste(acikParca)
                 if (gruplar.isNotEmpty()) cumleler += TurkceMetin.buyukBasla(gruplar.joinToString("; ")) + "."
             }
+        } else if (d.saatiBilinmeyen > 0) {
+            val m = d.saatiBilinmeyen
+            cumleler += TurkceMetin.buyukBasla(KulisMetin.sayiYaziyla(m)) + if (m == 1) " iş bitti; bitiş saati bilinmiyor." else " iş bitti; bitiş saatleri bilinmiyor."
         }
         val tasinanlar = d.kalemler.filter { it.sonuc == PlanSonucu.TASINDI }
         val tasinan = tasinanlar.size
