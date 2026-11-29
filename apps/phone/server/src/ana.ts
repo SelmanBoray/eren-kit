@@ -31,6 +31,8 @@ import { kilitKur } from "./kilit.ts";
 import { kokIzniHataMetni } from "./kok-izni.ts";
 import { konusmaKur } from "./konusma.ts";
 import { kopruSunucuKur } from "./kopru-sunucu.ts";
+import { kulisDisKur } from "./kulis-dis.ts";
+import { kulisKur } from "./kulis.ts";
 import { medyaIsleyiciKur } from "./medya-isle.ts";
 import { medyaKur } from "./medya.ts";
 import { planlarKur } from "./planlar.ts";
@@ -637,13 +639,18 @@ const giris = async (): Promise<void> => {
       ajandaEkTekduzeSaat: tekduzeSaatKur(),
       ajandaAracV3: ayar.ajandaAracV3,
     });
+    // Kulis PC gözlemi (KULIS-KAYNAKLAR.md §5.1): servisin öteki modüllerinden bağımsızdır, hiçbiri onu içe
+    // aktarmaz. `<kok>\kulis\ayar.json` PC anahtarını açmadıkça yoklayıcı başlamaz ve dosya oluşmaz
+    // (varsayılan kapalı). Hiçbir yolu atmaz: hatası servisi düşürmez.
+    const kulis = kulisKur({ saat: dunya.saat, zamanlayici: dunya.zamanlayici, gunluk: g, ...kulisDisKur({ veriKoku: kok, ortam }) });
     let kapaniyor = false;
     // Sinyal ve IPC aynı nazik yolu kullanır: 30 sn sınırı, kapanış sonrası `exit(0)`, takılırsa `exit(1)`.
     const kapat = (alanlar: GunlukAlanlari): void => {
       kapaniyor = true;
       g.bilgi(MODUL, "kapaniyor", alanlar);
       setTimeout(() => process.exit(1), KAPANIS_SINIRI_MS).unref();
-      void servis.kapat().finally(() => process.exit(0));
+      // Kulis açık dilimini yazar; servisin kapanışını bekletmez (ikisi yan yana, aynı süre sınırında).
+      void Promise.allSettled([servis.kapat(), kulis.kapat()]).finally(() => process.exit(0));
     };
     for (const sinyal of KAPANIS_SINYALLERI) process.once(sinyal, () => kapat({ sinyal }));
 
@@ -674,6 +681,7 @@ const giris = async (): Promise<void> => {
 
     await servis.baslat();
     g.bilgi(MODUL, "basladi", { pid: process.pid, bekci_altinda: bekciAltinda });
+    void kulis.baslat();
   } catch (e) {
     olumcul("baslatma_hatasi", e);
   }

@@ -10,8 +10,10 @@ const KAYNAK_DIZINI = join(dirname(fileURLToPath(import.meta.url)), "..", "src")
 
 // [karar] Bu dosyalar yasak içe aktarma ve API'lerden muaftır. `kanca.ts`: Claude Code kancasının süreç
 // girişi (kopru.ts gibi bir süreç kabuğu: boru, stdin, ortam, saat); ayrıca aşağıdaki "hafif kanca" kuralına
-// bağlıdır (yalnız izinli modüller).
-const MUAF = new Set(["dis-dunya.ts", "ana.ts", "kopru.ts", "eslestir.ts", "bekci-ana.ts", "kanca.ts"]);
+// bağlıdır (yalnız izinli modüller). `kulis-dis.ts`: Kulis PC gözleminin gerçek portları (dosya, yoklayıcı
+// süreci, olay günlüğü); `dis-dunya.ts`'in Kulis'e ayrılmış eşidir, gözlem verisi öteki modüllerin
+// portlarına karışmasın diye ayrı durur (`kulis-bagimlilik.test.ts`).
+const MUAF = new Set(["dis-dunya.ts", "ana.ts", "kopru.ts", "eslestir.ts", "bekci-ana.ts", "kanca.ts", "kulis-dis.ts"]);
 const SOZLESME = "sozlesme.ts";
 
 const dosyalar = (): string[] =>
