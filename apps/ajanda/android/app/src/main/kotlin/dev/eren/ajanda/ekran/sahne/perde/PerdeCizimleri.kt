@@ -5,29 +5,36 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import dev.eren.ajanda.ekran.sahne.tema.KulisRenkleri
 import dev.eren.ajanda.ekran.sahne.tema.LevhaRengi
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * Perdenin renkleri: hepsi levha takımlarından türer (yeni renk yok). Fon gecenin takımı, kadife domatesin, sırma
- * (altın saçak) domatesin figür rengi, ışık hardalın açık ayrıntısı, ay gecenin figürü. Sahne akşamdır: açık temada da
- * koyu durur; koyu temada levha zeminleri gibi bir ton değişir.
+ * Perdenin renkleri: hepsi levha takımlarından ve Kulis'in gravür mürekkebinden türer (yeni renk yok). Salon gecenin
+ * takımı, kadife domatesin (fotoğrafın ışığı bu renge çekilir, [kadifeSuzgeci]), sırma (altın saçak) domatesin figür
+ * rengi, ışık hardalın açık ayrıntısı, fon perdesinin zemini gravürün mürekkebi. Sahne akşamdır: açık temada da koyu
+ * durur; koyu temada levha zeminleri gibi bir ton değişir.
  */
 @Immutable
 data class PerdeRenkleri(
@@ -36,10 +43,13 @@ data class PerdeRenkleri(
     val zemin: Color,
     val tahta: Color,
     val isik: Color,
-    val ay: Color,
+    /** Fon perdesinin gravür gelmeden önceki (ve altındaki) rengi. */
+    val fonZemini: Color,
+    /** Kadifenin ışık alan yeri (fotoğrafın en aydınlık değeri bu renge çekilir). */
     val kadife: Color,
     val kadifeKoyu: Color,
-    val kadifeAcik: Color,
+    /** Kadifenin ışık almayan yeri ve kumaşın üstüne düşen gölgeler. */
+    val kadifeGolge: Color,
     val sirma: Color,
     val yazi: Color,
     val soluk: Color,
@@ -62,10 +72,10 @@ fun perdeRenkleri(): PerdeRenkleri {
         zemin = lerp(hardal.koyuAyrinti, gece.zemin, 0.30f),
         tahta = lerp(hardal.koyuAyrinti, hardal.zemin, 0.22f),
         isik = hardal.acikAyrinti,
-        ay = gece.figur,
+        fonZemini = KulisRenkleri.GravurKoyu,
         kadife = domates.zemin,
         kadifeKoyu = domates.koyuAyrinti,
-        kadifeAcik = lerp(domates.zemin, domates.figur, 0.24f),
+        kadifeGolge = lerp(domates.koyuAyrinti, Color.Black, 0.8f),
         sirma = domates.figur,
         yazi = gece.yazi,
         soluk = gece.acikAyrinti,
@@ -76,42 +86,59 @@ fun perdeRenkleri(): PerdeRenkleri {
 }
 
 // -------------------------------------------------------------------------------------------------
-// Fon: gece, yıldızlar, ay, ışık konisi
+// Fon perdesi: haftanın gravürü
 // -------------------------------------------------------------------------------------------------
 
-internal fun DrawScope.fon(r: PerdeRenkleri, ust: Float, zeminUst: Float, ay: Float) {
-    drawRect(Brush.verticalGradient(0f to lerp(r.gece, r.salon, 0.35f), 1f to r.gece, startY = 0f, endY = zeminUst))
-    val kenar = SahneOlcusu.KENAR * density
-    // Yıldızlar: belirlenimli yerler.
-    for (i in 0 until 18) {
-        val x = kenar + (size.width - 2 * kenar) * karisik(i, 3)
-        val y = ust + 6f * density + (zeminUst - ust - 46f * density).coerceAtLeast(1f) * karisik(i, 5)
-        val rr = (0.7f + 0.9f * karisik(i, 7)) * density
-        drawCircle(r.yazi, rr, Offset(x, y), alpha = 0.25f + 0.5f * karisik(i, 9))
+/**
+ * Sahnenin arkasına asılı fon perdesi: haftanın gravürü, mürekkep ve kâğıt arasında ikili tonda ([PerdeMalzemesi.fon]),
+ * üstünde karartma (KULIS.md §14.3). Karartma düz değil: sahne ışığının düştüğü orta alt daha açık, saçağın altı ve
+ * yan perdelerin dibi gölgede (eski ışık konisinin işini görür; levhalar önünde öne çıkar). [ust]: saçağın altı.
+ */
+internal fun DrawScope.fon(r: PerdeRenkleri, m: PerdeMalzemesi, ust: Float, zeminUst: Float) {
+    val alan = Size(size.width, zeminUst)
+    drawRect(r.fonZemini, size = alan)
+    // Gravür saçağın dalgalarının ardından başlar; görünen pencere saçağın altı ile zemin arasıdır.
+    val tepe = (ust - 20f * density).coerceAtLeast(0f)
+    val g = m.fon
+    val alfa = m.fonAlfa
+    if (g != null && alfa > 0f && zeminUst > tepe) {
+        val en = size.width
+        val boy = zeminUst - tepe
+        val olcek = max(en / g.width, boy / g.height)
+        val kw = (en / olcek).roundToInt().coerceIn(1, g.width)
+        val kh = (boy / olcek).roundToInt().coerceIn(1, g.height)
+        drawImage(
+            g,
+            srcOffset = IntOffset(((g.width - kw) * m.fonOdagi.x).roundToInt(), ((g.height - kh) * m.fonOdagi.y).roundToInt()),
+            srcSize = IntSize(kw, kh),
+            dstOffset = IntOffset(0, tepe.toInt()),
+            dstSize = IntSize(ceil(en).toInt(), ceil(boy).toInt() + 1),
+            alpha = alfa,
+            colorFilter = m.fonSuzgeci,
+            filterQuality = FilterQuality.Medium,
+        )
     }
-    // Hilal: ay saat ilerledikçe yükselir.
-    val ayR = 13f * density
-    val ayX = size.width * 0.76f
-    val alcak = zeminUst - ayR - 16f * density
-    val yuksek = ust + ayR + 14f * density
-    val ayY = alcak + (yuksek - alcak) * ay.coerceIn(0f, 1f)
-    drawCircle(
-        Brush.radialGradient(0f to r.ay.copy(alpha = 0.16f), 1f to Color.Transparent, center = Offset(ayX, ayY), radius = ayR * 3.2f),
-        radius = ayR * 3.2f, center = Offset(ayX, ayY),
+    // Karartma: ışık orta altta toplanır.
+    drawRect(
+        Brush.radialGradient(
+            0f to Color.Black.copy(alpha = PerdeDokusu.KARARTMA_ORTA), 1f to Color.Black.copy(alpha = PerdeDokusu.KARARTMA_KENAR),
+            center = Offset(size.width / 2f, zeminUst), radius = size.width * 0.8f,
+        ),
+        size = alan,
     )
-    val disi = Path().apply { addOval(Rect(Offset(ayX, ayY), ayR)) }
-    val oyuk = Path().apply { addOval(Rect(Offset(ayX + ayR * 0.42f, ayY - ayR * 0.26f), ayR * 0.86f)) }
-    drawPath(Path.combine(PathOperation.Difference, disi, oyuk), r.ay)
-    // Işık konisi: saçağın ortasından zemine.
-    val orta = size.width / 2f
-    val koni = Path().apply {
-        moveTo(orta - 16f * density, ust)
-        lineTo(orta + 16f * density, ust)
-        lineTo(orta + size.width * 0.40f, zeminUst + (size.height - zeminUst) * 0.75f)
-        lineTo(orta - size.width * 0.40f, zeminUst + (size.height - zeminUst) * 0.75f)
-        close()
-    }
-    drawPath(koni, Brush.verticalGradient(0f to r.isik.copy(alpha = 0.13f), 0.7f to r.isik.copy(alpha = 0.05f), 1f to Color.Transparent, startY = ust, endY = size.height))
+    // Saçağın ve yan perdelerin fona düşen gölgesi.
+    val golgeUst = ust - 14f * density
+    val golgeAlt = golgeUst + 44f * density
+    drawRect(
+        Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.6f), 1f to Color.Transparent, startY = golgeUst, endY = golgeAlt),
+        size = Size(size.width, golgeAlt.coerceAtMost(zeminUst)),
+    )
+    val yanGolge = SahneOlcusu.KENAR * density * 2.3f
+    drawRect(Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.5f), 1f to Color.Transparent, startX = 0f, endX = yanGolge), size = Size(yanGolge, zeminUst))
+    drawRect(
+        Brush.horizontalGradient(0f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.5f), startX = size.width - yanGolge, endX = size.width),
+        topLeft = Offset(size.width - yanGolge, 0f), size = Size(yanGolge, zeminUst),
+    )
 }
 
 /** Sahne zemini: tahtalar, ön kenar ve ortadaki ışık havuzu. */
@@ -153,30 +180,21 @@ internal fun DrawScope.golge(r: PerdeRenkleri, x: Float, alt: Float, g: Float, a
 // Kadife: inen perde, saçak, yan perdeler
 // -------------------------------------------------------------------------------------------------
 
-/** Kıvrımlı kadife yüzey: her kıvrım koyu → kadife → açık → kadife → koyu. */
-private fun DrawScope.kivrimlar(r: PerdeRenkleri, sol: Float, ust: Float, sag: Float, alt: Float, kivrim: Float) {
-    val n = ceil((sag - sol) / kivrim).toInt().coerceAtLeast(1)
-    val w = (sag - sol) / n
-    for (i in 0 until n) {
-        val x = sol + i * w
-        drawRect(
-            Brush.horizontalGradient(
-                0f to r.kadifeKoyu, 0.22f to r.kadife, 0.5f to r.kadifeAcik, 0.78f to r.kadife, 1f to r.kadifeKoyu,
-                startX = x, endX = x + w,
-            ),
-            topLeft = Offset(x, ust), size = Size(w + 0.5f, alt - ust),
-        )
-    }
-}
-
-/** İnen perde: ekranı örten kadife, altında sırma saçak ve püsküller. */
-internal fun DrawScope.inenPerde(r: PerdeRenkleri) {
+/** İnen perde: ekranı örten kadife (fotoğraf, ortadan aynalı), altında sırma saçak ve püsküller. */
+internal fun DrawScope.inenPerde(r: PerdeRenkleri, m: PerdeMalzemesi) {
     val sacakBoyu = 7f * density
     val alt = size.height - sacakBoyu
-    kivrimlar(r, 0f, 0f, size.width, alt, 38f * density)
-    // Kıvrımlar dipte hafif dalgalanır: koyu bir gölge bandı.
+    // Çift sayıda yarım: perde ortadan bakışımlı; telefonda bir sol bir sağ yarı, geniş ekranda daha çok.
+    val cift = (size.width / (2f * PerdeDokusu.YARI_GENISLIK * density)).roundToInt().coerceAtLeast(1)
+    val yari = size.width / (2 * cift)
+    kadifeDose(m, 0f, 0f, size.width, alt, yari, PerdeDokusu.KADIFE_UST, 1f)
+    // Perde yayla inip yere değince bir kez seker; o an üst kenarı saçağın altına kadar iner. Kumaş yukarıda da sürer
+    // (fotoğrafın karanlık üst bölümü), yoksa sekerken tepeden sahne görünürdü.
+    val uzanti = size.height * PerdeDokusu.UZANTI
+    kadifeDose(m, 0f, -uzanti, size.width, uzanti, yari, PerdeDokusu.UZANTI_UST, PerdeDokusu.KADIFE_UST)
+    // Etek zemine yakın yerde kendi gölgesine girer.
     drawRect(
-        Brush.verticalGradient(0f to Color.Transparent, 1f to r.kadifeKoyu.copy(alpha = 0.55f), startY = alt - 40f * density, endY = alt),
+        Brush.verticalGradient(0f to Color.Transparent, 1f to r.kadifeGolge.copy(alpha = 0.6f), startY = alt - 40f * density, endY = alt),
         topLeft = Offset(0f, alt - 40f * density), size = Size(size.width, 40f * density),
     )
     drawRect(r.sirma, topLeft = Offset(0f, alt), size = Size(size.width, 3f * density))
@@ -187,33 +205,50 @@ internal fun DrawScope.inenPerde(r: PerdeRenkleri) {
     }
 }
 
-/** Üstteki saçak (pelmet): dalgalı alt kenar, sırma şerit, birleşim yerlerinde püskül. [ust]: durum çubuğu payı. */
-internal fun DrawScope.sacak(r: PerdeRenkleri, ust: Float, boy: Float) {
+/**
+ * Üstteki saçak (pelmet): dalgalı alt kenar, sırma şerit, birleşim yerlerinde püskül. Kumaşı kadife fotoğrafının
+ * aydınlık bandı (asıl perdeden sık kıvrımlı); üstü ve dalga birleşimleri gölgeli. [ust]: durum çubuğu payı.
+ */
+internal fun DrawScope.sacak(r: PerdeRenkleri, m: PerdeMalzemesi, ust: Float, boy: Float) {
     val govde = ust + boy * 0.58f
     val dalgaG = 46f * density
     val n = ceil(size.width / dalgaG).toInt().coerceAtLeast(1)
     val w = size.width / n
+    val dip = ust + boy * 1.12f
     val yol = Path().apply {
         moveTo(0f, 0f)
         lineTo(size.width, 0f)
         lineTo(size.width, govde)
         for (i in n - 1 downTo 0) {
             val x1 = i * w
-            quadraticTo(x1 + w / 2f, ust + boy * 1.12f, x1, govde)
+            quadraticTo(x1 + w / 2f, dip, x1, govde)
         }
         close()
     }
-    drawPath(yol, Brush.verticalGradient(0f to r.kadifeKoyu, 0.5f to r.kadife, 1f to r.kadifeKoyu, startY = 0f, endY = ust + boy))
-    // Kıvrım ışıkları.
-    for (i in 0 until n) {
-        val x = i * w + w / 2f
-        drawLine(r.kadifeAcik, Offset(x, 0f), Offset(x, ust + boy * 0.8f), strokeWidth = w * 0.18f, alpha = 0.35f)
+    // Saçağın altına düşen gölge (inik perdenin ve fonun üstünde saçağı kumaştan ayırır).
+    translate(0f, 3f * density) { drawPath(yol, Color.Black, alpha = 0.28f) }
+    clipPath(yol) {
+        kadifeDose(m, 0f, 0f, size.width, dip, w * 2f, PerdeDokusu.SACAK_UST, PerdeDokusu.SACAK_ALT)
+        // Üst kenar (ve durum çubuğunun ardı) gölgede; kumaş aşağı doğru ışığa çıkar.
+        drawRect(
+            Brush.verticalGradient(0f to r.kadifeGolge.copy(alpha = 0.78f), 1f to Color.Transparent, startY = 0f, endY = ust + boy * 0.62f),
+            size = Size(size.width, ust + boy * 0.62f),
+        )
+        // Dalgaların toplandığı yerler.
+        val bogum = w * 0.26f
+        for (i in 0..n) {
+            val x = i * w
+            drawRect(
+                Brush.horizontalGradient(0f to Color.Transparent, 0.5f to r.kadifeGolge.copy(alpha = 0.36f), 1f to Color.Transparent, startX = x - bogum, endX = x + bogum),
+                topLeft = Offset(x - bogum, 0f), size = Size(bogum * 2f, dip),
+            )
+        }
     }
     val kenar = Path().apply {
         moveTo(size.width, govde)
         for (i in n - 1 downTo 0) {
             val x1 = i * w
-            quadraticTo(x1 + w / 2f, ust + boy * 1.12f, x1, govde)
+            quadraticTo(x1 + w / 2f, dip, x1, govde)
         }
     }
     drawPath(kenar, r.sirma, style = Stroke(width = 2.2f * density))
@@ -225,44 +260,89 @@ internal fun DrawScope.sacak(r: PerdeRenkleri, ust: Float, boy: Float) {
  * Yan perdeler: yukarıda geniş, [bagY]'de sırma kuşakla toplanmış, altta dar sarkan. Program yazısı aşağıda dar
  * kısmın içinde kalır.
  */
-internal fun DrawScope.yanPerdeler(r: PerdeRenkleri, bagY: Float) {
-    yanPerde(r, bagY)
-    scale(-1f, 1f, pivot = Offset(size.width / 2f, size.height / 2f)) { yanPerde(r, bagY) }
+internal fun DrawScope.yanPerdeler(r: PerdeRenkleri, m: PerdeMalzemesi, bagY: Float) {
+    yanPerde(r, m, bagY)
+    scale(-1f, 1f, pivot = Offset(size.width / 2f, size.height / 2f)) { yanPerde(r, m, bagY) }
 }
 
-private fun DrawScope.yanPerde(r: PerdeRenkleri, bagY: Float) {
+private fun kubik(p0: Float, p1: Float, p2: Float, p3: Float, t: Float): Float {
+    val u = 1f - t
+    return u * u * u * p0 + 3f * u * u * t * p1 + 3f * u * t * t * p2 + t * t * t * p3
+}
+
+/** Kübik eğride ([k]: x0, y0 … x3, y3; y tekdüze artar) [y] yüksekliğindeki x. */
+private fun kubikteX(k: FloatArray, y: Float): Float {
+    var a = 0f
+    var b = 1f
+    repeat(14) {
+        val t = (a + b) / 2f
+        if (kubik(k[1], k[3], k[5], k[7], t) < y) a = t else b = t
+    }
+    return kubik(k[0], k[2], k[4], k[6], (a + b) / 2f)
+}
+
+private fun DrawScope.yanPerde(r: PerdeRenkleri, m: PerdeMalzemesi, bagY: Float) {
     val genis = SahneOlcusu.KENAR * density * 1.35f
     val dar = SahneOlcusu.KENAR * density * 0.62f
     val sarkan = 12f * density
+    // İç kenar: kuşağa doğru toplanan, kuşağın altında sarkan iki eğri.
+    val ustEgri = floatArrayOf(genis, 0f, genis * 0.98f, bagY * 0.45f, dar * 1.25f, bagY * 0.8f, dar, bagY)
+    val altEgri = floatArrayOf(dar, bagY, dar * 0.85f, bagY + 30f * density, sarkan, bagY + 60f * density, sarkan, size.height)
+    fun Path.icKenar() {
+        cubicTo(ustEgri[2], ustEgri[3], ustEgri[4], ustEgri[5], ustEgri[6], ustEgri[7])
+        cubicTo(altEgri[2], altEgri[3], altEgri[4], altEgri[5], altEgri[6], altEgri[7])
+    }
+    val kenar = Path().apply {
+        moveTo(genis, 0f)
+        icKenar()
+    }
     val yol = Path().apply {
         moveTo(0f, 0f)
         lineTo(genis, 0f)
-        cubicTo(genis * 0.98f, bagY * 0.45f, dar * 1.25f, bagY * 0.8f, dar, bagY)
-        cubicTo(dar * 0.85f, bagY + 30f * density, sarkan, bagY + 60f * density, sarkan, size.height)
+        icKenar()
         lineTo(0f, size.height)
         close()
     }
-    drawPath(
-        yol,
-        Brush.horizontalGradient(
-            0f to r.kadifeKoyu, 0.35f to r.kadife, 0.62f to r.kadifeAcik, 1f to r.kadifeKoyu,
-            startX = 0f, endX = genis,
-        ),
-    )
-    // İki kıvrım çizgisi.
-    for (k in floatArrayOf(0.33f, 0.66f)) {
-        val c = Path().apply {
-            moveTo(genis * k, 0f)
-            cubicTo(genis * k, bagY * 0.5f, dar * k * 1.2f, bagY * 0.85f, dar * k, bagY)
-            lineTo(sarkan * k, size.height)
+    // Perdenin arkasındakine (fon, zemin, inik perde) düşen gölgesi: kenar boyunca genişten dara üç kat.
+    for ((yariKalinlik, alfa) in GOLGE_KATLARI) {
+        drawPath(kenar, Color.Black, alpha = alfa, style = Stroke(width = yariKalinlik * 2f * density))
+    }
+    clipPath(yol) {
+        // Kumaş yatay şeritler hâlinde, her şerit o yükseklikteki genişliğe sıkıştırılarak çizilir: fotoğrafın
+        // kıvrımları kuşağa doğru toplanır (düz kırpılsaydı kıvrımlar kenarda kesilirdi).
+        val k = m.kadife
+        val kaynakEn = k.width / 2
+        val kaynakUst = k.height * PerdeDokusu.YAN_UST
+        val kaynakBoy = k.height - kaynakUst
+        val serit = 6f * density
+        fun en(y: Float) = if (y <= bagY) kubikteX(ustEgri, y) else kubikteX(altEgri, y.coerceAtMost(size.height))
+        var y = 0f
+        while (y < size.height) {
+            val w = max(en(y), en(y + serit)) + 1f
+            val sy = (kaynakUst + kaynakBoy * (y / size.height)).toInt().coerceIn(0, k.height - 1)
+            val sh = ceil(kaynakBoy * serit / size.height).toInt().coerceIn(1, k.height - sy)
+            drawImage(
+                k, IntOffset(0, sy), IntSize(kaynakEn, sh), IntOffset(0, y.toInt()), IntSize(ceil(w).toInt(), ceil(serit).toInt() + 1),
+                colorFilter = m.kadifeSuzgeci,
+            )
+            y += serit
         }
-        drawPath(c, r.kadifeKoyu, style = Stroke(width = 1.2f * density), alpha = 0.55f)
+        drawRect(m.gren, size = Size(genis + 1f, size.height), alpha = PerdeDokusu.GREN, blendMode = BlendMode.Overlay)
+        // Sahne ışığı kuşağın altına inmez: program yazısının yanında kumaş loşta kalır.
+        val los = bagY + 24f * density
+        drawRect(
+            Brush.verticalGradient(0f to Color.Transparent, 1f to r.kadifeGolge.copy(alpha = 0.62f), startY = los, endY = los + 120f * density),
+            topLeft = Offset(0f, los), size = Size(genis, (size.height - los).coerceAtLeast(0f)),
+        )
     }
     // Kuşak ve püskül.
     drawRoundRect(r.sirma, topLeft = Offset(-2f * density, bagY - 4f * density), size = Size(dar + 6f * density, 8f * density), cornerRadius = CornerRadius(4f * density))
     drawLine(r.sirma, Offset(dar + 2f * density, bagY + 3f * density), Offset(dar + 3f * density, bagY + 16f * density), strokeWidth = 2f * density, cap = StrokeCap.Round)
     drawCircle(r.sirma, 3.2f * density, Offset(dar + 3f * density, bagY + 18f * density))
 }
+
+/** Yan perdenin arkasına düşen gölgesi: (yarı kalınlık dp, saydamlık) katları. */
+private val GOLGE_KATLARI = listOf(11f to 0.10f, 6.5f to 0.13f, 3f to 0.17f)
 
 /**
  * Perde inince önündeki sahne kenarı: [ust]'ten aşağısı tahta zemin, üst kenarda perdenin sırma eteği (perde zemine

@@ -2,7 +2,11 @@ package dev.eren.ajanda.ekran.sahne.perde
 
 import android.app.Application
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -28,7 +32,8 @@ import java.time.LocalTime
 
 /**
  * Perdenin cihazsız görüntüleri: dolu gün (açılış, selam ortası, oturmuş), hepsi bitti (alkış çiçekleriyle), hiçbir şeyin
- * bitmediği gün, boş gün, kalabalık gün (açık, büyük yazı, küçük ekran), koyu tema, hareketi azalt, perde inerken ve inmiş.
+ * bitmediği gün, boş gün, kalabalık gün (açık, büyük yazı, küçük ekran), koyu tema, hareketi azalt, perde inerken ve inmiş
+ * (açık ve koyu), öteki haftaların fon gravürleri.
  * Saat sabit (21:40); çizimlerin sürekli canlanmaları durgun yaşam döngüsüyle dinlenme karesinde tutulur.
  *
  * Kaydet:  gradlew recordRoborazziDebug --tests "*perde*"
@@ -131,6 +136,54 @@ class PerdeGoruntuTest {
         kare("iniyor")
         ilerle(OTURMUS)
         kare("indi")
+    }
+
+    @Config(qualifiers = "+night")
+    @Test
+    fun perdeIndiKoyu() {
+        kur(Gunler.DOLU, koyu = true)
+        kural.onNodeWithText(INDIR).performClick()
+        ilerle(OTURMUS)
+        kare("indi_koyu")
+    }
+
+    /** Öteki haftaların fon gravürleri (sahte günün haftasında G4 asılı; burada G2, G3, G7). Hareket azaltılmış: tek kare. */
+    @Test
+    fun fonGravurleri() {
+        var no by mutableIntStateOf(PerdeOzeti.GRI_GRAVURLER.first())
+        val ozet = PerdeOzeti.kur(Gunler.KALABALIK, AKSAM)
+        kural.mainClock.autoAdvance = false
+        kural.setContent {
+            val durgun = remember { DurgunYasam() }
+            CompositionLocalProvider(LocalLifecycleOwner provides durgun) {
+                SahneTema(koyu = false, hareket = SahneHareket.Azaltilmis) { GunPerdesi(ozet.copy(fonNo = no), onKapat = {}) }
+            }
+        }
+        for (g in PerdeOzeti.GRI_GRAVURLER.filter { it != ozet.fonNo }) {
+            // Saat elle ilerlediği için durum değişikliğinin bildirimi de elle gönderilir (yoksa kare eski fonla çizilir).
+            kural.runOnUiThread {
+                no = g
+                Snapshot.sendApplyNotifications()
+            }
+            kural.mainClock.advanceTimeByFrame()
+            kare("fon_$g")
+        }
+    }
+
+    /** Kulis girişi verilmişken kapanış: "Kulise geç" kadifenin üstünde okunur. */
+    @Test
+    fun perdeIndiKulisGirisiyle() {
+        kural.mainClock.autoAdvance = false
+        kural.setContent {
+            val durgun = remember { DurgunYasam() }
+            CompositionLocalProvider(LocalLifecycleOwner provides durgun) {
+                SahneTema(koyu = false, hareket = SahneHareket.Tam) { GunPerdesi(Gunler.DOLU, AKSAM, onKapat = {}, onKulis = {}) }
+            }
+        }
+        ilerle(OTURMUS)
+        kural.onNodeWithText(INDIR).performClick()
+        ilerle(OTURMUS)
+        kare("indi_kulis")
     }
 
     @Test
