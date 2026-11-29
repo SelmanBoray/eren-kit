@@ -14,29 +14,25 @@ Bilgiler google/fonts deposundaki `METADATA.pb` dosyalarından alındı (2026-11
 
 ## Android uygulamasına girecek olan
 
-- Yalnız **Bricolage Grotesque** gerekir (Sahne yönü). Değişken dosya (`opsz,wdth,wght`) tek dosyayla
-  550 ve 650 gibi ara ağırlıkları da verir; `minSdk 26` olduğu için Compose `FontVariation` ile kullanılabilir.
-  Ayrıntı: `SAHNE.md` "Yazı" bölümü.
+- Uygulamaya Besley (başlık ve afiş), Ysabeau Office (arayüz ve rakam) ve Kalam (el yazısı notlar) girer.
+  Bricolage Grotesque uygulamada kullanılmaz (kaldırıldı). Besley ve Ysabeau Office değişken dosyadır;
+  `minSdk 26` olduğu için Compose `FontVariation` ile ara ağırlıklar kullanılabilir.
 - Cetvel'den alınan mezura saat seçicisi Sahne'ye taşınırken Archivo'nun dar kesimi (`font-stretch:62%`)
-  yerine Bricolage Grotesque kullanılır (önerimiz; `SAHNE.md` "Etkileşimler"). Archivo ve Barlow'u
-  uygulamaya gömmek gerekmez.
+  yerine uygulamadaki yazı tipleri kullanılır. Archivo ve Barlow'u uygulamaya gömmek gerekmez.
 - `latin-ext` alt kümesi Türkçe harfleri (ı, İ, ş, ğ, ç, ö, ü) kapsar; prototipin ekran görüntülerinde
-  bu harfler Bricolage Grotesque ile çizilmiş görünüyor (`goruntu/1-bugun-acik.png`).
+  bu harfler prototipin kendi yazı tipiyle çizilmiş görünüyor (`goruntu/1-bugun-acik.png`).
 
 ## Uygulamaya gömülen varlıklar
 
 | Ad | Dosya | Kaynak | Biçim | Boyut | sha256 | Tasarımcı | Lisans | Telif | Lisans metni |
 |---|---|---|---|---|---|---|---|---|---|
-| Bricolage Grotesque (gömülü) | `apps/ajanda/android/app/src/main/res/font/bricolage_grotesque.ttf` | google/fonts deposu, `ofl/bricolagegrotesque` | Değişken eksenler opsz/wdth/wght | 408.496 bayt | `413e7357809ddd12fd80a96a8a396de0e401638d4acd3cb3e37532f0472ac682` | Mathieu Triay | SIL OFL 1.1; ayrılmış yazı tipi adı yok; dosya değiştirilmedi | Copyright 2022 The Bricolage Grotesque Project Authors | `app/src/main/res/raw/ofl_bricolage_grotesque.txt`; uygulamada Ayarlar > Açık kaynak lisansları ekranında gösterilir |
-| Besley (Kulis; **henüz gömülmedi**) | şimdilik `apps/ajanda/tasarim/yazi/Besley[wght].ttf`; hedef `res/font/besley.ttf` | google/fonts `ofl/besley` | Değişken, wght 400–900 | 108.640 bayt | `71f352d8859c787631a0978161d48497a72caa69dcae6996d6712a564df86c1e` | Owen Earl | SIL OFL 1.1; ayrılmış ad yok; değiştirilmedi | Copyright 2020 The Besley Project Authors (https://github.com/indestructible-type/Besley) | şimdilik `tasarim/yazi/OFL-Besley.txt`; hedef `res/raw/ofl_besley.txt` |
-| Besley Italic (Kulis; **henüz gömülmedi**) | şimdilik `apps/ajanda/tasarim/yazi/Besley-Italic[wght].ttf`; hedef `res/font/besley_italic.ttf` | aynı | Değişken, wght 400–900 | 112.792 bayt | `de502a1ab6b06a63982dce8c9e58b3eee8aada175e78d5a4dc0a7b3721f26562` | Owen Earl | aynı | aynı | aynı |
-| Ysabeau Office (Kulis; **henüz gömülmedi**) | şimdilik `apps/ajanda/tasarim/yazi/YsabeauOffice[wght].ttf`; hedef `res/font/ysabeau_office.ttf` | google/fonts `ofl/ysabeauoffice` | Değişken, wght 1–1000 | 401.964 bayt | `0f305c8451c1566f0ae62dca9921831fa59f09f6468b012fd6c9161362b5d360` | Christian Thalmann | SIL OFL 1.1; ayrılmış ad yok; değiştirilmedi | Copyright 2023 The Ysabeau Project Authors (https://github.com/CatharsisFonts/Ysabeau) | şimdilik `tasarim/yazi/OFL-YsabeauOffice.txt`; hedef `res/raw/ofl_ysabeau_office.txt` |
-| Kalam (Kulis; **henüz gömülmedi**) | şimdilik `apps/ajanda/tasarim/yazi/Kalam-Regular.ttf`; hedef `res/font/kalam.ttf` | google/fonts `ofl/kalam` | Durağan, 400 | 427.360 bayt | `57cecb63d4608019371954274ae1d8c397764debd5b19d4a33c1efa4dc923c0b` | Indian Type Foundry | SIL OFL 1.1; ayrılmış ad yok; değiştirilmedi | Copyright (c) 2014, Indian Type Foundry (info@indiantypefoundry.com) | şimdilik `tasarim/yazi/OFL-Kalam.txt`; hedef `res/raw/ofl_kalam.txt` |
+| Besley | `apps/ajanda/android/app/src/main/res/font/besley.ttf` (kaynak `apps/ajanda/tasarim/yazi/Besley[wght].ttf`) | google/fonts `ofl/besley` | Değişken, wght 400–900 | 108.640 bayt | `71f352d8859c787631a0978161d48497a72caa69dcae6996d6712a564df86c1e` | Owen Earl | SIL OFL 1.1; ayrılmış ad yok; değiştirilmedi | Copyright 2020 The Besley Project Authors (https://github.com/indestructible-type/Besley) | `res/raw/ofl_besley.txt` |
+| Besley Italic | `apps/ajanda/android/app/src/main/res/font/besley_italic.ttf` (kaynak `apps/ajanda/tasarim/yazi/Besley-Italic[wght].ttf`) | aynı | Değişken, wght 400–900 | 112.792 bayt | `de502a1ab6b06a63982dce8c9e58b3eee8aada175e78d5a4dc0a7b3721f26562` | Owen Earl | aynı | aynı | aynı |
+| Ysabeau Office | `apps/ajanda/android/app/src/main/res/font/ysabeau_office.ttf` (kaynak `apps/ajanda/tasarim/yazi/YsabeauOffice[wght].ttf`) | google/fonts `ofl/ysabeauoffice` | Değişken, wght 1–1000 | 401.964 bayt | `0f305c8451c1566f0ae62dca9921831fa59f09f6468b012fd6c9161362b5d360` | Christian Thalmann | SIL OFL 1.1; ayrılmış ad yok; değiştirilmedi | Copyright 2023 The Ysabeau Project Authors (https://github.com/CatharsisFonts/Ysabeau) | `res/raw/ofl_ysabeau_office.txt` |
+| Kalam | `apps/ajanda/android/app/src/main/res/font/kalam.ttf` (kaynak `apps/ajanda/tasarim/yazi/Kalam-Regular.ttf`) | google/fonts `ofl/kalam` | Durağan, 400 | 427.360 bayt | `57cecb63d4608019371954274ae1d8c397764debd5b19d4a33c1efa4dc923c0b` | Indian Type Foundry | SIL OFL 1.1; ayrılmış ad yok; değiştirilmedi | Copyright (c) 2014, Indian Type Foundry (info@indiantypefoundry.com) | `res/raw/ofl_kalam.txt` |
 
-Kulis yazı tipleri (`KULIS.md` §16) bu tabloya dosyalar `tasarim/yazi/` altındayken işlendi; `res/font`'a ve
-lisans metinleri `res/raw`'a taşınınca yol sütunu ve aşağıdaki lisanslar tablosu ("SIL OFL 1.1" satırı:
-"Besley, Ysabeau Office, Kalam", Bricolage kaldırılınca) güncellenir. sha256 değerleri `tasarim/yazi/`
-dosyalarından yeniden ölçüldü ve §16 ile aynı.
+Yazı tipleri uygulamaya gömüldü, Bricolage Grotesque uygulamadan kaldırıldı; sha256 değerleri
+`tasarim/yazi/` altındaki kaynak dosyalardan alındı.
 
 ### Kulis görselleri (`KULIS.md` §11)
 
@@ -83,7 +79,7 @@ da kesik uçlu). Dosya üretilmedi; kodla çizilmez (§3.2).
 
 Uygulama, içerdiği bütün açık kaynak bileşenlerin listesini ve lisans metinlerini Ayarlar > "Açık kaynak
 lisansları" ekranında gösterir (`ekran/sahne/ekranlar/KatmanYerTutuculari.kt`, `LISANS_METINLERI`; sırayla
-aşağıdaki beş dosya). Liste derleme çıktısından üretildi: Gradle `releaseRuntimeClasspath` bağımlılık ağacı
+aşağıdaki yedi dosya). Liste derleme çıktısından üretildi: Gradle `releaseRuntimeClasspath` bağımlılık ağacı
 ve Rust çekirdeğinin `cargo tree -e normal,no-proc-macro` ağacı. **Bağımlılık değişince liste yeniden
 üretilmelidir**; bu belge yalnız özetidir, sürümlerin kesin kaynağı `acik_kaynak_bilesenleri.txt`'dir.
 
@@ -93,7 +89,9 @@ ve Rust çekirdeğinin `cargo tree -e normal,no-proc-macro` ağacı. **Bağıml�
 | `lisans_apache_2_0.txt` | Apache License 2.0 tam metni (bir kez; Apache grubundaki bütün bileşenler için) |
 | `lisans_mpl_2_0.txt` | Mozilla Public License 2.0 tam metni |
 | `lisans_mit_zlib.txt` | MIT ve zlib bileşenlerinin her birinin kendi lisans dosyası, telif satırıyla, olduğu gibi |
-| `ofl_bricolage_grotesque.txt` | Bricolage Grotesque'in OFL 1.1 metni (yukarıdaki gömülü varlık) |
+| `ofl_besley.txt` | Besley ve Besley Italic'in OFL 1.1 metni |
+| `ofl_ysabeau_office.txt` | Ysabeau Office'in OFL 1.1 metni |
+| `ofl_kalam.txt` | Kalam'ın OFL 1.1 metni |
 
 | Lisans | Bileşenler | Not |
 |---|---|---|
@@ -103,7 +101,7 @@ ve Rust çekirdeğinin `cargo tree -e normal,no-proc-macro` ağacı. **Bağıml�
 | **MIT** | bytes 1.12.2, cargo_metadata 0.23.1, libsqlite3-sys 0.40.0, memchr 2.8.3 (Unlicense OR MIT; MIT seçildi), rusqlite 0.43.0, zmij 1.0.23, libffi (JNA'nın `libjnidispatch.so`'su içinde) | Her birinin telif satırı ve metni ayrı: `lisans_mit_zlib.txt` |
 | **zlib** | foldhash 0.2.0 | Metin: `lisans_mit_zlib.txt` |
 | Kamu malı | SQLite 3.54.1 (libsqlite3-sys içinde gömülü) | Lisans metni yok; https://sqlite.org/copyright.html |
-| **SIL OFL 1.1** | Bricolage Grotesque | Metin: `ofl_bricolage_grotesque.txt` |
+| **SIL OFL 1.1** | Besley, Ysabeau Office, Kalam | Metin: `ofl_besley.txt`, `ofl_ysabeau_office.txt`, `ofl_kalam.txt` |
 
 - Apache 2.0 ve MPL 2.0 metinleri her bileşen için yinelenmez: lisans metni tektir, bileşenler listede
   adlarıyla durur. MIT ve zlib'de telif satırı bileşene özgü olduğu için her birinin kendi dosyası konur.
@@ -115,8 +113,8 @@ ve Rust çekirdeğinin `cargo tree -e normal,no-proc-macro` ağacı. **Bağıml�
 - Lisans metni (OFL.txt) ve telif satırı yazı tipiyle birlikte dağıtılmalıdır; uygulamada "Açık kaynak
   lisansları" ekranında ya da varlık klasöründe lisans dosyasıyla gösterilmesi yeterlidir.
 - Yazı tipi tek başına satılamaz. Değiştirilirse (alt küme çıkarmak da değiştirmektir) "Reserved Font
-  Name" varsa o ad kullanılamaz; Bricolage Grotesque'in `OFL.txt` dosyasında ayrılmış ad olup olmadığı
-  dosya indirilirken kontrol edilmelidir.
+  Name" varsa o ad kullanılamaz; üç yazı tipinin (Besley, Ysabeau Office, Kalam) OFL metinlerinde
+  ayrılmış ad (Reserved Font Name) yok; dosyalar değiştirilmeden gömüldü.
 
 ## Öteki varlıklar
 
