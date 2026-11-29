@@ -913,6 +913,8 @@ Az kod, çok etki; yoğunluk düşük kalır. Her birinin yeri ve bedeli:
 | 5 | **Boş günde gravür**: Bugün boşken ve "Bugünlük bu kadar." durumunda vektör yerine G3 (*On Stage I*) kâğıt kartta, 4 dp köşe, −1.5°, altında Besley "Sahne bugün senin." | `ekranlar/BugunDurum.kt` | Küçük; görsel G3 ile paylaşılır |
 | 6 | **Çek, kulise geç** (G3): Bugün en üstteyken aşağı çekince yırtık kâğıt kenarı iner (§4); ayrıca Perde'ye "Kulise geç" (G1) ve tarih satırına kulis koçanı (G2). | `ekranlar/BugunVitrini.kt` (`nestedScroll` ile aşırı kaydırma), `perde/GunPerdesi.kt`, Bugün başı | Orta; Kulis iskeleti hazır olunca |
 
+Durum: 2-5 `ff69c79` ile, 6 `586aeba` ile yapıldı; belgeden ayrılanlar §17'de.
+
 ## 15. Açık kararlar ve riskler
 
 **Şefin kullanıcıya sorması gereken**
@@ -976,3 +978,14 @@ Bu bölüm, belgenin geri kalanı değiştirilmeden, uygulamanın bilinçli olar
 | §4 (G4) | Takvim'de seçili gün başlığının sağında "Kulis" metin düğmesi | Metin düğmesi yerine koçan | Bugün'deki koçanla (G2) aynı giriş nesnesi; uygulayanın tercihi |
 | §5.8, §8.6 | Notlarda bantlı kâğıt (K9); bant `scale` 1.2 → 1 ile oturur | K9 bant görseli bulunamadı; notlar ve izin notu yırtık kenarlı kâğıtla çizilir, §8.6'daki bant hareketi yok | Görsel bulunamadı |
 | §5.9 | Türler arasında "en erken kapanan gün (son ekran)" ve "Perde serisi (üst üste gün kapatma)" | İkisi yok | Perdenin inişi motorda kaydedilmiyor |
+| §14.2 | Kâğıt greni: açıkta `Multiply` %4, koyuda `Screen` %5 (düz oran) | Tek yanlı gren: açıkta yalnız koyu lifler (`Multiply` 0,09), koyuda yalnız açık lifler (`Screen` 0,08); doku pikseli 0,75 dp; kökte tek çizim (`bilesen/SahneGreni.kt`, `SahneKok.kt`); levha ve yüzeyler grensiz | Düz oran saf beyaza ve siyaha yakın zeminde görünmüyordu; görünür oranda duvarı griye çekiyordu |
+| §14.3 | Üstte düz %55 karartma; kadife rengi K13'ün kendisi; gravür seçimi G2/G3 gibi gri olanlar | Karartma merkezden kenara %40→%72; kadife fotoğrafın rengi temanın domates tonuna çekilir, üstünde K8 greni `Overlay` %60; gravür afişle aynı kuralla seçilir (ISO hafta mod 7 + 1), afişin renkli olduğu haftada komşu gri (1→2, 5→4, 6→7); inen perdenin üst kenarının ötesine kumaş eklendi; yeni dosya `perde/PerdeMalzemesi.kt` | Düz karartma merkezi gereksiz karartıyordu; perde sekerken tepeden sahne görünüyordu; renkli afişli haftada renkli gravür fonda yarışırdı |
+| §14.4 | Biten hap'ında bitiş saati her biten işte | Saat yalnız gözlem motorunun bugün ve kesin gördüğü bitişte yazılır; tahmini, ansız, dünkü ve iptal saatsiz kalır. Kalam saat 16 sp, mürekkep %84; "spot sende" `elNotuKucuk` 16 sp, soluk renk, −3°; Kadro saati tebeşir rengi, satıra göre sabit −1°…−4° eğim | Çekirdek tamamlanma anı tutmuyor; tahmini saati kesin gibi yazmak yanıltırdı |
+| §14.5 | Boş günde G3 altında Besley "Sahne bugün senin."; Bugün'deki "Boş bir gün." metni durur | *On Stage I* kâğıt kartta 200 dp, −1,5° (`bilesen/BosGunGravuru.kt`); söz Besley İtalik 600, 19 sp; Bugün'deki "Boş bir gün." metni kalktı | Belgedeki kalın düz Besley gün cümlesinin altında ikinci başlık gibi duruyordu |
+| §11 (K13) | Kadife fotoğrafı yaklaşık 130 KB | `kulis_kadife.webp` gerçekte 540×1600, 19 KB | İndirilen ve küçültülen görselin gerçek boyutu |
+| §5.4, §10.5 | Halka okuması günü bütün olarak gözlenmiş sayar; "Ekran kapalı, N dakikadır" son oturumdan sayılır | Halka okuması motorun gözlem dönemleri listesine (`kapsamlar`) bakar; kesintili günde kısa parça gözlenmiş okunur, dönem dışı an "Bu saat için ekran kaydı yok" der; süre yalnız o dönemin içindeki son oturumdan sayılır | Gözlenmeyen anı "veri yok" ya da sıfır diye okumak yanlıştı |
+| §5.5 | Adım koçanı sayıyı olduğu gibi yazar, dünle kıyaslar | Belirsiz pay günün adımının onda birinden çoksa (motorun `adimGuvenilir` sınırı) sayı yuvarlanır (6.483 → 6.500), ad "adım, yaklaşık" olur, fark satırı "bir kısmı komşu günün olabilir" der; dünün adımı yaklaşıksa bugünün koçanı onunla kıyaslamaz | Gün sınırındaki adım komşu güne ait olabilir; kesin sayı yanıltırdı |
+| §5.6 | "Saatli N iş" biten işleri saatiyle sayar | "Saatli N iş" motorun `saatliIs`'iyle aynı işleri sayar; bitiş saati bilinmeyen biten iş düşer ve dipnotta söylenir ("Bitiş saati bilinmeyen bir iş bu karşılaştırmaya girmedi."); o satırın notu "saati bilinmiyor" | Arayüz ile motorun aynı işi saymasını sağlamak |
+| §10.4, §5.10 | Kenar notu "haftanın en çoğu" ve afişin "En çok adım" satırı her adım sayısını sayar | Yalnız güvenilir adım girer; yaklaşık adım ikisine de girmez; "Plan tuttu" kenar notu saati bilinmeyen bitişi saymaz | Yaklaşık bir sayıyla rekor ya da "en çok" iddia edilmez |
+
+Telefon dışı ve ek kaynakların tasarımı `KULIS-KAYNAKLAR.md`'de; o belgenin §0 tablosu bu belgede hangi bölümlerin yerine geçtiğini söyler.

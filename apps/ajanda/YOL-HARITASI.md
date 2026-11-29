@@ -7,7 +7,7 @@ tek yerde toplar. Bir kol, bu dosya ile `apps/phone/docs/AJANDA.md` (ürün söz
 
 Kod bu belgeyle çelişirse kod ve sözleşme kazanır; çelişkiyi koordinatöre bildirin, belge düzeltilir.
 
-Son güncelleme: 2026-11-29 (Kulis ana dalda; bu belge commit'inden önceki ana dal ucu `586aeba`).
+Son güncelleme: 2026-11-29 (Kulis ana dalda; bu belge commit'inden önceki ana dal ucu `ff69c79`).
 
 ## İçindekiler
 
@@ -619,6 +619,16 @@ hata sayfası, içgörü eşiği, afiş oranı, kadro vurgusu etiketi, Takvim ko
 türü) `KULIS.md` §17'de gerekçeleriyle tablo hâlinde; çelişkide §17 geçerlidir. Yeni manifest girdileri bölüm
 5'te, açık kalanlar bölüm 8'de.
 
+29.11 ikinci teslim (`ff69c79`): Kulis arayüzü motorun yeni alanlarını okuyor (halka `kapsamlar`'a bakıyor,
+plan özetindeki "saatli N iş" motorun `saatliIs`'iyle aynı işleri sayıyor, belirsiz adım "yaklaşık" yazılıyor
+ve kıyasa girmiyor); Sahne dokunuşları 2-5 (kâğıt greni, Perde'de kadife ve gravür fon, el yazısı saat ve
+etiketler, boş günde gravür) girdi; Spot açıklarından (a) ve (c) kapandı. Doğrulama (koordinatör): 1843 sınama,
+0 başarısız, 2 atlanan; `verifyRoborazziDebug` ve `assembleDebug` yeşil.
+
+Telefon dışı ve ek kaynakların (çalan medya, Health Connect, PC kullanımı, projeler ve commit'ler, Steam,
+PlayStation) Kulis'e getirilmesi `tasarim/KULIS-KAYNAKLAR.md`'de tasarlandı (`78feb84`). Durum: tasarım
+yazıldı, belgenin §9'undaki kullanıcı kararları bekleniyor; kod başlamadı.
+
 ---
 
 ## 5. Play Store koşulları
@@ -935,11 +945,16 @@ bölüm 7'nin başındaki nottadır. Öteki kurallar geçerlidir.
 
 **Sahne sürpriz paketi (`a29b458` gözden geçirmesi; bilerek ertelendi)**
 
-- (a) Bugün'de yoğun günde ya da akşam Spot'un "alındı" kartında "Geri al"a basılınca geri alma yazılıyor
-  ama onay kartı görünmeden kayboluyor. Gerçek kullanımda oluşur, zararsız; Kol U'nun sıradaki küçük işi.
-- (b) Gece yarısını aşan kabul yazmasında dünkü "alındı" kartı sabaha kadar kalabilir.
-- (c) Geri almadan sonraki okuma hata atarsa geri alma yazıldığı halde "yazılmadı" sayılır.
+- (a) KAPANDI (`02738bb`). Bugün'de yoğun günde ya da akşam Spot'un "alındı" kartında "Geri al"a basılınca
+  geri alma yazılıyor ama onay kartı görünmeden kayboluyordu. Kök neden: Bugün'ün Spot kartını kendiliğinden
+  yanma koşulu yokken yalnız "alındı" hâlinde göstermesi; artık kabulle başlayan kart kullanıcı kapatana ya da
+  gün değişene dek kalır (modelde `sabit` alanı).
+- (b) Gece yarısını aşan kabul yazmasında dünkü "alındı" kartı sabaha kadar kalabilir. Düzeltmesi tek satır
+  ama o zaman kullanıcı kabulün sonucunu göremez ve geri alamaz; ürün kararı bekliyor.
+- (c) KAPANDI (`4599a46`). Geri almadan sonraki okuma hata atarsa geri alma yazıldığı halde "yazılmadı"
+  sayılıyordu.
 - (d) Yazma işi beklenmedik bir Error atarsa "yazıyor" bayrağı açık kalır ve kart kapatılamaz.
+  `finally` ile sıfırlamak ortak hata politikasını değiştirir; ayrı karar.
 - (e) Işığın `dropShadow` gölgesi ve Perde'nin hareket ayarları gerçek cihazda denenmedi.
 - (f) Işık sabit konum kullandığı için yurt dışında gök saate uymayabilir.
 
@@ -947,19 +962,31 @@ bölüm 7'nin başındaki nottadır. Öteki kurallar geçerlidir.
 
 - (a) Cihazda denenecekler: adım sayacının arka plandaki saatlik işte okunup okunmadığı; soğuk açılış
   süresi; halka çevresinde başparmakla sayfa kaydırma hissi; kullanım erişimini Ayarlar'dan kapatıp dönme;
-  afişle TalkBack; kadroda gerçek uygulama simgeleri; Android 12+ cihazdan cihaza aktarımda yedek kuralı.
-- (b) Arayüzün motorun yeni alanlarına uyarlanması: halkanın `kapsamlar` listesine geçmesi (kesintili günde
-  kısa parça "veri yok" okunuyor); plan özetinde saati bilinmeyen "bitti" satırlarının "saatli N iş"ten
-  düşülmesi; adım koçanında `adimBelirsiz` büyükken "yaklaşık" denmesi.
+  afişle TalkBack; kadroda gerçek uygulama simgeleri; Android 12+ cihazdan cihaza aktarımda yedek kuralı;
+  Perde fonunun cihazda arka planda çözülüp belirmesi; G4 (yüz sahnenin ortasında) ve G7 (soluk) haftalarının
+  fonu; boş gün kartının gölgesi; Kalam'da küçük boyda "4"ün "9"a benzemesi; Spot'ta geri alınan kartın akşam
+  Perde davetiyle birlikte kalması ve Tarihsizler'deki geri almanın Bugün'e taşınması.
+- (b) KAPANDI (`20f68ca`, `8006c75`, `45ece94`). Arayüz motorun yeni alanlarına uyarlandı: halka `kapsamlar`
+  listesine bakar (kesintili günde kısa parça gözlenmiş okunur, dönem dışı an "Bu saat için ekran kaydı yok"
+  der); plan özetinde "saatli N iş" motorun `saatliIs`'iyle aynı işleri sayar (bitiş saati bilinmeyen biten
+  iş düşer, dipnotta söylenir); adım koçanı belirsiz pay `adimGuvenilir` sınırını aşınca "yaklaşık" der.
 - (c) Süreç yeniden başlayınca Kulis'in soğuk açılışı bütün geçmişi yeniden hesaplıyor (PC'de 400 günde
   ~1,6 sn); kalıcı günlük özet ayrı tasarım.
 - (d) Çekirdekte tamamlanma anı yok; motor bitiş anını tahmin ediyor ve motor kurulmadan önceki toplu
   düzenlemeler o günün "biten iş" sayısını şişirebilir.
 - (e) Uygulama simgesi hâlâ sistemin yer tutucusu (`@android:drawable/ic_menu_agenda`).
-- (f) Sahne için altı dokunuş (`KULIS.md` §14, 2-6) yapılmadı; Spot "Geri al" açığı yukarıdaki Sahne sürpriz
-  paketi başlığında (a). Kullanıcı onaylı sıradaki iş: Sahne'deki ~30 vektör levha çiziminin kamu malı
-  gravürlerle değiştirilmesi.
+- (f) Sahne için dokunuş 2-5 yapıldı (`KULIS.md` §14; 6 zaten `586aeba` ile girmişti); Spot "Geri al" açığı
+  kapandı (yukarıdaki Sahne sürpriz paketi başlığında (a)). Kullanıcı onaylı sıradaki iş açık: Sahne'deki ~30
+  vektör levha çiziminin kamu malı gravürlerle değiştirilmesi.
 - (g) Kalam yazı tipi 427 KB (çoğu Devanagari); alt küme ayrı karar.
+- (h) Uyarlamadan bilerek bırakılanlar: halkanın çizimi, lejantı, gün dökümü ve TalkBack özeti gözlenmeyen
+  dönemi ayırt etmiyor ("bilinmiyor" yalnız okuma satırında).
+- (i) Ekran ve açılış koçanları kısmen gözlenmiş günde sayıyı bütün günün sayısı gibi yazıyor.
+- (j) Motorun `kabaAdimlar`'ı halkada çizilmiyor.
+- (k) Motorun `enHareketliGun`'ü ham adımla seçiliyor; düzeltmesi motorda.
+- (l) "Adım, yaklaşık" yazısı ve plan dipnotu hiçbir görüntüde ve cihazda görülmedi.
+- (m) Takvim'in boş gün kartı vektör kaldı; Perde'de sırma, zemin, lamba ve gül de vektör.
+- (n) Hafta kuralı iki yerde (`KulisEsleyici` ve `PerdeMalzemesi`); ortaklaştırılabilir.
 
 **Takvim**
 
