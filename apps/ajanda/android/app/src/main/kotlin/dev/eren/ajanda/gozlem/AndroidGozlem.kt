@@ -80,11 +80,9 @@ object Gozlem {
         )
         return GozlemMotoru(DosyaGozlemDeposu(File(u.noBackupFilesDir, DIZIN)), kaynaklar, saat).also { m ->
             // Kaynak açılıp kapanınca saatlik iş yeniden değerlendirilir (hiçbiri çalışmıyorsa iş iptal edilir).
-            // Medya kaynağı yeniden açıldıysa dinleyici süren oturumları baştan gösterir.
-            m.kaynakDegisince = {
-                isiAyarla(u, m)
-                MedyaBaglantisi.yenidenEsle()
-            }
+            // (Medya kaynağı yeniden açılınca ya da silinince dinleyicinin süren oturumları baştan göstermesini motor
+            // kendisi ister: MedyaOkuyucu.yenidenEsle.)
+            m.kaynakDegisince = { isiAyarla(u, m) }
         }
     }
 

@@ -29,10 +29,15 @@ import java.util.concurrent.atomic.AtomicLong
  * Okunan: denetleyicinin paketi, oynatma durumu (çalıyor mu), başlık, sanatçı ya da kanal, içeriğin uzunluğu.
  * Okunmayan: kapak görseli, oynatma konumu, kuyruk, ek alanlar.
  *
- * Akış: bağlanınca etkin oturumlar dinlenir; her denetleyicinin durum ve meta veri değişimi [MedyaIzleyici]'ye
+ * Akış: bağlanınca etkin oturumlar dinlenir; her denetleyicinin durum ve meta veri değişimi [MedyaAkisi]'na
  * verilir, çıkan olaylar gözlemin tek arka iş parçacığında motora yazılır ([GozlemMotoru.medyaOlaylari]). Bir şey
  * çalarken dakikada bir "hâlâ bağlıyım" yoklaması gider: süreç öldürülürse kapsam en çok bir dakika eksik kalır
  * (dinleyicinin ölümü kendi başına fark edilemez; kapsam yalnız yaşadığı kanıtlanan ana dek uzar).
+ *
+ * Maliyet: geri çağrılar çok sık gelebilir (bazı uygulamalar oynatma durumunu saniyede bir yayınlar). Olay çıkarmayan
+ * çağrı hiçbir şey yazmaz ve iş kuyruğuna girmez ([MedyaAkisi]); durum ve meta veri **geri çağrının verdiği nesneden**
+ * okunur, sistemden yeniden sorulmaz (meta veri kapak görseliyle birlikte taşınır: her çağrıda yeniden çekmek ana iş
+ * parçacığında pahalıdır). Bir denetleyicinin tam hali yalnız ilk görüldüğünde bir kez sorulur.
  */
 class MedyaDinleyici : NotificationListenerService() {
     private class Izlenen(val denetleyici: MediaController, val cagri: MediaController.Callback)
@@ -40,16 +45,15 @@ class MedyaDinleyici : NotificationListenerService() {
     private val ana = Handler(Looper.getMainLooper())
     private val izlenenler = HashMap<MediaSession.Token, Izlenen>()
     private var yonetici: MediaSessionManager? = null
-    private var izleyici: MedyaIzleyici? = null
+    private var akis: MedyaAkisi? = null
     private var bagliBeriMs = 0L
 
     private val etkinlerDinleyicisi = MediaSessionManager.OnActiveSessionsChangedListener { liste -> etkinler(liste.orEmpty()) }
 
-    private val nabiz = object : Runnable {
-        override fun run() {
-            // Çalan kaldıysa [yaz] bir sonrakini kurar.
-            if (izleyici?.calanVar == true) yaz(emptyList())
-        }
+    private val nabiz = Runnable {
+        // Çalan kaldıysa [gonder] bir sonrakini kurar.
+        val a = akis
+        if (a != null && a.calanVar) a.yokla()
     }
 
     override fun onListenerConnected() {
@@ -68,11 +72,12 @@ class MedyaDinleyici : NotificationListenerService() {
     private fun bilesen() = ComponentName(this, MedyaDinleyici::class.java)
 
     private fun baglan() {
-        if (izleyici != null) return
+        if (akis != null) return
         val simdi = System.currentTimeMillis()
         bagliBeriMs = simdi
         val sira = AtomicLong()
-        izleyici = MedyaIzleyici { "$simdi-${sira.incrementAndGet()}" }
+        val a = MedyaAkisi({ "$simdi-${sira.incrementAndGet()}" }, ::gonder)
+        akis = a
         MedyaBaglantisi.baglandi(simdi) { ana.post { yenidenEsle() } }
         try {
             val y = getSystemService(MediaSessionManager::class.java)
@@ -84,13 +89,12 @@ class MedyaDinleyici : NotificationListenerService() {
             Log.w(ETIKET, "medya oturumları okunamadı (${e.javaClass.simpleName})")
         }
         // İlk yoklama: kapsam bağlantı anından başlar (hiçbir şey çalmıyor olsa da).
-        yaz(emptyList())
+        a.yokla()
     }
 
     private fun kop() {
-        val i = izleyici ?: return
+        val a = akis ?: return
         val simdi = System.currentTimeMillis()
-        ana.removeCallbacks(nabiz)
         try {
             yonetici?.removeOnActiveSessionsChangedListener(etkinlerDinleyicisi)
         } catch (e: Exception) {
@@ -99,8 +103,9 @@ class MedyaDinleyici : NotificationListenerService() {
         for (z in izlenenler.values) birak(z)
         izlenenler.clear()
         // Süren oturumlar kopma anında biter; kapsam da o ana uzar (son yoklama).
-        yaz(i.hepsiBitti(simdi))
-        izleyici = null
+        a.kop(simdi)
+        ana.removeCallbacks(nabiz)
+        akis = null
         yonetici = null
         MedyaBaglantisi.koptu()
     }
@@ -113,93 +118,108 @@ class MedyaDinleyici : NotificationListenerService() {
         }
     }
 
-    /** Etkin oturum listesi değişti: gidenler biter, gelenler izlenir, kalanların hali yeniden okunur. */
+    /**
+     * Etkin oturum listesi değişti: gidenler biter, gelenler izlenir. Yeni gelenin tam hali bir kez sorulur; zaten
+     * izlenenin yalnız oynatma durumu yeniden sorulur (ucuz; kaçmış bir geri çağrıya karşı), meta verisi sorulmaz.
+     */
     private fun etkinler(liste: List<MediaController>) {
-        val i = izleyici ?: return
+        val a = akis ?: return
         val simdi = System.currentTimeMillis()
-        val olaylar = ArrayList<MedyaOlayi>()
         val gelen = liste.filter { it.packageName != packageName }.associateBy { it.sessionToken }
         val giden = izlenenler.keys.filter { it !in gelen }
         for (t in giden) {
             izlenenler.remove(t)?.let { birak(it) }
-            olaylar += i.yokOldu(simdi, t)
+            a.yokOldu(simdi, t)
         }
         for ((t, d) in gelen) {
-            if (t !in izlenenler) {
-                val cagri = object : MediaController.Callback() {
-                    override fun onPlaybackStateChanged(state: PlaybackState?) = degisti(t)
-                    override fun onMetadataChanged(metadata: MediaMetadata?) = degisti(t)
-                    override fun onSessionDestroyed() = yokOldu(t)
-                }
-                try {
-                    d.registerCallback(cagri, ana)
-                    izlenenler[t] = Izlenen(d, cagri)
-                } catch (e: Exception) {
-                    continue
-                }
+            val izlenen = izlenenler[t]
+            if (izlenen != null) {
+                a.durum(simdi, t, caliyor(durumu(izlenen.denetleyici)))
+                continue
             }
-            olaylar += i.gor(simdi, t, ani(izlenenler[t]?.denetleyici ?: d))
-        }
-        yaz(olaylar)
-    }
-
-    private fun degisti(t: MediaSession.Token) {
-        val i = izleyici ?: return
-        val z = izlenenler[t] ?: return
-        yaz(i.gor(System.currentTimeMillis(), t, ani(z.denetleyici)))
-    }
-
-    private fun yokOldu(t: MediaSession.Token) {
-        val i = izleyici ?: return
-        izlenenler.remove(t)?.let { birak(it) }
-        yaz(i.yokOldu(System.currentTimeMillis(), t))
-    }
-
-    /**
-     * Bir kaynak açılıp kapandı: süren oturumlar kapatılıp baştan gösterilir. Kaynak kapalıyken yazılmayan
-     * "başladı"lar böylece yeniden açılınca yazılır (kapalıyken gelen olayları motor zaten yazmaz).
-     */
-    private fun yenidenEsle() {
-        val i = izleyici ?: return
-        val simdi = System.currentTimeMillis()
-        yaz(i.hepsiBitti(simdi) + izlenenler.entries.flatMap { (t, z) -> i.gor(simdi, t, ani(z.denetleyici)) })
-    }
-
-    /** Denetleyicinin o anki hali. Yalnız metin ve uzunluk okunur; görsel alanlarına dokunulmaz. */
-    private fun ani(d: MediaController): MedyaAni {
-        val durum = try {
-            d.playbackState?.state
-        } catch (e: Exception) {
-            null
-        }
-        val m = try {
-            d.metadata
-        } catch (e: Exception) {
-            null
-        }
-        fun metin(vararg anahtarlar: String): String? = anahtarlar.firstNotNullOfOrNull { a ->
+            val cagri = object : MediaController.Callback() {
+                override fun onPlaybackStateChanged(state: PlaybackState?) = durumDegisti(t, state)
+                override fun onMetadataChanged(metadata: MediaMetadata?) = metaDegisti(t, metadata)
+                override fun onSessionDestroyed() = yokOldu(t)
+            }
             try {
-                m?.getString(a)?.takeIf { it.isNotBlank() }
+                d.registerCallback(cagri, ana)
+                izlenenler[t] = Izlenen(d, cagri)
+            } catch (e: Exception) {
+                continue
+            }
+            val m = try {
+                d.metadata
             } catch (e: Exception) {
                 null
             }
+            a.gor(simdi, t, MedyaAni(d.packageName, caliyor(durumu(d)), baslik(m), sanatci(m), sure(m)))
         }
-        val sure = try {
-            m?.getLong(MediaMetadata.METADATA_KEY_DURATION)?.takeIf { it > 0 }
+    }
+
+    /** Oynatma durumu değişti: [state] geri çağrının verdiği nesnedir; meta veri yeniden sorulmaz. */
+    private fun durumDegisti(t: MediaSession.Token, state: PlaybackState?) {
+        val a = akis ?: return
+        if (t !in izlenenler) return
+        a.durum(System.currentTimeMillis(), t, caliyor(state))
+    }
+
+    /** Meta veri değişti: [metadata] geri çağrının verdiği nesnedir; yalnız metin ve uzunluk okunur. */
+    private fun metaDegisti(t: MediaSession.Token, metadata: MediaMetadata?) {
+        val a = akis ?: return
+        if (t !in izlenenler) return
+        a.ad(System.currentTimeMillis(), t, baslik(metadata), sanatci(metadata), sure(metadata))
+    }
+
+    private fun yokOldu(t: MediaSession.Token) {
+        val a = akis ?: return
+        izlenenler.remove(t)?.let { birak(it) }
+        a.yokOldu(System.currentTimeMillis(), t)
+    }
+
+    /**
+     * Kaynak yeniden açıldı ya da verisi silindi ([MedyaOkuyucu.yenidenEsle]): süren oturumlar kapatılıp bilinen son
+     * hallerinden baştan gösterilir. Kapalıyken yazılmayan ya da silinen "başladı"lar böylece yeniden yazılır.
+     */
+    private fun yenidenEsle() {
+        akis?.yenidenGoster(System.currentTimeMillis())
+    }
+
+    private fun durumu(d: MediaController): PlaybackState? = try {
+        d.playbackState
+    } catch (e: Exception) {
+        null
+    }
+
+    private fun caliyor(durum: PlaybackState?): Boolean = durum?.state == PlaybackState.STATE_PLAYING
+
+    // Meta veriden yalnız metin ve uzunluk okunur; görsel alanlarına dokunulmaz.
+
+    private fun metin(m: MediaMetadata?, vararg anahtarlar: String): String? = anahtarlar.firstNotNullOfOrNull { a ->
+        try {
+            m?.getString(a)?.takeIf { it.isNotBlank() }
         } catch (e: Exception) {
             null
         }
-        return MedyaAni(
-            paket = d.packageName,
-            caliyor = durum == PlaybackState.STATE_PLAYING,
-            baslik = metin(MediaMetadata.METADATA_KEY_TITLE, MediaMetadata.METADATA_KEY_DISPLAY_TITLE),
-            sanatci = metin(MediaMetadata.METADATA_KEY_ARTIST, MediaMetadata.METADATA_KEY_ALBUM_ARTIST, MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE),
-            icerikSureMs = sure,
-        )
     }
 
-    /** Olayları (boşsa yalnız yoklamayı) gözlemin arka iş parçacığında motora yazar; sıra korunur. */
-    private fun yaz(olaylar: List<MedyaOlayi>) {
+    private fun baslik(m: MediaMetadata?): String? = metin(m, MediaMetadata.METADATA_KEY_TITLE, MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
+
+    private fun sanatci(m: MediaMetadata?): String? =
+        metin(m, MediaMetadata.METADATA_KEY_ARTIST, MediaMetadata.METADATA_KEY_ALBUM_ARTIST, MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE)
+
+    private fun sure(m: MediaMetadata?): Long? = try {
+        m?.getLong(MediaMetadata.METADATA_KEY_DURATION)?.takeIf { it > 0 }
+    } catch (e: Exception) {
+        null
+    }
+
+    /**
+     * Olayları (boşsa yalnız yoklamayı) gözlemin arka iş parçacığında motora yazar; sıra korunur. Yalnız [MedyaAkisi]
+     * çağırır: olaysız geri çağrı buraya hiç gelmez. Her gönderimden sonra, bir şey çalıyorsa, sonraki yoklama
+     * [NABIZ_MS] sonraya kurulur.
+     */
+    private fun gonder(olaylar: List<MedyaOlayi>) {
         val u = applicationContext
         val bagli = bagliBeriMs
         Gozlem.yurutucu.execute {
@@ -209,10 +229,8 @@ class MedyaDinleyici : NotificationListenerService() {
                 Log.w(ETIKET, "medya yazılamadı (${e.javaClass.simpleName})")
             }
         }
-        if (izleyici?.calanVar == true) {
-            ana.removeCallbacks(nabiz)
-            ana.postDelayed(nabiz, NABIZ_MS)
-        }
+        ana.removeCallbacks(nabiz)
+        if (akis?.calanVar == true) ana.postDelayed(nabiz, NABIZ_MS)
     }
 
     companion object {
@@ -246,7 +264,7 @@ internal object MedyaBaglantisi {
 
     fun bagliBeri(): Long? = bagliBeriMs
 
-    /** Kaynak açılıp kapandı: dinleyici bağlıysa süren oturumları baştan göstersin. */
+    /** Kaynak yeniden açıldı ya da verisi silindi: dinleyici bağlıysa süren oturumları baştan göstersin. */
     fun yenidenEsle() {
         esle?.invoke()
     }
@@ -281,6 +299,8 @@ internal class AndroidMedyaOkuyucu(private val context: Context) : MedyaOkuyucu 
             // sistem reddetti; bir sonraki yoklama yeniden dener
         }
     }
+
+    override fun yenidenEsle() = MedyaBaglantisi.yenidenEsle()
 
     override fun uygulama(paket: String): UygulamaBilgisi? = uygulamalar.uygulama(paket)
 }

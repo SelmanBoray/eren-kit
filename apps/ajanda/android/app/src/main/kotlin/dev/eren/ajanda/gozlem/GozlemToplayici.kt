@@ -156,25 +156,51 @@ class GozlemToplayici(
     }
 
     /**
-     * Çok eski ham satırları siler. Saat ileri sıçramışsa (son toplamadan [SICRAMA_MS]'den uzun ara: saat yanlış
-     * ayarlanmış olabilir) budama [BUDAMA_BEKLEME_MS] ertelenir; saat o andan geriye dönerse bekleme kalkar. Yanlışlıkla
-     * yıllar ileri alınmış saat böylece bir toplamada bütün geçmişi silemez.
+     * Çok eski ham satırları siler; yaş **güvenilen saate** göre ölçülür.
+     *
+     * Saat ileri sıçramışsa (son toplamadan [SICRAMA_MS]'den uzun ara: telefon kapalı kalmış da olabilir, saat yanlış
+     * ayarlanmış da) sıçramanın kendisine [BUDAMA_BEKLEME_MS] boyunca güvenilmez: o süre içinde güvenilen saat, son
+     * toplamanın anı artı sıçramadan beri geçen süredir. Budama beklemez, yalnız bu geride kalan saate göre yapılır:
+     * sıçrama yüzünden tek satır fazladan silinmez (yanlışlıkla yıllar ileri alınmış saat geçmişi silemez), ama
+     * sıçramadan bağımsız olarak ömrü dolmuş olan da beklemeden gider. Bekleme dolunca saate yeniden bütünüyle
+     * güvenilir; saat sıçrama anından geriye dönerse bekleme kalkar.
+     *
+     * Bekleme sürerken görülen yeni sıçrama beklemeyi **yenilemez** (o arayı da güvenilen saatten düşer): telefon sık
+     * sık günlerce kapalı kalıyorsa bekleme sonsuza dek uzamaz ve video ve müzik adları [MEDYA_AD_SAKLAMA_GUN] sözünü
+     * en çok kapalı geçen ara ve bir bekleme süresi kadar aşar. (Eskiden bekleme her sıçramada baştan başlıyor ve
+     * beklerken hiç budanmıyordu: böyle bir telefonda adlar hiç silinmiyordu.)
      *
      * Döner: medya adları silindiyse hesabı değişen günlerin aralığı (o günlerin oturumları artık adsızdır); yoksa
      * `null`. Ham satırların [HAM_SAKLAMA_GUN] budaması hesabın baktığı günlerin ([GozlemMotoru.GECMIS_GUN]) dışındadır.
      */
     private fun budaGerekirse(ms: Long, oncekiSon: Long?): Aralik? {
         var bekle = kayit.ayar(BUDAMA_BEKLE)?.toLongOrNull()
-        if (bekle != null && (ms < bekle || ms - bekle >= BUDAMA_BEKLEME_MS)) bekle = null
-        if (oncekiSon != null && ms - oncekiSon > SICRAMA_MS) bekle = ms
+        var guvenli = kayit.ayar(BUDAMA_GUVENLI)?.toLongOrNull()
+        if (bekle == null || ms < bekle || ms - bekle >= BUDAMA_BEKLEME_MS) {
+            bekle = null
+            guvenli = null
+        }
+        if (oncekiSon != null && ms - oncekiSon > SICRAMA_MS) {
+            if (bekle == null) {
+                // Yeni bekleme: saate son toplamanın anına dek güvenilir.
+                bekle = ms
+                guvenli = oncekiSon
+            } else {
+                // Beklerken yeni sıçrama: bekleme uzamaz; bu ara da güvenilen saatten düşer.
+                guvenli = guvenli?.minus(ms - oncekiSon)
+            }
+        }
         kayit.ayarYaz(BUDAMA_BEKLE, bekle?.toString())
+        kayit.ayarYaz(BUDAMA_GUVENLI, guvenli?.toString())
+        // Güvenilen saat. Beklerken güvenilen an yazılmamışsa (eski sürümün başlattığı bekleme) o bekleme boyunca budanmaz.
+        val guvenilen = if (bekle == null) ms else guvenli?.let { minOf(ms, it + (ms - bekle)) }
         // Günde bir kez yeter (her toplamada bütün gün kovalarının adını taramaya gerek yok).
         val gun = Math.floorDiv(ms, GUN_MS)
         var budanan: Aralik? = null
-        if (bekle == null && gun != sonBudamaGunu) {
-            kayit.depo.buda(ms - HAM_SAKLAMA_GUN * GUN_MS)
+        if (guvenilen != null && gun != sonBudamaGunu) {
+            kayit.depo.buda(guvenilen - HAM_SAKLAMA_GUN * GUN_MS)
             // Video ve müzik adlarının ömrü kısadır: ad gider, oturumun süresi ve uygulaması kalır.
-            val adSiniri = ms - MEDYA_AD_SAKLAMA_GUN * GUN_MS
+            val adSiniri = guvenilen - MEDYA_AD_SAKLAMA_GUN * GUN_MS
             val once = kayit.depo.surum
             kayit.depo.buda(Defter.MEDYA_AD, adSiniri)
             if (kayit.depo.surum != once) {
@@ -182,7 +208,7 @@ class GozlemToplayici(
                 // ilk budamaysa önceki sınır bilinmez: sınırdan eski bütün günler.
                 budanan = Aralik(sonAdSiniri?.minus(2 * GUN_MS) ?: Long.MIN_VALUE, adSiniri + GUN_MS)
             }
-            sonAdSiniri = adSiniri
+            sonAdSiniri = maxOf(sonAdSiniri ?: adSiniri, adSiniri)
             sonBudamaGunu = gun
         }
         return budanan
@@ -195,7 +221,10 @@ class GozlemToplayici(
 
     /** Kaynağı açar ya da kapatır. Toplamayla aynı kilitte. */
     @Synchronized
-    fun kaynagiAc(k: Kaynak, acik: Boolean) = kayit.acikYaz(k, acik, simdiMs())
+    fun kaynagiAc(k: Kaynak, acik: Boolean) {
+        kayit.acikYaz(k, acik, simdiMs())
+        if (k == Kaynak.MEDYA) medyaSifirla()
+    }
 
     /**
      * Kaynağın bütün verisini siler. Toplamayla aynı kilittedir: süren toplama biter, sonra silinir (silinen satırlar
@@ -206,6 +235,7 @@ class GozlemToplayici(
         kayit.silindiYaz(k, simdiMs())
         kayit.depo.sil(k)
         if (k == Kaynak.AJANDA) ajandaParmagi = null
+        if (k == Kaynak.MEDYA) medyaSifirla()
     }
 
     /** Şarj alıcısından: an kesindir. */
@@ -325,29 +355,65 @@ class GozlemToplayici(
         val sinir = kayit.geriDoldurmaSiniri(Kaynak.MEDYA)
         val bas = minOf(maxOf(bagliBeriMs, sinir ?: Long.MIN_VALUE), ms)
         kayit.imlecYaz(Kaynak.MEDYA, im.ilerle(ms, okunanBas = bas, ilkAday = bas, saklamaMs = DONEM_SAKLAMA_MS))
+        medyaSonYazim = bagliBeriMs to ms
         // Süren dönem uzadıysa yalnız eski ucundan sonrası değişti; yeni dönem başladıysa başından sonrası.
         val oncekiUc = im.kapsam.lastOrNull()?.bitMs ?: im.sonMs
         return minOf(if (oncekiUc != null && bas <= oncekiUc) oncekiUc else bas, ms)
     }
 
+    /** Bu süreçte kapsamın son yazıldığı bağlantı ve an (olaysız yoklamaları seyreltmek için; depoya bakılmadan). */
+    private var medyaSonYazim: Pair<Long, Long>? = null
+
+    /**
+     * Bu süreçte "başladı"sı yazılmış, "bitti"si henüz gelmemiş oturumlar. Dinleyici aynı süreçte yaşar: süreç ölünce
+     * ikisi birlikte sıfırlanır. Kaynak silinince ya da açılıp kapanınca boşalır ([medyaSifirla]): o andan önce
+     * başlamış oturumun sonradan gelen adı ya da bitişi artık hiçbir "başladı"ya ait değildir ve yazılmaz (silinen
+     * içeriğin adı sahipsiz bir satır olarak geri gelmez).
+     */
+    private val medyaAciklar = HashSet<String>()
+
+    private fun medyaSifirla() {
+        medyaAciklar.clear()
+        medyaSonYazim = null
+    }
+
     /**
      * Dinleyiciden: yeni olaylar ([olaylar] boşsa yalnız yoklama: "hâlâ bağlıyım"). Olaylar yazılır, yeni uygulamanın
      * adı öğrenilir ve kapsam şimdiye uzar. Kaynak çalışmıyorsa (kapalı ya da izinsiz) hiçbir şey yazılmaz.
+     *
+     * Olaysız yoklama, aynı bağlantının son yazımından [YOKLAMA_EN_SIK_MS] geçmeden gelirse hiçbir şey yapmaz (depo
+     * okunmaz, yazılmaz; dönen etki boştur): dinleyici ne kadar sık çağırırsa çağırsın yazım dakikalık yoklamayla ve
+     * gerçek olaylarla sınırlı kalır. "Başladı"sı bu süreçte görülmemiş oturumun adı ve bitişi yazılmaz
+     * ([medyaAciklar]).
      * @param bagliBeriMs olayları üreten bağlantının başladığı an (dinleyici koparken yolladığı son olaylarda da).
      */
     @Synchronized
     internal fun medyaOlaylariEtkili(olaylar: List<MedyaOlayi>, bagliBeriMs: Long): ToplamaEtkisi {
+        val simdi = simdiMs()
+        if (olaylar.isEmpty()) {
+            val son = medyaSonYazim
+            if (son != null && son.first == bagliBeriMs && simdi - son.second in 0 until YOKLAMA_EN_SIK_MS) return ToplamaEtkisi()
+        }
         if (!calisiyor(Kaynak.MEDYA)) return ToplamaEtkisi()
-        val ms = maxOf(simdiMs(), olaylar.maxOfOrNull { it.anMs } ?: Long.MIN_VALUE)
-        kayit.medyaYaz(olaylar, adlar = kayit.medyaAdlariAcik())
-        val paketler = olaylar.mapNotNull { it.paket }.distinct()
+        val gecerli = ArrayList<MedyaOlayi>(olaylar.size)
+        for (o in olaylar) {
+            val yazilir = when (o.tur) {
+                MedyaOlayTuru.BASLADI -> o.paket != null && medyaAciklar.add(o.oturum)
+                MedyaOlayTuru.BITTI -> medyaAciklar.remove(o.oturum)
+                MedyaOlayTuru.AD -> o.oturum in medyaAciklar
+            }
+            if (yazilir) gecerli.add(o)
+        }
+        val ms = maxOf(simdi, gecerli.maxOfOrNull { it.anMs } ?: Long.MIN_VALUE)
+        kayit.medyaYaz(gecerli, adlar = kayit.medyaAdlariAcik())
+        val paketler = gecerli.mapNotNull { it.paket }.distinct()
         if (paketler.isNotEmpty()) {
             val bilinen = kayit.medyaUygulamalari()
             val okuyucu = kaynaklar.medya
             kayit.medyaUygulamaYaz(paketler.filter { it !in bilinen }.mapNotNull { p -> runCatching { okuyucu?.uygulama(p) }.getOrNull() })
         }
         val kapsamBas = medyaKapsami(ms, bagliBeriMs)
-        return ToplamaEtkisi(telefonBas = minOf(kapsamBas, olaylar.minOfOrNull { it.anMs } ?: kapsamBas))
+        return ToplamaEtkisi(telefonBas = minOf(kapsamBas, gecerli.minOfOrNull { it.anMs } ?: kapsamBas))
     }
 
     /** Ad saklamayı açar ya da kapatır (toplamayla aynı kilitte; kapatmak yazılmış adları silmez). */
@@ -463,6 +529,15 @@ class GozlemToplayici(
 
         /** `gozlem-ayarlar`'daki budama beklemesi anahtarı (sıçramanın görüldüğü an). */
         const val BUDAMA_BEKLE = "buda.bekle"
+
+        /** `gozlem-ayarlar`'da, bekleme sürerken: sıçrama anında saatin güvenilen değeri (sıçramadan önceki son toplama). */
+        const val BUDAMA_GUVENLI = "buda.guvenli"
+
+        /**
+         * Olaysız medya yoklaması süren dönemi bundan az uzatacaksa yazılmaz (aynı bağlantıda). En kısa oturum kadardır
+         * ([MedyaHesabi.EN_KISA_MS]): kapsamın ucunda bu kadar eksik, gösterilecek hiçbir oturumu etkilemez.
+         */
+        const val YOKLAMA_EN_SIK_MS = MedyaHesabi.EN_KISA_MS
 
         /** Ajanda izinin tekrar örneklerini kapsayan pencere (bugünden geri ve ileri gün). */
         const val IZ_GERI_GUN = 7L

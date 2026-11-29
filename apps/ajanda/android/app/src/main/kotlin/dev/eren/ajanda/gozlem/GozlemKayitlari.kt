@@ -9,8 +9,10 @@ import java.time.LocalTime
  * Tablolar:
  * - `gozlem-ayarlar`: kaynak başına açık/kapalı, son açılış ve son silinme anı (veri silinse de ayar kalır);
  *   motorun kendi ayarları (`buda.bekle`).
- * - `<kaynak>-imlec`: `ilk` (kapsamın başı), `son` (son toplamanın anı), `kapsam` (gözlenen dönemler,
+ * - `<kaynak>-imlec`: `ilk` (kapsamın başı), `son` (son toplamanın anı), `kapsam` (gözlenen dönemlerin en yenileri,
  *   `bas:bit,bas:bit`; yoksa eski biçim: tek dönem `ilk`–`son`).
+ * - `<kaynak>-donemler`: gözlenen dönemlerin eskileri (arşiv; satır başına bir dönem: `bas` -> `bit`). Yalnız dönem
+ *   sayısı [SICAK_DONEM]'i aşınca oluşur.
  * - `ekran-uygulamalar`: paket -> ad ve tür.
  * - `ajanda-iz`: işlerin son görülen hali (erteleme ve bitişi fark etmek için); altıncı sütun bitmiş görülme anı
  *   (yoksa eski biçim: beş sütun).
@@ -87,24 +89,53 @@ class GozlemKayitlari(val depo: GozlemDeposu) {
 
     // ---- imleçler ------------------------------------------------------------------------------------------------
 
+    /**
+     * Kaynağın imleci. Dönemler iki yerde durur ve burada birleşir: imleç tablosunda en yeni [SICAK_DONEM] dönem,
+     * `<kaynak>-donemler` tablosunda daha eskileri (arşiv). Arşiv varken imleç tablosu kaybolmuşsa (eşitlenmeden yazılır)
+     * dönemler arşivden okunur: eski günlerin kapsamı imleçle birlikte gitmez.
+     */
     fun imlec(k: Kaynak): Imlec {
         val m = depo.tablo("${k.anahtar}-imlec")
-        val donemler = m["kapsam"]?.split(',')?.mapNotNull { p ->
+        val sicak = m["kapsam"]?.split(',')?.mapNotNull { p ->
             val uc = p.split(':')
             val bas = uc.getOrNull(0)?.toLongOrNull() ?: return@mapNotNull null
             val bit = uc.getOrNull(1)?.toLongOrNull() ?: return@mapNotNull null
             if (bit >= bas) Aralik(bas, bit) else null
         }
-        return Imlec(m["ilk"]?.toLongOrNull(), m["son"]?.toLongOrNull(), donemler)
+        val arsiv = depo.tablo(arsivAdi(k)).mapNotNull { (b, s) ->
+            val bas = b.toLongOrNull() ?: return@mapNotNull null
+            val bit = s.toLongOrNull() ?: return@mapNotNull null
+            if (bit >= bas) Aralik(bas, bit) else null
+        }
+        if (arsiv.isEmpty()) return Imlec(m["ilk"]?.toLongOrNull(), m["son"]?.toLongOrNull(), sicak)
+        // Arşive yazılıp imleçten henüz düşmemiş dönem (iki yazım arasında süreç öldü) iki yerde de durur: bir kez sayılır.
+        val hepsi = ArrayList<Aralik>()
+        for (a in (arsiv + sicak.orEmpty()).sortedWith(compareBy({ it.basMs }, { it.bitMs }))) {
+            val o = hepsi.lastOrNull()
+            if (o != null && a.basMs <= o.bitMs) hepsi[hepsi.size - 1] = Aralik(o.basMs, maxOf(o.bitMs, a.bitMs)) else hepsi.add(a)
+        }
+        return Imlec(m["ilk"]?.toLongOrNull() ?: hepsi.first().basMs, m["son"]?.toLongOrNull() ?: hepsi.last().bitMs, hepsi)
     }
 
+    /**
+     * İmleci yazar. İmleç tablosu her toplamada (çalan medyada her yoklamada) baştan yazılır; küçük kalsın diye yalnız
+     * en yeni [SICAK_DONEM] dönemi taşır, eskileri arşiv tablosuna geçer. Arşiv yalnız içeriği değişince (yeni bir dönem
+     * başladığında ya da en eskisinin ömrü dolduğunda) yazılır; önce arşiv, sonra imleç: arada süreç ölürse dönem
+     * kaybolmaz.
+     */
     fun imlecYaz(k: Kaynak, imlec: Imlec) {
+        val donemler = imlec.donemler.orEmpty()
+        val arsiv = LinkedHashMap<String, String>()
+        for (d in donemler.dropLast(SICAK_DONEM)) arsiv[d.basMs.toString()] = d.bitMs.toString()
+        if (depo.tablo(arsivAdi(k)) != arsiv) depo.tabloYaz(arsivAdi(k), arsiv)
         val m = LinkedHashMap<String, String>()
         imlec.ilkMs?.let { m["ilk"] = it.toString() }
         imlec.sonMs?.let { m["son"] = it.toString() }
-        imlec.donemler?.takeIf { it.isNotEmpty() }?.let { l -> m["kapsam"] = l.joinToString(",") { "${it.basMs}:${it.bitMs}" } }
+        donemler.takeLast(SICAK_DONEM).takeIf { it.isNotEmpty() }?.let { l -> m["kapsam"] = l.joinToString(",") { "${it.basMs}:${it.bitMs}" } }
         depo.tabloYaz("${k.anahtar}-imlec", m)
     }
+
+    private fun arsivAdi(k: Kaynak) = "${k.anahtar}-donemler"
 
     /**
      * Kaynağın imleci: [ilkMs] verinin bilinen başı, [sonMs] son toplamanın anı, [donemler] kaynağın gerçekten
@@ -149,8 +180,13 @@ class GozlemKayitlari(val depo: GozlemDeposu) {
         }
 
         companion object {
-            /** Saklanan en çok dönem (her kapatıp açma bir dönem ekler). */
-            const val AZAMI_DONEM = 200
+            /**
+             * Saklanan en çok dönem. Olağan sınır süredir (`saklamaMs`: ham satırlar kadar); bu sayı yalnız güvenlik
+             * tavanıdır. Çalan medyada dinleyicinin her bağlanışı bir dönemdir (süreç ölümü, yeniden başlatma, güncelleme):
+             * tavan, 400 gün boyunca günde ortalama elli bağlantıyı taşır. Dar tutulursa eski günlerin kapsamı atılır
+             * ve o günlerin dinlemesi, satırları depoda dursa da, ekrandan düşer.
+             */
+            const val AZAMI_DONEM = 20_000
         }
     }
 
@@ -328,6 +364,9 @@ class GozlemKayitlari(val depo: GozlemDeposu) {
         const val AJANDA_IZ = "ajanda-iz"
         const val SARJ_SON = "sarj-son"
         const val MEDYA_UYGULAMALAR = "medya-uygulamalar"
+
+        /** İmleç tablosunda duran en yeni dönem sayısı; daha eskileri `<kaynak>-donemler` arşivindedir ([imlecYaz]). */
+        const val SICAK_DONEM = 16
 
         /** `gozlem-ayarlar`'daki ad saklama anahtarı ("0": kapalı). */
         const val MEDYA_ADLAR = "medya.adlar"

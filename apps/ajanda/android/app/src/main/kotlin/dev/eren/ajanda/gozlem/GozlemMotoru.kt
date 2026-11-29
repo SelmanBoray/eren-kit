@@ -69,7 +69,7 @@ class GozlemMotoru(
         val bas = simdiMs - MEDYA_TESHIS_MS
         val kapsam = im.kapsam
         val veri = MedyaVerisi(
-            KaynakVerisi(kayit.medya(bas, simdiMs + 1), kapsam.lastOrNull(), kapsam),
+            medyaPenceresi(kapsam, bas, simdiMs + 1),
             kayit.medyaAdlari(bas, simdiMs + 1),
             kayit.medyaUygulamalari(),
         )
@@ -79,6 +79,17 @@ class GozlemMotoru(
             adlarSaklaniyor = kayit.medyaAdlariAcik(),
             uygulamalar = MedyaHesabi.teshis(MedyaHesabi.oturumlar(veri)),
         )
+    }
+
+    /**
+     * `[basMs, bitMs)` penceresinin medya olayları ve yalnız o pencereye değen kapsam dönemleri. Dinleyicinin her
+     * bağlanışı bir dönemdir ve yüzlercesi birikir; bir günün hesabına hepsi verilmez (her dönem ayrı hesaplanır).
+     * Hiçbir dönemin içine düşmeyen satır (kapsamı kaybolmuş) hesaba girmez.
+     */
+    private fun medyaPenceresi(kapsam: List<Aralik>, basMs: Long, bitMs: Long): KaynakVerisi<MedyaOlayi> {
+        val donemler = kapsam.filter { it.bitMs >= basMs && it.basMs <= bitMs }
+        val satirlar = kayit.medya(basMs, bitMs).filter { o -> donemler.any { o.anMs >= it.basMs && o.anMs <= it.bitMs } }
+        return KaynakVerisi(satirlar, donemler.lastOrNull(), donemler)
     }
 
     /** Video ve müzik adları saklanıyor mu (kaynak satırının ikinci anahtarı). */
@@ -109,6 +120,8 @@ class GozlemMotoru(
     fun kaynagiAc(k: Kaynak, acik: Boolean) {
         toplayici.kaynagiAc(k, acik)
         onbellegiBosalt()
+        // Kapalıyken başlamış ve hâlâ çalan içerik, yeniden açılınca yeni bir "başladı" ile yazılsın.
+        if (k == Kaynak.MEDYA && acik) medyayiYenidenEsle()
         try {
             kaynakDegisince?.invoke()
         } catch (e: Exception) {
@@ -119,10 +132,22 @@ class GozlemMotoru(
     /**
      * Kaynağın bütün verisini siler (ham işaretler, imleç, kaynağa ait tablolar). Silinen dönem geri doldurulmaz.
      * O sırada süren bir toplama varsa bitmesini bekler (toplama silinen veriyi geri yazamaz).
+     *
+     * Çalan medyada o an süren oturumun "başladı"sı da silinir; dinleyiciden süren oturumları baştan göstermesi
+     * istenir ki silme anından sonrası, çalan içerik sürdükçe, "gözlendi ama bir şey çalmadı" görünmesin.
      */
     fun kaynagiSil(k: Kaynak) {
         toplayici.kaynagiSil(k)
         onbellegiBosalt()
+        if (k == Kaynak.MEDYA) medyayiYenidenEsle()
+    }
+
+    private fun medyayiYenidenEsle() {
+        try {
+            kaynaklar.medya?.yenidenEsle()
+        } catch (e: Exception) {
+            // Dinleyiciye ulaşılamadı: süren oturum, dinleyicinin sonraki olayına dek yazılmaz.
+        }
     }
 
     // ---- toplama -------------------------------------------------------------------------------------------------
@@ -197,7 +222,7 @@ class GozlemMotoru(
      * - Dilim, çalışan kaynaklar (ayar ya da izin) değişince, kaynak silinince ya da depo motorun dışından
      *   değiştirilince hepsi boşalır.
      *
-     * [nesil] her değişimde artar: değişim sırasında okunan veriyle yapılmış hesap önbelleğe yazılmaz.
+     * [nesil] hesabı etkileyen her değişimde artar: değişim sırasında okunan veriyle yapılmış hesap önbelleğe yazılmaz.
      */
     private class GunKaydi(val sonuc: GunHesabi.Sonuc, val ajandaNesli: Long)
 
@@ -215,7 +240,9 @@ class GozlemMotoru(
 
     private fun etkile(e: ToplamaEtkisi) {
         synchronized(onbellekKilidi) {
-            nesil++
+            // Hiçbir şeyi değiştirmeyen çağrı (çalışmayan kaynağın olayı, seyreltilen medya yoklaması) nesli artırmaz:
+            // yoksa sık gelen boş çağrılar, o sırada süren her hesabın önbelleğe yazılmasını engellerdi.
+            if (e.telefonBas != null || e.ajanda || e.budanan != null) nesil++
             if (e.ajanda) {
                 ajandaNesli++
                 olayOnbellegi = null
@@ -288,6 +315,7 @@ class GozlemMotoru(
         private val durumlar by lazy { kaynaklar() }
         private val uygulamalar by lazy { kayit.uygulamalar() }
         private val medyaUygulamalari by lazy { kayit.medyaUygulamalari() }
+        private val medyaDonemleri by lazy { imlec(Kaynak.MEDYA).kapsam }
         private val tumIsler by lazy { kaynaklar.ajanda?.tumu().orEmpty() }
         private val isOlaylari by lazy { olaylariOku(simdiMs, nesiller.first) }
         private val bitmisGorulen by lazy { kayit.bitmisGorulenler() }
@@ -349,7 +377,7 @@ class GozlemMotoru(
                 sarj = if (Kaynak.SARJ in calisan) veri(Kaynak.SARJ, kayit.sarj(uzunBas, genisSon)) else null,
                 ajanda = ajandaVerisi(tarih),
                 medya = if (Kaynak.MEDYA in calisan) {
-                    MedyaVerisi(veri(Kaynak.MEDYA, kayit.medya(genisBas, genisSon)), kayit.medyaAdlari(genisBas, genisSon), medyaUygulamalari)
+                    MedyaVerisi(medyaPenceresi(medyaDonemleri, genisBas, genisSon), kayit.medyaAdlari(genisBas, genisSon), medyaUygulamalari)
                 } else null,
             )
             return GunHesabi.hesapla(girdi)

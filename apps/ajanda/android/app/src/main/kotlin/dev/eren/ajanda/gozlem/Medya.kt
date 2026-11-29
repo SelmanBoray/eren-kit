@@ -77,6 +77,13 @@ interface MedyaOkuyucu {
     /** Bağlı değilken sistemden dinleyiciyi yeniden bağlamasını ister (saatlik işteki yoklama). */
     fun yenidenBagla() {}
 
+    /**
+     * Dinleyici bağlıysa süren oturumları kapatıp baştan göstermesini ister ([MedyaIzleyici.yenidenGoster]). Motor,
+     * kaynak yeniden açılınca ve verisi silinince çağırır: o an çalan içerik yeni bir "başladı" ile yeniden yazılır
+     * (yoksa silinen ya da kapalıyken başlayan oturumun kalanı "gözlendi, bir şey çalmadı" görünürdü).
+     */
+    fun yenidenEsle() {}
+
     /** Paketin adı ve türü; paket görünmüyorsa `null` (ham paket adı ad diye saklanmaz). */
     fun uygulama(paket: String): UygulamaBilgisi?
 }
@@ -110,6 +117,8 @@ data class MedyaDurumu(
  *   "çalıyor" der, adı sonra yollar) ya da kısa süre boş gelirse oturum bölünmez: ad süren oturuma yazılır.
  * - Sanatçı ve içerik uzunluğu sonradan gelebilir; süren oturuma [MedyaOlayTuru.AD] olarak eklenir.
  * - Metinler kırpılır ve [AZAMI_METIN] karakterde kesilir; boş metin bilinmiyor sayılır.
+ * - Her denetleyicinin son hali akılda tutulur: dinleyici yalnız değişen yarıyı bildirir ([durum], [ad]); öteki yarı
+ *   sistemden yeniden sorulmaz.
  *
  * @param oturumNo yeni oturumun kimliği (her çağrıda farklı; süreçler arasında da).
  */
@@ -118,11 +127,37 @@ class MedyaIzleyici(private val oturumNo: () -> String) {
 
     private val aciklar = LinkedHashMap<Any, Acik>()
 
+    /** Denetleyicilerin bilinen son halleri (çalmayanlar dahil). */
+    private val haller = LinkedHashMap<Any, MedyaAni>()
+
     /** Şu an çalan en az bir oturum var (dinleyici bu sürerken kapsamı yoklar). */
     val calanVar: Boolean get() = aciklar.isNotEmpty()
 
+    /**
+     * Yalnız oynatma durumu değişti; meta veri son bilinen haliyle kalır. Hali hiç görülmemiş denetleyicide ([gor]
+     * çağrılmamış) ve durum aynıysa olay çıkmaz.
+     */
+    fun durum(anMs: Long, denetleyici: Any, caliyor: Boolean): List<MedyaOlayi> {
+        val h = haller[denetleyici] ?: return emptyList()
+        return if (h.caliyor == caliyor) emptyList() else gor(anMs, denetleyici, h.copy(caliyor = caliyor))
+    }
+
+    /** Yalnız meta veri değişti; oynatma durumu son bilinen haliyle kalır. Hali hiç görülmemiş denetleyicide olay çıkmaz. */
+    fun ad(anMs: Long, denetleyici: Any, baslik: String?, sanatci: String?, icerikSureMs: Long?): List<MedyaOlayi> {
+        val h = haller[denetleyici] ?: return emptyList()
+        return gor(anMs, denetleyici, h.copy(baslik = baslik, sanatci = sanatci, icerikSureMs = icerikSureMs))
+    }
+
+    /**
+     * Süren bütün oturumlar biter ve denetleyicilerin bilinen son hallerinden baştan gösterilir: hâlâ çalan her içerik
+     * yeni kimlikle yeni bir "başladı" alır (kaynak yeniden açıldı ya da verisi silindi).
+     */
+    fun yenidenGoster(anMs: Long): List<MedyaOlayi> =
+        hepsiBitti(anMs) + haller.entries.toList().flatMap { (d, h) -> gor(anMs, d, h) }
+
     /** [denetleyici]'nin yeni hali. Döner: yazılacak olaylar (çoğu çağrıda boş). */
     fun gor(anMs: Long, denetleyici: Any, an: MedyaAni): List<MedyaOlayi> {
+        haller[denetleyici] = an
         val acik = aciklar[denetleyici]
         if (!an.caliyor) {
             if (acik == null) return emptyList()
@@ -159,11 +194,12 @@ class MedyaIzleyici(private val oturumNo: () -> String) {
 
     /** [denetleyici] yok oldu (uygulama oturumunu kapattı ya da etkin listeden düştü). */
     fun yokOldu(anMs: Long, denetleyici: Any): List<MedyaOlayi> {
+        haller.remove(denetleyici)
         val acik = aciklar.remove(denetleyici) ?: return emptyList()
         return listOf(MedyaOlayi(anMs, MedyaOlayTuru.BITTI, acik.no))
     }
 
-    /** Süren bütün oturumlar biter (dinleyici kopuyor, ya da oturumlar baştan gösterilecek). */
+    /** Süren bütün oturumlar biter (dinleyici kopuyor, ya da oturumlar baştan gösterilecek). Haller unutulmaz. */
     fun hepsiBitti(anMs: Long): List<MedyaOlayi> {
         val olaylar = aciklar.values.map { MedyaOlayi(anMs, MedyaOlayTuru.BITTI, it.no) }
         aciklar.clear()
@@ -177,6 +213,46 @@ class MedyaIzleyici(private val oturumNo: () -> String) {
         internal fun metin(s: String?): String? =
             s?.replace('\n', ' ')?.replace('\r', ' ')?.replace('\t', ' ')?.trim()?.take(AZAMI_METIN)?.trim()?.ifEmpty { null }
     }
+}
+
+/**
+ * Dinleyicinin saf çekirdeği: denetleyici değişimlerini [MedyaIzleyici]'den geçirir ve **yalnız olay çıktıysa**
+ * [gonder]'i çağırır. Oynatma durumunu saniyede birkaç kez yayınlayan uygulamanın olaysız çağrıları hiçbir şey
+ * göndermez (her gönderim bir depo yazımıdır). Kapsamı uzatan olaysız yoklama ayrı ve seyrektir: [yokla] (bağlanınca
+ * ve bir şey çalarken dakikada bir) ve [kop].
+ *
+ * @param gonder yazılacak olaylar; boş liste yalnız yoklamadır ("hâlâ bağlıyım").
+ */
+class MedyaAkisi(oturumNo: () -> String, private val gonder: (List<MedyaOlayi>) -> Unit) {
+    private val izleyici = MedyaIzleyici(oturumNo)
+
+    /** Şu an çalan en az bir oturum var. */
+    val calanVar: Boolean get() = izleyici.calanVar
+
+    private fun yaz(olaylar: List<MedyaOlayi>) {
+        if (olaylar.isNotEmpty()) gonder(olaylar)
+    }
+
+    /** Denetleyicinin tam hali (ilk görülüşünde bir kez okunur). */
+    fun gor(anMs: Long, denetleyici: Any, an: MedyaAni) = yaz(izleyici.gor(anMs, denetleyici, an))
+
+    /** Oynatma durumu geri çağrısı. */
+    fun durum(anMs: Long, denetleyici: Any, caliyor: Boolean) = yaz(izleyici.durum(anMs, denetleyici, caliyor))
+
+    /** Meta veri geri çağrısı. */
+    fun ad(anMs: Long, denetleyici: Any, baslik: String?, sanatci: String?, icerikSureMs: Long?) =
+        yaz(izleyici.ad(anMs, denetleyici, baslik, sanatci, icerikSureMs))
+
+    fun yokOldu(anMs: Long, denetleyici: Any) = yaz(izleyici.yokOldu(anMs, denetleyici))
+
+    /** Kaynak yeniden açıldı ya da verisi silindi: süren oturumlar baştan gösterilir. */
+    fun yenidenGoster(anMs: Long) = yaz(izleyici.yenidenGoster(anMs))
+
+    /** "Hâlâ bağlıyım": kapsam şimdiye uzar. */
+    fun yokla() = gonder(emptyList())
+
+    /** Dinleyici kopuyor: süren oturumlar biter; hiçbiri sürmüyorsa da son yoklama gider (kapsam kopma anına uzar). */
+    fun kop(anMs: Long) = gonder(izleyici.hepsiBitti(anMs))
 }
 
 /** Medya kaynağının günü kapsayan geniş aralıktaki satırları (motorun [GunGirdisi.medya]'sı). */
