@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
 import java.time.LocalTime
 
 /** Perde özetinin saf kuralları: ne sayılır, hangi söz söylenir, sahne nasıl dizilir, eğriler. */
@@ -101,13 +102,17 @@ class PerdeOzetiTest {
         assertEquals("İyi geceler.", PerdeOzeti.kapanisSozu(LocalTime.of(4, 59)))
     }
 
+    /** Fon haftanın gravürüdür: afişle aynı kural, renkli haftada komşu gri; hafta içinde değişmez, hep gri. */
     @Test
-    fun ayYukselir() {
-        assertEquals(0f, PerdeOzeti.ayYuksekligi(LocalTime.of(12, 0)), 0f)
-        assertEquals(0f, PerdeOzeti.ayYuksekligi(LocalTime.of(17, 0)), 0f)
-        assertEquals(0.5f, PerdeOzeti.ayYuksekligi(LocalTime.of(20, 15)), 0.01f)
-        assertEquals(1f, PerdeOzeti.ayYuksekligi(LocalTime.of(23, 45)), 0f)
-        assertEquals(1f, PerdeOzeti.ayYuksekligi(LocalTime.of(2, 0)), 0f)
+    fun fonHaftaninGriGravuru() {
+        // 12 Mart 2026: ISO 11. hafta, afiş G5 (renkli) -> G4.
+        assertEquals(4, ozet(Gunler.DOLU).fonNo)
+        val pazartesi = LocalDate.of(2026, 3, 9)
+        assertEquals(setOf(4), (0L..6L).map { PerdeOzeti.haftaninGravuru(pazartesi.plusDays(it)) }.toSet())
+        // Ardışık yedi hafta: afiş 5, 6, 7, 1, 2, 3, 4 -> fon 4, 7, 7, 2, 2, 3, 4.
+        assertEquals(listOf(4, 7, 7, 2, 2, 3, 4), (0L..6L).map { PerdeOzeti.haftaninGravuru(pazartesi.plusWeeks(it)) })
+        val yil = (0L..370L).map { PerdeOzeti.haftaninGravuru(LocalDate.of(2026, 1, 1).plusDays(it)) }.toSet()
+        assertEquals(PerdeOzeti.GRI_GRAVURLER.toSet(), yil)
     }
 
     @Test

@@ -120,6 +120,7 @@ fun GunPerdesi(ozet: PerdeOzeti, onKapat: () -> Unit, modifier: Modifier = Modif
     BackHandler { kapat() }
 
     val r = perdeRenkleri()
+    val m = rememberPerdeMalzemesi(ozet.fonNo, r)
     val ust = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     BoxWithConstraints(
         modifier
@@ -136,7 +137,7 @@ fun GunPerdesi(ozet: PerdeOzeti, onKapat: () -> Unit, modifier: Modifier = Modif
         val ortulu = durum.evre == PerdeEvresi.INIYOR || durum.evre == PerdeEvresi.KAPALI
 
         Column(Modifier.fillMaxSize().then(if (ortulu) Modifier.clearAndSetSemantics {} else Modifier)) {
-            SahneAlani(ozet, durum, r, sacakAlti, Modifier.fillMaxWidth().height(sahneBoyu)) { durum.alkisla(kapsam) }
+            SahneAlani(ozet, durum, r, m, sacakAlti, Modifier.fillMaxWidth().height(sahneBoyu)) { durum.alkisla(kapsam) }
             Program(ozet, durum, r, yanPay, Modifier.weight(1f).fillMaxWidth())
             Box(
                 Modifier
@@ -158,12 +159,12 @@ fun GunPerdesi(ozet: PerdeOzeti, onKapat: () -> Unit, modifier: Modifier = Modif
             }
         }
 
-        PerdeKatmani(ozet, durum, r, onKulis) { kapat() }
+        PerdeKatmani(ozet, durum, r, m, onKulis) { kapat() }
 
         // Çerçeve (sahne ağzı): yan perdeler ve saçak hep önde; dokunmayı almaz, TalkBack okumaz.
         Canvas(Modifier.fillMaxSize()) {
-            yanPerdeler(r, bagY = sahneBoyu.toPx() * 0.9f)
-            sacak(r, ust.toPx(), SACAK.toPx())
+            yanPerdeler(r, m, bagY = sahneBoyu.toPx() * 0.9f)
+            sacak(r, m, ust.toPx(), SACAK.toPx())
         }
     }
 }
@@ -229,6 +230,7 @@ private fun SahneAlani(
     ozet: PerdeOzeti,
     durum: PerdeDurumu,
     r: PerdeRenkleri,
+    m: PerdeMalzemesi,
     ust: Dp,
     modifier: Modifier,
     onAlkis: () -> Unit,
@@ -250,7 +252,7 @@ private fun SahneAlani(
         val sahnedekiler = ozet.sahnedekiler
         Canvas(Modifier.fillMaxSize()) {
             val zu = yer.zeminUst.dp.toPx()
-            fon(r, ust.toPx(), zu, ozet.ayYuksekligi)
+            fon(r, m, ust.toPx(), zu)
             zemin(r, zu)
             val t = durum.giris.value
             for (y in yer.yerler) golge(r, y.x.dp.toPx(), y.alt.dp.toPx(), y.g.dp.toPx(), PerdeZamani.giris(y.sira, t))
@@ -449,7 +451,14 @@ private fun Karakalem(o: Oyuncu, r: PerdeRenkleri) {
 // -------------------------------------------------------------------------------------------------
 
 @Composable
-private fun PerdeKatmani(ozet: PerdeOzeti, durum: PerdeDurumu, r: PerdeRenkleri, onKulis: (() -> Unit)?, onKapat: () -> Unit) {
+private fun PerdeKatmani(
+    ozet: PerdeOzeti,
+    durum: PerdeDurumu,
+    r: PerdeRenkleri,
+    m: PerdeMalzemesi,
+    onKulis: (() -> Unit)?,
+    onKapat: () -> Unit,
+) {
     val gorunur by remember(durum) { derivedStateOf { durum.perde.value > 0.0005f } }
     if (!gorunur) return
     val acilis = durum.evre == PerdeEvresi.ACILIYOR
@@ -468,7 +477,7 @@ private fun PerdeKatmani(ozet: PerdeOzeti, durum: PerdeDurumu, r: PerdeRenkleri,
                 // İnik perde arkadakine dokundurmaz.
                 .then(if (acilis) Modifier else Modifier.pointerInput(Unit) { detectTapGestures { } }),
         ) {
-            Canvas(Modifier.fillMaxSize()) { inenPerde(r) }
+            Canvas(Modifier.fillMaxSize()) { inenPerde(r, m) }
             if (acilis) {
                 Column(
                     Modifier.align(Alignment.Center).padding(start = 44.dp, end = 44.dp, bottom = 12.dp),

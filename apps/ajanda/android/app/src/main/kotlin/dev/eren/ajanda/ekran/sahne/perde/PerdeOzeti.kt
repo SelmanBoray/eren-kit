@@ -5,7 +5,9 @@ import dev.eren.ajanda.ekran.sahne.tema.LevhaRengi
 import dev.eren.ajanda.ekran.sahne.veri.BugunKaydi
 import dev.eren.ajanda.ekran.sahne.veri.BugunModeli
 import dev.eren.ajanda.ekran.sahne.veri.LevhaHali
+import java.time.LocalDate
 import java.time.LocalTime
+import java.time.temporal.IsoFields
 
 /**
  * Perde (gün kapanışı) için Bugün modelinden okunan salt görüntüleme özeti. Saf: saat dışarıdan gelir, hiçbir kayıt
@@ -16,6 +18,7 @@ import java.time.LocalTime
  * - [emanetler]: bugünün hâlâ açık, tamamlanabilir işleri ("yarına emanet"). Notlar iş değildir, sayılmaz. Önceki
  *   günlerden kalanlar da sayılmaz: kapanış bugünü kapatır, eski borcu hatırlatmaz (Bugün ekranı onları zaten gösterir).
  * - [yarin]: yarının açık işleri (yaklaşanlardaki yarın grubu), "yarının afişi".
+ * - [fonNo]: sahnenin arkasına asılan fon perdesi, o haftanın gravürü ([haftaninGravuru]).
  */
 @Immutable
 data class PerdeOzeti(
@@ -29,8 +32,8 @@ data class PerdeOzeti(
     /** Perde inince söylenen söz; saate göre ("İyi akşamlar.", "İyi geceler."). */
     val kapanis: String,
     val kapanisAlt: String,
-    /** Fondaki ayın yüksekliği, 0 ufuk .. 1 tepe (saatten). */
-    val ayYuksekligi: Float,
+    /** Sahnenin fon perdesi: haftanın gri gravürü (`kulis_kapak_<no>`; KULIS.md §11, §14.3). */
+    val fonNo: Int,
 ) {
     val dizilis: Dizilis get() = Dizilis.kur(oyuncular.size)
 
@@ -103,7 +106,7 @@ data class PerdeOzeti(
                 yarin = yarin,
                 kapanis = kapanisSozu(saat),
                 kapanisAlt = KAPANIS_ALT,
-                ayYuksekligi = ayYuksekligi(saat),
+                fonNo = haftaninGravuru(model.bugun),
             )
         }
 
@@ -128,12 +131,20 @@ data class PerdeOzeti(
 
         const val KAPANIS_ALT = "Lamba yanık; sahne yarına hazır."
 
-        /** Fondaki ay 17:00'de ufukta, 23:30'da tepede; gece yarısından sonra tepede kalır, gündüz ufukta bekler. */
-        fun ayYuksekligi(saat: LocalTime): Float {
-            val dk = saat.toSecondOfDay() / 60f
-            if (dk < 5 * 60f) return 1f
-            return ((dk - 17 * 60f) / (6.5f * 60f)).coerceIn(0f, 1f)
+        /**
+         * Haftanın gravürü: Kulis'in haftalık afişiyle aynı kural (ISO hafta numarası mod 7 + 1; KULIS.md §11). Perde'nin
+         * fonu mürekkebe çekilip karartıldığı için yalnız gri gravürler ([GRI_GRAVURLER]) asılır; afişin renkli olduğu
+         * haftada (G1, G5, G6) komşu gri gravür. Hafta boyunca aynı fon, pazartesi yenisi.
+         */
+        fun haftaninGravuru(gun: LocalDate): Int = when (val afis = gun.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR) % 7 + 1) {
+            1 -> 2
+            5 -> 4
+            6 -> 7
+            else -> afis
         }
+
+        /** Gri (tek kanallı) gravürler: G2 *On Stage III*, G3 *On Stage I*, G4 *In the Opera Box*, G7 *Taking a Bow*. */
+        val GRI_GRAVURLER = listOf(2, 3, 4, 7)
     }
 }
 
