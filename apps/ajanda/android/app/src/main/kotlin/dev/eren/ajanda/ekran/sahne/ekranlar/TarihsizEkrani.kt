@@ -50,6 +50,7 @@ import dev.eren.ajanda.ekran.sahne.bilesen.TaslakSatir
 import dev.eren.ajanda.ekran.sahne.bilesen.TostAlani
 import dev.eren.ajanda.ekran.sahne.bilesen.TostDurumu
 import dev.eren.ajanda.ekran.sahne.bilesen.TostKanaliniBagla
+import dev.eren.ajanda.ekran.sahne.bilesen.bitisSaati
 import dev.eren.ajanda.ekran.sahne.bilesen.cizimYuvasiOnbellekli
 import dev.eren.ajanda.ekran.sahne.bilesen.kesikCerceve
 import dev.eren.ajanda.ekran.sahne.spot.SpotDeposu
@@ -276,6 +277,8 @@ private fun BitenHaplari(
                     erisim = {
                         if (k.tamamlanabilir) customActions = listOf(CustomAccessibilityAction("Yeniden aç") { h.tamamla(k, false); true })
                     },
+                    // Yalnız bugün bitmiş ve bitişi kesin görülmüş işte; eski bitenler saatsiz kalır.
+                    saat = bitisSaati(k),
                 )
             }
         }

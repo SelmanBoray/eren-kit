@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -36,7 +37,11 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import dev.eren.ajanda.ekran.sahne.bilesen.BitisSaatleri
+import dev.eren.ajanda.ekran.sahne.bilesen.LocalBitisSaatleri
 import dev.eren.ajanda.ekran.sahne.bilesen.SahneCubugu
+import dev.eren.ajanda.ekran.sahne.bilesen.rememberBitisSaatleri
+import dev.eren.ajanda.ekran.sahne.bilesen.sahneGreni
 import dev.eren.ajanda.ekran.sahne.cizim.CizimOnerisi
 import dev.eren.ajanda.ekran.sahne.cizim.varsayilanLevhaRengi
 import dev.eren.ajanda.ekran.sahne.ekranlar.AyarlarYerTutucu
@@ -59,6 +64,8 @@ import dev.eren.ajanda.ekran.sahne.kulis.KapaklariIsit
 import dev.eren.ajanda.ekran.sahne.kulis.KulisEkrani
 import dev.eren.ajanda.ekran.sahne.kulis.KulisKaynagi
 import dev.eren.ajanda.ekran.sahne.kulis.KulisKocani
+import dev.eren.ajanda.ekran.sahne.kulis.halka.HalkaEsleyici
+import dev.eren.ajanda.ekran.sahne.kulis.halka.HalkaGunu
 import dev.eren.ajanda.ekran.sahne.kulis.rememberBugununHalkasi
 import dev.eren.ajanda.ekran.sahne.kulis.rememberGununHalkasi
 import dev.eren.ajanda.ekran.sahne.kulis.rememberKulisGunleri
@@ -81,6 +88,7 @@ import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import dev.eren.ajanda.ekran.sahne.veri.AyrintiOzeti
 import dev.eren.ajanda.ekran.sahne.veri.BugunDeposu
 import dev.eren.ajanda.ekran.sahne.veri.BugunKaydi
+import dev.eren.ajanda.ekran.sahne.veri.BugunModeli
 import dev.eren.ajanda.ekran.sahne.veri.FormDeposu
 import dev.eren.ajanda.ekran.sahne.veri.FormSonucu
 import kotlinx.coroutines.delay
@@ -159,6 +167,10 @@ fun SahneKok(
         etkin = gezgin.ust == Hedef.Sekme.BUGUN && !kulisPerdede && !perdeGorunur,
     )
     val miniSupurme = rememberMiniHalkaSupurmesi()
+    // Biten hap'larının el yazısı saati (KULIS.md §14.4): yalnız Kulis'in bugün, kesin gördüğü bitişler; ötekiler saatsiz.
+    val bitisSaatleri = bugununBitisSaatleri(
+        kulisKaynagi, bugunDeposu, bugunModeli, tarihsizde = gezgin.sekme == Hedef.Sekme.TARIHSIZ, bugun, miniHalka,
+    )
     // Kulis açılmadan bugünün kapağı arka planda çözülür (açılışın ilk karesi görsel çözmeyi beklemesin).
     if (kulisKaynagi != null) KapaklariIsit(remember(bugun) { listOf(bugun) })
     // Gün değişince Spot'un dünkü durumu (kabul ve geri alması, dinlenme) bugüne kalmaz.
@@ -194,7 +206,8 @@ fun SahneKok(
         }
     }
     val yogunluk = LocalDensity.current
-    Box(modifier.fillMaxSize().background(Sahne.renk.zemin)) {
+    // Zemin ve kâğıt greni (KULIS.md §14.2): duvar dokunur; levhalar ve katmanlar kendi yüzeyini boyar, gren almaz.
+    Box(modifier.fillMaxSize().background(Sahne.renk.zemin).sahneGreni()) {
         SahneGezinme(
             gezgin,
             // Perde (ya da perdeden açılmış Kulis) açıkken altındakiler TalkBack'e de kapalı (dokunuşu üstteki tutar).
@@ -224,30 +237,32 @@ fun SahneKok(
             },
         ) { h ->
             when (h) {
-                Hedef.Sekme.BUGUN -> BugunEkrani(
-                    bugunDeposu, bugun,
-                    onKayit = { gezgin.ac(it.ayrintiHedefi()) },
-                    onAyarlar = { gezgin.ac(Hedef.Ayarlar) },
-                    eylemler = eylemler,
-                    isik = isik,
-                    onGunuKapat = if (perdeOlur) ({ perdeAcik = true }) else null,
-                    spot = spotDeposu,
-                    spotVakti = spotVakti,
-                    kulisKocani = if (kulisKaynagi == null) null else { tam ->
-                        KulisKocani(
-                            miniHalka,
-                            onClick = {
-                                kocandanAcildi = true
-                                gezgin.ac(Hedef.Kulis())
-                            },
-                            tam = tam,
-                            odakIste = kocandanAcildi && gezgin.ust == Hedef.Sekme.BUGUN,
-                            onOdakIstendi = { kocandanAcildi = false },
-                            supurme = miniSupurme,
-                        )
-                    },
-                    onKulis = if (kulisKaynagi == null) null else ({ gezgin.ac(Hedef.Kulis()) }),
-                )
+                Hedef.Sekme.BUGUN -> CompositionLocalProvider(LocalBitisSaatleri provides bitisSaatleri) {
+                    BugunEkrani(
+                        bugunDeposu, bugun,
+                        onKayit = { gezgin.ac(it.ayrintiHedefi()) },
+                        onAyarlar = { gezgin.ac(Hedef.Ayarlar) },
+                        eylemler = eylemler,
+                        isik = isik,
+                        onGunuKapat = if (perdeOlur) ({ perdeAcik = true }) else null,
+                        spot = spotDeposu,
+                        spotVakti = spotVakti,
+                        kulisKocani = if (kulisKaynagi == null) null else { tam ->
+                            KulisKocani(
+                                miniHalka,
+                                onClick = {
+                                    kocandanAcildi = true
+                                    gezgin.ac(Hedef.Kulis())
+                                },
+                                tam = tam,
+                                odakIste = kocandanAcildi && gezgin.ust == Hedef.Sekme.BUGUN,
+                                onOdakIstendi = { kocandanAcildi = false },
+                                supurme = miniSupurme,
+                            )
+                        },
+                        onKulis = if (kulisKaynagi == null) null else ({ gezgin.ac(Hedef.Kulis()) }),
+                    )
+                }
                 Hedef.Sekme.TAKVIM -> TakvimEkrani(
                     bugunDeposu?.takvim, bugun,
                     onKayit = { gezgin.ac(it.ayrintiHedefi()) },
@@ -267,12 +282,14 @@ fun SahneKok(
                         }
                     },
                 )
-                Hedef.Sekme.TARIHSIZ -> TarihsizEkrani(
-                    bugunDeposu?.tarihsiz,
-                    onKayit = { gezgin.ac(it.ayrintiHedefi()) },
-                    spot = spotDeposu,
-                    onSpotBugun = { gezgin.sekmeSec(Hedef.Sekme.BUGUN) },
-                )
+                Hedef.Sekme.TARIHSIZ -> CompositionLocalProvider(LocalBitisSaatleri provides bitisSaatleri) {
+                    TarihsizEkrani(
+                        bugunDeposu?.tarihsiz,
+                        onKayit = { gezgin.ac(it.ayrintiHedefi()) },
+                        spot = spotDeposu,
+                        onSpotBugun = { gezgin.sekmeSec(Hedef.Sekme.BUGUN) },
+                    )
+                }
                 // Katman yalnız kendini kapatır (Gezgin.kapat): kapanış sürerken ikinci "Kapat", "Bitti"nin gecikmeli
                 // kapanışı ya da kaydetmenin sonucu alttakini kapatmaz.
                 is Hedef.Ayrinti -> AyrintiEkrani(
@@ -334,6 +351,33 @@ fun SahneKok(
             BackHandler(enabled = transition.targetState == EnterExitState.Visible) { perdedenKulis = false }
         }
     }
+}
+
+/**
+ * Bugünün güvenilir bitiş saatleri ([BitisSaatleri]): taban Bugün koçanının mini halkasıdır ([miniHalka]; ek okuma
+ * yok). Bugün'ün ya da (o sekme açıkken) Tarihsizler'in bitenlerine yeni bir iş girince halka bir kez daha okunur ki
+ * saat hap'ın yanına hemen düşsün ([rememberBitisSaatleri]). Tarihsizler'in modeli yalnız o sekme seçiliyken izlenir
+ * (deposu sekmeye ilk geçişte kurulur; burada erkenden kurulmaz). [kaynak] `null`: Kulis yok, hiç saat yok.
+ */
+@Composable
+private fun bugununBitisSaatleri(
+    kaynak: KulisKaynagi?,
+    depo: BugunDeposu?,
+    bugunModeli: State<BugunModeli>?,
+    tarihsizde: Boolean,
+    bugun: LocalDate,
+    miniHalka: HalkaGunu?,
+): BitisSaatleri {
+    if (kaynak == null) return BitisSaatleri.Yok
+    val oku = remember(kaynak, bugun) { { HalkaEsleyici.esle(kaynak.gun(bugun)) } }
+    val bugunde by remember(bugunModeli) {
+        derivedStateOf { bugunModeli?.value?.takeIf { it.yuklendi }?.bitenler?.mapTo(HashSet()) { it.paylasimKimligi } }
+    }
+    val tarihsizModeli = if (depo != null && tarihsizde) depo.tarihsiz.model.collectAsState() else null
+    val tarihsizlerde by remember(tarihsizModeli) {
+        derivedStateOf { tarihsizModeli?.value?.takeIf { it.yuklendi }?.bitenler?.mapTo(HashSet()) { it.paylasimKimligi } }
+    }
+    return rememberBitisSaatleri(oku, bugun, miniHalka, listOf(bugunde, tarihsizlerde))
 }
 
 /** Dokunulan satırın ayrıntısı: kimlik ve örnek günü (tekrarda ayrıntı ve eylemleri yalnız o örneği hedefler). */
