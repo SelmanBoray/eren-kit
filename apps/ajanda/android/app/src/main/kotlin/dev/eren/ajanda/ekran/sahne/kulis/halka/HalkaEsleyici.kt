@@ -17,6 +17,7 @@ import dev.eren.ajanda.gozlem.UygulamaTuru
  * - İşler: biten işler ([dev.eren.ajanda.gozlem.GunHalkasi.bitenIsler]) ve plan çizelgesinin henüz bitmemiş saatli
  *   işleri (halkada mavi çentik). Saatsiz işin planı halkaya girmez.
  * - Uyku kırpılmaz (önceki geceden gelen uyku eksi dakikayla başlar; çizim kırpar, döküm gerçek saatini yazar).
+ * - Medya: motorun oturumları olduğu gibi (30 sn kuralını motor uygular); yalnız uygulama adı taşınır, içerik adı değil.
  * - Bugün (gün bitmemiş): `simdiDk` dolu.
  */
 object HalkaEsleyici {
@@ -71,6 +72,7 @@ object HalkaEsleyici {
             sarj = h.sarjDilimleri.map { HalkaAraligi(dk(it.basMs), dk(it.bitMs)) },
             isler = (biten + acikPlanlar).sortedBy { it.bitisDk ?: it.planDk ?: Double.MAX_VALUE },
             adimlar = h.adimDilimleri.map { HalkaAdimi(dk(it.basMs), dk(it.bitMs), it.adim) },
+            medya = h.medya.sortedBy { it.basMs }.map { HalkaMedyasi(dk(it.basMs), dk(it.bitMs), it.kaynakAdi) },
         )
     }
 }

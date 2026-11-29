@@ -175,7 +175,7 @@ fun KulisHalkasi(
                 izinVer = izinVer,
             )
         }
-        HalkaLejanti(Modifier.padding(top = 12.dp), renk)
+        HalkaLejanti(Modifier.padding(top = 12.dp), renk, medya = gun.medya.isNotEmpty())
         Box(
             Modifier
                 .padding(top = 4.dp)

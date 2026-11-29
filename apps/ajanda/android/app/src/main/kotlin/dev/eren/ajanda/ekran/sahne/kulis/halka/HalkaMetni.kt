@@ -19,7 +19,7 @@ data class HalkaOkuma(val saat: String, val satir: String, val ek: String?, val 
 @Immutable
 data class DokumSatiri(val dk: Int?, val saat: String, val metin: String, val erisim: String, val tur: DokumTuru)
 
-enum class DokumTuru { UYKU, EKRAN, SARJ, ADIM, IS, PLAN }
+enum class DokumTuru { UYKU, EKRAN, SARJ, ADIM, IS, PLAN, MEDYA }
 
 /** Halka metinleri (saf). Türkçe ek ve sayılar motorun [TurkceMetin]'inden. */
 object HalkaMetni {
@@ -101,7 +101,13 @@ object HalkaMetni {
         }
         val simdi = g.bugun && dk >= g.ustDk
         val sarjda = g.sarj.any { it.icerir(m) }
-        val ek = if (sarjda) (if (simdi) "Şarjda" else "Şarjdaydı") else null
+        // Çalan medya ekran satırını değiştirmez, yanına yazılır (ekran kapalıyken çalan da böyle okunur). İçeriğin adı
+        // buraya girmez; yalnız uygulama.
+        val calan = g.medya.firstOrNull { m >= it.basDk && m < it.bitDk }
+        val ek = listOfNotNull(
+            if (sarjda) (if (simdi) "Şarjda" else "Şarjdaydı") else null,
+            calan?.let { if (simdi) "${it.uygulama} çalıyor" else "${it.uygulama} çalıyordu" },
+        ).joinToString(" · ").ifEmpty { null }
 
         // Satır iki biçimde kurulur: cümle başı ve küçük harfle (erişim metninde virgülden sonra).
         var buyuk: String
@@ -158,7 +164,7 @@ object HalkaMetni {
         val erisim = buildString {
             append(saatMetni).append(", ").append(kucuk)
             grupEki?.let { append(", ").append(it) }
-            ek?.let { append(", ").append(kucukBasla(it)) }
+            ek?.let { append(", ").append(kucukBasla(it).replace(" · ", ", ")) }
         }
         return HalkaOkuma(saatMetni, buyuk, ek, is_ != null, erisim)
     }
@@ -211,6 +217,11 @@ object HalkaMetni {
         g.sarj.forEach { s ->
             satirlar += s.basDk to DokumSatiri(dk(s.basDk), aralik(s.basDk, s.bitDk), "Şarjda",
                 "${aralikErisim(s.basDk, s.bitDk)}, şarjda", DokumTuru.SARJ)
+        }
+        g.medya.forEach { c ->
+            val sure = c.bitDk - c.basDk
+            satirlar += c.basDk to DokumSatiri(dk(c.basDk), aralik(c.basDk, c.bitDk), "Çalan medya: ${c.uygulama}, ${kisaSure(sure)}",
+                "${aralikErisim(c.basDk, c.bitDk)}, çalan medya: ${c.uygulama}, ${uzunSure(sure)}", DokumTuru.MEDYA)
         }
         g.adimlar.filter { it.adim >= DOKUM_ADIM_ESIGI }.forEach { a ->
             val n = TurkceMetin.sayi(a.adim)

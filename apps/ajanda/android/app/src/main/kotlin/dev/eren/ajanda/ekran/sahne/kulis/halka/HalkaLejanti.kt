@@ -12,6 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.testTag
@@ -29,6 +30,9 @@ enum class LejantIsareti(val ad: String) {
     UYKU("tahmini uyku"),
     SARJ("şarj"),
     ADIM("adım"),
+
+    /** Dinleme çizgisi; yalnız günde çalan medya varsa lejanta girer (KULIS-KAYNAKLAR.md §7.1). */
+    MEDYA("çalan medya"),
 }
 
 /**
@@ -37,7 +41,7 @@ enum class LejantIsareti(val ad: String) {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun HalkaLejanti(modifier: Modifier = Modifier, renk: HalkaRenkleri = halkaRenkleri()) {
+fun HalkaLejanti(modifier: Modifier = Modifier, renk: HalkaRenkleri = halkaRenkleri(), medya: Boolean = false) {
     val stil = Sahne.kulisYazi.kucuk
     Column(
         modifier
@@ -60,7 +64,7 @@ fun HalkaLejanti(modifier: Modifier = Modifier, renk: HalkaRenkleri = halkaRenkl
             }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            LejantIsareti.entries.forEach { i ->
+            LejantIsareti.entries.filter { medya || it != LejantIsareti.MEDYA }.forEach { i ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Canvas(Modifier.size(width = 14.dp, height = 12.dp)) { isaretCiz(i, renk) }
                     Metin(i.ad, stil = stil, renk = renk.kursun)
@@ -78,6 +82,10 @@ private fun DrawScope.isaretCiz(i: LejantIsareti, renk: HalkaRenkleri) {
         LejantIsareti.GECIKME -> drawLine(renk.kirmiziKalem, Offset(0f, c.y), Offset(size.width, c.y), 2.dp.toPx())
         LejantIsareti.UYKU -> drawRect(renk.uyku, Offset(0f, c.y - 3.dp.toPx()), Size(size.width, 6.dp.toPx()))
         LejantIsareti.SARJ -> drawLine(renk.kursun, Offset(0f, c.y), Offset(size.width, c.y), 2.dp.toPx())
+        LejantIsareti.MEDYA -> drawLine(
+            renk.murekkep.copy(alpha = 0.5f), Offset(0f, c.y), Offset(size.width, c.y), 2.dp.toPx(),
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(HalkaOlcu.MEDYA_CIZGI.dp.toPx(), HalkaOlcu.MEDYA_ARA.dp.toPx())),
+        )
         LejantIsareti.ADIM -> drawLine(
             renk.murekkep.copy(alpha = 0.7f), Offset(c.x, 2.dp.toPx()), Offset(c.x, size.height - 2.dp.toPx()),
             3.dp.toPx(), cap = StrokeCap.Round,

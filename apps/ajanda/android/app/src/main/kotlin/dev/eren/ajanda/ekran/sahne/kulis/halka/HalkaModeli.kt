@@ -23,6 +23,8 @@ import kotlin.math.floor
  *   başlamamıştı) **bilinmiyor**dur: orada "ekran kapalı" denmez ve "ne zamandır kapalı" o aradan sayılmaz.
  * @property ekran ekranın açık olduğu dilimler (30 sn'den kısalar eşleyicide atılır), zaman sırasıyla.
  * @property uykular tahmini uykular, **kırpılmamış**: önceki geceden gelen uyku eksi dakikayla başlayabilir.
+ * @property medya telefonda çalan medya oturumları (dinleme çizgisi; ekran kapalıyken de), zaman sırasıyla. Çalan medya
+ *   kaynağı çalışmıyorsa boştur ve halkada, lejantta, okumada hiçbir izi olmaz.
  */
 @Immutable
 data class HalkaGunu(
@@ -36,6 +38,7 @@ data class HalkaGunu(
     val sarj: List<HalkaAraligi> = emptyList(),
     val isler: List<HalkaIsi> = emptyList(),
     val adimlar: List<HalkaAdimi> = emptyList(),
+    val medya: List<HalkaMedyasi> = emptyList(),
 ) {
     /** Günün başı (yerel gece yarısı). */
     val basAn: ZonedDateTime = tarih.atStartOfDay(dilim)
@@ -60,6 +63,7 @@ data class HalkaGunu(
                 sarj.forEach { add(it.bitDk) }
                 uykular.forEach { add(it.bitDk) }
                 isler.forEach { i -> i.bitisDk?.let { add(it) } }
+                medya.forEach { add(it.bitDk) }
             }
             val son = uclar.maxOrNull() ?: return null
             return floor(son).toInt().coerceIn(0, ustDk)
@@ -123,6 +127,10 @@ data class HalkaIsi(
     /** İş bitti mi (an bilinmese de). */
     val bitti: Boolean = bitisDk != null,
 )
+
+/** Çalan bir medya oturumu: hangi uygulamada çaldığı. İçeriğin adı halkaya taşınmaz (yalnız Repertuvar'da). */
+@Immutable
+data class HalkaMedyasi(val basDk: Double, val bitDk: Double, val uygulama: String)
 
 /** Bir saatlik adım dilimi (yaz saati gününde 23 ya da 25 dilim). */
 @Immutable

@@ -17,6 +17,14 @@ object HalkaOlcu {
     const val UYKU_R = 94f
     const val UYKU_K = 6f
     const val SARJ_K = 2f
+
+    /** Dinleme çizgisi (çalan medya): uyku izi (91–97) ile ekran izi (103–125) arasındaki boşlukta. */
+    const val MEDYA_R = 100f
+    const val MEDYA_K = 2f
+
+    /** Dinleme çizgisinin kesik deseni: çizgi ve ara (yay boyunca, dp). */
+    const val MEDYA_CIZGI = 4f
+    const val MEDYA_ARA = 2f
     const val EKRAN_R = 114f
     const val EKRAN_K = 22f
     /** Sürüklenirken altındaki dilim iki yana bu kadar kalınlaşır. */

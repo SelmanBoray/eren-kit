@@ -5,6 +5,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TileMode
@@ -29,6 +30,7 @@ internal class HalkaSahnesi(val gun: HalkaGunu) {
     val yaylar: List<CizimYayi> = if (gun.ekranIzni) HalkaHesap.cizimAcilari(HalkaHesap.sadelestir(gun.ekran), L, boslukDerece) else emptyList()
     val uykular: List<Pair<Float, Float>> = gun.uykular.mapNotNull { HalkaHesap.kirpikAci(it.basDk, it.bitDk, L) }
     val sarjlar: List<Pair<Float, Float>> = gun.sarj.mapNotNull { HalkaHesap.kirpikAci(it.basDk, it.bitDk, L) }
+    val medya: List<Pair<Float, Float>> = gun.medya.mapNotNull { HalkaHesap.kirpikAci(it.basDk, it.bitDk, L) }
     val planlar: List<Float> = gun.isler.mapNotNull { i -> i.planDk?.takeIf { it in 0.0..L.toDouble() }?.let { HalkaHesap.aci(it, L) } }
     val sapmalar: List<Pair<Float, Float>> = gun.isler.mapNotNull { i ->
         val p = i.planDk ?: return@mapNotNull null
@@ -101,6 +103,22 @@ internal fun DrawScope.halkaCiz(s: HalkaSahnesi, h: HalkaCizimHali, renk: HalkaR
     val uykuR = HalkaOlcu.UYKU_R * b
     s.uykular.forEach { (bas, bit) -> kirp(bas, bit, acikAci)?.let { yay(it.first, it.second, uykuR, HalkaOlcu.UYKU_K * b, renk.uyku) } }
     s.sarjlar.forEach { (bas, bit) -> kirp(bas, bit, acikAci)?.let { yay(it.first, it.second, uykuR, HalkaOlcu.SARJ_K * b, renk.kursun) } }
+
+    // Dinleme çizgisi: çalan medya (ekran kapalıyken de); yarı saydam mürekkep, kesik kesik (hemen içindeki şarj
+    // çizgisi de ince ve gridir: ikisi yalnız yarıçapla ayrılmasın).
+    if (s.medya.isNotEmpty()) {
+        val medyaRenk = renk.murekkep.copy(alpha = 0.5f)
+        val r = HalkaOlcu.MEDYA_R * b
+        val kalem = Stroke(
+            width = HalkaOlcu.MEDYA_K * b,
+            cap = StrokeCap.Butt,
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(HalkaOlcu.MEDYA_CIZGI * b, HalkaOlcu.MEDYA_ARA * b)),
+        )
+        s.medya.forEach { (bas, bit) ->
+            val (a0, a1) = kirp(bas, bit, acikAci) ?: return@forEach
+            if (a1 > a0) drawArc(medyaRenk, a0 - 90f, a1 - a0, useCenter = false, topLeft = Offset(c.x - r, c.y - r), size = Size(2 * r, 2 * r), style = kalem)
+        }
+    }
 
     // Ekran izi: oluk, sonra dilimler.
     val ekranR = HalkaOlcu.EKRAN_R * b
