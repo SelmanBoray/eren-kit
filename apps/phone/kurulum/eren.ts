@@ -1,8 +1,9 @@
-// Telefon servisini yöneten küçük komut: eren durum | yeniden-baslat | dur | baslat | log [n] [--bekci] | eslestir [...]
+// Telefon servisini yöneten küçük komut: eren durum | yeniden-baslat | dur | baslat | log [n] [--bekci] | eslestir [...] | kulis [...]
 // ("eren" komut adıdır.) Veri kökü ve görev adı ortamdan: ortam.ts.
 import { execFileSync, spawnSync } from "node:child_process";
 import { closeSync, existsSync, fstatSync, openSync, readSync } from "node:fs";
 import { join } from "node:path";
+import { kulisKomutuCalistir } from "./kulis.ts";
 import { bekciIstegi, durumOzeti, guncelSha, servisiDogrulaBekle, veriKokuMesaji } from "./kur.ts";
 import {
   ESKI_KOK_BAYRAGI,
@@ -38,6 +39,7 @@ const YARDIM = `Kullanım: eren <komut>
   eslestir [seçenek]    kurulu (güncel) sürümün eşleştirme komutu: seçeneksiz telefon (sohbet)
                         için kod ve QR; --ajanda ajanda uygulaması için; --liste, --kaldir <kimlik>
                         (ayrıntı: eren eslestir --yardim)
+  kulis durum           PC gözleminin (Kulis) durumu; içerik göstermez (ayrıntı: eren kulis yardim)
   yardim | -h           bu yardım`;
 
 export const sureMetni = (ms: number): string => {
@@ -480,6 +482,8 @@ const komutCalistir = async (argv: readonly string[]): Promise<number> => {
       return logKomutu(geri);
     case "eslestir":
       return eslestirKomutu(geri);
+    case "kulis":
+      return kulisKomutuCalistir(geri);
     case undefined:
     case "yardim":
     case "-h":
