@@ -38,7 +38,7 @@ import org.robolectric.annotation.GraphicsMode
  * Plan ve gerçeğin ekran görüntüleri (KULIS.md §5.6): kapanmış dolu gün açık ve koyu, süren gün, kenar durumları
  * (uzun başlık, iptal, ölçek dışı, ertesi güne taşan bitiş, tarihsizlere alınan), sekiz satır kapalı ve açık, saatli
  * işi olmayan gün, büyük yazı (1.3 koyu, 1.5), 320 dp, hareketi azalt (ilk kare), yazılışın ortası ve motorun örnek
- * günü. Zemin Kulis kâğıdı, yan boşluk 20 dp; başvuru ekranı 390 dp.
+ * günleri (dün; başka günden taşınan işli gün). Zemin Kulis kâğıdı, yan boşluk 20 dp; başvuru ekranı 390 dp.
  *
  * Kaydet:  gradlew recordRoborazziDebug --tests "dev.eren.ajanda.ekran.sahne.kulis.plan.PlanGoruntuTest"
  */
@@ -148,6 +148,15 @@ class PlanGoruntuTest {
         val gun = sayfalar.gunler[sayfalar.gunler.lastIndex - 1]
         val baglam = KulisYuvaBaglami(gun, sayfalar, false, { Long.MAX_VALUE }, null, {}, {}, {})
         ciz("plan_motor_dun") { PlanVeGercekBolumu(baglam) }
+    }
+
+    /** Motorun örnek verisinde taşınan iş: 5 Mart'ın sayfasında "Önceki günden taşındı" (4 Mart'tan iki iş). */
+    @Test
+    fun motorunTasinanIsi() {
+        val sayfalar = (KulisEsleyici.yukle(MotorKulisKaynagi(OrnekGozlem.motor(OrnekSenaryo.DOLU), toplasin = false)) as KulisHali.Hazir).sayfalar
+        val gun = sayfalar.gunler.first { it.tarih == java.time.LocalDate.of(2026, 3, 5) }
+        val baglam = KulisYuvaBaglami(gun, sayfalar, false, { Long.MAX_VALUE }, null, {}, {}, {})
+        ciz("plan_motor_tasinan") { PlanVeGercekBolumu(baglam) }
     }
 
     companion object {

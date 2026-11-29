@@ -2,6 +2,7 @@ package dev.eren.ajanda.ekran.sahne.kulis.kadro
 
 import dev.eren.ajanda.ekran.sahne.kulis.KadroSatiri
 import dev.eren.ajanda.ekran.sahne.kulis.KulisGrubu
+import dev.eren.ajanda.ekran.sahne.kulis.halka.HalkaEsleyici
 import dev.eren.ajanda.ekran.sahne.kulis.halka.HalkaGrubu
 import dev.eren.ajanda.gozlem.UygulamaTuru
 import org.junit.Assert.assertEquals
@@ -57,15 +58,39 @@ class KadroHesapTest {
         assertEquals(1f, k[0].oran, 0f)
     }
 
+    /** Grup modelden olduğu gibi: kadro türü yeniden eşlemez, yalnız halkanın çizim grubuna adıyla çevirir. */
     @Test
-    fun grupHalkaninEslemesiyle() {
-        // Model tarayıcıyı "Diğer"e koyar; halka "Oku ve üret"e. Kadro halkayla konuşur.
-        assertEquals(HalkaGrubu.OKU, KadroHesap.grup(KulisGrubu.DIGER, UygulamaTuru.TARAYICI))
-        assertEquals(HalkaGrubu.SOSYAL, KadroHesap.grup(KulisGrubu.SOSYAL, UygulamaTuru.MESAJ))
-        assertEquals(HalkaGrubu.IZLE, KadroHesap.grup(KulisGrubu.IZLE, null))
-        assertEquals(HalkaGrubu.DIGER, KadroHesap.grup(KulisGrubu.DIGER, null))
-        val k = KadroHesap.diz(listOf(s("a.tarayici", 10, grup = KulisGrubu.DIGER))) { UygulamaTuru.TARAYICI }
-        assertEquals(HalkaGrubu.OKU, k[0].grup)
+    fun grupModelden() {
+        for (g in KulisGrubu.entries) assertEquals(g.name, KadroHesap.grup(g).name)
+        val k = KadroHesap.diz(listOf(s("a.tarayici", 10, grup = KulisGrubu.OKU), s("a.oyun", 5, grup = KulisGrubu.IZLE)))
+        assertEquals(listOf(HalkaGrubu.OKU, HalkaGrubu.IZLE), k.map { it.grup })
+    }
+
+    /**
+     * Motorun örnek günlerinde her kadro satırı halkadaki dilimleriyle aynı grupta ve oturum sayısı halkada çizilen
+     * dilim sayısı kadar (30 sn ve üstü): satıra dokununca halkada yanan dilimler satırın rengini ve sayısını taşır.
+     */
+    @Test
+    fun motorunKadrosuHalkaylaAyniGrupVeOturum() {
+        val sayfalar = KadroOrnekleri.sayfalar
+        var tarayici = 0
+        for (gun in sayfalar.gunler) {
+            val halka = HalkaEsleyici.esle(gun.gorunum)
+            val oyuncular = KadroHesap.diz(gun.kadro)
+            assertEquals(gun.kadro.map { it.paket }.toSet(), oyuncular.map { it.paket }.toSet())
+            for (o in oyuncular) {
+                val dilimler = halka.ekran.filter { it.paket == o.paket }
+                assertTrue("${gun.tarih} ${o.ad}", dilimler.isNotEmpty())
+                assertEquals("${gun.tarih} ${o.ad} grubu", setOf(o.grup), dilimler.map { it.grup }.toSet())
+                assertEquals("${gun.tarih} ${o.ad} oturumu", dilimler.size, o.oturum)
+                val tur = gun.gorunum.ozet.enCokUygulamalar.first { it.paket == o.paket }.tur
+                if (tur == UygulamaTuru.TARAYICI) {
+                    tarayici++
+                    assertEquals(HalkaGrubu.OKU, o.grup)
+                }
+            }
+        }
+        assertTrue("örnek veride tarayıcı olmalı", tarayici > 0)
     }
 
     @Test

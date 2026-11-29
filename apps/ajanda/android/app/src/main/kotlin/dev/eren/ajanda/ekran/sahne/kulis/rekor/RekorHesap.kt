@@ -25,7 +25,8 @@ data class DegerParcasi(val metin: String, val birim: Boolean = false)
  *
  * @property anahtar damganın kimliği; rekorda tür, tarih ve değer (aynı rekor kırılınca yeni anahtar). "İlk görüş"
  *   ([taze]) bununla bir kez işlenir ([DamgaDefteri]).
- * @property taze bugünün sayfasında, yeni kırılmış rekor: ilk görüşte damgalanır (§8.6).
+ * @property taze bugünün sayfasında, bugün kırılan (ya da bugün belli olan) rekor: ilk görüşte damgalanır (§8.6;
+ *   [RekorHesap.tazeMi]).
  * @property gununRekoru geçmiş bir günün sayfasında, o gün kırılıp hâlâ duran rekor (şeridin başına alınır).
  * @property egim derece; anahtardan sabit tohumla −11…−5 (belgedeki −8°'nin çevresinde, her açılışta aynı).
  * @property kayma dp; anahtardan sabit tohumla −3…+3 (elle basılmış damgalar aynı hizada durmaz).
@@ -84,11 +85,20 @@ object RekorHesap {
     }
 
     /**
-     * Bugün kırılan rekor (§5.9): yeni ([Rekor.yeni]) ve bugünün ya da dünün tarihli. Motor rekoru yalnız biten
-     * günlerden hesaplar; bugün kırılan rekor ancak gün kapanınca (gece yarısı) gelir ve ilk görüldüğü gün ertesi
-     * gündür. Bu yüzden dünün yeni rekoru da bugünün sayfasında damgalanır (bir kez: [DamgaDefteri]).
+     * Gün bitmeden bilinemeyen rekor türleri: en az ekran (gün içinde ekran yalnız artar; motor süren günü bu türde
+     * saymaz, [dev.eren.ajanda.gozlem.Rekorlar.hesapla]). Bunların rekoru kırıldığı günün ertesinde belli olur.
      */
-    fun tazeMi(r: Rekor, bugun: LocalDate): Boolean = r.yeni && (r.tarih == bugun || r.tarih == bugun.minusDays(1))
+    val GUN_BITINCE_BELLI: Set<RekorTuru> = setOf(RekorTuru.EN_AZ_EKRAN)
+
+    /**
+     * Bugün kırılan rekor (§5.9): yeni ([Rekor.yeni]: yeterince geçmiş var) ve bugünün tarihli. Motor süren günü de
+     * sayar; bugün kırılan rekor aynı gün gelir ve bugünün sayfasında damgalanır (bir kez: [DamgaDefteri]).
+     *
+     * Tek ayrık [GUN_BITINCE_BELLI]: o türlerin rekoru ancak gün kapanınca bilinir ve ilk kez ertesi gün görülür; bu
+     * yüzden yalnız onlarda dünün rekoru da bugün damgalanır.
+     */
+    fun tazeMi(r: Rekor, bugun: LocalDate): Boolean =
+        r.yeni && (r.tarih == bugun || (r.tur in GUN_BITINCE_BELLI && r.tarih == bugun.minusDays(1)))
 
     fun anahtar(r: Rekor): String = "rekor|${r.tur.name}|${r.tarih}|${r.deger}"
 

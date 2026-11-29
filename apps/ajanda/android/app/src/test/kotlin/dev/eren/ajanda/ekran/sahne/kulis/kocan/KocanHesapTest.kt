@@ -1,7 +1,9 @@
 package dev.eren.ajanda.ekran.sahne.kulis.kocan
 
 import dev.eren.ajanda.ekran.sahne.kulis.KaynakHali
+import dev.eren.ajanda.ekran.sahne.kulis.Kocanlar
 import dev.eren.ajanda.gozlem.OrnekSenaryo
+import dev.eren.ajanda.gozlem.RekorTuru
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -11,32 +13,57 @@ import java.time.LocalDate
 
 /** Koçanların saf hesabı ve metinleri (KULIS.md §5.5, §10.7, §12). */
 class KocanHesapTest {
-    private val dk = 60_000L
     private val g = LocalDate.of(2026, 3, 12)
 
-    // ---- en uzun ara -----------------------------------------------------------------------------------------------
+    // ---- motorun sayıları olduğu gibi ------------------------------------------------------------------------------
 
+    /** En uzun ara motorun sayısıdır: koçan, kenar notu ve rekor damgası aynı süreyi söyler. */
     @Test
-    fun enUzunAra_dilimlerArasindakiEnUzunBosluk() {
-        val d = listOf(0L to 10 * dk, 40 * dk to 50 * dk, 200 * dk to 210 * dk)
-        assertEquals(150, KocanHesap.enUzunAraDk(d, emptyList(), null))
+    fun enUzunAra_motorunSayisi() {
+        val s = KocanOrnekleri.sayfalar(OrnekSenaryo.SAKIN_GUN)
+        val motorun = s.bugun.gorunum.ozet.enUzunOdakDk!!
+        assertTrue("örnek günde uzun ara olmalı: $motorun", motorun >= KocanHesap.ARA_ESIGI_DK)
+        val acilis = KocanHesap.kocanlar(s.bugun, s).first { it.tur == KocanTuru.ACILIS }
+        assertEquals("en uzun ara ${KocanMetni.sureBolunmez(motorun)}", acilis.fark)
+        // Bu ara bugünün rekorudur; damga da aynı dakikayı taşır.
+        val rekor = s.bugun.rekorlar.first { it.tur == RekorTuru.EN_UZUN_ODAK }
+        assertEquals(motorun, rekor.deger)
+        // Motorun sayısı değişirse koçan da değişir; kısaysa dünle karşılaştırmaya düşer.
+        fun araIle(dk: Int?) = s.bugun.copy(gorunum = s.bugun.gorunum.copy(ozet = s.bugun.gorunum.ozet.copy(enUzunOdakDk = dk)))
+            .let { g -> KocanHesap.kocanlar(g, s).first { it.tur == KocanTuru.ACILIS }.fark }
+        assertEquals("en uzun ara ${KocanMetni.sureBolunmez(200)}", araIle(200))
+        listOf(araIle(KocanHesap.ARA_ESIGI_DK - 1), araIle(0), araIle(null)).forEach { f ->
+            assertTrue("$f", f == null || !f.startsWith("en uzun ara"))
+        }
     }
 
+    /** İş koçanı modelin "biten planlı / planlı"sını ve kalanını okur; ham özetten bağımsızdır. */
     @Test
-    fun enUzunAra_ortusenDilimlerBirlesirSirasizGelebilir() {
-        val d = listOf(100 * dk to 130 * dk, 0L to 20 * dk, 10 * dk to 40 * dk)
-        assertEquals(60, KocanHesap.enUzunAraDk(d, emptyList(), null))
-    }
-
-    @Test
-    fun enUzunAra_uykuIleKesisenVeIlkElAlmadanOncekiSayilmaz() {
-        // 00:30 son bakış, 07:50 sabah; 12:00–15:00 arası boşluk gündüz.
-        val d = listOf(20 * dk to 30 * dk, 470 * dk to 480 * dk, 600 * dk to 610 * dk, 780 * dk to 790 * dk)
-        val uyku = listOf(40 * dk to 465 * dk)
-        assertEquals(170, KocanHesap.enUzunAraDk(d, uyku, null))
-        // Uyku tahmini yoksa sabahın ilk el alması ayırır.
-        assertEquals(170, KocanHesap.enUzunAraDk(d, emptyList(), 470 * dk))
-        assertNull(KocanHesap.enUzunAraDk(listOf(0L to dk), emptyList(), null))
+    fun isKocani_modelinPlanliBiteniVeKalani() {
+        val s = KocanOrnekleri.sayfalar()
+        val dun = s.gunler[s.gunler.lastIndex - 1]
+        fun isKocani(k: Kocanlar): KocanModeli {
+            // Ham özet bilerek başka şey söyler: koçan onu okumamalı.
+            val ham = dun.gorunum.ozet.copy(planliBiten = 99, kalanIs = 99)
+            return KocanHesap.kocanlar(dun.copy(kocanlar = k, gorunum = dun.gorunum.copy(ozet = ham)), s).first { it.tur == KocanTuru.IS }
+        }
+        // 7 planlı işin 5'i bitti, 2'si kaldı; plan dışı 3 iş daha bitti (biten = 8).
+        val a = isKocani(dun.kocanlar.copy(biten = 8, planli = 7, planliBiten = 5, kalan = 2))
+        assertEquals(5, a.deger)
+        assertEquals(7, a.payda)
+        assertEquals("2'si yarına kaldı", a.fark)
+        // Kalan, planlı eksi biten değildir: iptal edilen iş kalan sayılmaz.
+        val b = isKocani(dun.kocanlar.copy(biten = 4, planli = 6, planliBiten = 4, kalan = 1))
+        assertEquals("1'i yarına kaldı", b.fark)
+        // Planlı iş yoksa payda yok, biten işlerin hepsi.
+        val c = isKocani(dun.kocanlar.copy(biten = 3, planli = 0, planliBiten = 0, kalan = 0))
+        assertEquals(3, c.deger)
+        assertNull(c.payda)
+        assertNull(c.fark)
+        // Motorun örnek günü: koçanın sayıları modelinkiyle aynı.
+        val m = KocanHesap.kocanlar(dun, s).first { it.tur == KocanTuru.IS }
+        assertEquals(dun.kocanlar.planliBiten, m.deger)
+        assertEquals(dun.kocanlar.planli, m.payda)
     }
 
     // ---- haftalık ortalama ve arka yüz -----------------------------------------------------------------------------

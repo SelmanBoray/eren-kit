@@ -175,7 +175,7 @@ class PlanEtkilesimTest {
 
     /**
      * TalkBack (§12): başlık başlık olarak; satır tek düğüm, metni "Kargo teslimi. Plan 14:00, bitti 14:40, 40 dakika
-     * geç. Bir kez ertelendi.", düğme rolü ve "Halkada göster" eylemi; satırın iç yazıları ayrıca okunmaz; ölçek
+     * geç. Pazartesiden taşındı.", düğme rolü ve "Halkada göster" eylemi; satırın iç yazıları ayrıca okunmaz; ölçek
      * başlığı dekoratif.
      */
     @Test
@@ -183,7 +183,7 @@ class PlanEtkilesimTest {
         ciz { PlanVeGercekIcerigi(PlanOrnekleri.dolu(), onSatir = {}) }
         kural.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Heading, Unit)).assertExists()
         val n = kural.onNodeWithTag(planSatiriEtiketi("3")).fetchSemanticsNode()
-        assertEquals(listOf("Kargo teslimi. Plan 14:00, bitti 14:40, 40 dakika geç. Bir kez ertelendi."), n.config[SemanticsProperties.ContentDescription])
+        assertEquals(listOf("Kargo teslimi. Plan 14:00, bitti 14:40, 40 dakika geç. Pazartesiden taşındı."), n.config[SemanticsProperties.ContentDescription])
         assertEquals(Role.Button, n.config[SemanticsProperties.Role])
         assertEquals(PlanMetni.HALKADA_GOSTER, n.config[SemanticsActions.OnClick].label)
         kural.onAllNodes(SemanticsMatcher("iç yazı") { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == "Kargo teslimi" } == true })

@@ -10,6 +10,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.onNodeWithTag
@@ -22,14 +23,22 @@ import dev.eren.ajanda.ekran.sahne.kulis.KulisHali
 import dev.eren.ajanda.ekran.sahne.kulis.MotorKulisKaynagi
 import dev.eren.ajanda.ekran.sahne.kulis.kagitDokusu
 import dev.eren.ajanda.ekran.sahne.kulis.notlar.NotOrnekleri.ADIM
+import dev.eren.ajanda.ekran.sahne.kulis.notlar.NotOrnekleri.AKSAM
+import dev.eren.ajanda.ekran.sahne.kulis.notlar.NotOrnekleri.GECE
 import dev.eren.ajanda.ekran.sahne.kulis.notlar.NotOrnekleri.HAFTA_SONU
 import dev.eren.ajanda.ekran.sahne.kulis.notlar.NotOrnekleri.ILK
+import dev.eren.ajanda.ekran.sahne.kulis.notlar.NotOrnekleri.KAPANIS
+import dev.eren.ajanda.ekran.sahne.kulis.notlar.NotOrnekleri.ODAK
+import dev.eren.ajanda.ekran.sahne.kulis.notlar.NotOrnekleri.SAPMA
+import dev.eren.ajanda.ekran.sahne.kulis.notlar.NotOrnekleri.UYKU
 import dev.eren.ajanda.ekran.sahne.kulis.notlar.NotOrnekleri.UZUN
+import dev.eren.ajanda.ekran.sahne.kulis.notlar.NotOrnekleri.VERIMLI
 import dev.eren.ajanda.ekran.sahne.tema.SahneHareket
 import dev.eren.ajanda.ekran.sahne.tema.SahneTema
 import dev.eren.ajanda.gozlem.IcgoruDurumu
 import dev.eren.ajanda.gozlem.OrnekGozlem
 import dev.eren.ajanda.gozlem.OrnekSenaryo
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -39,8 +48,9 @@ import java.time.LocalDate
 
 /**
  * Suflörün notlarının görüntüleri (KULIS.md §5.8): üç not (açık, koyu), tek not, çok uzun ve çubuksuz not, büyük yazı
- * (1.5), hareketi azalt, 320 dp, düşüşün ortası, uçtuktan sonra geri al şeridi, motorun örnek verisi. Zemin Kulis
- * kâğıdı, yan boşluk 20 dp; başvuru ekranı 390 dp.
+ * (1.5), hareketi azalt, 320 dp, düşüşün ortası, uçtuktan sonra geri al şeridi, motorun örnek verisi. Notların hepsi
+ * motorun çıktısıdır ([NotOrnekleri]); motorun on türünün her biri bir görüntüde yer alır (üç not, türler 1 ve 2,
+ * uzun metin). Zemin Kulis kâğıdı, yan boşluk 20 dp; başvuru ekranı 390 dp.
  *
  * Kaydet:  gradlew recordRoborazziDebug --tests "dev.eren.ajanda.ekran.sahne.kulis.notlar.SuflorunNotlariGoruntuTest"
  */
@@ -97,7 +107,14 @@ class SuflorunNotlariGoruntuTest {
 
     @Test fun tekNot() = ciz("notlar_tek_not", NotOrnekleri.durum(HAFTA_SONU))
 
-    @Test fun uzunMetin() = ciz("notlar_uzun_metin", NotOrnekleri.durum(UZUN, ILK))
+    /** Çok uzun, çubuksuz not ve kapanış saati (betimleme: çubuk yok). */
+    @Test fun uzunMetin() = ciz("notlar_uzun_metin", NotOrnekleri.durum(UZUN, KAPANIS))
+
+    /** Öteki iş karşılaştırmaları: uyku, telefonsuz ara, gecenin ertesi (uzun etiket). */
+    @Test fun turlerIs() = ciz("notlar_turler_1", NotOrnekleri.durum(UYKU, ODAK, GECE))
+
+    /** Üstteki çubuğun kısa olduğu karşılaştırma (akşam ekranı) ve çubuksuz iki betimleme (verimli saat, plan sapması). */
+    @Test fun turlerBetimleme() = ciz("notlar_turler_2", NotOrnekleri.durum(AKSAM, VERIMLI, SAPMA))
 
     @Config(fontScale = 1.5f)
     @Test fun buyukYazi() = ciz("notlar_buyuk_yazi", NotOrnekleri.durum(ILK, HAFTA_SONU))
@@ -122,8 +139,10 @@ class SuflorunNotlariGoruntuTest {
     fun motorunOrnegi() {
         val hal = KulisEsleyici.yukle(MotorKulisKaynagi(OrnekGozlem.motor(OrnekSenaryo.DOLU), toplasin = false))
         val durum = (hal as KulisHali.Hazir).sayfalar.icgoruler
-        println("MOTOR_ICGORU ${durum.ogreniyor} ${durum.icgoruler.map { it.anahtar + " | " + it.metin + " | " + it.yuksekOrtalama + "/" + it.dusukOrtalama + " n=" + it.gunSayisi }} | ${durum.metin}")
+        // Örnek veride tek not çıkar: hafta sonu ekranı (motor ekran ve sosyal medyayı işle karşılaştırmıyor).
+        assertEquals(listOf("hafta_sonu__ekran"), durum.icgoruler.map { it.anahtar })
         ciz("notlar_motor", durum)
+        kural.onNodeWithTag(notEtiketi("hafta_sonu__ekran")).assertIsDisplayed()
     }
 
     companion object {

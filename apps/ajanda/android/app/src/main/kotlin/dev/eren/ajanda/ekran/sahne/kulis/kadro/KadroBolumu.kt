@@ -130,10 +130,7 @@ internal fun KadroBolumu(baglam: KulisYuvaBaglami, giris: KadroGirisi) {
     val y = Sahne.kulisYazi
     val vurgu = LocalKadroVurgusu.current
 
-    val turler = gun.gorunum.ozet.enCokUygulamalar
-    val oyuncular = remember(gun.kadro, turler) {
-        KadroHesap.diz(gun.kadro) { p -> turler.firstOrNull { it.paket == p }?.tur }
-    }
+    val oyuncular = remember(gun.kadro) { KadroHesap.diz(gun.kadro) }
     val suruyor = !gun.kapanmis
     val ozet = remember(gun.kocanlar.acilis, gun.ilkDokunusDk, gun.sonEkranDk, suruyor) {
         KadroMetni.ozet(gun.kocanlar.acilis, gun.ilkDokunusDk, gun.sonEkranDk, suruyor)

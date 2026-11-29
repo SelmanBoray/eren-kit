@@ -35,7 +35,8 @@ data class AfisSatiri(
 
 /**
  * Tam ekran afişin ve kartının bütün içeriği (KULIS.md §5.10). Ad ve alt satır motorun hafta adından olduğu gibi
- * ([dev.eren.ajanda.ekran.sahne.kulis.AfisOzeti]); gerisi haftanın verisinden [AfisHesap] ile.
+ * ([dev.eren.ajanda.ekran.sahne.kulis.AfisOzeti]; §10.8'in adları ve alt satırları motordadır, afiş kendi metnini
+ * eklemez); gerisi haftanın verisinden [AfisHesap] ile.
  * @property gorselNo haftanın gravürü (`kulis_kapak_<no>`, §11).
  * @property gunSayisi haftada verisi olan gün; [isSayisi] haftada biten iş (bilinmiyorsa 0).
  * @property rekorHaftasi bu hafta en az bir kişisel rekor kırıldı: afişe "Rekor haftası" damgası vurulur.

@@ -5,12 +5,18 @@ import dev.eren.ajanda.ekran.sahne.kulis.plan.PlanOrnekleri.acik
 import dev.eren.ajanda.ekran.sahne.kulis.plan.PlanOrnekleri.bitti
 import dev.eren.ajanda.ekran.sahne.kulis.plan.PlanOrnekleri.d
 import dev.eren.ajanda.ekran.sahne.kulis.plan.PlanOrnekleri.iptal
+import dev.eren.ajanda.ekran.sahne.kulis.KulisEsleyici
+import dev.eren.ajanda.ekran.sahne.kulis.KulisHali
+import dev.eren.ajanda.ekran.sahne.kulis.MotorKulisKaynagi
+import dev.eren.ajanda.gozlem.GunHesabi
+import dev.eren.ajanda.gozlem.IsDurumu
+import dev.eren.ajanda.gozlem.OrnekGozlem
+import dev.eren.ajanda.gozlem.OrnekSenaryo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
-import java.time.ZoneId
-import java.time.ZonedDateTime
 
 /** Plan ve gerçeğin saf hesapları (KULIS.md §5.6). */
 class PlanHesapTest {
@@ -57,6 +63,7 @@ class PlanHesapTest {
         )
         assertEquals(listOf(6, -22, 40, null, null, 12), k.map { it.farkDk })
         assertEquals(1, k[2].ertelemeSayisi)
+        assertEquals(listOf(PlanOrnekleri.PAZARTESI), k[2].tasindigiGunler)
         assertEquals(GUN.plusDays(2), k[4].yeniGun)
         assertEquals(false, k[5].bitisKesin)
         // Saatsiz iş satır olmaz, dipnotta sayılır.
@@ -90,14 +97,75 @@ class PlanHesapTest {
         assertEquals(1, defter.saatsiz)
     }
 
+    /** Saatler, fark, erteleme sayısı ve taşındığı günler modelden olduğu gibi: defter yeniden hesaplamaz. */
     @Test
-    fun duvarSaatiModeldenOnceGelir() {
-        // Model 14:40'ı yaz saati gününde geçen süreyle 13:40 (820) diye taşıyabilir; duvar saati 880 doğru.
-        val s = bitti("1", "Kargo", "14:00", "13:40").copy(farkDk = 40)
-        val k = PlanHesap.defter(GUN, false, false, null, listOf(s), bitisDuvar = mapOf("1" to d("14:40"))).kalemler.single()
-        assertEquals(d("14:40"), k.bitisDk)
-        assertEquals(40, k.farkDk)
-        assertEquals(PlanSonucu.GEC, k.sonuc)
+    fun modelinVerdigiOlduguGibi() {
+        val gunler = listOf(GUN.minusDays(9), PlanOrnekleri.PAZARTESI)
+        // Aynı günden iki kez taşınmış: sayı üç, gün iki.
+        val s = bitti("1", "Kargo", "23:30", "00:50", gunKaydir = 1, tasindi = gunler, erteleme = 3)
+        val k = PlanHesap.defter(GUN, false, false, null, listOf(s)).kalemler.single()
+        assertEquals(d("23:30"), k.planDk)
+        assertEquals(1440 + d("00:50"), k.bitisDk)
+        assertEquals(80, k.farkDk)
+        assertEquals(3, k.ertelemeSayisi)
+        assertEquals(gunler, k.tasindigiGunler)
+        // Modelin farkı ile bitişi ayrışsa da (motor farkı geçen süreden, saati duvardan verir) ikisi de modelden.
+        val yaz = PlanHesap.defter(GUN, false, false, null, listOf(s.copy(farkDk = 20))).kalemler.single()
+        assertEquals(20, yaz.farkDk)
+        assertEquals(1440 + d("00:50"), yaz.bitisDk)
+    }
+
+    /** Motorun örnek verisi: 4 Mart'tan 5 Mart'a taşınan iş, satırında taşındığı günle. */
+    @Test
+    fun motorunTasidigiGunSatirda() {
+        val sayfalar = (KulisEsleyici.yukle(MotorKulisKaynagi(OrnekGozlem.motor(OrnekSenaryo.DOLU), toplasin = false)) as KulisHali.Hazir).sayfalar
+        val gun = sayfalar.gunler.first { it.tarih == LocalDate.of(2026, 3, 5) }
+        val defter = PlanHesap.defter(gun, sayfalar.simdi)!!
+        val kargo = defter.kalemler.first { it.baslik == "Kargo teslimi" }
+        assertEquals(listOf(LocalDate.of(2026, 3, 4)), kargo.tasindigiGunler)
+        assertEquals(1, kargo.ertelemeSayisi)
+        assertEquals("Önceki günden taşındı", PlanMetni.ertelemeNotu(kargo, gun.tarih, gun.bugunMu))
+        assertTrue(PlanMetni.erisim(kargo, gun.tarih, gun.bugunMu), PlanMetni.erisim(kargo, gun.tarih, gun.bugunMu).endsWith(" Önceki günden taşındı."))
+        // Defterin her satırı modelin satırıyla aynı saatleri ve günleri taşır.
+        val model = gun.plan!!.associateBy { it.kimlik }
+        for (k in defter.kalemler.filter { it.sonuc != PlanSonucu.TASINDI }) {
+            val m = model.getValue(k.kimlik)
+            assertEquals(k.baslik, m.planDk, k.planDk)
+            assertEquals(k.baslik, m.tasindigiGunler, k.tasindigiGunler)
+            assertEquals(k.baslik, m.ertelemeSayisi, k.ertelemeSayisi)
+            if (m.durum == IsDurumu.TAMAM) assertEquals(k.baslik, m.bitisDk, k.bitisDk)
+        }
+        // Bir önceki günün sayfasında aynı iş "başka güne alındı" satırıdır (motorun ertelemeleri).
+        val dun = sayfalar.gunler.first { it.tarih == LocalDate.of(2026, 3, 4) }
+        val alinan = PlanHesap.defter(dun, sayfalar.simdi)!!.kalemler.first { it.baslik == "Kargo teslimi" }
+        assertEquals(PlanSonucu.TASINDI, alinan.sonuc)
+        assertEquals(LocalDate.of(2026, 3, 5), alinan.yeniGun)
+    }
+
+    /**
+     * Özetin saydığı ("saatli N işin M'si planlanan saatin 15 dakika içinde") motorun saydığıyla aynı: aynı işler,
+     * aynı pay. Plan serisi ve "Plan tuttu." başlığı da motorun bu sayılarından gelir.
+     */
+    @Test
+    fun ozetinSayilariMotorunkiyleAyni() {
+        assertEquals(GunHesabi.ZAMANINDA_PAYI_DK, PlanHesap.PAY_DK)
+        var saatliGun = 0
+        for (senaryo in listOf(OrnekSenaryo.DOLU, OrnekSenaryo.SAKIN_GUN, OrnekSenaryo.IZIN_YOK)) {
+            val sayfalar = (KulisEsleyici.yukle(MotorKulisKaynagi(OrnekGozlem.motor(senaryo), toplasin = false)) as KulisHali.Hazir).sayfalar
+            for (gun in sayfalar.gunler) {
+                val defter = PlanHesap.defter(gun, sayfalar.simdi) ?: continue
+                val gunun = defter.kalemler.filter { it.sonuc != PlanSonucu.TASINDI && it.sonuc != PlanSonucu.IPTAL }
+                val o = gun.gorunum.ozet
+                assertEquals("$senaryo ${gun.tarih} saatli iş", o.saatliIs, gunun.size)
+                assertEquals(
+                    "$senaryo ${gun.tarih} vaktinde biten",
+                    o.vaktindeBiten,
+                    gunun.count { k -> k.farkDk?.let { kotlin.math.abs(it) <= PlanHesap.PAY_DK } == true },
+                )
+                if (gunun.isNotEmpty()) saatliGun++
+            }
+        }
+        assertTrue("örnek veride saatli işli günler olmalı: $saatliGun", saatliGun > 10)
     }
 
     @Test
@@ -108,18 +176,6 @@ class PlanHesapTest {
         val k = PlanHesap.defter(GUN, false, false, null, listOf(bilinmez)).kalemler.single()
         assertEquals(PlanSonucu.BITTI, k.sonuc)
         assertNull(k.farkDk)
-    }
-
-    @Test
-    fun duvarDakikasiYazSaatindeVeGunAsiminda() {
-        val berlin = ZoneId.of("Europe/Berlin")
-        val gun = LocalDate.of(2026, 3, 29) // 02:00 → 03:00
-        val an = ZonedDateTime.of(gun, java.time.LocalTime.of(14, 40), berlin).toInstant().toEpochMilli()
-        assertEquals(14 * 60 + 40, PlanHesap.duvarDakikasi(an, gun, berlin))
-        val ertesi = ZonedDateTime.of(gun.plusDays(1), java.time.LocalTime.of(0, 50), berlin).toInstant().toEpochMilli()
-        assertEquals(1440 + 50, PlanHesap.duvarDakikasi(ertesi, gun, berlin))
-        val onceki = ZonedDateTime.of(gun.minusDays(1), java.time.LocalTime.of(23, 50), berlin).toInstant().toEpochMilli()
-        assertEquals(-10, PlanHesap.duvarDakikasi(onceki, gun, berlin))
     }
 
     @Test

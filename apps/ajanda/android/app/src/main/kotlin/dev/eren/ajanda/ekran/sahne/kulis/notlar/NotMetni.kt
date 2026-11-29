@@ -2,25 +2,15 @@ package dev.eren.ajanda.ekran.sahne.kulis.notlar
 
 import dev.eren.ajanda.ekran.sahne.kulis.KulisMetin
 import dev.eren.ajanda.gozlem.Icgoru
-import dev.eren.ajanda.gozlem.TurkceMetin
+import dev.eren.ajanda.gozlem.IcgoruCubugu
+import dev.eren.ajanda.gozlem.IcgoruKarsilastirmasi
 import java.util.Locale
-import kotlin.math.roundToInt
-
-/** Karşılaştırmanın bir satırı: etiket, çubuğun boyu için ham değer ve yazılı değer ("4,8 iş", "7 sa 40 dk"). */
-data class CubukSatiri(val etiket: String, val deger: Double, val yazi: String)
-
-/** İki çubuklu karşılaştırma (§5.8): üstteki notun öne çıkardığı grup (mürekkep), alttaki öteki grup (kurşun). */
-data class Karsilastirma(val ust: CubukSatiri, val alt: CubukSatiri) {
-    /** Çubukların ortak ölçeği: büyük olan tam boy. */
-    val enBuyuk: Double get() = maxOf(ust.deger, alt.deger)
-
-    /** Satırın çubuk oranı (0…1). Sıfırdan büyük değer hep görünür bir uç alır (çağıran en az birkaç dp çizer). */
-    fun oran(s: CubukSatiri): Float = if (enBuyuk <= 0.0) 0f else (s.deger / enBuyuk).toFloat().coerceIn(0f, 1f)
-}
 
 /**
- * Suflörün notlarının metinleri (KULIS.md §5.8, §10.3, §10.9, §12). Notun kendisi motorun cümlesidir
- * ([Icgoru.metin]); burada yalnız çerçeve metinleri, çubuk etiketleri ve TalkBack okuması kurulur.
+ * Suflörün notlarının metinleri (KULIS.md §5.8, §10.3, §10.9, §12). Notun cümlesi ([Icgoru.metin]), çubukların
+ * etiketi, değeri ve yazısı ([Icgoru.karsilastirma]) ve sayılı söyleyiş ([Icgoru.ayrinti]) motorundur; burada yalnız
+ * çerçeve metinleri, çubuğun boy oranı ve TalkBack okuması kurulur. Bölüm not türlerini tanımaz: motorun yeni bir
+ * türü kod değişmeden çizilir.
  */
 object NotMetni {
     /** §10.9; ortak metin dosyasındakiyle aynı. */
@@ -36,47 +26,43 @@ object NotMetni {
 
     private val TR = Locale.forLanguageTag("tr")
 
-    /** §12: Kalam metni olduğu gibi + alt satır. Çubuklar okunmaz (sayılar zaten cümlede). */
-    fun okunus(icgoru: Icgoru): String = "${icgoru.metin.trimEnd()} ${alt(icgoru.gunSayisi)}"
+    /**
+     * Notun iki çubuklu karşılaştırması (§5.8), motorun verdiği gibi: üstteki cümlenin andığı grup (mürekkep),
+     * alttaki öteki grup (kurşun). Motor vermediyse (betimleme notları: verimli saat, plan sapması, kapanış saati)
+     * ya da bir değer çizilemezse (sonsuz, eksi) `null`: çubuk çizilmez, not cümlesiyle kalır.
+     */
+    fun karsilastirma(icgoru: Icgoru): IcgoruKarsilastirmasi? =
+        icgoru.karsilastirma?.takeIf { cizilir(it.ust) && cizilir(it.alt) }
 
-    private enum class Birim { IS, SURE }
-
-    private class Etiketler(val yuksek: String, val dusuk: String, val birim: Birim)
+    private fun cizilir(c: IcgoruCubugu): Boolean = c.deger.isFinite() && c.deger >= 0.0
 
     /**
-     * Motorun aday anahtarlarına göre grup adları (motor yalnız cümleyi ve iki ortalamayı verir; grup adları
-     * modelde yok). Bilinmeyen anahtarda karşılaştırma çizilmez, not yalnız cümlesiyle kalır.
+     * [cubuk]'un boy oranı (0…1): iki çubuğun büyüğü tam boy. Sıfırdan büyük değer hep görünür bir uç alır (çizen en
+     * az birkaç dp çizer). Üstteki küçük olabilir ("Yürüdüğün günlerde akşam ekranı daha kısa").
      */
-    private val ETIKETLER = mapOf(
-        "ilk_el_alma__biten" to Etiketler("Geç açılan günler", "Erken açılan günler", Birim.IS),
-        "uyku__biten" to Etiketler("Uzun uykulu günler", "Kısa uykulu günler", Birim.IS),
-        "ekran__biten" to Etiketler("Uzun ekranlı günler", "Kısa ekranlı günler", Birim.IS),
-        "sosyal__biten" to Etiketler("Uzun sosyal medya", "Kısa sosyal medya", Birim.IS),
-        "odak__biten" to Etiketler("Uzun aralı günler", "Kısa aralı günler", Birim.IS),
-        "adim__uyku" to Etiketler("Hareketli günler", "Sakin günler", Birim.SURE),
-        "gece__ertesi_biten" to Etiketler("Geç biten geceler", "Erken biten geceler", Birim.IS),
-        "hafta_sonu__ekran" to Etiketler("Hafta sonu", "Hafta içi", Birim.SURE),
-    )
-
-    /** Notun iki çubuklu karşılaştırması; anahtar tanınmıyorsa ya da değerler geçersizse `null`. */
-    fun karsilastirma(icgoru: Icgoru): Karsilastirma? {
-        val e = ETIKETLER[icgoru.anahtar] ?: return null
-        val y = icgoru.yuksekOrtalama
-        val d = icgoru.dusukOrtalama
-        if (!y.isFinite() || !d.isFinite() || y < 0.0 || d < 0.0) return null
-        fun yaz(x: Double) = if (e.birim == Birim.IS) "${TurkceMetin.ondalik(x)} iş" else kisaSure(x.roundToInt())
-        return Karsilastirma(CubukSatiri(e.yuksek, y, yaz(y)), CubukSatiri(e.dusuk, d, yaz(d)))
+    fun oran(k: IcgoruKarsilastirmasi, cubuk: IcgoruCubugu): Float {
+        val enBuyuk = maxOf(k.ust.deger, k.alt.deger)
+        return if (enBuyuk <= 0.0) 0f else (cubuk.deger / enBuyuk).toFloat().coerceIn(0f, 1f)
     }
 
-    /** Çubuk değeri için kısa süre: "45 dk", "3 sa", "7 sa 40 dk". */
-    fun kisaSure(dk: Int): String {
-        val d = dk.coerceAtLeast(0)
-        val s = d / 60
-        val k = d % 60
-        return when {
-            s == 0 -> "$k dk"
-            k == 0 -> "$s sa"
-            else -> "$s sa $k dk"
-        }
+    /**
+     * §12: Kalam metni olduğu gibi, ardından sayılar, ardından alt satır. Cümlede sayı yoktur (§10.3); gören çubukların
+     * yanında okur, TalkBack motorun sayılı söyleyişinden ([Icgoru.ayrinti], birimler açılarak: [sesli]). Çubuk
+     * çizildiği hâlde söyleyiş yoksa çubukların kendi yazısı okunur: görünen sayı okunmadan kalmaz.
+     */
+    fun okunus(icgoru: Icgoru): String {
+        val sayilar = icgoru.ayrinti?.trim()?.takeIf { it.isNotEmpty() }
+            ?: karsilastirma(icgoru)?.let { k -> "${k.ust.etiket} ${k.ust.yazi}; ${k.alt.etiket.replaceFirstChar { it.lowercase(TR) }} ${k.alt.yazi}." }
+        return listOfNotNull(icgoru.metin.trim(), sayilar?.let(::sesli), alt(icgoru.gunSayisi)).joinToString(" ")
     }
+
+    /**
+     * Kısaltılmış süre birimlerini açar ("4 sa 56 dk" → "4 saat 56 dakika"): motorun söyleyişi çubukların kısa
+     * yazısını taşır, TalkBack ise bütün Kulis'te süreyi sözcükle okur (§12). Yalnız rakamdan sonraki birim açılır.
+     */
+    fun sesli(metin: String): String = metin.replace(SA, " saat").replace(DK, " dakika")
+
+    // Boşluk ya da bölünmez boşluk (U+00A0).
+    private val SA = Regex("""(?<=\d)[  ]sa(?![\p{L}\d])""")
+    private val DK = Regex("""(?<=\d)[  ]dk(?![\p{L}\d])""")
 }

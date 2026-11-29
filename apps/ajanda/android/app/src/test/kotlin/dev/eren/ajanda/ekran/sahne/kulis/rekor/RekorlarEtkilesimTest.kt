@@ -58,7 +58,7 @@ class RekorlarEtkilesimTest {
     val kurallar = etkinlik.zincir
     private val kural get() = etkinlik.compose
 
-    private val tazeAnahtar = RekorHesap.anahtar(RekorOrnekleri.dununAdimi)
+    private val tazeAnahtar = RekorHesap.anahtar(RekorOrnekleri.bugununAdimi)
 
     private class Kayit {
         var titresim = 0
@@ -90,7 +90,9 @@ class RekorlarEtkilesimTest {
         return k
     }
 
+    /** Önce bekleyen durum yazımları (bölümü kapatıp açma) bileşime ulaşsın, sonra saat ilerlesin. */
     private fun ilerle(ms: Long) {
+        kural.waitForIdle()
         kural.mainClock.advanceTimeBy(ms)
         kural.waitForIdle()
     }
@@ -114,6 +116,7 @@ class RekorlarEtkilesimTest {
         assertEquals(1, k.titresim)
         k.acik = false
         ilerle(100)
+        kural.onNodeWithTag(REKORLAR_ETIKETI).assertDoesNotExist()
         k.acik = true
         ilerle(2_000)
         assertEquals("ikinci açılışta damga yeniden vurulmaz", 1, k.titresim)
@@ -145,7 +148,9 @@ class RekorlarEtkilesimTest {
         ilerle(2_000)
         assertEquals(0, k.titresim)
         assertFalse(k.defter.vurulduMu(tazeAnahtar))
-        kural.onNodeWithContentDescription("Rekor: en çok adım, 14.210, 11 Mart.").assertExists()
+        // Dünün sayfasında dünün rekoru başta, "yeni" demeden; bugünün rekoru orada da damgalanmaz.
+        kural.onNodeWithContentDescription("Rekor: en uzun telefonsuz ara, 2 saat 40 dakika, 11 Mart.").assertExists()
+        kural.onNodeWithContentDescription("Rekor: en çok adım, 14.210, 12 Mart.").assertExists()
     }
 
     @Test
@@ -168,7 +173,7 @@ class RekorlarEtkilesimTest {
         kur()
         ilerle(1_000)
         kural.onNodeWithText(KulisMetin.REKORLAR_VE_SERILER).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
-        kural.onNodeWithContentDescription("Yeni rekor: en çok adım, 14.210, 11 Mart.").assertExists()
+        kural.onNodeWithContentDescription("Yeni rekor: en çok adım, 14.210, 12 Mart.").assertExists()
         kural.onNodeWithContentDescription("Seri: her gün bir iş, 14 gün, bugün de sürdü. En uzun serin bu.").assertExists()
         // Damganın içindeki yazılar ayrı düğüm değildir: tek düğüm, tek okuma.
         kural.onNodeWithText("REKOR").assertDoesNotExist()
@@ -184,6 +189,71 @@ class RekorlarEtkilesimTest {
         val yeni = TercihDamgaDefteri(c.getSharedPreferences(TercihDamgaDefteri.DOSYA, Context.MODE_PRIVATE))
         assertTrue(yeni.vurulduMu(tazeAnahtar))
         assertFalse(yeni.vurulduMu("rekor|EN_COK_ADIM|2026-01-01|1"))
+    }
+
+    /**
+     * Kulis geçmişi silinince defter boşalır ve süreç boyunca yaşayan ortak defter eski damgaları geri yazmaz: aynı
+     * anahtarlı rekor yeniden damgalanır, defterde yalnız silmeden sonra vurulanlar kalır.
+     */
+    @Test
+    fun cihazDefteri_sifirlaninca_eskiDamgalarGeriGelmez() {
+        val c = ApplicationProvider.getApplicationContext<Context>()
+        val tercih = c.getSharedPreferences(TercihDamgaDefteri.DOSYA, Context.MODE_PRIVATE)
+        val ortak = TercihDamgaDefteri.al(c)
+        ortak.isle("rekor|EN_COK_ADIM|2026-03-10|9000")
+        ortak.isle(tazeAnahtar)
+        assertTrue(ortak.vurulduMu(tazeAnahtar))
+
+        assertTrue(TercihDamgaDefteri.sifirla(c))
+        assertFalse("silmeden sonra aynı defter eskiyi hatırlamaz", ortak.vurulduMu(tazeAnahtar))
+        assertFalse(tercih.contains(TercihDamgaDefteri.ANAHTAR))
+
+        val yeni = "rekor|EN_COK_BITEN|2026-03-12|7"
+        ortak.isle(yeni)
+        assertEquals(setOf(yeni), tercih.getStringSet(TercihDamgaDefteri.ANAHTAR, null))
+        assertFalse(ortak.vurulduMu("rekor|EN_COK_ADIM|2026-03-10|9000"))
+
+        // Dosya başka bir yoldan boşaltılsa da (defterin haberi olmadan) eski damga geri yazılmaz.
+        tercih.edit().clear().commit()
+        ortak.isle(tazeAnahtar)
+        assertEquals(setOf(tazeAnahtar), tercih.getStringSet(TercihDamgaDefteri.ANAHTAR, null))
+        ortak.sifirla()
+        assertFalse(ortak.vurulduMu(tazeAnahtar))
+    }
+
+    /** Silmeden sonra bölüm yeniden açılınca aynı rekor yeniden damgalanır (cihazdaki defterle, uçtan uca). */
+    @Test
+    fun gecmisSilinince_ayniRekorYenidenDamgalanir() {
+        val c = ApplicationProvider.getApplicationContext<Context>()
+        TercihDamgaDefteri.sifirla(c)
+        val k = Kayit()
+        kural.mainClock.autoAdvance = false
+        kural.setContent {
+            SahneTema(koyu = false, hareket = SahneHareket.Tam) {
+                // Defter verilmez: bölüm cihazdaki ortak defteri kullanır.
+                CompositionLocalProvider(LocalDamgaTitresimi provides DamgaTitresimi { k.titresim++ }) {
+                    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) { if (k.acik) RekorlarBolumu(RekorOrnekleri.baglam()) }
+                }
+            }
+        }
+        ilerle(1_000)
+        assertEquals(1, k.titresim)
+        assertTrue(TercihDamgaDefteri.al(c).vurulduMu(tazeAnahtar))
+        k.acik = false
+        ilerle(100)
+        kural.onNodeWithTag(REKORLAR_ETIKETI).assertDoesNotExist()
+        k.acik = true
+        ilerle(1_000)
+        assertEquals("silinmeden yeniden açılınca damgalanmaz", 1, k.titresim)
+
+        k.acik = false
+        ilerle(100)
+        kural.onNodeWithTag(REKORLAR_ETIKETI).assertDoesNotExist()
+        assertTrue(TercihDamgaDefteri.sifirla(c))
+        k.acik = true
+        ilerle(1_000)
+        assertEquals("geçmiş silinince rekor yeniden damgalanır", 2, k.titresim)
+        TercihDamgaDefteri.sifirla(c)
     }
 
     private companion object {
