@@ -13,20 +13,24 @@ import dev.eren.ajanda.gozlem.Seri
 import dev.eren.ajanda.gozlem.SeriTuru
 import java.time.LocalDate
 
-/** Rekor bölümünün örnek verisi: saat Perşembe 12 Mart 2026 21:30 (OrnekGozlem); dünün adım rekoru taze. */
+/**
+ * Rekor bölümünün örnek verisi: saat Perşembe 12 Mart 2026 21:30 (OrnekGozlem). Bugün kırılan adım rekoru taze
+ * (motor süren günü de sayar); dünün telefonsuz ara rekoru yeni ama taze değil (dün kırıldı, dün belliydi).
+ */
 object RekorOrnekleri {
     val bugun: LocalDate = OrnekGozlem.VARSAYILAN_SIMDI.toLocalDate()
     val dun: LocalDate = bugun.minusDays(1)
 
-    val dununAdimi = Rekor(RekorTuru.EN_COK_ADIM, 14_210, dun, "14.210 adım", 30, yeni = true)
+    val bugununAdimi = Rekor(RekorTuru.EN_COK_ADIM, 14_210, bugun, "14.210 adım", 30, yeni = true)
+    val dununArasi = Rekor(RekorTuru.EN_UZUN_ODAK, 160, dun, "", 30, yeni = true)
 
     fun rekorlar(): List<Rekor> = listOf(
-        dununAdimi,
+        bugununAdimi,
         Rekor(RekorTuru.EN_UZUN_UYKU, 522, bugun.minusDays(17), "", 28, yeni = false),
         Rekor(RekorTuru.EN_COK_BITEN, 9, bugun.minusDays(9), "", 30, yeni = false),
         Rekor(RekorTuru.EN_GEC_ILK_EL_ALMA, 9 * 60 + 40, bugun.minusDays(23), "", 30, yeni = false),
         Rekor(RekorTuru.EN_AZ_EKRAN, 72, bugun.minusDays(12), "", 26, yeni = false),
-        Rekor(RekorTuru.EN_UZUN_ODAK, 160, bugun.minusDays(5), "", 30, yeni = true),
+        dununArasi,
     )
 
     fun seriler(): List<Seri> = listOf(

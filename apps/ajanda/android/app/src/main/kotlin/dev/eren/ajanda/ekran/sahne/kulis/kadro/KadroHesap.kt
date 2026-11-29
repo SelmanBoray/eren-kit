@@ -3,18 +3,17 @@ package dev.eren.ajanda.ekran.sahne.kulis.kadro
 import androidx.compose.runtime.Immutable
 import dev.eren.ajanda.ekran.sahne.kulis.KadroSatiri
 import dev.eren.ajanda.ekran.sahne.kulis.KulisGrubu
-import dev.eren.ajanda.ekran.sahne.kulis.halka.HalkaEsleyici
 import dev.eren.ajanda.ekran.sahne.kulis.halka.HalkaGrubu
 import dev.eren.ajanda.ekran.sahne.tema.SahneHareket
-import dev.eren.ajanda.gozlem.UygulamaTuru
 import java.util.Locale
 
 /**
  * Kadronun bir oyuncusu (KULIS.md §5.7): satırda çizilecek her şey hesaplanmış.
  * @property ad görünen ad; motor adı bulamadıysa ([adBilinmiyor]) paket adından okunmuş tahmin.
- * @property grup halkanın grubu ([HalkaEsleyici.grup]): kadro ile halka aynı rengi konuşsun diye.
+ * @property grup modelin grubu ([KadroSatiri.grup]), halkanın çizim grubu olarak: kadro çubuğu halkadaki dilimle aynı
+ *   renk ve dokuyla çizilir.
  * @property oran günün en uzun uygulamasına göre süre (0..1; çubuğun boyu).
- * @property oturum uygulamanın ekran dilimi sayısı (öne geliş; 0: bilinmiyor, yazılmaz).
+ * @property oturum uygulamanın halkada çizilen dilim sayısı (modelden: 30 sn ve üstü; 0 ise yazılmaz).
  */
 @Immutable
 data class KadroOyuncusu(
@@ -35,9 +34,8 @@ object KadroHesap {
     /**
      * Modelin satırlarını kadroya dizer: aynı paket bir kez (süre ve oturum toplanır), bir dakikadan kısa olan
      * atılır, süreye göre büyükten küçüğe (eşitse oturumu çok olan, sonra ada göre), ilk [SINIR].
-     * [tur] paketin motor türü (halka grubu için); bilinmiyorsa modelin [KulisGrubu]'ndan.
      */
-    fun diz(kadro: List<KadroSatiri>, tur: (String) -> UygulamaTuru? = { null }): List<KadroOyuncusu> {
+    fun diz(kadro: List<KadroSatiri>): List<KadroOyuncusu> {
         val birlesik = kadro
             .groupBy { it.paket }
             .map { (_, l) -> l.first().copy(dk = l.sumOf { it.dk }, oturum = l.sumOf { it.oturum.coerceAtLeast(0) }) }
@@ -51,7 +49,7 @@ object KadroHesap {
                 paket = s.paket,
                 ad = ad,
                 adBilinmiyor = bilinmiyor,
-                grup = grup(s.grup, tur(s.paket)),
+                grup = grup(s.grup),
                 dk = s.dk,
                 oturum = s.oturum,
                 oran = oran(s.dk, enUzun),
@@ -63,10 +61,10 @@ object KadroHesap {
     fun oran(dk: Int, enUzun: Int): Float = if (enUzun <= 0) 0f else (dk.toFloat() / enUzun).coerceIn(0f, 1f)
 
     /**
-     * Halka grubu. Motor türü biliniyorsa halkanın eşlemesi ([HalkaEsleyici.grup]; ör. tarayıcı "Oku ve üret"),
-     * yoksa modelin grubu. İkisinin ayrıştığı tek yer tarayıcı: model onu "Diğer"e koyuyor, halka "Oku"ya.
+     * Modelin grubunun halkadaki çizim karşılığı (renk, "Diğer" taraması). Eşleme modelindir
+     * ([KulisGrubu.turden], halkanınkiyle birebir aynı); burada yalnız ad adına çevrilir, tür yeniden eşlenmez.
      */
-    fun grup(model: KulisGrubu, tur: UygulamaTuru?): HalkaGrubu = if (tur != null) HalkaEsleyici.grup(tur) else when (model) {
+    fun grup(model: KulisGrubu): HalkaGrubu = when (model) {
         KulisGrubu.SOSYAL -> HalkaGrubu.SOSYAL
         KulisGrubu.IZLE -> HalkaGrubu.IZLE
         KulisGrubu.OKU -> HalkaGrubu.OKU

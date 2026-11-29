@@ -171,6 +171,9 @@ class SuflorunNotlariEtkilesimTest {
         val g = kur(NotOrnekleri.durum(ILK, HAFTA_SONU))!!
         val dugum = not(ILK).fetchSemanticsNode()
         assertEquals(listOf(NotMetni.okunus(ILK)), dugum.config[SemanticsProperties.ContentDescription])
+        // Okunuş cümleyi, motorun sayılı söyleyişini ve alt satırı taşır (cümlede sayı yok; sayılar çubuklarda).
+        val okunus = NotMetni.okunus(ILK)
+        assertTrue(okunus, okunus.contains("Geç açılan günler ortalama") && okunus.contains("erken açılan günler") && okunus.endsWith("Bir ilişki, sebep değil."))
         // Kâğıdın içi tek düğüm: çubuk etiketleri ayrıca okunmaz.
         kural.onAllNodesWithText("Geç açılan günler").assertCountEquals(0)
         not(ILK).performCustomAccessibilityActionWithLabel(NotMetni.GIZLE_EYLEMI)
@@ -237,5 +240,42 @@ class SuflorunNotlariEtkilesimTest {
         // Ekranın alt kenarında: görünür olunca düşecek; burada yalnız geri geldiği sınanır.
         not(HAFTA_SONU).assertExists()
         assertFalse(tercih.getStringSet(GizliNotlar.ANAHTAR, null)!!.contains(HAFTA_SONU.anahtar))
+    }
+
+    /**
+     * Kulis geçmişi silinince ([GizliNotlar.sifirla]) gizlenen türler açık sayfada geri gelir ve sayfanın belleğindeki
+     * eski küme sonraki gizlemede depoya geri yazılmaz.
+     */
+    @Test
+    fun gecmis_silinince_gizlenenler_doner_ve_eski_bellek_geri_yazilmaz() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val tercih = context.getSharedPreferences(GizliNotlar.DOSYA, Context.MODE_PRIVATE)
+        tercih.edit().putStringSet(GizliNotlar.ANAHTAR, setOf(ILK.anahtar)).commit()
+        kur(NotOrnekleri.durum(ILK, HAFTA_SONU), gizli = null)
+        kural.onAllNodesWithTag(notEtiketi(ILK.anahtar)).assertCountEquals(0)
+
+        assertTrue(GizliNotlar.sifirla(context))
+        kural.waitForIdle()
+        ilerle(800)
+        not(ILK).assertExists()
+        assertFalse(tercih.contains(GizliNotlar.ANAHTAR))
+
+        not(HAFTA_SONU).performCustomAccessibilityActionWithLabel(NotMetni.GIZLE_EYLEMI)
+        ilerle(800)
+        assertEquals(setOf(HAFTA_SONU.anahtar), tercih.getStringSet(GizliNotlar.ANAHTAR, null))
+        not(ILK).assertExists()
+    }
+
+    /** Dosya dinleyiciye haber vermeden boşaltılsa bile (yalnız `clear()`) eski gizleme geri yazılmaz. */
+    @Test
+    fun dosya_bosaltilinca_eski_gizleme_geri_yazilmaz() {
+        val tercih = ApplicationProvider.getApplicationContext<Context>().getSharedPreferences(GizliNotlar.DOSYA, Context.MODE_PRIVATE)
+        tercih.edit().putStringSet(GizliNotlar.ANAHTAR, setOf(GECE.anahtar)).commit()
+        kur(NotOrnekleri.durum(ILK, HAFTA_SONU), gizli = null)
+        tercih.edit().clear().commit()
+        kural.waitForIdle()
+        not(HAFTA_SONU).performCustomAccessibilityActionWithLabel(NotMetni.GIZLE_EYLEMI)
+        ilerle(800)
+        assertEquals(setOf(HAFTA_SONU.anahtar), tercih.getStringSet(GizliNotlar.ANAHTAR, null))
     }
 }

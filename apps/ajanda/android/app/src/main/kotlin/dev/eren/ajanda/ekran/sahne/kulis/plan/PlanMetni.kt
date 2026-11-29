@@ -117,9 +117,10 @@ internal object PlanMetni {
     private fun yarimSaat(dk: Int): String = TurkceMetin.ondalik((dk / 30.0).roundToInt() / 2.0)
 
     /**
-     * Adın altındaki kırmızı erteleme notu (§5.6). Taşındığı günler biliniyorsa: "Pazartesiden taşındı", "Pazartesi
-     * ve çarşambadan taşındı", fazlası "Dört kez taşındı: pazartesi, çarşamba ve iki gün daha." Bilinmiyorsa
-     * (motor henüz vermiyor) yalnız sayı: "Bir kez ertelendi." Ertelenmemişse `null`.
+     * Adın altındaki kırmızı erteleme notu (§5.6), motorun verdiği günlerle ([PlanKalemi.tasindigiGunler]):
+     * "Pazartesiden taşındı", "Pazartesi ve çarşambadan taşındı", fazlası "Dört kez taşındı: pazartesi, çarşamba ve
+     * iki gün daha" (kez: motorun taşınma sayısı; iş aynı günden iki kez taşınmış olabilir). Gün yoksa (iş
+     * tarihsizlerden geldi) yalnız sayı: "Bir kez ertelendi." Ertelenmemişse `null`.
      */
     fun ertelemeNotu(k: PlanKalemi, sayfa: LocalDate, bugunMu: Boolean): String? {
         val gunler = k.tasindigiGunler.sorted()
@@ -127,7 +128,7 @@ internal object PlanMetni {
             val metin = when (gunler.size) {
                 1 -> "${kaynakGun(gunler[0], sayfa, bugunMu, ayrilma = true)} taşındı"
                 2 -> "${kaynakGun(gunler[0], sayfa, bugunMu, false)} ve ${kaynakGun(gunler[1], sayfa, bugunMu, true)} taşındı"
-                else -> "${KulisMetin.sayiYaziyla(gunler.size)} kez taşındı: ${kaynakGun(gunler[0], sayfa, bugunMu, false)}, " +
+                else -> "${KulisMetin.sayiYaziyla(maxOf(k.ertelemeSayisi, gunler.size))} kez taşındı: ${kaynakGun(gunler[0], sayfa, bugunMu, false)}, " +
                     "${kaynakGun(gunler[1], sayfa, bugunMu, false)} ve ${KulisMetin.sayiYaziyla(gunler.size - 2)} gün daha"
             }
             return TurkceMetin.buyukBasla(metin)

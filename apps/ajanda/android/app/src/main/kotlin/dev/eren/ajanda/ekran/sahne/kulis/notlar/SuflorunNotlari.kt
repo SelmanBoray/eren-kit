@@ -79,7 +79,9 @@ import dev.eren.ajanda.ekran.sahne.tema.kulisRenk
 import dev.eren.ajanda.ekran.sahne.tema.notDusme
 import dev.eren.ajanda.ekran.sahne.tema.sayac
 import dev.eren.ajanda.gozlem.Icgoru
+import dev.eren.ajanda.gozlem.IcgoruCubugu
 import dev.eren.ajanda.gozlem.IcgoruDurumu
+import dev.eren.ajanda.gozlem.IcgoruKarsilastirmasi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -353,7 +355,7 @@ private const val UCUS_DONMESI = 12f
  * çıkar. Çubuklar veri çizimidir (kodla); [ilerleme] 0 → 1 boyunca soldan uzarlar.
  */
 @Composable
-private fun Cubuklar(k: Karsilastirma, ilerleme: () -> Float) {
+private fun Cubuklar(k: IcgoruKarsilastirmasi, ilerleme: () -> Float) {
     val r = Sahne.kulisRenk
     val y = Sahne.kulisYazi
     val yogunluk = LocalDensity.current
@@ -364,14 +366,14 @@ private fun Cubuklar(k: Karsilastirma, ilerleme: () -> Float) {
         with(yogunluk) { px.toDp() } + 2.dp
     }
     Column {
-        CubukSatir(k.ust, k.oran(k.ust), r.murekkep, degerEn, buyuk, ilerleme)
+        CubukSatir(k.ust, NotMetni.oran(k, k.ust), r.murekkep, degerEn, buyuk, ilerleme)
         Spacer(Modifier.height(if (buyuk) 8.dp else 4.dp))
-        CubukSatir(k.alt, k.oran(k.alt), r.kursun.copy(alpha = 0.6f), degerEn, buyuk, ilerleme)
+        CubukSatir(k.alt, NotMetni.oran(k, k.alt), r.kursun.copy(alpha = 0.6f), degerEn, buyuk, ilerleme)
     }
 }
 
 @Composable
-private fun CubukSatir(s: CubukSatiri, oran: Float, renk: Color, degerEn: Dp, buyuk: Boolean, ilerleme: () -> Float) {
+private fun CubukSatir(s: IcgoruCubugu, oran: Float, renk: Color, degerEn: Dp, buyuk: Boolean, ilerleme: () -> Float) {
     val r = Sahne.kulisRenk
     val y = Sahne.kulisYazi
     val cubukVeDeger = @Composable {

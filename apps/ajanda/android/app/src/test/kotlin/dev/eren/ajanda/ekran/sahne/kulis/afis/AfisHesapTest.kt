@@ -100,6 +100,7 @@ class AfisHesapTest {
         val i = AfisHesap.icerik(AfisOrnekleri.sayfalar())!!
         println("afis: $i")
         assertEquals("Ertelenenlerin Dönüşü", i.ad)
+        assertEquals("Bekleyenler sonunda sahneye çıktı.", i.altSatir)
         assertEquals("9–15 Mart", i.tarih)
         assertTrue(i.rekorHaftasi)
         assertTrue(i.roller.size in 1..3)
@@ -108,12 +109,24 @@ class AfisHesapTest {
         assertTrue(i.olgular.size <= 2)
     }
 
+    /** Ad ve alt satır motorun hafta adıdır; afiş ikisini de olduğu gibi gösterir, kendi metnini eklemez. */
     @Test
-    fun motorunAdiOlduguGibi() {
+    fun motorunAdiVeAltSatiriOlduguGibi() {
         val s = AfisOrnekleri.motordan()
         val i = AfisHesap.icerik(s)!!
-        println("motor: ${i.ad} / ${i.altSatir}")
-        assertEquals(s.afis!!.ad, i.ad)
+        assertEquals("Mart'ın 2. Haftası", i.ad)
+        assertEquals(s.hafta.ad.ad, i.ad)
+        assertEquals(s.hafta.ad.neden, i.altSatir)
+        assertEquals("Haftanın afişi. Bu haftanın oyunu: Mart'ın 2. Haftası. 9 ile 15 Mart arası.", AfisHesap.kartOkunusu(i))
+        // §10.8'in adları da motorun verdiği alt satırla: tek kaynak.
+        for (ad in listOf(AfisOrnekleri.ERTELENENLER, AfisOrnekleri.ILK_PERDE, HaftaAdi("dakik", "Dakik Kumpanya", "Perde her gün vaktinde açıldı."))) {
+            val a = AfisHesap.icerik(AfisOrnekleri.sayfalar(ad = ad))!!
+            assertEquals(ad.ad, a.ad)
+            assertEquals(ad.neden, a.altSatir)
+        }
+        assertEquals("İlk Perde" to "Kulis seni tanımaya başladı.", AfisOrnekleri.ILK_PERDE.let { it.ad to it.neden })
+        // Motor alt satır vermezse afişte alt satır yok (boşluk bırakılmaz).
+        assertNull(AfisHesap.icerik(AfisOrnekleri.sayfalar(ad = HaftaAdi("x", "Adsız Hafta", "  ")))!!.altSatir)
     }
 
     @Test

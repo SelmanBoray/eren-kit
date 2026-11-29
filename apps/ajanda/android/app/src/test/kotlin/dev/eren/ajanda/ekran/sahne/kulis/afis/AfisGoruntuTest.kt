@@ -13,6 +13,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performSemanticsAction
@@ -119,7 +122,7 @@ class AfisGoruntuTest {
 
     @Test fun azVeri() { afis(AfisOrnekleri.azVeri()); kare("afis_az_veri") }
 
-    /** Motorun verdiği ad ve alt satır, olduğu gibi. */
+    /** Motorun örnek haftaya verdiği ad ve alt satır ("Mart'ın 2. Haftası"), olduğu gibi. */
     @Test fun motorunAdi() { afis(AfisOrnekleri.sayfalar().copy(afis = AfisOrnekleri.motordan().afis)); kare("afis_motor_adi") }
 
     @Config(fontScale = 1.5f)
@@ -157,13 +160,24 @@ class AfisGoruntuTest {
         kare("afis_iskelet_ustte")
     }
 
-    /** İskeletin içinde: hafta içi kart en altta. */
+    /**
+     * İskeletin içinde: hafta içi kart sayfanın sonunda, bölümlerin altında ve kaynakların hemen üstünde (iskelet
+     * artık bütün bölümleri bağlıyor; sayfanın en sonuna kaydırmak kartı ekranın dışında bırakıyordu).
+     */
     @Test
     fun iskeletteAltta() {
         iskelet(AfisOrnekleri.sayfalar(ustte = false))
-        val px = 100_000f * kural.density.density
-        kural.onNodeWithTag(kagitEtiketi(AfisOrnekleri.bugun)).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, px) }
+        // Sayfalayıcı komşu günü de dizer; bugünün sayfasındaki kart.
+        val kagit = kural.onNodeWithTag(kagitEtiketi(AfisOrnekleri.bugun))
+        val kart = kural.onNode(hasTestTag(AFIS_KARTI_ETIKETI) and hasAnyAncestor(hasTestTag(kagitEtiketi(AfisOrnekleri.bugun))))
+        // Kartın altı ekranın altından 150 dp yukarıda dursun: altındaki bölümün başlığı da görünsün. (Saat elle
+        // ilerlediği için `performScrollTo` kullanılmaz: kaydırma canlandırması kare bekler.)
+        val k = kart.fetchSemanticsNode()
+        val kartAlti = k.positionInRoot.y + k.size.height
+        val px = kartAlti - kagit.fetchSemanticsNode().boundsInRoot.bottom + 150f * kural.density.density
+        kagit.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, px) }
         ilerle(1_000)
+        kart.assertIsDisplayed()
         kare("afis_iskelet_altta")
     }
 

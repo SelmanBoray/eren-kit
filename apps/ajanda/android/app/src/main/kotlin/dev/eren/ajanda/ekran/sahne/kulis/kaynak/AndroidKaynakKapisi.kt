@@ -131,17 +131,8 @@ internal class AndroidKaynakKapisi(
         withContext(motorIsi) {
             val motor = Gozlem.motor(u)
             Kaynak.entries.forEach { motor.kaynagiSil(it) }
-            // Anahtarı ayrıca silmek, dinleyen bölümlere (gizli notlar) değişikliği haber verir; clear() anahtarsız gelir.
-            sil(GizliNotlar.DOSYA, GizliNotlar.ANAHTAR)
-            sil(TercihDamgaDefteri.DOSYA, TercihDamgaDefteri.ANAHTAR)
-            sil(TercihliAcilisDefteri.DOSYA, null)
+            bolumKayitlariniSil(u)
         }
-    }
-
-    private fun sil(dosya: String, anahtar: String?) {
-        val e = u.getSharedPreferences(dosya, Context.MODE_PRIVATE).edit()
-        if (anahtar != null) e.remove(anahtar)
-        check(e.clear().commit()) { "$dosya silinemedi" }
     }
 
     override fun kulisiYenile() = yenile()
@@ -151,6 +142,22 @@ internal class AndroidKaynakKapisi(
         const val DOSYA = "kulis_kaynak"
 
         private fun soruldu(k: Kaynak) = "soruldu_${k.anahtar}"
+
+        /**
+         * Bölümlerin geçmişle birlikte silinen yerel kayıtları: gizlenen not türleri, vurulmuş damgalar, açılış
+         * sayacı. Notlar ve damgalar kendi sıfırlama yollarıyla silinir ([GizliNotlar.sifirla],
+         * [TercihDamgaDefteri.sifirla]): açık sayfalar haberdar olur ve hiçbir bölümün belleğindeki eski kayıt
+         * sonradan geri yazılmaz. (Dosyaları buradan boşaltmak yetmiyordu: `clear()` dinleyiciye anahtarsız gelir,
+         * bölümlerin bellekteki kopyası eski kalıyordu.) Açılış defteri bellekte kopya tutmaz; dosyası boşaltılır.
+         */
+        internal fun bolumKayitlariniSil(context: Context) {
+            val u = context.applicationContext
+            check(GizliNotlar.sifirla(u)) { "${GizliNotlar.DOSYA} silinemedi" }
+            check(TercihDamgaDefteri.sifirla(u)) { "${TercihDamgaDefteri.DOSYA} silinemedi" }
+            check(u.getSharedPreferences(TercihliAcilisDefteri.DOSYA, Context.MODE_PRIVATE).edit().clear().commit()) {
+                "${TercihliAcilisDefteri.DOSYA} silinemedi"
+            }
+        }
 
         fun kaynaklardan(ham: List<KaynakDurumu>) = KulisKaynaklari(
             kullanim = KaynakHali.durumdan(ham.firstOrNull { it.kaynak == Kaynak.EKRAN }),

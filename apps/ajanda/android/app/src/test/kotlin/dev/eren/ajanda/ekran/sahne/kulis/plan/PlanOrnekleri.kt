@@ -12,22 +12,38 @@ internal object PlanOrnekleri {
     /** "14:40" → gün dakikası. */
     fun d(s: String): Int = LocalTime.parse(s).let { it.hour * 60 + it.minute }
 
-    fun bitti(kimlik: String, baslik: String, plan: String, bitis: String, kesin: Boolean = true, erteleme: Int = 0, gunKaydir: Int = 0): PlanSatiriModeli {
+    /** [tasindi]: işin bu güne taşındığı günler (motorun verdiği gibi); [erteleme] verilmezse onların sayısı. */
+    fun bitti(
+        kimlik: String,
+        baslik: String,
+        plan: String,
+        bitis: String,
+        kesin: Boolean = true,
+        tasindi: List<LocalDate> = emptyList(),
+        erteleme: Int = tasindi.size,
+        gunKaydir: Int = 0,
+    ): PlanSatiriModeli {
         val b = d(bitis) + gunKaydir * 1440
-        return PlanSatiriModeli(kimlik, baslik, d(plan), b, kesin, b - d(plan), IsDurumu.TAMAM, erteleme)
+        return PlanSatiriModeli(kimlik, baslik, d(plan), b, kesin, b - d(plan), IsDurumu.TAMAM, erteleme, tasindi)
     }
 
-    fun acik(kimlik: String, baslik: String, plan: String?, erteleme: Int = 0) =
-        PlanSatiriModeli(kimlik, baslik, plan?.let(::d), null, false, null, IsDurumu.ACIK, erteleme)
+    fun acik(kimlik: String, baslik: String, plan: String?, tasindi: List<LocalDate> = emptyList(), erteleme: Int = tasindi.size) =
+        PlanSatiriModeli(kimlik, baslik, plan?.let(::d), null, false, null, IsDurumu.ACIK, erteleme, tasindi)
+
+    val PAZARTESI: LocalDate = GUN.minusDays(3)
+    val SALI: LocalDate = GUN.minusDays(2)
 
     fun iptal(kimlik: String, baslik: String, plan: String) =
         PlanSatiriModeli(kimlik, baslik, d(plan), null, false, null, IsDurumu.IPTAL, 0)
 
-    /** Kapanmış dolu gün: zamanında, erken, ertelenip geç biten, açık kalan, tahmini biten; bir saatsiz, bir taşınan. */
+    /**
+     * Kapanmış dolu gün: zamanında, erken, pazartesiden taşınıp geç biten, açık kalan, tahmini biten; bir saatsiz, bir
+     * başka güne alınan.
+     */
     fun doluSatirlar(): List<PlanSatiriModeli> = listOf(
         bitti("1", "Su faturası", "09:00", "09:06"),
         bitti("2", "Market alışverişi", "11:00", "10:38"),
-        bitti("3", "Kargo teslimi", "14:00", "14:40", erteleme = 1),
+        bitti("3", "Kargo teslimi", "14:00", "14:40", tasindi = listOf(PAZARTESI)),
         acik("4", "Rapor taslağı", "16:30"),
         bitti("6", "Akşam yürüyüşü", "19:30", "19:42", kesin = false),
         bitti("7", "Vitamin", "08:00", "08:20").copy(planDk = null, farkDk = null),
@@ -37,25 +53,28 @@ internal object PlanOrnekleri {
 
     fun dolu(): PlanDefteri = PlanHesap.defter(GUN, bugunMu = false, suruyor = false, simdiDk = null, doluSatirlar(), tasinanlar = listOf(TASINAN))
 
-    /** Aynı gün, bugün 14:32'de: Kargo açık (saati geçti), Rapor ve Akşam sırada. */
+    /** Aynı gün, bugün 14:32'de: Kargo açık (saati geçti; pazartesi ve salıdan taşındı), Rapor ve Akşam sırada. */
     fun suruyor(): PlanDefteri = PlanHesap.defter(
         GUN, bugunMu = true, suruyor = true, simdiDk = d("14:32"),
         listOf(
             bitti("1", "Su faturası", "09:00", "09:06"),
             bitti("2", "Market alışverişi", "11:00", "10:38"),
-            acik("3", "Kargo teslimi", "14:00", erteleme = 2),
+            acik("3", "Kargo teslimi", "14:00", tasindi = listOf(PAZARTESI, SALI)),
             acik("4", "Rapor taslağı", "16:30"),
             acik("6", "Akşam yürüyüşü", "19:30"),
         ),
     )
 
-    /** Kenar durumları: uzun başlık, iptal, ölçek dışı geç ve erken, ertesi güne taşan bitiş, gece yarısı planı. */
+    /**
+     * Kenar durumları: uzun başlık (üç günden taşınmış), iptal, ölçek dışı geç (tarihsizlerden gelmiş: günü yok,
+     * yalnız sayı) ve erken, ertesi güne taşan bitiş, gece yarısı planı.
+     */
     fun kenarlar(): PlanDefteri = PlanHesap.defter(
         GUN, bugunMu = false, suruyor = false, simdiDk = null,
         listOf(
             bitti("k1", "Sabah koşusu", "07:00", "05:40"),
-            bitti("k2", "Diş randevusu", "10:00", "13:10"),
-            bitti("k3", "Belediyeye yapı ruhsatı başvurusu için eksik belgelerin ve imzalı dilekçenin teslimi", "15:15", "15:15", erteleme = 3),
+            bitti("k2", "Diş randevusu", "10:00", "13:10", erteleme = 1),
+            bitti("k3", "Belediyeye yapı ruhsatı başvurusu için eksik belgelerin ve imzalı dilekçenin teslimi", "15:15", "15:15", tasindi = listOf(GUN.minusDays(9), PAZARTESI, SALI)),
             iptal("k4", "Ekip toplantısı", "16:00"),
             bitti("k5", "Gece nöbeti devri", "23:30", "00:50", gunKaydir = 1),
         ),

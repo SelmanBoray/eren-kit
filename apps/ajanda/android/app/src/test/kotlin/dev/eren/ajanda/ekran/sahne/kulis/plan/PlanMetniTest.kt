@@ -54,9 +54,10 @@ class PlanMetniTest {
     @Test
     fun ertelemeNotu() {
         assertNull(PlanMetni.ertelemeNotu(kalem(bitti("1", "A", "14:00", "14:40")), GUN, false))
+        // Günü olmayan taşınma (iş tarihsizlerden geldi): yalnız sayı.
         assertEquals("Bir kez ertelendi", PlanMetni.ertelemeNotu(kalem(bitti("1", "A", "14:00", "14:40", erteleme = 1)), GUN, false))
         assertEquals("Üç kez ertelendi", PlanMetni.ertelemeNotu(kalem(bitti("1", "A", "14:00", "14:40", erteleme = 3)), GUN, false))
-        // Taşındığı günler bilinince (motor henüz vermiyor) belgedeki biçim. Sayfa 12 Mart perşembe.
+        // Motorun verdiği günlerle belgedeki biçim. Sayfa 12 Mart perşembe.
         val k = kalem(bitti("1", "A", "14:00", "14:40", erteleme = 2))
         fun gunlerle(vararg g: LocalDate) = PlanMetni.ertelemeNotu(k.copy(tasindigiGunler = g.toList()), GUN, false)
         assertEquals("Pazartesiden taşındı", gunlerle(LocalDate.of(2026, 3, 9)))
@@ -66,6 +67,16 @@ class PlanMetniTest {
         assertEquals(
             "Dört kez taşındı: 2 Mart, pazartesi ve iki gün daha",
             gunlerle(LocalDate.of(2026, 3, 2), LocalDate.of(2026, 3, 9), LocalDate.of(2026, 3, 10), LocalDate.of(2026, 3, 11)),
+        )
+        // Kez sayısı motorun taşınma sayısıdır: aynı günden iki kez taşınan iş üç günde beş kez taşınmış olabilir.
+        assertEquals(
+            "Beş kez taşındı: 2 Mart, pazartesi ve bir gün daha",
+            PlanMetni.ertelemeNotu(k.copy(ertelemeSayisi = 5, tasindigiGunler = listOf(LocalDate.of(2026, 3, 2), LocalDate.of(2026, 3, 9), LocalDate.of(2026, 3, 10))), GUN, false),
+        )
+        // Modelden gelen satır: taşındığı günler defterden geçip nota varır.
+        assertEquals(
+            "Pazartesi ve salıdan taşındı",
+            PlanMetni.ertelemeNotu(kalem(bitti("1", "A", "14:00", "14:40", tasindi = listOf(PlanOrnekleri.PAZARTESI, PlanOrnekleri.SALI))), GUN, false),
         )
         assertEquals("1 Temmuz'dan", PlanMetni.kaynakGun(LocalDate.of(2026, 7, 1), GUN, false, ayrilma = true))
         assertEquals("5 Ocak'tan", PlanMetni.kaynakGun(LocalDate.of(2026, 1, 5), GUN, false, ayrilma = true))
@@ -85,7 +96,7 @@ class PlanMetniTest {
 
     @Test
     fun talkBackBelgedekiOrnek() {
-        val k = kalem(bitti("1", "Kargo teslimi", "14:00", "14:40", erteleme = 1)).copy(tasindigiGunler = listOf(LocalDate.of(2026, 3, 9)))
+        val k = kalem(bitti("1", "Kargo teslimi", "14:00", "14:40", tasindi = listOf(LocalDate.of(2026, 3, 9))))
         assertEquals("Kargo teslimi. Plan 14:00, bitti 14:40, 40 dakika geç. Pazartesiden taşındı.", PlanMetni.erisim(k, GUN, false))
         assertEquals(
             "Kargo teslimi. Plan 14:00, bitti 14:40, 40 dakika geç. Bir kez ertelendi.",

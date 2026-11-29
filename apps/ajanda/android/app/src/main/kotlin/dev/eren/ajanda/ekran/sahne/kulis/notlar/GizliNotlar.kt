@@ -25,19 +25,23 @@ class GizliNotlar internal constructor(
     var anahtarlar: Set<String> by mutableStateOf(oku())
         private set
 
+    /**
+     * Yazmadan önce depo yeniden okunur: bu nesnenin belleğindeki küme eskimiş olabilir (komşu sayfa değiştirdi ya da
+     * Kulis geçmişi silindi) ve eski kümenin üstüne yazmak silinmiş gizlemeleri geri getirirdi.
+     */
     fun gizle(anahtar: String) {
-        if (anahtar in anahtarlar) return
-        anahtarlar = anahtarlar + anahtar
-        yaz(anahtarlar)
+        val guncel = oku()
+        if (anahtar !in guncel) yaz(guncel + anahtar)
+        anahtarlar = guncel + anahtar
     }
 
     fun geriAl(anahtar: String) {
-        if (anahtar !in anahtarlar) return
-        anahtarlar = anahtarlar - anahtar
-        yaz(anahtarlar)
+        val guncel = oku()
+        if (anahtar in guncel) yaz(guncel - anahtar)
+        anahtarlar = guncel - anahtar
     }
 
-    /** Depo başka bir yerden (komşu sayfa) değişti. */
+    /** Depo başka bir yerden (komşu sayfa, geçmişi silme) değişti. */
     internal fun tazele() {
         val yeni = oku()
         if (yeni != anahtarlar) anahtarlar = yeni
@@ -55,6 +59,14 @@ class GizliNotlar internal constructor(
 
         internal fun tercihlerden(p: SharedPreferences): GizliNotlar =
             GizliNotlar({ p.getStringSet(ANAHTAR, null)?.toSet() ?: emptySet() }, { p.edit().putStringSet(ANAHTAR, it).apply() })
+
+        /**
+         * Bütün gizlemeleri kaldırır (Kulis geçmişi silinince: suflör baştan öğrenir, notlar yeniden gösterilir).
+         * Anahtar tek tek silinir: açık sayfaların dinleyicisi anahtarıyla haberdar olur ([rememberGizliNotlar]).
+         * Yazı diske inene dek bekler; inmezse `false`.
+         */
+        fun sifirla(context: Context): Boolean =
+            context.applicationContext.getSharedPreferences(DOSYA, Context.MODE_PRIVATE).edit().remove(ANAHTAR).commit()
     }
 }
 
@@ -69,7 +81,8 @@ fun rememberGizliNotlar(): GizliNotlar {
     val tercih = remember(baglam) { baglam.getSharedPreferences(GizliNotlar.DOSYA, Context.MODE_PRIVATE) }
     val depo = remember(tercih) { GizliNotlar.tercihlerden(tercih) }
     DisposableEffect(tercih, depo) {
-        val dinleyici = SharedPreferences.OnSharedPreferenceChangeListener { _, k -> if (k == GizliNotlar.ANAHTAR) depo.tazele() }
+        // Anahtar `null` gelir: dosya `clear()` ile boşaltıldı (Android 11+); o da bir değişikliktir.
+        val dinleyici = SharedPreferences.OnSharedPreferenceChangeListener { _, k -> if (k == null || k == GizliNotlar.ANAHTAR) depo.tazele() }
         tercih.registerOnSharedPreferenceChangeListener(dinleyici)
         onDispose { tercih.unregisterOnSharedPreferenceChangeListener(dinleyici) }
     }

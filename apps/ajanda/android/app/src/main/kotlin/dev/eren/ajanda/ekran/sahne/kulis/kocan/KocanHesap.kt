@@ -14,9 +14,11 @@ import kotlin.math.roundToInt
  * Kurallar:
  * - Ekran farkı haftalık ortalamayla: koçanın gününden önceki 7 günün bitmiş ve ekran verisi olan günleri (en az
  *   [HAFTA_EN_AZ_GUN]); takvim haftası değil, çünkü geçmiş bir günün sayfası da "o güne kadarki haftaya" bakar.
- * - Açılış farkı uyanık saatlerdeki en uzun telefonsuz ara: ekran dilimleri arası boşluklar, sabahın ilk el
- *   almasından önceki ve bir uyku tahminiyle kesişenler hariç; [ARA_ESIGI_DK]'dan kısaysa dünle karşılaştırma.
- * - Adım farkı dünle. İş farkı kalan planlı iş.
+ * - Açılış farkı uyanık saatlerdeki en uzun telefonsuz ara: motorun hesabı
+ *   ([dev.eren.ajanda.gozlem.GunOzeti.enUzunOdakDk]; 06:00 sonrası, uyku dışı), rekor damgasındaki "telefonsuz ara"
+ *   ile aynı sayı. [ARA_ESIGI_DK]'dan kısaysa dünle karşılaştırma.
+ * - Adım farkı dünle. İş koçanı "biten planlı / planlı" ([Kocanlar.planliBiten]), farkı kalan planlı iş
+ *   ([Kocanlar.kalan]); ikisi de modelden.
  * - Süren günde (bugün, gün bitmemiş) yarım günü bütün günle kıyaslamamak için yalnız aşılınca "geçti" denir.
  */
 object KocanHesap {
@@ -32,7 +34,6 @@ object KocanHesap {
     fun kocanlar(gun: KulisGunu, sayfalar: KulisSayfalari): List<KocanModeli> {
         val gunler = gunHaritasi(gun, sayfalar.gecmis)
         val k = gun.kocanlar
-        val o = gun.gorunum.ozet
         val kullanim = sayfalar.kaynaklar.kullanim
         return KocanTuru.entries.map { tur ->
             val (deger, payda) = when (tur) {
@@ -41,7 +42,7 @@ object KocanHesap {
                 KocanTuru.ADIM -> k.adim to null
                 KocanTuru.IS -> {
                     val planli = k.planli?.takeIf { it > 0 }
-                    if (planli != null) (o.planliBiten ?: k.biten) to planli else k.biten to null
+                    if (planli != null) (k.planliBiten ?: k.biten) to planli else k.biten to null
                 }
             }
             val kaynak = when (tur) {
@@ -77,12 +78,8 @@ object KocanHesap {
             KocanTuru.EKRAN -> haftalikOrtalama(gun.tarih, gunler) { it.ekranDk }
                 ?.let { KocanMetni.ekranFarki(deger, it, gun.kapanmis, sure) }
             KocanTuru.ACILIS -> {
-                val h = gun.gorunum.halka
-                val ara = enUzunAraDk(
-                    dilimler = h.ekranDilimleri.map { it.basMs to it.bitMs },
-                    uykular = h.uykular.map { it.basMs to it.bitMs },
-                    baslangicMs = gun.gorunum.ozet.ilkElAlma?.toInstant()?.toEpochMilli(),
-                )
+                // Modelin koçan sayılarında yok; motorun günlük özetinden (yeniden hesaplanmaz).
+                val ara = gun.gorunum.ozet.enUzunOdakDk
                 when {
                     ara != null && ara >= ARA_ESIGI_DK -> KocanMetni.araFarki(ara, sure)
                     else -> dun?.takeIf { it.tamamlandi }?.elAlma?.let { KocanMetni.acilisDunFarki(deger, it, gun.kapanmis) }
@@ -91,7 +88,7 @@ object KocanHesap {
             KocanTuru.ADIM -> dun?.takeIf { it.tamamlandi }?.adim?.let { KocanMetni.adimFarki(deger, it, gun.kapanmis) }
             KocanTuru.IS -> {
                 if (payda == null) return null
-                val kalan = gun.gorunum.ozet.kalanIs ?: (payda - deger)
+                val kalan = gun.kocanlar.kalan ?: (payda - deger)
                 KocanMetni.isFarki(kalan, gun.kapanmis)
             }
         }
@@ -133,30 +130,6 @@ object KocanHesap {
         KocanTuru.ACILIS -> { g -> g.elAlma }
         KocanTuru.ADIM -> { g -> g.adim }
         KocanTuru.IS -> { g -> g.bitenIs }
-    }
-
-    /**
-     * Uyanık saatlerdeki en uzun telefonsuz ara (dk). Dilimler sıralanıp birleştirilir; ardışık iki dilim arasındaki
-     * boşluk, [baslangicMs]'ten (sabahın ilk el alması) önce başlıyorsa ya da bir uykuyla kesişiyorsa sayılmaz.
-     * Hiç ara yoksa `null`.
-     */
-    fun enUzunAraDk(dilimler: List<Pair<Long, Long>>, uykular: List<Pair<Long, Long>>, baslangicMs: Long?): Int? {
-        if (dilimler.size < 2) return null
-        val birlesik = ArrayList<LongArray>()
-        for ((b, s) in dilimler.sortedBy { it.first }) {
-            val son = birlesik.lastOrNull()
-            if (son != null && b <= son[1]) son[1] = maxOf(son[1], s) else birlesik += longArrayOf(b, s)
-        }
-        var enUzun: Long? = null
-        for (i in 1 until birlesik.size) {
-            val bas = birlesik[i - 1][1]
-            val bit = birlesik[i][0]
-            if (baslangicMs != null && bas < baslangicMs) continue
-            if (uykular.any { (ub, us) -> ub < bit && us > bas }) continue
-            val ms = bit - bas
-            if (enUzun == null || ms > enUzun) enUzun = ms
-        }
-        return enUzun?.let { (it / 60_000).toInt() }
     }
 
     /** Geçmiş günler tarihe göre; koçanın günü kendi görünümünden (en taze sayılar). */
