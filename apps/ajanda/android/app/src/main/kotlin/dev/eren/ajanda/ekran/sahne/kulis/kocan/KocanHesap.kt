@@ -17,7 +17,10 @@ import kotlin.math.roundToInt
  * - Açılış farkı uyanık saatlerdeki en uzun telefonsuz ara: motorun hesabı
  *   ([dev.eren.ajanda.gozlem.GunOzeti.enUzunOdakDk]; 06:00 sonrası, uyku dışı), rekor damgasındaki "telefonsuz ara"
  *   ile aynı sayı. [ARA_ESIGI_DK]'dan kısaysa dünle karşılaştırma.
- * - Adım farkı dünle. İş koçanı "biten planlı / planlı" ([Kocanlar.planliBiten]), farkı kalan planlı iş
+ * - Adım farkı dünle. Adım yaklaşıksa ([Kocanlar.adimYaklasik]: motorun belirsiz payı günün adımının onda birini
+ *   aşıyor) sayı yuvarlanır, ad "adım, yaklaşık" olur ve fark satırı kıyas yerine nedenini söyler; dünün sayısı
+ *   yaklaşıksa bugün onunla kıyaslanmaz. Arka yüzün çubukları ve ortalaması motorun sayılarıyla kalır (gün sınırındaki
+ *   belirsiz adım komşu iki günün toplamında yine vardır). İş koçanı "biten planlı / planlı" ([Kocanlar.planliBiten]), farkı kalan planlı iş
  *   ([Kocanlar.kalan]); ikisi de modelden.
  * - Süren günde (bugün, gün bitmemiş) yarım günü bütün günle kıyaslamamak için yalnız aşılınca "geçti" denir.
  */
@@ -39,7 +42,7 @@ object KocanHesap {
             val (deger, payda) = when (tur) {
                 KocanTuru.EKRAN -> k.ekranDk to null
                 KocanTuru.ACILIS -> k.acilis to null
-                KocanTuru.ADIM -> k.adim to null
+                KocanTuru.ADIM -> (if (k.adimYaklasik) k.adim?.let(KocanMetni::yaklasikAdim) else k.adim) to null
                 KocanTuru.IS -> {
                     val planli = k.planli?.takeIf { it > 0 }
                     if (planli != null) (k.planliBiten ?: k.biten) to planli else k.biten to null
@@ -51,16 +54,18 @@ object KocanHesap {
                 KocanTuru.IS -> KaynakHali.ACIK
             }
             val eksik = if (deger == null) kaynak.takeIf { it != KaynakHali.ACIK } else null
-            val farkYaz = { sure: (Int) -> String -> if (deger == null) null else fark(tur, deger, payda, gun, gunler, sure) }
+            val yaklasik = tur == KocanTuru.ADIM && k.adimYaklasik && deger != null
+            val farkYaz = { sure: (Int) -> String -> if (deger == null) null else fark(tur, deger, payda, gun, gunler, sure, yaklasik) }
             KocanModeli(
                 tur = tur,
                 deger = deger,
                 payda = payda,
-                ad = KocanMetni.ad(tur),
+                ad = KocanMetni.ad(tur, yaklasik),
                 fark = farkYaz(KocanMetni::sureBolunmez),
                 eksik = eksik,
                 gecmis = if (deger == null) null else gecmis(tur, gun, gunler),
-                okunus = KocanMetni.okunus(tur, deger, payda, farkYaz(KocanMetni::sureUzun), eksik),
+                okunus = KocanMetni.okunus(tur, deger, payda, farkYaz(KocanMetni::sureUzun), eksik, yaklasik),
+                yaklasik = yaklasik,
             )
         }
     }
@@ -72,6 +77,7 @@ object KocanHesap {
         gun: KulisGunu,
         gunler: Map<LocalDate, GunOzeti>,
         sure: (Int) -> String,
+        yaklasik: Boolean,
     ): String? {
         val dun = gunler[gun.tarih.minusDays(1)]
         return when (tur) {
@@ -85,7 +91,11 @@ object KocanHesap {
                     else -> dun?.takeIf { it.tamamlandi }?.elAlma?.let { KocanMetni.acilisDunFarki(deger, it, gun.kapanmis) }
                 }
             }
-            KocanTuru.ADIM -> dun?.takeIf { it.tamamlandi }?.adim?.let { KocanMetni.adimFarki(deger, it, gun.kapanmis) }
+            // Yaklaşık sayı dünle kıyaslanmaz (fark belirsizlikten küçük olabilir); dünün sayısı yaklaşıksa da.
+            KocanTuru.ADIM -> when {
+                yaklasik -> KocanMetni.adimYaklasikNotu(gun.kapanmis)
+                else -> dun?.takeIf { it.tamamlandi }?.adimGuvenilir?.let { KocanMetni.adimFarki(deger, it, gun.kapanmis) }
+            }
             KocanTuru.IS -> {
                 if (payda == null) return null
                 val kalan = gun.kocanlar.kalan ?: (payda - deger)

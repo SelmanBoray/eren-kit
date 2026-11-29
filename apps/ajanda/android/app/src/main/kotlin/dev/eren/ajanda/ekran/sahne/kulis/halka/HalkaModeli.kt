@@ -18,7 +18,9 @@ import kotlin.math.floor
  *
  * @property simdiDk bugünse "şimdi"nin gün dakikası (gün bitmemiş: halka bu noktada biter); geçmiş günde `null`.
  * @property ekranIzni telefon kullanımı kaynağı çalışıyor mu; yanlışsa ekran izi boş oluk ve izin notu.
- * @property ekranKapsam ekranın gözlendiği dönem (bu dönemin dışında "ekran kapalı" denmez).
+ * @property ekranKapsamlar ekranın gözlendiği dönemler, zaman sırasıyla (motorun `GunHalkasi.kapsamlar`'ı). Gün içinde
+ *   kaynak kapatılıp açıldıysa birden çoktur. Dönemlerin dışı (kaynak kapalıydı, silindi, izinsizdi ya da gözlem henüz
+ *   başlamamıştı) **bilinmiyor**dur: orada "ekran kapalı" denmez ve "ne zamandır kapalı" o aradan sayılmaz.
  * @property ekran ekranın açık olduğu dilimler (30 sn'den kısalar eşleyicide atılır), zaman sırasıyla.
  * @property uykular tahmini uykular, **kırpılmamış**: önceki geceden gelen uyku eksi dakikayla başlayabilir.
  */
@@ -28,7 +30,7 @@ data class HalkaGunu(
     val dilim: ZoneId,
     val simdiDk: Double? = null,
     val ekranIzni: Boolean = true,
-    val ekranKapsam: HalkaAraligi? = null,
+    val ekranKapsamlar: List<HalkaAraligi> = emptyList(),
     val ekran: List<HalkaDilimi> = emptyList(),
     val uykular: List<HalkaAraligi> = emptyList(),
     val sarj: List<HalkaAraligi> = emptyList(),
@@ -62,6 +64,12 @@ data class HalkaGunu(
             val son = uclar.maxOrNull() ?: return null
             return floor(son).toInt().coerceIn(0, ustDk)
         }
+
+    /**
+     * [dk] anında ekranın gözlendiği dönem; `null`: o an gözlenmedi (ya da telefon kullanımı kaynağı çalışmıyor), ekranın
+     * açık mı kapalı mı olduğu bilinmiyor.
+     */
+    fun ekranDonemi(dk: Double): HalkaAraligi? = if (ekranIzni) ekranKapsamlar.firstOrNull { it.icerir(dk) } else null
 
     /** Tutamağın boştaki yeri: bugünde şimdi, geçmiş günde son veri noktası (yoksa 23:59). */
     val dinlenmeDk: Int get() = if (bugun) ustDk else sonVeriDk ?: ustDk

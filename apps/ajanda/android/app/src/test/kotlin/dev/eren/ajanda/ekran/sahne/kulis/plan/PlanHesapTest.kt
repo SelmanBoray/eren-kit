@@ -154,7 +154,7 @@ class PlanHesapTest {
             val sayfalar = (KulisEsleyici.yukle(MotorKulisKaynagi(OrnekGozlem.motor(senaryo), toplasin = false)) as KulisHali.Hazir).sayfalar
             for (gun in sayfalar.gunler) {
                 val defter = PlanHesap.defter(gun, sayfalar.simdi) ?: continue
-                val gunun = defter.kalemler.filter { it.sonuc != PlanSonucu.TASINDI && it.sonuc != PlanSonucu.IPTAL }
+                val gunun = defter.karsilastirilan
                 val o = gun.gorunum.ozet
                 assertEquals("$senaryo ${gun.tarih} saatli iş", o.saatliIs, gunun.size)
                 assertEquals(

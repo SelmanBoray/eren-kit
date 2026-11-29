@@ -177,6 +177,12 @@ data class Kocanlar(
     val planliBiten: Int? = null,
     /** Planlı işlerden açık kalanlar ("2'si yarına kaldı"). */
     val kalan: Int? = null,
+    /**
+     * [adim] yaklaşık: motorun belirsiz payı ([GunOzeti.adimBelirsiz]: komşu güne ait olabilecek adımlar) günün
+     * adımının onda birini aşıyor, yani motor da bu sayıya güvenmiyor ([GunOzeti.adimGuvenilir] yok; gün rekora ve
+     * içgörüye girmez). Koçan sayıyı yuvarlar ve "yaklaşık" der.
+     */
+    val adimYaklasik: Boolean = false,
 )
 
 /**

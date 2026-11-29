@@ -13,7 +13,9 @@ import java.time.ZonedDateTime
 /**
  * Plan ve gerçek satırının sonucu (KULIS.md §5.6). Yargı değil, olgu: kalemin rengi ve notu buradan gelir.
  * - [ZAMANINDA] / [GEC] / [ERKEN]: bitti; fark [PlanHesap.SAPMA_DK]'nın içinde, geç ya da erken.
- * - [BITTI]: bitti ama farkı bilinmiyor (motorda olmamalı; yedek).
+ * - [BITTI]: bitti ama ne zaman bittiği bilinmiyor (motorun görmediği tekrar örneği ya da kaydın son değişimi günün
+ *   dışında: `PlanSatiri.bitisMs` ve `farkDk` `null`). Ne tuttu ne kaçtı: "saatli N iş" sayısına girmez
+ *   ([PlanDefteri.karsilastirilan]).
  * - [ACIK]: süren günde saati geçmiş, bitmemiş. [SIRADA]: süren günde saati henüz gelmemiş.
  * - [ACIK_KALDI]: kapanmış günde bitmemiş. [IPTAL]: iptal edildi.
  * - [TASINDI]: bu güne planlanmıştı, başka güne (ya da tarihsizlere) alındı.
@@ -55,7 +57,17 @@ internal data class PlanDefteri(
     val suruyor: Boolean,
     val kalemler: List<PlanKalemi>,
     val saatsiz: Int,
-)
+) {
+    /**
+     * Plan ile gerçeğin karşılaştırıldığı işler (özetin "saatli N iş"i): başka güne alınanlar, iptal edilenler ve bitiş
+     * saati bilinmeyen bitmişler hariç. Motorun [dev.eren.ajanda.gozlem.GunOzeti.saatliIs]'iyle aynı işler.
+     */
+    val karsilastirilan: List<PlanKalemi>
+        get() = kalemler.filter { it.sonuc != PlanSonucu.TASINDI && it.sonuc != PlanSonucu.IPTAL && it.sonuc != PlanSonucu.BITTI }
+
+    /** Bitti ama bitiş saati bilinmeyen satırların sayısı ([PlanSonucu.BITTI]); karşılaştırmaya girmezler. */
+    val saatiBilinmeyen: Int get() = kalemler.count { it.sonuc == PlanSonucu.BITTI }
+}
 
 /** Bu güne planlanmışken başka güne alınan saatli iş (motorun `PlanGercek.ertelemeler`'inden). */
 @Immutable

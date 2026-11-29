@@ -1,7 +1,11 @@
 package dev.eren.ajanda.ekran.sahne.kulis
 
+import dev.eren.ajanda.ekran.sahne.kulis.plan.PlanHesap
+import dev.eren.ajanda.ekran.sahne.kulis.plan.PlanMetni
+import dev.eren.ajanda.gozlem.AdimOrnegi
 import dev.eren.ajanda.gozlem.AjandaVerisi
 import dev.eren.ajanda.gozlem.BERLIN
+import dev.eren.ajanda.gozlem.GUN
 import dev.eren.ajanda.gozlem.GunAnlatisi
 import dev.eren.ajanda.gozlem.GunGirdisi
 import dev.eren.ajanda.gozlem.GunGorunumu
@@ -214,6 +218,104 @@ class KulisEsleyiciTest {
         val k = KulisEsleyici.gun(g, zaman("2026-03-30T12:00", BERLIN), acik, emptyList(), haftasi(g.ozet))
         assertEquals(540, k.plan!!.single().planDk)
         assertEquals(600, k.plan!!.single().bitisDk)
+    }
+
+    /**
+     * Motorun görmediği tekrar örneği: bitti ama bitiş anı bilinmiyor. Motor onu saatli işlerden saymaz
+     * ([GunOzeti.saatliIs]); Plan ve gerçek özeti de saymaz.
+     */
+    @Test
+    fun saatiBilinmeyenBitisPlanOzetindeSaatliSayilmaz() {
+        val gun = GUN.minusDays(6)
+        val seriAni = an("2026-03-12T08:55")
+        val seri = isi("v", gun = GUN.minusDays(30), saat = "09:00", baslik = "Vitamin", tekrarli = true, guncelleme = seriAni)
+        val ornek = isi("v", gun = gun, saat = "09:00", durum = IsDurumu.TAMAM, baslik = "Vitamin", ornek = gun.toString(), guncelleme = seriAni)
+        val kargo = isi("k", gun = gun, saat = "14:00", durum = IsDurumu.TAMAM, baslik = "Kargo teslimi")
+        val g = gorunum(
+            girdi(
+                tarih = gun,
+                ajanda = AjandaVerisi(
+                    gunun = listOf(ornek, kargo),
+                    tumu = listOf(seri, kargo),
+                    olaylar = listOf(IsOlayi(an("2026-03-06T14:05"), IsOlayTuru.BITTI, "k", kesin = true)),
+                ),
+            ),
+        )
+        assertEquals(1, g.ozet.saatliIs)
+        assertEquals(1, g.ozet.vaktindeBiten)
+        val simdi = zaman("2026-03-14T12:00")
+        val k = KulisEsleyici.gun(g, simdi, acik, emptyList(), haftasi(g.ozet))
+        assertEquals(2, k.plan!!.size)
+        val defter = PlanHesap.defter(k, simdi)!!
+        assertEquals("Tek saatli iş planlanan saatin 15 dakika içinde bitti.", PlanMetni.ozet(defter))
+        // Özetin saydığı motorun saydığıyla aynı; düşen iş dipnotta.
+        assertEquals(g.ozet.saatliIs, defter.karsilastirilan.size)
+        assertEquals("Bitiş saati bilinmeyen bir iş bu karşılaştırmaya girmedi.", PlanMetni.dipnot(defter))
+    }
+
+    /**
+     * Sayaç 11 Mart 21:00'de ve 12 Mart 09:00'da okundu (arada okunamadı): aradaki 1.200 adımın 900'ü 12 Mart'a tahminle
+     * yazıldı, hangi günde atıldığı bilinmiyor. Motor bu güne güvenmez; arayüz de sayıyı kesinmiş gibi söylemez.
+     */
+    @Test
+    fun belirsizAdimYaklasikIsaretlenirVeKenarNotunaGirmez() {
+        val sa = 3_600_000L
+        val adim = listOf(
+            AdimOrnegi(an("2026-03-11T20:00"), 4000, 20 * sa, 1),
+            AdimOrnegi(an("2026-03-11T21:00"), 5000, 21 * sa, 1),
+            AdimOrnegi(an("2026-03-12T09:00"), 6200, 33 * sa, 1),
+            AdimOrnegi(an("2026-03-12T10:00"), 6500, 34 * sa, 1),
+        )
+        val g = gorunum(girdi(adim = adim))
+        assertEquals(1200, g.ozet.adim)
+        assertEquals(900, g.ozet.adimBelirsiz)
+        val simdi = zaman("2026-03-14T12:00")
+        val k = KulisEsleyici.gun(g, simdi, acik, emptyList(), haftasi(g.ozet))
+        assertEquals(1200, k.kocanlar.adim)
+        assertTrue(k.kocanlar.adimYaklasik)
+        // Aynı günün belirsiz payı onda biri aşmıyorsa sayı kesindir.
+        val kesin = g.copy(ozet = g.ozet.copy(adimBelirsiz = 120))
+        assertFalse(KulisEsleyici.gun(kesin, simdi, acik, emptyList(), haftasi(kesin.ozet)).kocanlar.adimYaklasik)
+        assertFalse(KulisEsleyici.adimYaklasik(g.ozet.copy(adim = null, adimBelirsiz = null)))
+
+        // Haftanın en hareketli günü bu gün olsa da yaklaşık sayı "haftanın en çoğu" diye yazılmaz.
+        fun hafta(o: GunOzeti): HaftaGorunumu {
+            val gunler = listOf(o, o.copy(tarih = o.tarih.minusDays(1), adim = 800, adimBelirsiz = 0), o.copy(tarih = o.tarih.minusDays(2), adim = 700, adimBelirsiz = 0))
+            return HaftaGorunumu(o.tarih.minusDays(2), o.tarih, gunler, Hafta.sayilar(gunler), null, HaftaAdi("x", "x", "x"), null, o.tarih)
+        }
+        assertNull(KulisEsleyici.kenarNotu(g, emptyList(), hafta(g.ozet)))
+        assertEquals("1.200 adım, haftanın en çoğu", KulisEsleyici.kenarNotu(kesin, emptyList(), hafta(kesin.ozet))?.metin)
+    }
+
+    /** Bitiş saati bilinmeyen iş "plan tuttu" notunu ne kurar ne bozar (motorun plan serisindeki gibi). */
+    @Test
+    fun saatiBilinmeyenBitisPlanTuttuNotunuBozmaz() {
+        val gun = GUN.minusDays(6)
+        val seriAni = an("2026-03-12T08:55")
+        val seri = isi("v", gun = GUN.minusDays(30), saat = "09:00", baslik = "Vitamin", tekrarli = true, guncelleme = seriAni)
+        val ornek = isi("v", gun = gun, saat = "09:00", durum = IsDurumu.TAMAM, baslik = "Vitamin", ornek = gun.toString(), guncelleme = seriAni)
+        val kargo = isi("k", gun = gun, saat = "14:00", durum = IsDurumu.TAMAM, baslik = "Kargo teslimi")
+        val fatura = isi("f", gun = gun, saat = "16:00", durum = IsDurumu.TAMAM, baslik = "Su faturası")
+        fun gorunumu(vararg isler: dev.eren.ajanda.gozlem.AjandaIsi) = gorunum(
+            girdi(
+                tarih = gun,
+                ajanda = AjandaVerisi(
+                    gunun = isler.toList(),
+                    tumu = listOf(seri, kargo, fatura),
+                    olaylar = listOf(
+                        IsOlayi(an("2026-03-06T14:05"), IsOlayTuru.BITTI, "k", kesin = true),
+                        IsOlayi(an("2026-03-06T16:10"), IsOlayTuru.BITTI, "f", kesin = true),
+                    ),
+                ),
+            ),
+        ).copy(anlati = dev.eren.ajanda.gozlem.Anlati("Cuma böyle geçti.", emptyList()))
+        // İki iş saatinde, üçüncünün saati bilinmiyor: not yazılır.
+        val hepsi = gorunumu(ornek, kargo, fatura)
+        assertEquals(2, hepsi.ozet.saatliIs)
+        assertEquals(KulisMetin.PLAN_TUTTU_NOTU, KulisEsleyici.kenarNotu(hepsi, emptyList(), haftasi(hepsi.ozet))?.metin)
+        // Saati bilinmeyen iş sayıyı ikiye tamamlamaz: tek karşılaştırılabilir işle not yok.
+        val tek = gorunumu(ornek, kargo)
+        assertNull(KulisEsleyici.kenarNotu(tek, emptyList(), haftasi(tek.ozet)))
     }
 
     @Test

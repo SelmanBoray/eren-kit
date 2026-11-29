@@ -73,6 +73,16 @@ class AfisHesapTest {
     }
 
     @Test
+    fun enCokAdimYalnizGuvenilirSayiyla() {
+        val sali = pzt.plusDays(1)
+        fun gunler(belirsiz: Int) = listOf(dev.eren.ajanda.gozlem.ozet(sali, adim = 20_000).copy(adimBelirsiz = belirsiz))
+        val kesin = AfisHesap.olgular(emptyList(), emptyList(), hafta(gunler(0), hareketli = sali))
+        assertEquals("salı, 20.000", kesin.single().deger)
+        // 20.000 adımın 15.000'i komşu günlerin olabilir: afişe yazılmaz.
+        assertTrue(AfisHesap.olgular(emptyList(), emptyList(), hafta(gunler(15_000), hareketli = sali)).isEmpty())
+    }
+
+    @Test
     fun rekorDegerleriBirimiyle() {
         assertEquals("14.210", AfisHesap.rekorDegeri(RekorTuru.EN_COK_ADIM, 14_210))
         assertEquals("9 iş", AfisHesap.rekorDegeri(RekorTuru.EN_COK_BITEN, 9))

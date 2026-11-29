@@ -50,13 +50,30 @@ object KocanMetni {
         else -> listOf(Parca(TurkceMetin.sayi(deger), false))
     }
 
-    /** Koçanın adı (§5.5, `kocanAd`). */
-    fun ad(tur: KocanTuru): String = when (tur) {
+    /**
+     * Koçanın adı (§5.5, `kocanAd`). [yaklasik] (yalnız adımda): sayı kesin değil; işaret değil sözcükle söylenir
+     * ("6.500 / adım, yaklaşık").
+     */
+    fun ad(tur: KocanTuru, yaklasik: Boolean = false): String = when (tur) {
         KocanTuru.EKRAN -> "ekran açık"
         KocanTuru.ACILIS -> "kez açıldı"
-        KocanTuru.ADIM -> "adım"
+        KocanTuru.ADIM -> if (yaklasik) "adım, yaklaşık" else "adım"
         KocanTuru.IS -> "iş bitti"
     }
+
+    /**
+     * Yaklaşık adım sayısının yazılışı: kesin görünmesin diye yuvarlanır (binin altında onluğa, üstünde yüzlüğe:
+     * 6.483 → 6.500). Yüzün altı olduğu gibi kalır (yuvarlamak "0 adım" dedirtmesin).
+     */
+    fun yaklasikAdim(n: Int): Int = if (n < 100) n else yuvarla(n)
+
+    /**
+     * Yaklaşık adımın fark satırı: dünle kıyas yerine sayının neden kesin olmadığı. (İki okuma arası uzun kalmış ve
+     * gün sınırını aşmış: aradaki adımların hangi günde atıldığı bilinmiyor.) Süren günde ([kapanmis] yanlış) aşılan
+     * sınır yalnız dünle olandır; biten günde önceki ya da sonraki gün olabilir.
+     */
+    fun adimYaklasikNotu(kapanmis: Boolean): String =
+        if (kapanmis) "bir kısmı komşu günün olabilir" else "bir kısmı dünün olabilir"
 
     /** Değer yokken adın yerine okunan ad (TalkBack). */
     private fun okunanAd(tur: KocanTuru): String = when (tur) {
@@ -154,13 +171,14 @@ object KocanMetni {
 
     /**
      * Ön yüzün okunuşu: "Ekran açık, 3 saat 12 dakika. Haftalık ortalamadan 40 dakika az." [farkOkunus] süreleri
-     * sözcükle yazılmış fark.
+     * sözcükle yazılmış fark. [yaklasik] adımda: "Yaklaşık 6.500 adım."
      */
-    fun okunus(tur: KocanTuru, deger: Int?, payda: Int?, farkOkunus: String?, eksik: KaynakHali?): String {
+    fun okunus(tur: KocanTuru, deger: Int?, payda: Int?, farkOkunus: String?, eksik: KaynakHali?, yaklasik: Boolean = false): String {
         val ana = when {
             deger == null -> okunanAd(tur) + ": " + (eksik?.let { eksikMetni(it) } ?: "bilinmiyor") + "."
             tur == KocanTuru.EKRAN -> "Ekran açık, ${sureUzun(deger)}."
             tur == KocanTuru.ACILIS -> "Telefon ${TurkceMetin.sayi(deger)} kez açıldı."
+            tur == KocanTuru.ADIM && yaklasik -> "Yaklaşık ${TurkceMetin.sayi(deger)} adım."
             tur == KocanTuru.ADIM -> "${TurkceMetin.sayi(deger)} adım."
             payda != null && deger == 0 -> "${KulisMetin.sayiYaziyla(payda)} planlı iş; biten yok.".buyukBasla()
             payda != null -> "${KulisMetin.sayiYaziyla(payda)} işin ${KulisMetin.iyelikli(deger)} bitti.".buyukBasla()
