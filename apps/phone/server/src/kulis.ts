@@ -11,8 +11,8 @@
  */
 import { dilimMakinesiKur, VARSAYILAN_DILIM_AYARI } from "./kulis-dilim.ts";
 import { boslukSinifla, GUC_AZAMI_BOSLUK_MS, GUC_GERIYE_BAKIS_MS, gucOlaylariCoz } from "./kulis-guc.ts";
-import { kulisGunluguKur } from "./kulis-gunluk.ts";
-import { KULIS_AYAR_DOSYASI, KULIS_DURUM_DOSYASI, KULIS_SABITLERI } from "./kulis-tipler.ts";
+import { durumCoz, kulisGunluguKur } from "./kulis-gunluk.ts";
+import { KULIS_AYAR_DOSYASI, KULIS_DURUM_DOSYASI, KULIS_GUNLUK_DIZINI, KULIS_SABITLERI } from "./kulis-tipler.ts";
 import { ornekCoz } from "./kulis-tur.ts";
 import type { DilimMakinesi } from "./kulis-dilim.ts";
 import type {
@@ -72,7 +72,8 @@ export function denetimNoktasiniKirp(
 export const kulisKur: KulisFabrikasi = (b) => {
   const gunlugu = kulisGunluguKur({ disk: b.disk, rastgeleKimlik: b.rastgeleKimlik });
   let ayar: KulisAyari = KULIS_KAPALI;
-  let yuklendi = false;
+  /** Kapalıyken durum dosyasındaki PC izi bir kez denetlenir; her açılış bayrağı indirir. */
+  let kapaliDenetlendi = false;
   /** PC kaynağı açıkken doludur. */
   let makine: DilimMakinesi | null = null;
   let surec: YoklayiciSureci | null = null;
@@ -110,10 +111,34 @@ export const kulisKur: KulisFabrikasi = (b) => {
 
   const kurallar = (): KulisKurallari => ({ basliklar: ayar.pc.basliklar, projeler: [] });
 
+  /**
+   * Günlüğü diskten yeniden okur. Yalnız yoklayıcı çalışmıyorken çağrılır: kapalıyken bellekteki dizine
+   * güvenilmez (kullanıcı günlüğü elle silmiş olabilir).
+   */
   const gunluguYukle = async (): Promise<void> => {
-    if (yuklendi) return;
-    await gunlugu.yukle();
-    yuklendi = true;
+    const sonuc = await gunlugu.yukle();
+    if (sonuc === "yeniden_kuruldu") {
+      const d = gunlugu.durum();
+      b.gunluk.uyari(MODUL, "gunluk_yeniden_kuruldu", { gun_dosyasi: Object.keys(d.dosyalar).length, sira: d.sira });
+    }
+  };
+
+  /**
+   * Anahtar kapalıyken durum dosyasında PC izi kalmaz. Servis çökmüşken (ya da kapalıyken) anahtar kapatıldıysa
+   * eski denetim noktası (uygulama adı, medya başlığı) orada durur: açıkken toplandığı için günlüğe geçer (ömür
+   * kurallarına girer), durum boşaltılır; son nabız da silinir (kapalı kalınan aralık sonradan sınıflanmaz).
+   */
+  const kapaliArtigiKapat = async (simdiMs: number): Promise<void> => {
+    if (kapaliDenetlendi) return;
+    const diskteki = durumCoz(await b.disk.oku(KULIS_DURUM_DOSYASI));
+    if (diskteki !== null && (diskteki.pc.calisiyor || diskteki.pc.son_ornek_ms !== null || diskteki.pc.acik.length > 0)) {
+      await gunluguYukle();
+      const kurtarilan = denetimNoktasiniKirp(gunlugu.durum().pc.acik, gunlugu.sonBitisler());
+      if (kurtarilan.length > 0) await gunlugu.ekle(kurtarilan, simdiMs);
+      await gunlugu.pcDurumuYaz({ calisiyor: false, son_ornek_ms: null, acik: [] });
+      b.gunluk.bilgi(MODUL, "pc_artigi_kapandi", { kurtarilan: kurtarilan.length });
+    }
+    kapaliDenetlendi = true;
   };
 
   const boslukIsle = async (bosluk: ZamanAraligi, simdiMs: number): Promise<void> => {
@@ -207,6 +232,7 @@ export const kulisKur: KulisFabrikasi = (b) => {
   };
 
   const pcBaslat = async (simdiMs: number): Promise<void> => {
+    kapaliDenetlendi = false;
     await gunluguYukle();
     const pc = gunlugu.durum().pc;
     // Önceki çalışma kapanamadan bittiyse (çökme, Windows kapanışı) denetim noktası günlüğe geçer.
@@ -244,6 +270,7 @@ export const kulisKur: KulisFabrikasi = (b) => {
     const simdiMs = b.saat.simdiMs();
     if (yeni.pc.acik && makine === null) await pcBaslat(simdiMs);
     else if (!yeni.pc.acik && makine !== null) await pcDurdur(simdiMs, true);
+    else if (!yeni.pc.acik) await kapaliArtigiKapat(simdiMs);
   };
 
   const dakikalik = async (): Promise<void> => {
@@ -272,10 +299,17 @@ export const kulisKur: KulisFabrikasi = (b) => {
         yoklayiciBaslat();
       }
     }
-    // Ömür kuralları kaynak kapalıyken de işler; günlük hiç oluşmadıysa dokunulmaz.
+    // Ömür kuralları kaynak kapalıyken de işler; diskte günlükten hiçbir şey yoksa dosya oluşturulmaz.
     if (dakika % TEMIZLIK_DAKIKA === 1) {
-      if (!yuklendi && (await b.disk.oku(KULIS_DURUM_DOSYASI)) === null) return;
-      await gunluguYukle();
+      const artik = await gunlugu.artikSupur();
+      if (artik > 0) b.gunluk.bilgi(MODUL, "artik_supuruldu", { adet: artik });
+      if (makine === null) {
+        // Durum dosyası kaybolmuş olsa da gün dosyaları ömür kuralına girer (yükleme dizini onlardan kurar).
+        const izYok =
+          (await b.disk.oku(KULIS_DURUM_DOSYASI)) === null && (await b.disk.listele(KULIS_GUNLUK_DIZINI)).length === 0;
+        if (izYok) return;
+        await gunluguYukle();
+      }
       const silinen = await gunlugu.temizle(simdiMs);
       if (silinen > 0) b.gunluk.bilgi(MODUL, "temizlendi", { silinen });
     }

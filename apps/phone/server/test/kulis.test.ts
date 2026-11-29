@@ -468,6 +468,102 @@ describe("kulis: denetim noktası ve boşluk (§5.1, §5.2)", () => {
     assert.equal(o.olayGunlugu.sorgular.length, 0);
   });
 
+  it("servis çökmüşken anahtar kapatıldıysa denetim noktası durum dosyasında kalmaz: günlüğe geçer, durum boşalır", async () => {
+    const VIDEO: Partial<KulisOrnek> = { exe: "chrome.exe", baslik: "Ozel Belgesel - YouTube - Google Chrome" };
+    const o = ortam({ ayar: ACIK });
+    await o.kulis.baslat();
+    await o.besle(VIDEO, 12);
+    await o.ilerlet(DK);
+    assert.ok((o.disk.dosyalar.get("durum.json") as string).includes("Ozel Belgesel"));
+
+    // Servis öldürüldü; kullanıcı anahtarı servis kapalıyken kapattı; servis sonra açıldı.
+    o.disk.dosyalar.set("ayar.json", KAPALI);
+    const o2 = ortam({ disk: o.disk, baslangicMs: T0 + SA });
+    await o2.kulis.baslat();
+    assert.equal(o2.yoklayici.surecler.length, 0);
+    assert.equal((o.disk.dosyalar.get("durum.json") as string).includes("Ozel Belgesel"), false);
+    assert.deepEqual(o2.durum()?.pc, { calisiyor: false, son_ornek_ms: null, acik: [] });
+    // Açıkken toplanan kısım kaybolmadı: ömür kurallarına bağlı günlük kaydı oldu.
+    assert.deepEqual(o2.kayitlar().map((k) => [k.sira, k.tip, k.bas_ms - T0, k.bit_ms - T0]), [
+      [1, "pc_dilim", 5 * SN, 60 * SN],
+      [2, "pc_hal", 5 * SN, 60 * SN],
+    ]);
+    // Kapalı kalınan aralık, yeniden açılınca sınıflanmaz.
+    await o2.kulis.ayarla({ pc: { acik: true, basliklar: true } });
+    await o2.besle(EDITOR, 2);
+    assert.equal(o2.olayGunlugu.sorgular.length, 0);
+    assert.equal(o2.kayitlar().length, 2);
+  });
+
+  it("olağan kapanıştan sonra anahtar kapatıldıysa son nabız da tutulmaz", async () => {
+    const o = ortam({ ayar: ACIK });
+    await o.kulis.baslat();
+    await o.besle(EDITOR, 4);
+    await o.kulis.kapat();
+    assert.equal(o.durum()?.pc.son_ornek_ms, T0 + 20 * SN);
+    o.disk.dosyalar.set("ayar.json", KAPALI);
+    const o2 = ortam({ disk: o.disk, baslangicMs: T0 + SA });
+    await o2.kulis.baslat();
+    assert.deepEqual(o2.durum()?.pc, { calisiyor: false, son_ornek_ms: null, acik: [] });
+  });
+
+  it("kapalıyken de geçici dosya artıkları süpürülür; başka dosya oluşmaz", async () => {
+    const o = ortam({ ayar: KAPALI });
+    o.disk.dosyalar.set("durum.json.4242.7.tmp", "GIZLI");
+    o.disk.dosyalar.set("gunluk/2031-03-01.jsonl.4242.8.tmp", "GIZLI");
+    await o.kulis.baslat();
+    await o.ilerlet(DK);
+    assert.deepEqual([...o.disk.dosyalar.keys()], ["ayar.json"]);
+    assert.deepEqual(o.gunluk.bul("artik_supuruldu").map((g) => g.alanlar), [{ adet: 2 }]);
+  });
+
+  it("durum dosyası bozulursa toplanan kayıtlar kaybolmaz; servis günlüğüne yalnız sayı düşer", async () => {
+    const o = ortam({ ayar: ACIK });
+    await o.kulis.baslat();
+    await o.besle(EDITOR, 3);
+    await o.besle(TERMINAL, 3);
+    await o.kulis.kapat();
+    const onceki = o.kayitlar();
+    assert.ok(onceki.length >= 3);
+    o.disk.dosyalar.set("durum.json", "\0".repeat(200));
+    const o2 = ortam({ disk: o.disk, baslangicMs: T0 + SA });
+    await o2.kulis.baslat();
+    assert.deepEqual(o2.kayitlar(), onceki);
+    assert.equal(o2.durum()?.sira, onceki.length);
+    assert.deepEqual(o2.gunluk.bul("gunluk_yeniden_kuruldu").map((g) => g.alanlar), [{ gun_dosyasi: 1, sira: onceki.length }]);
+    await o2.besle(EDITOR, 2);
+    await o2.kulis.kapat();
+    assert.deepEqual(o2.kayitlar().map((k) => k.sira), Array.from({ length: o2.kayitlar().length }, (_, i) => i + 1));
+  });
+
+  it("durum dosyası yokken de ömür kuralı işler: 60 günü dolan gün dosyası kapalıyken silinir", async () => {
+    const o = ortam({ ayar: KAPALI });
+    const eski: KulisKayit = { tip: "pc_hal", bas_ms: T0 - 70 * 24 * SA, bit_ms: T0 - 70 * 24 * SA + DK, hal: "izlendi" };
+    o.disk.dosyalar.set("gunluk/2030-12-24.jsonl", `${JSON.stringify({ sira: 1, ...eski })}\n`);
+    await o.kulis.baslat();
+    await o.ilerlet(DK);
+    assert.deepEqual(o.kayitlar(), []);
+    assert.equal(o.disk.dosyalar.has("gunluk/2030-12-24.jsonl"), false);
+  });
+
+  it("kapalıyken günlük elle silindiyse yeniden açılış eski dizini ve sayacı taşımaz", async () => {
+    const o = ortam({ ayar: ACIK });
+    await o.kulis.baslat();
+    await o.besle(EDITOR, 3);
+    await o.besle(TERMINAL, 3);
+    await o.kulis.ayarla({ pc: { acik: false, basliklar: true } });
+    const eskiKimlik = o.durum()?.gunluk_id;
+    assert.ok(o.kayitlar().length > 0);
+    // Kullanıcı `pc kapat` iletisindeki yolu izledi.
+    for (const ad of [...o.disk.dosyalar.keys()]) if (ad !== "ayar.json") o.disk.dosyalar.delete(ad);
+    for (let i = 0; i < 61; i++) await o.ilerlet(DK);
+    assert.deepEqual([...o.disk.dosyalar.keys()], ["ayar.json"]);
+    await o.kulis.ayarla({ pc: { acik: true, basliklar: true } });
+    assert.deepEqual(o.durum()?.dosyalar, {});
+    assert.equal(o.durum()?.sira, 0);
+    assert.notEqual(o.durum()?.gunluk_id, eskiKimlik);
+  });
+
   it("ömür temizliği saatte bir koşar", async () => {
     const o = ortam({ ayar: ACIK });
     await o.kulis.baslat();
