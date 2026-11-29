@@ -18,8 +18,7 @@ function sahteDisk(ilk: Readonly<Record<string, string>> = {}): KulisDiski & { d
     ekle: async (ad, icerik) => {
       dosyalar.set(ad, (dosyalar.get(ad) ?? "") + icerik);
     },
-    listele: async (dizin) => [...dosyalar.keys()].filter((ad) => ad.startsWith(`${dizin}/`)).map((ad) => ad.slice(dizin.length + 1)),
-    sil: async (ad) => {
+    listele: async (dizin) => [...dosyalar.keys()].filter((ad) => ad.startsWith(`${dizin}/`)).map((ad) => ad.slice(dizin.length + 1)),    sil: async (ad) => {
       dosyalar.delete(ad);
     },
   };
@@ -68,13 +67,36 @@ describe("eren kulis durum", () => {
     const s = await calistir(["durum"], disk);
     assert.deepEqual(s.cikti, [
       "Kulis PC gözlemi (C:\\ornek\\eren-kit\\kulis)",
-      "  PC kullanımı : açık (video ve müzik adları saklanmıyor)",
+      "  PC kullanımı : açık (medya başlıkları saklanmıyor)",
       "  Yoklayıcı    : çalışıyor (son nabız 12 sn önce)",
       "  Son kayıt    : 4 dk önce (sıra 240)",
       "  Bekleyen     : 40 kayıt (telefon henüz teslim almadı)",
       "  Teslim       : sıra 200, 2 sa 0 dk önce",
       "  Günlük       : kimlik 01234567, 2 gün dosyası",
+      "  Tarayıcı     : gizli pencere yalnız Edge ve Firefox'ta tanınır; Chrome, Brave, Opera ve Vivaldi'de site adı yazılır",
+      "  Saklama      : teslim alınmayan kayıt PC'de 60 güne kadar durur; teslim alınan 7 gün sonra silinir",
+      "  Elle silme   : eren kulis pc kapat, 1 dakika bekle, sonra gunluk klasörünü ve durum.json dosyasını sil",
     ]);
+  });
+
+  it("başlıklar açıkken neyin saklandığını dar anlatmaz: arama sorgusu, hesap sayfası ve dosya adı da yazılır", () => {
+    const satirlar = durumSatirlari({ kok: "K", ayar: { pc: { acik: true, basliklar: true } }, durum: DURUM, gunDosyasi: 2, simdiMs: T }).join("\n");
+    for (const soz of ["arama sorgusu", "hesap sayfası", "dosya adı", "Edge ve Firefox", "Chrome", "60 güne kadar", "durum.json"]) {
+      assert.ok(satirlar.includes(soz), soz);
+    }
+    assert.equal(satirlar.includes("video ve müzik adları"), false);
+  });
+
+  it("durum dosyası okunamıyorsa 'hiç kayıt yok' denmez; duran gün dosyaları ve saklama süresi söylenir", async () => {
+    const disk = sahteDisk({ "durum.json": "\0\0\0", "gunluk/2031-03-03.jsonl": "x\n", "gunluk/2031-03-03.jsonl.1.2.tmp": "x" });
+    const s = await calistir(["durum"], disk);
+    assert.equal(s.kod, 0);
+    const cikti = s.cikti.join("\n");
+    assert.equal(cikti.includes("henüz hiç kayıt yazılmadı"), false);
+    assert.ok(cikti.includes("durum dosyası okunamadı"));
+    assert.ok(cikti.includes("1 gün dosyası"));
+    assert.ok(cikti.includes("60 güne kadar"));
+    assert.ok(cikti.includes("Elle silme"));
   });
 
   it("içerik göstermez: uygulama, site ve başlık çıktıya girmez", () => {
@@ -106,6 +128,39 @@ describe("eren kulis pc", () => {
     const s = await calistir(["pc", "kapat"], disk);
     assert.equal(s.kod, 0);
     assert.deepEqual(kulisAyariCoz(disk.dosyalar.get("ayar.json") ?? null), { pc: { acik: false, basliklar: false } });
+  });
+
+  // Gösterilen metin, toplananı olduğundan dar anlatmaz (gözden geçirme bulgusu 3).
+  it("ac iletisi: medya başlığının kapsamını, gizli pencere sınırını, 60 günü ve elle silmeyi söyler", async () => {
+    const cikti = (await calistir(["pc", "ac"])).cikti.join("\n");
+    // 1. Başlığın tamamı saklanır: yalnız video ve müzik adı değil.
+    for (const soz of ["pencere başlığının tamamı", "arama sorgusu", "hesap sayfası", "dosyanın adı", "--basliksiz"]) assert.ok(cikti.includes(soz), soz);
+    assert.equal(cikti.includes("video ve müzik adları"), false);
+    // 2. Gizli pencere yalnız iki tarayıcıda tanınır.
+    for (const soz of ["Gizli pencere yalnız Edge ve Firefox", "Chrome", "Brave", "Opera", "Vivaldi"]) assert.ok(cikti.includes(soz), soz);
+    // 3. PC kopyası 60 güne kadar durur; silme komutu yoktur, elle silme yolu yazılıdır.
+    for (const soz of ["60 gün", "7 gün", "silme komutu henüz yok", "C:\\ornek\\eren-kit\\kulis\\gunluk", "C:\\ornek\\eren-kit\\kulis\\durum.json"]) {
+      assert.ok(cikti.includes(soz), soz);
+    }
+  });
+
+  it("ac --basliksiz iletisi: başlık saklanmaz der, ama gizli pencerede site adının yazıldığını ve 60 günü yine söyler", async () => {
+    const cikti = (await calistir(["pc", "ac", "--basliksiz"])).cikti.join("\n");
+    assert.equal(cikti.includes("arama sorgusu"), false);
+    for (const soz of ["saklanmaz", "Gizli pencere yalnız Edge ve Firefox", "Chrome", "site adı", "60 gün", "durum.json"]) assert.ok(cikti.includes(soz), soz);
+  });
+
+  it("kapat iletisi: kayıtların kendiliğinden hemen silinmediğini, 60 günü ve elle silme yolunu söyler", async () => {
+    const cikti = (await calistir(["pc", "kapat"])).cikti.join("\n");
+    assert.equal(cikti.includes("ömür kuralıyla silinir"), false);
+    for (const soz of ["silinmez", "60 gün", "silme komutu henüz yok", "1 dakika bekle", "C:\\ornek\\eren-kit\\kulis\\gunluk", "C:\\ornek\\eren-kit\\kulis\\durum.json"]) {
+      assert.ok(cikti.includes(soz), soz);
+    }
+  });
+
+  it("yardım metni de başlığın kapsamını ve saklama süresini söyler", async () => {
+    const cikti = (await calistir(["yardim"])).cikti.join("\n");
+    for (const soz of ["arama sorgusu", "dosya adı", "60 gün"]) assert.ok(cikti.includes(soz), soz);
   });
 
   it("bilinmeyen komut ve seçenek 2 döner, hiçbir şey yazmaz", async () => {
