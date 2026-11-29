@@ -33,6 +33,8 @@ const YENIDEN_ILK_MS = 5_000;
 const YENIDEN_AZAMI_MS = 5 * 60_000;
 /** Bu kadar sorunsuz çalışan yoklayıcının yeniden başlatma sayacı sıfırlanır. */
 const SAGLAM_MS = 60_000;
+/** İşlenmeyi bekleyen en çok örnek (5 saniyede bir örnekle 40 dakikadan fazlası); aşan örnek atılır. */
+const AZAMI_BEKLEYEN_ORNEK = 500;
 
 export const KULIS_KAPALI: KulisAyari = { pc: { acik: false, basliklar: true } };
 
@@ -82,6 +84,8 @@ export const kulisKur: KulisFabrikasi = (b) => {
   let sessizDakika = 0;
   let bozukSatir = 0;
   let dakika = 0;
+  let bekleyenOrnek = 0;
+  let dusmeBildirildi = false;
   let kapandi = false;
   let kuyruk: Promise<void> = Promise.resolve();
 
@@ -140,8 +144,17 @@ export const kulisKur: KulisFabrikasi = (b) => {
   };
 
   const satirGeldi = (satir: string, kaynak: YoklayiciSureci | null): void => {
+    // Disk takılırsa bekleyen örnekler (her biri ham başlık taşır) servisin belleğinde birikmesin.
+    if (bekleyenOrnek >= AZAMI_BEKLEYEN_ORNEK) {
+      if (!dusmeBildirildi) b.gunluk.uyari(MODUL, "ornek_dustu", { bekleyen: bekleyenOrnek });
+      dusmeBildirildi = true;
+      return;
+    }
+    bekleyenOrnek += 1;
     const t = b.saat.simdiMs();
     void sirala("ornek_hatasi", async () => {
+      bekleyenOrnek -= 1;
+      if (bekleyenOrnek === 0) dusmeBildirildi = false;
       // Durdurulmuş yoklayıcının borudaki son satırları sayılmaz.
       if (makine === null || kaynak !== surec) return;
       const o = ornekCoz(satir);

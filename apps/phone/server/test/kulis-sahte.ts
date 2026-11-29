@@ -8,6 +8,8 @@ export interface SahteKulisDiski extends KulisDiski {
   readonly yazilanlar: string[];
   /** Verilirse bir sonraki yazma işlemi bu hatayla atar (bir kez). */
   sonrakiYazmaHatasi: Error | null;
+  /** Verilirse eklemeler bu söz çözülene dek bekler (takılan disk). */
+  askida: Promise<void> | null;
 }
 
 export function sahteKulisDiski(): SahteKulisDiski {
@@ -17,6 +19,7 @@ export function sahteKulisDiski(): SahteKulisDiski {
     dosyalar,
     yazilanlar,
     sonrakiYazmaHatasi: null,
+    askida: null,
     oku: async (ad) => dosyalar.get(ad) ?? null,
     atomikYaz: async (ad, icerik) => {
       hataVarsaAt();
@@ -25,6 +28,7 @@ export function sahteKulisDiski(): SahteKulisDiski {
     },
     ekle: async (ad, icerik) => {
       hataVarsaAt();
+      if (disk.askida !== null) await disk.askida;
       yazilanlar.push(icerik);
       dosyalar.set(ad, (dosyalar.get(ad) ?? "") + icerik);
     },

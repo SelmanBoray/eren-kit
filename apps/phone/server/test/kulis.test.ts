@@ -198,6 +198,26 @@ describe("kulis: örnekten günlüğe", () => {
     assert.deepEqual(o.gunluk.bul("ornek_hatasi", "hata").map((g) => g.alanlar), [{ hata_turu: "ENOSPC" }]);
     assert.deepEqual(o.dilimler().map((d) => d.uyg), ["WindowsTerminal.exe"]);
   });
+
+  it("disk takılırsa bekleyen örnekler sınırlıdır: fazlası atılır, disk açılınca akış sürer", async () => {
+    const o = ortam({ ayar: ACIK });
+    await o.kulis.baslat();
+    await o.besle(EDITOR, 2);
+    let birak = (): void => {};
+    o.disk.askida = new Promise((coz) => {
+      birak = coz;
+    });
+    await o.besle(TERMINAL, 1); // editör dilimini yazmaya çalışır ve takılır
+    for (let i = 0; i < 700; i++) o.yoklayici.son().satir(ornekSatiri(TERMINAL));
+    await bosalt();
+    assert.deepEqual(o.gunluk.bul("ornek_dustu", "uyari").map((g) => g.alanlar), [{ bekleyen: 500 }]);
+    assert.deepEqual(o.dilimler(), []);
+    o.disk.askida = null;
+    birak();
+    await bosalt();
+    await o.besle(EDITOR, 1);
+    assert.deepEqual(o.dilimler().map((d) => d.uyg), ["Code.exe", "WindowsTerminal.exe"]);
+  });
 });
 
 describe("kulis: ham başlık diske yazılmaz (§4.3 [K])", () => {
