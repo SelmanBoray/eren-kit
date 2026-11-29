@@ -7,6 +7,7 @@ import dev.eren.ajanda.cekirdek.Hatirlatma
 import dev.eren.ajanda.cekirdek.KayitDurumu
 import dev.eren.ajanda.cekirdek.KayitGovdesi
 import dev.eren.ajanda.cekirdek.KayitTuru
+import dev.eren.ajanda.cekirdek.Sekme
 import dev.eren.ajanda.cekirdek.TakvimOgesi
 import dev.eren.ajanda.ekran.CekirdekYuzu
 import dev.eren.ajanda.ekran.SahteYuz
@@ -503,6 +504,44 @@ class SpotDeposuTest {
         assertEquals(SpotModeli.Gizli(SpotModeli.Neden.UYANMADI), d.m)
         d.uyandir()
         assertFalse(d.isik.sabit)
+    }
+
+    @Test
+    fun geriAlmadanSonrakiOkumaHataAtsaDaGeriAlmaYazilmisSayilir() {
+        ekle("a")
+        ekle("b")
+        // Geri almanın yazması geçer, ardından gelen her okuma hata atar.
+        var okumaBozuk = false
+        val kirilgan = object : CekirdekYuzu by yuz {
+            override fun kayit(kayitId: String) =
+                if (okumaBozuk) throw dev.eren.ajanda.cekirdek.CekirdekHatasi.KayitYok(kayitId) else yuz.kayit(kayitId)
+
+            override fun liste(sekme: Sekme, kapalilarDahil: Boolean) =
+                if (okumaBozuk) throw dev.eren.ajanda.cekirdek.CekirdekHatasi.KayitYok("liste") else yuz.liste(sekme, kapalilarDahil)
+
+            override fun duzenle(kayitId: String, temel: DuzenlemeTemeli?, govde: KayitGovdesi) {
+                yuz.duzenle(kayitId, temel, govde)
+                if (yuz.duzenlemeler.size == 2) okumaBozuk = true
+            }
+        }
+        val bekleyen = ArrayDeque<Runnable>()
+        val d = SpotDeposu({ kirilgan }, { bekleyen.addLast(it) }, { it() }, { SIMDI }, IlkSecici, { dilim })
+        d.uyandir()
+        bekleyen.removeFirst().run()
+        d.bugunAl()
+        bekleyen.removeFirst().run()
+        assertTrue(d.m is SpotModeli.Alindi)
+
+        // Yazma sürerken kapatılsa da: yazıldı, onayı görünür (kapanıp yutulmaz, "alındı" diye de kalmaz).
+        d.geriAl()
+        d.kapat()
+        bekleyen.removeFirst().run()
+        assertEquals(2, yuz.duzenlemeler.size)
+        assertNull(c.kayitlar.getValue("a").zaman)
+        assertEquals(SpotModeli.Dinleniyor(SpotMetinleri.GERI_ALINDI, sabit = true), d.m)
+        // Onayı gördükten sonra kapatmak kapatır.
+        d.kapat()
+        assertEquals(SpotModeli.Gizli(SpotModeli.Neden.KAPATILDI), d.m)
     }
 
     @Test

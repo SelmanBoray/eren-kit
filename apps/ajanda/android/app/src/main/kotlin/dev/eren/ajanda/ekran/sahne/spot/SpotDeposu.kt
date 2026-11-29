@@ -272,8 +272,18 @@ class SpotDeposu(
                 val temel = DuzenlemeTemeli(k.revizyon, f.govde())
                 val g = f.govde()
                 c.duzenle(k.kayitId, temel, c.govdeyiHazirla(KayitGovdesi(g.tur, g.baslik, g.aciklama, kb.eski, g.hatirlatmalar, g.tekrar)))
-                val geri = c.kayit(k.kayitId)?.kayit?.takeIf(SpotKurali::uygunMu)?.let { SpotAdayi.kayittan(it, s.toLocalDate(), s.zone) }
-                val digerVar = adaylar(c, s).any { it.kayitId != kb.kayitId && it.kayitId !in gecilen }
+                // Yazıldı. Bundan sonraki okuma hata atsa da geri alma yazılmış sayılır ve onayı görünür (kabuldeki
+                // gibi); okunamayan iş ışığa dönmez, ışık dinlenir.
+                val geri = try {
+                    c.kayit(k.kayitId)?.kayit?.takeIf(SpotKurali::uygunMu)?.let { SpotAdayi.kayittan(it, s.toLocalDate(), s.zone) }
+                } catch (_: Exception) {
+                    null
+                }
+                val digerVar = try {
+                    adaylar(c, s).any { it.kayitId != kb.kayitId && it.kayitId !in gecilen }
+                } catch (_: Exception) {
+                    false
+                }
                 sonra {
                     sonuc(true) {
                         kabul = null
