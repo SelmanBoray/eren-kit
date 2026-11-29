@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import dev.eren.ajanda.ekran.sahne.bilesen.SahneCubugu
+import dev.eren.ajanda.ekran.sahne.bilesen.sahneGreni
 import dev.eren.ajanda.ekran.sahne.cizim.CizimOnerisi
 import dev.eren.ajanda.ekran.sahne.cizim.varsayilanLevhaRengi
 import dev.eren.ajanda.ekran.sahne.ekranlar.AyarlarYerTutucu
@@ -194,7 +195,8 @@ fun SahneKok(
         }
     }
     val yogunluk = LocalDensity.current
-    Box(modifier.fillMaxSize().background(Sahne.renk.zemin)) {
+    // Zemin ve kâğıt greni (KULIS.md §14.2): duvar dokunur; levhalar ve katmanlar kendi yüzeyini boyar, gren almaz.
+    Box(modifier.fillMaxSize().background(Sahne.renk.zemin).sahneGreni()) {
         SahneGezinme(
             gezgin,
             // Perde (ya da perdeden açılmış Kulis) açıkken altındakiler TalkBack'e de kapalı (dokunuşu üstteki tutar).
