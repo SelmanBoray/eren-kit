@@ -138,6 +138,12 @@ class GozlemKayitlari(val depo: GozlemDeposu) {
     private fun arsivAdi(k: Kaynak) = "${k.anahtar}-donemler"
 
     /**
+     * Kaynağın imlecinin en son yazıldığı an ([Imlec.sonMs]); dönemler ayrıştırılmadan (saat denetimi her yazımdan önce
+     * bütün kaynaklarınkine bakar). İmleç tablosu kaybolmuşsa arşivden ([imlec]).
+     */
+    fun sonAn(k: Kaynak): Long? = depo.tablo("${k.anahtar}-imlec")["son"]?.toLongOrNull() ?: imlec(k).sonMs
+
+    /**
      * Kaynağın imleci: [ilkMs] verinin bilinen başı, [sonMs] son toplamanın anı, [donemler] kaynağın gerçekten
      * gözlendiği dönemler (eskiden yeniye; sonuncusu süren dönemdir ve sıfır uzunlukta olabilir). Kaynak kapatılıp
      * açıldığında, silindiğinde ya da sistemin sakladığından uzun süre okunamadığında yeni dönem başlar: aradaki
@@ -158,8 +164,10 @@ class GozlemKayitlari(val depo: GozlemDeposu) {
          *   dönemin sonundan büyükse (arada gözlenmeyen boşluk var) yeni dönem oradan başlar.
          * @param ilkAday hiç dönem yokken ilk dönemin başı.
          * @param saklamaMs bundan eski biten dönemler atılır.
+         * @param guvenilenMs dönemlerin yaşının ölçüldüğü saat. Saat ileri sıçramışsa [ms] değil, güvenilen saattir
+         *   ([GozlemToplayici]): yanlışlıkla yıllar ileri alınmış saat eski dönemleri "ömrü doldu" diye atamaz.
          */
-        fun ilerle(ms: Long, okunanBas: Long? = null, ilkAday: Long = ms, saklamaMs: Long = Long.MAX_VALUE): Imlec {
+        fun ilerle(ms: Long, okunanBas: Long? = null, ilkAday: Long = ms, saklamaMs: Long = Long.MAX_VALUE, guvenilenMs: Long = ms): Imlec {
             // Saat geri alındıysa gelecekte kalan dönemler düşer, taşan kırpılır.
             val l = ArrayList(ham.filter { it.basMs <= ms }.map { Aralik(it.basMs, minOf(it.bitMs, ms)) }.sortedBy { it.basMs })
             val son = l.lastOrNull()
@@ -174,7 +182,7 @@ class GozlemKayitlari(val depo: GozlemDeposu) {
                 val o = birlesik.lastOrNull()
                 if (o != null && a.basMs <= o.bitMs) birlesik[birlesik.size - 1] = Aralik(o.basMs, maxOf(o.bitMs, a.bitMs)) else birlesik.add(a)
             }
-            val sinir = if (saklamaMs == Long.MAX_VALUE) Long.MIN_VALUE else ms - saklamaMs
+            val sinir = if (saklamaMs == Long.MAX_VALUE) Long.MIN_VALUE else minOf(ms, guvenilenMs) - saklamaMs
             val kalan = birlesik.filterIndexed { i, a -> i == birlesik.size - 1 || a.bitMs >= sinir }.takeLast(AZAMI_DONEM)
             return Imlec(kalan.first().basMs, ms, kalan)
         }
