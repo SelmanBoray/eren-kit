@@ -29,6 +29,12 @@ object KaynakMetni {
     const val SILINECEKLER =
         "Silinecekler: telefon kullanımı, adım ve şarj kayıtları, işlerin bitiş izi, rekor damgaları ve gizlediğin not türleri."
 
+    /**
+     * Verisi olan kaynağın izni sistemden geri alınmış: Kulis izinsiz hâliyle açılır; kullanıcı toplanmış olanın
+     * durduğunu ve silebileceğini (bölümün altındaki "Kulis geçmişini sil") ya da izni yeniden verebileceğini bilsin.
+     */
+    const val IZIN_KAPATILDI = "İzin kapatılmış; yeni bir şey toplanmıyor. Toplanmış olan, sen silene dek durur."
+
     const val KAPALI = "Kapalı; yeni bir şey toplanmıyor. Toplanmış olan, sen silene dek durur."
     const val HENUZ_YOK = "Henüz bir şey toplanmadı."
 
@@ -65,19 +71,24 @@ object KaynakMetni {
     }
 
     /**
-     * Kaynağın ne zamandan beri toplandığı: "Bugün toplanmaya başladı.", "Dünden beri toplanıyor.", "Üç gündür
-     * toplanıyor." (2–13 gün; 1–9 yazıyla, §10.1), "12 Kasım'dan beri toplanıyor." (14 gün ve üstü; başka yıldaysa
-     * "3 Aralık 2025'ten"). Saat geri gittiyse (ilk veri gelecekte) bugün sayılır.
+     * Kaynağın kayıtlarının nereden başladığı: "Kayıtlar bugünden başlıyor.", "Kayıtlar dünden başlıyor.", "Kayıtlar üç
+     * gün öncesinden başlıyor." (2–13 gün; 1–9 yazıyla, §10.1), "Kayıtlar 12 Kasım'dan başlıyor." (14 gün ve üstü;
+     * başka yıldaysa "3 Aralık 2025'ten"). Saat geri gittiyse (ilk veri gelecekte) bugün sayılır.
+     *
+     * "Şu kadar gündür toplanıyor" denmez: ilk veri anı toplamanın başladığı an değildir. Telefon kullanımına izin
+     * verildiği gün sistem geçmiş günlerin olaylarını da verir (motor geri doldurur); o gün "On gündür toplanıyor."
+     * yanlış olurdu. Kayıtların nereye uzandığı ise her durumda doğrudur.
      */
     fun nedenBeri(ilk: LocalDate, bugun: LocalDate): String {
         val gun = ChronoUnit.DAYS.between(ilk, bugun).coerceAtLeast(0)
-        return when {
-            gun == 0L -> "Bugün toplanmaya başladı."
-            gun == 1L -> "Dünden beri toplanıyor."
-            gun < 14 -> TurkceMetin.buyukBasla("${KulisMetin.sayiYaziyla(gun.toInt())} gündür toplanıyor.")
-            ilk.year == bugun.year -> "${TurkceMetin.tarih(ilk)}'${ayrilma(AYLAR[ilk.monthValue - 1])} beri toplanıyor."
-            else -> "${TurkceMetin.tarih(ilk)} ${ilk.year}'${ayrilma(TurkceMetin.sonSozcuk(ilk.year.toLong()))} beri toplanıyor."
+        val nereden = when {
+            gun == 0L -> "bugünden"
+            gun == 1L -> "dünden"
+            gun < 14 -> "${KulisMetin.sayiYaziyla(gun.toInt())} gün öncesinden"
+            ilk.year == bugun.year -> "${TurkceMetin.tarih(ilk)}'${ayrilma(AYLAR[ilk.monthValue - 1])}"
+            else -> "${TurkceMetin.tarih(ilk)} ${ilk.year}'${ayrilma(TurkceMetin.sonSozcuk(ilk.year.toLong()))}"
         }
+        return "Kayıtlar $nereden başlıyor."
     }
 
     private val AYLAR = arrayOf("Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık")

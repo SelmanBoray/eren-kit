@@ -4,7 +4,6 @@ import dev.eren.ajanda.gozlem.GunGorunumu
 import dev.eren.ajanda.gozlem.GunOzeti
 import dev.eren.ajanda.gozlem.HaftaGorunumu
 import dev.eren.ajanda.gozlem.IsDurumu
-import dev.eren.ajanda.gozlem.IzinDurumu
 import dev.eren.ajanda.gozlem.Kaynak
 import dev.eren.ajanda.gozlem.KulisOzeti
 import dev.eren.ajanda.gozlem.Rekor
@@ -41,20 +40,28 @@ object KulisEsleyici {
     const val SONUNDA_EN_AZ_ERTELEME = 2
 
     /**
-     * Kaynaktan bütün Kulis'i okur. Hata sınıflandırması (§6): okuma atarsa [HataTuru.OKUMA]; telefon kullanımı
-     * verisi varken izin kapatılmışsa [HataTuru.IZIN]. Hiç izin verilmemişse hata değil, [GunDurumu.IZIN_YOK].
+     * Yeni işaretleri toplar, sonra bütün Kulis'i okur ([oku]). Toplama uzun sürebilir (bazı telefonlarda adım sensörü
+     * ilk adıma dek susar): Kulis açılırken önce [oku] ile eldeki veri gösterilir, bu ardından gelir.
      */
     fun yukle(kaynak: KulisKaynagi): KulisHali = try {
         kaynak.topla()
+        oku(kaynak)
+    } catch (e: Exception) {
+        KulisHali.Hata(HataTuru.OKUMA)
+    }
+
+    /**
+     * Kaynaktaki (toplanmış) veriden bütün Kulis'i okur; toplamaz. Okuma atarsa [HataTuru.OKUMA] (§6).
+     *
+     * Telefon kullanımı verisi varken izin kapatılmışsa bu bir hata sayfası **değildir** (belgeden sapma, §6): Kulis
+     * izinsiz hâliyle açılır ([GunDurumu.IZIN_YOK]) ki kullanıcı kaynaklar bölümüne ulaşıp izni yeniden verebilsin ya
+     * da toplanmış geçmişi silebilsin; satır iznin kapatıldığını söyler (`kaynak.KaynakMetni.IZIN_KAPATILDI`).
+     */
+    fun oku(kaynak: KulisKaynagi): KulisHali = try {
         val ozet = kaynak.ozet()
-        val ekran = ozet.kaynaklar.firstOrNull { it.kaynak == Kaynak.EKRAN }
-        if (ekran != null && ekran.acik && ekran.izin == IzinDurumu.YOK && ekran.ilkVeriMs != null) {
-            KulisHali.Hata(HataTuru.IZIN)
-        } else {
-            val simdi = simdi(ozet.bugun)
-            val afisHaftasi = if (simdi.dayOfWeek == DayOfWeek.MONDAY) kaynak.hafta(simdi.toLocalDate().minusDays(1)) else ozet.hafta
-            KulisHali.Hazir(sayfalar(ozet, kaynak.gecmis(), afisHaftasi, kaynak::gun))
-        }
+        val simdi = simdi(ozet.bugun)
+        val afisHaftasi = if (simdi.dayOfWeek == DayOfWeek.MONDAY) kaynak.hafta(simdi.toLocalDate().minusDays(1)) else ozet.hafta
+        KulisHali.Hazir(sayfalar(ozet, kaynak.gecmis(), afisHaftasi, kaynak::gun))
     } catch (e: Exception) {
         KulisHali.Hata(HataTuru.OKUMA)
     }

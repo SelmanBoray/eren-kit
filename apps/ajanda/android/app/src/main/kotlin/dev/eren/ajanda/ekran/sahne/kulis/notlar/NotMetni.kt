@@ -17,8 +17,17 @@ object NotMetni {
     val GIZLENDI: String get() = KulisMetin.NOT_GIZLENDI
     val GERI_AL: String get() = KulisMetin.GERI_AL
 
-    /** §12: kaydırarak kaldırmanın TalkBack karşılığı. Ortak metin dosyasında yok; burada yerel. */
+    /** Notun altındaki "Gizle"nin ve TalkBack eyleminin adı. Ortak metin dosyasında yok; burada yerel. */
     const val GIZLE_EYLEMI = "Bu tür notu gizle"
+
+    /** Notun altındaki bağlantı: o tür notu gizler (uçar, yerinde "Geri al" kalır). */
+    const val GIZLE = "Gizle"
+
+    /** Gizlenen türleri geri getiren bağlantı (bölümün altında, gizli tür oldukça durur). */
+    const val GERI_GETIR = "Geri getir"
+
+    /** "Bir not türü gizli." / "Üç not türü gizli." (1–9 yazıyla, §10.1). */
+    fun gizlenenler(n: Int): String = "${KulisMetin.sayiYaziyla(n).replaceFirstChar { it.titlecase(TR) }} not türü gizli."
 
     /** §10.3 alt satır: "18 güne bakarak. Bir ilişki, sebep değil." (1–9 yazıyla, §10.1). */
     fun alt(gun: Int): String =

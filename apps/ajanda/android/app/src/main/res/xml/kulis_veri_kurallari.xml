@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Kulis'in tercih dosyaları telefondan çıkmaz (KULIS.md §5.11 "Bunların hiçbiri telefondan çıkmaz"): bulut yedeğinin
+  ve cihazdan cihaza aktarımın dışında. Ham gözlem işaretleri zaten noBackupFilesDir altındadır (gozlem/); buradakiler
+  olağan shared_prefs'te duran küçük kayıtlar: rekor damgaları, gizlenen not türleri, açılış sayacı, izin "soruldu"
+  işareti. Bulut yedeği manifestte zaten kapalı (allowBackup="false"); Android 12+ bazı üreticilerde cihazdan cihaza
+  aktarım buna bakmaz, o yüzden kural açıkça yazılır.
+
+  Yalnız dışarıda bırakma var (include yok): ajandanın öteki verisinin aktarımı eskisi gibidir.
+  Kulis'e yeni bir tercih dosyası eklenince buraya da eklenir (KulisGizlilikTest bunu sınar).
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="kulis_notlar.xml" />
+        <exclude domain="sharedpref" path="kulis_damgalar.xml" />
+        <exclude domain="sharedpref" path="ajanda_kulis.xml" />
+        <exclude domain="sharedpref" path="kulis_kaynak.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="kulis_notlar.xml" />
+        <exclude domain="sharedpref" path="kulis_damgalar.xml" />
+        <exclude domain="sharedpref" path="ajanda_kulis.xml" />
+        <exclude domain="sharedpref" path="kulis_kaynak.xml" />
+    </device-transfer>
+</data-extraction-rules>

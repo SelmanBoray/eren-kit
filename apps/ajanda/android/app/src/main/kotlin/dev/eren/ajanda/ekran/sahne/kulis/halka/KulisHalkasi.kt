@@ -33,6 +33,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -52,6 +53,8 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
@@ -87,6 +90,7 @@ import kotlin.math.roundToInt
 
 /**
  * Kulis'in gün halkası (KULIS.md §5.4): üstte okuma, ortada 24 saatlik halka, altında lejant ve "Gün dökümünü oku".
+ * Bantta başlayan dokunuşun halkaya mı sayfaya mı ait olduğu ilk hareketle belli olur (`halkaDokunmasi`).
  * Yuvaya tek çağrıyla bağlanır:
  *
  * ```
@@ -147,7 +151,8 @@ fun KulisHalkasi(
         }
     }
 
-    var dokumAcik by remember { mutableStateOf(false) }
+    // Açık gün dökümü etkinlik yeniden kurulunca da (döndürme, tema) açık kalır.
+    var dokumAcik by rememberSaveable { mutableStateOf(false) }
     val buyukYazi = LocalDensity.current.fontScale >= HalkaOlcu.BUYUK_YAZI_ESIGI
 
     Column(
@@ -349,7 +354,17 @@ private fun HalkaTuvali(
     }
 }
 
-/** Halkadaki dokunma (§7.2): 88–170 dp halkası sürüklemeye aittir (dış sayfalayıcı kaymaz); merkez gravüre dokunmak tutamağı şimdiye döndürür. */
+/**
+ * Halkadaki dokunma (§7.2). Merkez gravüre dokunmak tutamağı şimdiye döndürür. 88–170 dp bandında:
+ *
+ * - Dokunuş tutamağın üstündeyse hemen halkanındır (her yöne sürüklenir; sayfa ve sayfalayıcı kaymaz).
+ * - Bandın başka yerinde karar ilk harekete kalır ([bantKarari]): belirgin dikey hareket sayfanındır (hiçbir olay
+ *   tüketilmez, sayfa kayar; tutamak oynamaz, titreşim yok), yatay hareket halkanındır (sayfalayıcı kaymaz), parmak
+ *   [HalkaOlcu.TUTMA_MS] yerinde durursa da halkanındır (sonra her yöne sürüklenir). Kısa dokunuş tutamağı o ana götürür.
+ *
+ * Belgeden sapma: §7.2 bantta başlayan her sürüklemeyi halkaya verir; 360–390 dp ekranda bant neredeyse kenardan
+ * kenara olduğundan sayfayı kaydıran parmak takılıyordu (§15'in kendi saydığı risk).
+ */
 private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.halkaDokunmasi(durum: KulisHalkaDurumu) {
     awaitEachGesture {
         val ilk = awaitFirstDown(requireUnconsumed = false)
@@ -366,23 +381,69 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.halkaDok
                 }
             }
             HalkaHesap.Bolge.HALKA -> {
-                ilk.consume()
-                durum.dokunmaBasladi(aci(ilk.position), ilk.uptimeMillis)
-                try {
-                    while (true) {
-                        val olay = awaitPointerEvent()
-                        val c = olay.changes.firstOrNull { it.id == ilk.id } ?: break
-                        if (c.pressed && c.positionChange() != Offset.Zero) durum.suruklendi(aci(c.position), c.uptimeMillis)
-                        olay.changes.forEach { it.consume() }
-                        if (!c.pressed) break
+                val tutamakta = HalkaHesap.tutamakta(aci(ilk.position), durum.tutamakAcisi, uzaklik)
+                var son: PointerInputChange = ilk
+                val karar = if (tutamakta) BantKarari.HALKA else bantKarari(ilk) { son = it }
+                when (karar) {
+                    BantKarari.SAYFA -> Unit
+                    BantKarari.DOKUNUS -> {
+                        son.consume()
+                        durum.dokunmaBasladi(aci(son.position), son.uptimeMillis)
+                        durum.birakildi()
                     }
-                } finally {
-                    durum.birakildi()
+                    BantKarari.HALKA -> {
+                        son.consume()
+                        durum.dokunmaBasladi(aci(son.position), son.uptimeMillis)
+                        try {
+                            while (true) {
+                                val olay = awaitPointerEvent()
+                                val c = olay.changes.firstOrNull { it.id == ilk.id } ?: break
+                                if (c.pressed && c.positionChange() != Offset.Zero) durum.suruklendi(aci(c.position), c.uptimeMillis)
+                                olay.changes.forEach { it.consume() }
+                                if (!c.pressed) break
+                            }
+                        } finally {
+                            durum.birakildi()
+                        }
+                    }
                 }
             }
             HalkaHesap.Bolge.DIS -> Unit
         }
     }
+}
+
+/** Bantta (tutamağın dışında) başlayan dokunuşun sahibi. */
+private enum class BantKarari { HALKA, SAYFA, DOKUNUS }
+
+/**
+ * Karar verilene dek hiçbir olay tüketilmez (sayfa ve sayfalayıcı kendi eşiklerini sayar). Parmak dokunma eşiğini
+ * aşınca yönüne bakılır ([HalkaHesap.ilkHareket]); aşmadan kalkarsa dokunuştur; [HalkaOlcu.TUTMA_MS] yerinde durursa
+ * tutuştur (halkanın). Başkası olayı tükettiyse (sayfa kaymaya başladı) sayfanındır. [sonDegisim] görülen son olay.
+ */
+private suspend fun AwaitPointerEventScope.bantKarari(ilk: PointerInputChange, sonDegisim: (PointerInputChange) -> Unit): BantKarari {
+    val esik = viewConfiguration.touchSlop
+    val karar = withTimeoutOrNull(HalkaOlcu.TUTMA_MS) {
+        var sonuc: BantKarari? = null
+        while (sonuc == null) {
+            val olay = awaitPointerEvent()
+            val c = olay.changes.firstOrNull { it.id == ilk.id }
+            if (c == null || c.isConsumed) {
+                sonuc = BantKarari.SAYFA
+            } else {
+                sonDegisim(c)
+                val d = c.position - ilk.position
+                sonuc = when {
+                    !c.pressed -> BantKarari.DOKUNUS
+                    d.getDistance() <= esik -> null
+                    HalkaHesap.ilkHareket(d.x, d.y) == HalkaHesap.IlkHareket.SAYFA -> BantKarari.SAYFA
+                    else -> BantKarari.HALKA
+                }
+            }
+        }
+        sonuc
+    }
+    return karar ?: BantKarari.HALKA
 }
 
 private fun gokResmi(a: GokAni): Int = when (a) {

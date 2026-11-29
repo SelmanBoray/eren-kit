@@ -98,7 +98,9 @@ object KaynakHesap {
             KaynakHali.KAPALI -> s(Denetim.ANAHTAR, false, KaynakMetni.KAPALI, geriAl = izinli)
             KaynakHali.CIHAZDA_YOK -> s(Denetim.YOK, false, KaynakMetni.cihazdaYok(kaynak))
             KaynakHali.IZIN_YOK -> when (kaynak) {
-                Kaynak.EKRAN -> s(Denetim.AYARLARDAN_IZIN_VER, false, KaynakMetni.KULLANIM_YOLU)
+                // Verisi varken izin yok: izin sistemden geri alınmış. Satır bunu söyler; izin yeniden verilebilir,
+                // toplanmış olan bölümün altından silinebilir.
+                Kaynak.EKRAN -> s(Denetim.AYARLARDAN_IZIN_VER, false, if (beri != null) KaynakMetni.IZIN_KAPATILDI else KaynakMetni.KULLANIM_YOLU)
                 Kaynak.ADIM ->
                     if (adimReddedildi) s(Denetim.AYARLARI_AC, false, KaynakMetni.REDDEDILDI)
                     else s(Denetim.IZIN_VER, false, null)

@@ -135,6 +135,35 @@ class SuflorunNotlariGoruntuTest {
         yakala("notlar_geri_al")
     }
 
+    /** Şeridin süresi doldu: bölümün altında kalıcı "Bir not türü gizli. Geri getir" satırı. */
+    @Test
+    fun gizlenenlerSatiri() {
+        ciz(null, uc)
+        kural.onNodeWithTag(notEtiketi(HAFTA_SONU.anahtar)).performCustomAccessibilityActionWithLabel(NotMetni.GIZLE_EYLEMI)
+        ilerle(900)
+        ilerle(5_000)
+        yakala("notlar_gizlenenler")
+    }
+
+    /** Bütün türler gizlenmiş: başlık ve geri getirme satırı (bölüm kaybolmaz). */
+    @Test
+    fun hepsiGizli() {
+        kural.mainClock.autoAdvance = false
+        kural.setContent {
+            SahneTema(koyu = false, hareket = SahneHareket.Tam) {
+                CompositionLocalProvider(LocalGizliNotlar provides GizliNotlar.bellekte(setOf(ILK.anahtar, HAFTA_SONU.anahtar))) {
+                    Box(Modifier.fillMaxSize().kagitDokusu()) {
+                        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp)) {
+                            SuflorunNotlari(NotOrnekleri.durum(ILK, HAFTA_SONU), gun)
+                        }
+                    }
+                }
+            }
+        }
+        ilerle(1_000)
+        yakala("notlar_hepsi_gizli")
+    }
+
     @Test
     fun motorunOrnegi() {
         val hal = KulisEsleyici.yukle(MotorKulisKaynagi(OrnekGozlem.motor(OrnekSenaryo.DOLU), toplasin = false))

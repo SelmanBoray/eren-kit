@@ -23,6 +23,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -57,6 +60,7 @@ import dev.eren.ajanda.ekran.sahne.tema.kulisRenk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -82,6 +86,9 @@ val KOCAN_DAR_EN = 54.dp
  *
  * [odakIste] doğruysa koçan bir kez odak ister, sonra [onOdakIstendi] (Kulis'ten dönüşte odak koçana döner, §4 "G2'de odak
  * koçana döner"; TalkBack odağı girdi odağını izler).
+ *
+ * [supurme]: süpürmenin koçanın dışında tutulan durumu ([rememberMiniHalkaSupurmesi]). Koçan bir listenin satırındaysa
+ * (Bugün'ün başı) satır kaydırılıp geri gelince süpürme yeniden oynamasın diye verilir; `null`: koçanın kendi durumu.
  */
 @Composable
 fun KulisKocani(
@@ -91,6 +98,7 @@ fun KulisKocani(
     tam: Boolean = true,
     odakIste: Boolean = false,
     onOdakIstendi: () -> Unit = {},
+    supurme: MiniHalkaSupurmesi? = null,
 ) {
     val r = Sahne.kulisRenk
     val hareket = Sahne.hareket
@@ -139,7 +147,7 @@ fun KulisKocani(
                     Modifier.align(Alignment.CenterStart).padding(start = 6.dp, end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    MiniHalka(gun, Modifier.size(24.dp), supursun = true)
+                    MiniHalka(gun, Modifier.size(24.dp), supursun = true, supurme = supurme)
                     if (tam) {
                         Spacer(Modifier.width(9.dp))
                         Metin(
@@ -157,8 +165,8 @@ fun KulisKocani(
 
 /**
  * Mini gün halkası: boş oluk, ekran izi (grup renkleri) ve "şimdi" ucu. [vurguluPaket] verilirse ötekiler %25'e iner
- * (kadro vurgusunun pusulası). [supursun]: veri ilk gelince iz `halkaCiz` ile süpürülür. Dekoratiftir (anlamı çağıran
- * söyler).
+ * (kadro vurgusunun pusulası). [supursun]: veri ilk gelince iz `halkaCiz` ile süpürülür; [supurme] verilirse süpürmenin
+ * durumu orada yaşar (bir kez oynar, halka bileşimden çıkıp girse de). Dekoratiftir (anlamı çağıran söyler).
  */
 @Composable
 fun MiniHalka(
@@ -167,12 +175,14 @@ fun MiniHalka(
     vurguluPaket: String? = null,
     supursun: Boolean = false,
     kalinlik: Dp = 4.dp,
+    supurme: MiniHalkaSupurmesi? = null,
 ) {
     val renk = kulisHalkaRenkleri()
     val hareket = Sahne.hareket
-    val supurme = remember { Animatable(if (supursun && hareket.uzamsal) 0f else 1f) }
+    val yerel = remember { Animatable(if (supursun && hareket.uzamsal) 0f else 1f) }
+    val ilerleme = if (supursun && supurme != null) supurme.deger else yerel
     val geldi = gun != null
-    LaunchedEffect(geldi) { if (geldi && supurme.value < 1f) supurme.animateTo(1f, hareket.halkaCiz()) }
+    LaunchedEffect(geldi) { if (geldi && ilerleme.value < 1f) ilerleme.animateTo(1f, hareket.halkaCiz()) }
     Canvas(modifier) {
         val k = kalinlik.toPx()
         val yaricap = (size.minDimension - k) / 2f
@@ -184,7 +194,7 @@ fun MiniHalka(
         val g = gun ?: return@Canvas
         if (!g.ekranIzni) return@Canvas
         val uzunluk = g.uzunlukDk.toDouble()
-        val sinir = (g.simdiDk ?: uzunluk) * supurme.value
+        val sinir = (g.simdiDk ?: uzunluk) * ilerleme.value
         for (d in g.ekran) {
             if (d.basDk >= sinir) continue
             val bas = d.basDk.coerceAtLeast(0.0)
@@ -202,7 +212,7 @@ fun MiniHalka(
             )
         }
         val simdi = g.simdiDk ?: return@Canvas
-        val aci = (simdi * supurme.value / uzunluk * 2.0 * PI - PI / 2.0)
+        val aci = (simdi * ilerleme.value / uzunluk * 2.0 * PI - PI / 2.0)
         val yon = Offset(cos(aci).toFloat(), sin(aci).toFloat())
         val ic = merkez + yon * (yaricap - k / 2f - 1.dp.toPx())
         val dis = merkez + yon * (yaricap + k / 2f + 0.5.dp.toPx())
@@ -212,33 +222,85 @@ fun MiniHalka(
 }
 
 /**
- * Bugünün halkası (mini halka için): öndeyken dakika sınırlarında yeni işaretler toplanır ve bugünün görünümü okunur.
- * [kaynak] `null`: hep `null`. Okuma atarsa eldeki kalır.
+ * Mini halkanın süpürmesinin, halkanın kendisinden uzun yaşayan durumu (0: hiç çizilmedi … 1: tam). Bugün'ün başındaki
+ * koçan bir listenin satırıdır; satır ekrandan çıkıp girince koçan yeniden kurulur, süpürme ise bir kez oynar.
+ */
+@Stable
+class MiniHalkaSupurmesi internal constructor(uzamsal: Boolean) {
+    internal val deger = Animatable(if (uzamsal) 0f else 1f)
+}
+
+@Composable
+fun rememberMiniHalkaSupurmesi(): MiniHalkaSupurmesi {
+    val uzamsal = Sahne.hareket.uzamsal
+    return remember { MiniHalkaSupurmesi(uzamsal) }
+}
+
+/**
+ * Bugünün halkası (mini halka için). [kaynak] `null`: hep `null`. Okuma atarsa eldeki kalır.
+ *
+ * 24 dp'lik bir halka için dakikada bir toplama yapılmaz: uygulama öne gelince bir kez toplanır ve okunur; sonra
+ * dakika sınırlarında yalnız "şimdi" ucu yürür (veri okunmaz; öndeyken yeni kullanım zaten bu uygulamanınkidir).
+ * On dakikada bir ([TAZELEME_MS]) yeniden toplanıp okunur. [etkin] yanlışken (koçan görünmüyor: başka sekme, üstte bir
+ * katman ya da Kulis açık) hiçbir şey yapılmaz; Kulis kendi toplamasını yapar. Yeniden etkin olunca yalnız okunur
+ * (Kulis az önce topladı).
+ *
+ * Koçanın yaşadığı liste satırında değil, ondan uzun yaşayan bir yerde çağrılır (Sahne'nin kökü): satır kaydırılıp
+ * geri gelince halka sıfırlanmaz, yeniden okunmaz.
  */
 @Composable
-fun rememberBugununHalkasi(kaynak: KulisKaynagi?, bugun: LocalDate, arkaPlan: CoroutineContext = Dispatchers.Default): HalkaGunu? {
+fun rememberBugununHalkasi(
+    kaynak: KulisKaynagi?,
+    bugun: LocalDate,
+    arkaPlan: CoroutineContext = Dispatchers.Default,
+    etkin: Boolean = true,
+): HalkaGunu? {
     var gun by remember(kaynak) { mutableStateOf<HalkaGunu?>(null) }
     val yasam = LocalLifecycleOwner.current.lifecycle
+    val etkinSon by rememberUpdatedState(etkin)
     LaunchedEffect(kaynak, bugun, yasam) {
         if (kaynak == null) return@LaunchedEffect
-        yasam.currentStateFlow.map { it.isAtLeast(Lifecycle.State.RESUMED) }.distinctUntilChanged().collectLatest { onde ->
-            if (!onde) return@collectLatest
-            while (true) {
-                val yeni = withContext(arkaPlan) {
-                    try {
-                        kaynak.topla()
-                        HalkaEsleyici.esle(kaynak.gun(bugun))
-                    } catch (e: Exception) {
-                        null
+        var ondeydi = false
+        yasam.currentStateFlow.map { it.isAtLeast(Lifecycle.State.RESUMED) }
+            .combine(snapshotFlow { etkinSon }) { onde, etkin -> onde to etkin }
+            .distinctUntilChanged()
+            .collectLatest { (onde, etkin) ->
+                val oneGeldi = onde && !ondeydi
+                ondeydi = onde
+                if (!onde || !etkin) return@collectLatest
+                var toplasin = oneGeldi
+                while (true) {
+                    val okunan = withContext(arkaPlan) {
+                        try {
+                            if (toplasin) kaynak.topla()
+                            kaynak.gun(bugun).let { HalkaEsleyici.esle(it) to it.halka.simdiMs }
+                        } catch (e: Exception) {
+                            null
+                        }
                     }
+                    if (okunan != null) gun = okunan.first
+                    // Dakika sınırları görünümün okunduğu andan sayılır (motorun saati; halkanın "şimdi"siyle aynı sınır).
+                    val okunanMs = okunan?.second ?: System.currentTimeMillis()
+                    var gecenMs = 0L
+                    while (gecenMs < TAZELEME_MS) {
+                        val kalanMs = if (gecenMs == 0L) DAKIKA - Math.floorMod(okunanMs, DAKIKA) else DAKIKA
+                        delay(kalanMs)
+                        gecenMs += kalanMs
+                        // Yalnız "şimdi" ucu yürür (beklenen süre kadar); veri okunmaz.
+                        gun = gun?.let { g ->
+                            g.simdiDk?.let { g.copy(simdiDk = (it + kalanMs / 60_000.0).coerceAtMost(g.uzunlukDk.toDouble())) } ?: g
+                        }
+                    }
+                    toplasin = true
                 }
-                if (yeni != null) gun = yeni
-                delay(KulisTazeleme.dakikaSinirinaKalan(System.currentTimeMillis()))
             }
-        }
     }
     return gun
 }
+
+/** Mini halkanın verisi öndeyken bu kadar sürede bir yeniden toplanıp okunur (on dakika). */
+private const val TAZELEME_MS = 10 * 60_000L
+private const val DAKIKA = 60_000L
 
 /**
  * Kulis'te sayfası olan günler ([KulisEsleyici.sayfaGunleri]; §4 G4: Takvim'de koçan yalnız bunların başlığında).

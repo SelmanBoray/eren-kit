@@ -89,6 +89,13 @@ class KaynaklarGoruntuTest {
 
     @Test fun ogrenmeDonemi() = ciz("kaynak_ogreniyor", o.ogreniyor())
 
+    /** Verisi varken telefon kullanımı izni geri alınmış: satır bunu söyler, izin yeniden verilebilir, geçmiş silinebilir. */
+    @Test
+    fun izinGeriAlinmis() = ciz(
+        "kaynak_izin_geri_alinmis",
+        o.kaynaklar(KaynakHali.IZIN_YOK, KaynakHali.ACIK, KaynakHali.ACIK, ilk = mapOf(Kaynak.EKRAN to 10L, Kaynak.ADIM to 10L, Kaynak.SARJ to 10L, Kaynak.AJANDA to 30L)),
+    )
+
     @Config(fontScale = 1.5f)
     @Test fun buyukYazi() = ciz("kaynak_buyuk_yazi", o.hicbiri())
 

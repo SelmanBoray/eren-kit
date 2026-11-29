@@ -111,10 +111,15 @@ class KulisHalkaEtkilesimTest {
         return Offset(centerX + r * b * sin(a).toFloat(), centerY - r * b * cos(a).toFloat())
     }
 
-    /** [bas]'tan [bit]'e (dakika) yay boyunca sürükler; [birak] doğruysa parmak kalkar. */
+    /**
+     * [bas]'tan [bit]'e (dakika) yay boyunca sürükler; [birak] doğruysa parmak kalkar. Parmak önce bantta kısa bir an
+     * durur (tutuş): bandın neresinde ve hangi yöne olursa olsun sürükleme halkanındır (§7.2; tutmadan başlayan dikey
+     * hareket sayfaya kalır, bkz. [bantKarariIlkHarekete]).
+     */
     private fun surukle(bas: Double, bit: Double, adim: Int = 24, birak: Boolean = true, araMs: Long = 16) {
         halka.performTouchInput {
             down(nokta(bas))
+            moveTo(nokta(bas), delayMillis = HalkaOlcu.TUTMA_MS + 40)
             for (i in 1..adim) moveTo(nokta(bas + (bit - bas) * i / adim), delayMillis = araMs)
             if (birak) up()
         }
@@ -161,6 +166,52 @@ class KulisHalkaEtkilesimTest {
         ilerle(2_000)
         assertTrue(k.an().bosta)
         assertEquals(1439, k.an().dakika)
+    }
+
+    /**
+     * Bantta (tutamağın uzağında) başlayan dokunuşun sahibi ilk hareketle belli olur: hızlı dikey hareket halkayı
+     * oynatmaz ve titretmez (sayfanın), yatay hareket ve kısa dokunuş halkanındır; tutamağın üstünden başlayan dikey
+     * hareket de halkanındır.
+     */
+    @Test
+    fun bantKarariIlkHarekete() {
+        val k = kur(HalkaOrnekleri.dolu())
+        // 06:00 (halkanın sağ yanı; tutamak 23:59'da, tepede): hızlı dikey çekiş.
+        halka.performTouchInput {
+            val bas = nokta(360.0)
+            down(bas)
+            for (i in 1..8) moveTo(bas - Offset(0f, i * 20f), delayMillis = 8)
+            up()
+        }
+        ilerle(100)
+        assertTrue("dikey çekiş halkayı oynatmamalı: ${k.titresim}", k.titresim.isEmpty())
+        assertTrue(k.an().bosta)
+        // Aynı yerden yatay çekiş halkanın.
+        halka.performTouchInput {
+            val bas = nokta(360.0)
+            down(bas)
+            for (i in 1..8) moveTo(bas - Offset(i * 20f, 0f), delayMillis = 8)
+            up()
+        }
+        ilerle(100)
+        assertEquals(HalkaDokunusu.BASLA, k.titresim.first())
+        assertFalse(k.an().bosta)
+        // Kısa dokunuş tutamağı o ana götürür.
+        k.titresim.clear()
+        halka.performTouchInput { click(nokta(600.0)) }
+        ilerle(100)
+        assertEquals(600, k.an().dakika)
+        // Tutamağın üstünden (şimdi 10:00'da) dikey çekiş: beklemeden halkanın.
+        k.titresim.clear()
+        halka.performTouchInput {
+            val bas = nokta(600.0)
+            down(bas)
+            for (i in 1..8) moveTo(bas - Offset(0f, i * 10f), delayMillis = 8)
+            up()
+        }
+        ilerle(100)
+        assertEquals(HalkaDokunusu.BASLA, k.titresim.first())
+        assertTrue("tutamak yukarı (geriye) yürümeli: ${k.an().dakika}", k.an().dakika < 600)
     }
 
     @Test

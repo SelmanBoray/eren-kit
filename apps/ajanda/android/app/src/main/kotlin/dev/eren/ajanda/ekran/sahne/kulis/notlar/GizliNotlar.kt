@@ -15,7 +15,8 @@ import androidx.compose.ui.platform.LocalContext
 /**
  * Kullanıcının "artık göstermeyeceğim" dediği not türleri (KULIS.md §5.8; tür = [dev.eren.ajanda.gozlem.Icgoru.anahtar]).
  * Gün sayfaları arasında ortaktır: bir sayfada gizlenen tür komşu sayfada da kalkar. Kalıcıdır (uygulama tercihleri);
- * geri alınabilir. Telefondan çıkmaz.
+ * her zaman geri getirilebilir (bölümün altındaki "Geri getir", [hepsiniGeriGetir]). Telefondan çıkmaz (yedeğin ve
+ * cihazlar arası aktarımın dışında: `res/xml/kulis_veri_kurallari.xml`).
  */
 @Stable
 class GizliNotlar internal constructor(
@@ -39,6 +40,12 @@ class GizliNotlar internal constructor(
         val guncel = oku()
         if (anahtar in guncel) yaz(guncel - anahtar)
         anahtarlar = guncel - anahtar
+    }
+
+    /** Gizlenen bütün türleri geri getirir (bölümün altındaki "Geri getir"). */
+    fun hepsiniGeriGetir() {
+        if (oku().isNotEmpty()) yaz(emptySet())
+        anahtarlar = emptySet()
     }
 
     /** Depo başka bir yerden (komşu sayfa, geçmişi silme) değişti. */

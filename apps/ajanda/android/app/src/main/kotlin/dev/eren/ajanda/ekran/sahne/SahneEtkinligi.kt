@@ -16,6 +16,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,7 +47,9 @@ import dev.eren.ajanda.ekran.sahne.veri.FormEkHatti
 import dev.eren.ajanda.ekran.sahne.veri.FormSonucu
 import dev.eren.ajanda.kimlik.EslestirmeEkrani
 import dev.eren.ajanda.ekran.sahne.kulis.GecikmeliKulisKaynagi
+import kotlinx.coroutines.Dispatchers
 import dev.eren.ajanda.ekran.sahne.kulis.KulisKaynagi
+import dev.eren.ajanda.ekran.sahne.kulis.LocalKapakArkaPlani
 import dev.eren.ajanda.ekran.sahne.kulis.MotorKulisKaynagi
 import dev.eren.ajanda.gozlem.Gozlem
 import dev.eren.ajanda.gozlem.Kaynak
@@ -183,6 +186,8 @@ class SahneEtkinligi : ComponentActivity() {
             // açılan formda dün "Bugün" görünmez.
             val bugun = sahneBugunu(veri.bugun)
             SahneTema {
+                // Kulis'in kapak görselleri ana iş parçacığında değil arka planda çözülür.
+                CompositionLocalProvider(LocalKapakArkaPlani provides Dispatchers.Default) {
                 SahneKok(
                     bugun = bugun,
                     bugunDeposu = veri.bugun,
@@ -197,6 +202,7 @@ class SahneEtkinligi : ComponentActivity() {
                     kulisKaynagi = veri.kulis,
                     kulisIzni = ::kulisIzni,
                 )
+                }
                 veri.izinPenceresi?.let { k ->
                     IzinPenceresi(k, onAyar = { izinAyariAc(k) }, onVazgec = { izinPenceresiKapat(k) })
                 }

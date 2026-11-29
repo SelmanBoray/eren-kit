@@ -94,7 +94,11 @@ object KulisMetin {
     /** Çetelenin TalkBack karşılığı. */
     fun cetele(gecenGun: Int): String = "Suflör ${sayiYaziyla(gecenGun)} gündür izliyor."
 
-    /** §5.11; motor ham işaretleri yalnız `noBackupFilesDir` altına yazar, ağa başvurmaz (doğrulandı). */
+    /**
+     * §5.11; motor ham işaretleri yalnız `noBackupFilesDir` altına yazar, ağa başvurmaz (doğrulandı). Kulis'in olağan
+     * tercih dosyaları (rekor damgaları, gizlenen not türleri, açılış sayacı) da yedeğin ve cihazdan cihaza aktarımın
+     * dışındadır (`res/xml/kulis_veri_kurallari.xml`, `KulisGizlilikTest`).
+     */
     const val GIZLILIK = "Bunların hiçbiri telefondan çıkmaz; eşitlemeye ve asistana gitmez."
     const val SIL_ONAYI = "Kulisin topladığı geçmiş silinsin mi? Ajanda kayıtların yerinde kalır."
 

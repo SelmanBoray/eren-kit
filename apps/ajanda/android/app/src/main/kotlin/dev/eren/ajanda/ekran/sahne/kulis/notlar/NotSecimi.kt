@@ -2,7 +2,6 @@ package dev.eren.ajanda.ekran.sahne.kulis.notlar
 
 import dev.eren.ajanda.gozlem.Icgoru
 import java.time.LocalDate
-import kotlin.math.abs
 import kotlin.random.Random
 
 /**
@@ -57,13 +56,6 @@ object NotSecimi {
         return h xor (tarih.toEpochDay() * 2_654_435_761L).toInt()
     }
 
-    /** Sağa kaydırma ne kadar ilerledi (0…1; notun genişliğine göre). */
+    /** Uçan kâğıt ne kadar yol aldı (0…1; notun genişliğine göre). */
     fun kaydirmaOrani(ofset: Float, genislik: Float): Float = if (genislik <= 0f) 0f else (ofset / genislik).coerceIn(0f, 1f)
-
-    /**
-     * Bırakılan not uçsun mu: genişliğin %35'ini geçtiyse ya da sağa hızlı fırlatıldıysa ([hiz] px/sn, [esikHiz]
-     * yoğunluktan bağımsız eşik çağıranın). Sola fırlatma ya da yavaş kısa kaydırma yerine döner.
-     */
-    fun ucsunMu(ofset: Float, genislik: Float, hiz: Float, esikHiz: Float): Boolean =
-        ofset > 0f && (kaydirmaOrani(ofset, genislik) >= 0.35f || (hiz >= esikHiz && abs(ofset) > genislik * 0.08f))
 }

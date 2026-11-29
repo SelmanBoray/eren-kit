@@ -2,6 +2,7 @@ package dev.eren.ajanda.ekran.sahne.kulis.halka
 
 import dev.eren.ajanda.ekran.sahne.kulis.halka.HalkaOrnekleri.d
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -154,5 +155,24 @@ class HalkaHesapTest {
         assertEquals(1f, o[18], 0f)
         assertEquals(0f, o[0], 0f)
         assertEquals(1800f / 4210f, o[17], 1e-5f)
+    }
+
+    /** Bantta başlayan dokunuşun ilk hareketi: belirgin dikey sayfanın, yatay (ve tam çapraz) halkanın. */
+    @Test
+    fun ilkHareketDikeySayfaninYatayHalkanin() {
+        assertEquals(HalkaHesap.IlkHareket.SAYFA, HalkaHesap.ilkHareket(2f, -20f))
+        assertEquals(HalkaHesap.IlkHareket.SAYFA, HalkaHesap.ilkHareket(-9f, 12f))
+        assertEquals(HalkaHesap.IlkHareket.HALKA, HalkaHesap.ilkHareket(20f, 3f))
+        assertEquals(HalkaHesap.IlkHareket.HALKA, HalkaHesap.ilkHareket(-15f, -15f))
+    }
+
+    /** Tutamağın yakını yay boyunca ölçülür; gece yarısı sınırı sarılır. */
+    @Test
+    fun tutamagaYakinDokunus() {
+        // 114 dp yarıçapta 30 dp yay ≈ 15°.
+        assertTrue(HalkaHesap.tutamakta(100f, 110f, 114f))
+        assertFalse(HalkaHesap.tutamakta(100f, 130f, 114f))
+        assertTrue(HalkaHesap.tutamakta(2f, 358f, 114f))
+        assertFalse(HalkaHesap.tutamakta(180f, 0f, 114f))
     }
 }

@@ -23,6 +23,8 @@ import kotlin.math.roundToInt
  * ve [KulisHalkasi]'na verilir; hikâyedeki bir saate dokununca `durum.atla(LocalTime.of(9, 12))`.
  *
  * Kurallar (KULIS.md §7.2, §8.4, §8.9, §9):
+ * - Bantta başlayan dokunuş: tutamağın üstündeyse hemen halkanındır; başka yerdeyse ilk hareket karar verir (belirgin
+ *   dikey hareket sayfayı kaydırır, yatay hareket ya da kısa bir tutuş halkayı sürükler; `KulisHalkasi`'ndaki dokunma).
  * - Sürüklerken tutamak parmağı doğrudan izler; bırakınca [BIRAKMA_BEKLEMESI_MS] o dakikada kalır, sonra `oturma`
  *   yayıyla dinlenme yerine (bugünde şimdi, geçmiş günde son veri) döner. Bu sürede yeniden dokunmak sayacı sıfırlar.
  * - [atla]: tutamak hedefe kısa yoldan (gece yarısını geçmeden) `oturma` ile döner, okuma 120 ms solmayla değişir,
@@ -132,6 +134,9 @@ class KulisHalkaDurumu internal constructor() {
     }
 
     // ---- sürükleme --------------------------------------------------------------------------------------------
+
+    /** Tutamağın şimdiki açısı (derece, 0° tepe): dokunuşun tutamağa düşüp düşmediği buna göre. */
+    internal val tutamakAcisi: Float get() = HalkaHesap.aci(cizimDk.toDouble(), gun.uzunlukDk)
 
     internal fun dokunmaBasladi(aci: Float, zamanMs: Long) {
         bekleme?.cancel(); hareketIsi?.cancel()

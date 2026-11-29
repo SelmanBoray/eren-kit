@@ -50,6 +50,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -191,12 +193,37 @@ internal fun KagitSayfa(
 /** Günün kaydırılan kâğıdının test etiketi. */
 fun kagitEtiketi(tarih: LocalDate): String = "kulis_kagit_$tarih"
 
-/** Kâğıt üst çubuğa değdi mi (§5.1: zemin kâğıda, yazı mürekkebe döner). */
+/**
+ * Kâğıt üst çubuğa değdi mi (§5.1: zemin kâğıda, yazı mürekkebe döner). Kaydırma değeri bileşimde okunmaz (iskelet her
+ * pikselde yeniden bileşirdi): yalnız eşik aşılınca haber verir.
+ */
 @Composable
 internal fun kagittaMi(kaydirma: ScrollState): Boolean {
     val esik = with(LocalDensity.current) { (KulisOlcu.KAGIT_BASI + KulisOlcu.KAGIT_DUZ - KulisOlcu.UST_CUBUK).toPx() }
-    return kaydirma.value >= esik
+    val kagitta by remember(kaydirma, esik) { derivedStateOf { kaydirma.value >= esik } }
+    return kagitta
 }
+
+/** Günlerin kaydırması etkinlik yeniden kurulunca da (döndürme, tema, yazı ölçeği) kalır: gün ve piksel çiftleri. */
+private val IzleyiciSaklayici = Saver<HashMap<LocalDate, SayfaIzleyici>, LongArray>(
+    save = { m ->
+        val d = LongArray(m.size * 2)
+        var i = 0
+        for ((gun, iz) in m) {
+            d[i++] = gun.toEpochDay()
+            d[i++] = iz.kaydirma.value.toLong()
+        }
+        d
+    },
+    restore = { d ->
+        HashMap<LocalDate, SayfaIzleyici>().apply {
+            for (i in 0 until d.size - 1 step 2) put(LocalDate.ofEpochDay(d[i]), SayfaIzleyici(ScrollState(d[i + 1].toInt())))
+        }
+    },
+)
+
+/** Girişi oynamayan sayfanın saati: hep sonda. */
+private val GIRIS_BITMIS: () -> Float = { GIRIS_SONU_MS.toFloat() }
 
 /** Tek sayfalık Kulis (yükleniyor, hata): pager yok, üst çubuk var. */
 @Composable
@@ -262,7 +289,7 @@ private fun KulisSayfalariIcerigi(
     val pager = rememberPagerState(initialPage = ilk) { sayfalar.gunler.size }
     // Sayfaların kaydırması güne bağlıdır (sıraya değil): Kulis açıkken yeniden okununca (izin geldi, geçmiş silindi,
     // gece yarısı) gün sayısı değişir; açık günün kaydırması yerinde kalır.
-    val izleyiciler = remember { HashMap<LocalDate, SayfaIzleyici>() }
+    val izleyiciler = rememberSaveable(saver = IzleyiciSaklayici) { HashMap<LocalDate, SayfaIzleyici>() }
     fun izleyici(sayfa: Int): SayfaIzleyici {
         val tarih = sayfalar.gunler[sayfa.coerceIn(0, sayfalar.gunler.lastIndex)].tarih
         return izleyiciler.getOrPut(tarih) { SayfaIzleyici(ScrollState(0)) }
@@ -271,9 +298,15 @@ private fun KulisSayfalariIcerigi(
     val titresim = LocalHapticFeedback.current
     var atlama by remember { mutableStateOf<AnAtlama?>(null) }
     var atlamaSirasi by remember { mutableIntStateOf(0) }
-    var acikKatman by remember { mutableStateOf<String?>(null) }
+    // Açık katman (afiş) etkinlik yeniden kurulunca da açık kalır.
+    var acikKatman by rememberSaveable { mutableStateOf<String?>(null) }
     val oturma = remember { Animatable(0f) }
-    var oturan by remember { mutableIntStateOf(ilk) }
+    // Oturan sayfa pager'dan başlar (açılış sayfasından değil): etkinlik yeniden kurulunca pager geçmiş güne döner ve
+    // atlama o günün halkasına gitmelidir.
+    var oturan by remember { mutableIntStateOf(pager.currentPage) }
+    // Gün bir kez değişti: giriş hareketi (süpürme, sayma, yazılış) yalnız ilk girişte oynar (§8.8). İki gün uzaklaşıp
+    // dönünce sayfa bileşimden atılmış ve yeniden kurulmuştur; giriş yine de baştan oynamaz.
+    var girisBitti by rememberSaveable { mutableStateOf(false) }
     val ustPx = with(LocalDensity.current) { (WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + KulisOlcu.UST_CUBUK).roundToPx() }
 
     val gunler by rememberUpdatedState(sayfalar.gunler)
@@ -291,6 +324,7 @@ private fun KulisSayfalariIcerigi(
             // Veri yenilenince sayfalar kayar (öne günler eklenir ya da silinir) ama açık gün aynıdır: gün değişmedi,
             // kâğıt oturmaz, telefon tıklamaz.
             if (ayniGun) return@collect
+            girisBitti = true
             atlama = null
             titresim.performHapticFeedback(HapticFeedbackType.SegmentTick)
             if (hareket.uzamsal) {
@@ -338,10 +372,20 @@ private fun KulisSayfalariIcerigi(
 
     KatmanGeriIsleyicisi(acikKatman != null) { acikKatman = null }
 
+    // Yuvaların bağlamı sayfa başına bir kez kurulur ve yalnız verisi değişince yenilenir (iskelet yeniden bileşse de
+    // bölümler aynı bağlamı görür, atlanır). İskeletin işleri bu yüzden değişmeyen sarmalayıcılardan geçer.
+    val halkayaAtSon by rememberUpdatedState<(Int, Int) -> Unit> { sayfa, dk -> halkayaAt(sayfa, dk) }
+    val kaynaklaraGitSon by rememberUpdatedState<(Int) -> Unit> { sayfa -> kaynaklaraGit(sayfa, izinIcin = true) }
+    val saatSon by rememberUpdatedState(saat)
+    val katmanAc = remember { { anahtar: String -> acikKatman = anahtar } }
+    val katmanKapat = remember { { acikKatman = null } }
+
     // Tam ekran katman (afiş) açıkken alttaki Kulis ekran okuyucudan gizlenir (§12): odak katmanda kalır, alttaki
     // sayfa okunmaz. Kapanış hareketi sürerken içerik çoktan geri gelmiştir (katman o sırada kendini gizler).
     val katmanAcik = acikKatman != null && yuvalar.ustKatman != null
     val gorunenGun = sayfalar.gunler[sayfaNo]
+    // Komşu günlerin kapağı sayfaları kurulmadan önce arka planda çözülür (yeni hafta gününe ilk geçiş takılmasın).
+    KapaklariIsit(remember(sayfalar.gunler, sayfaNo) { listOfNotNull(gorunenGun, sayfalar.gunler.getOrNull(sayfaNo - 1), sayfalar.gunler.getOrNull(sayfaNo + 1)).map { it.tarih } })
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().then(if (katmanAcik) Modifier.clearAndSetSemantics { } else Modifier)) {
             HorizontalPager(
@@ -351,24 +395,29 @@ private fun KulisSayfalariIcerigi(
                 key = { sayfalar.gunler.getOrNull(it)?.tarih?.toEpochDay() ?: it },
             ) { i ->
                 val gun = sayfalar.gunler.getOrNull(i) ?: return@HorizontalPager
-                val buIlk = i == ilk
-                val baglam = KulisYuvaBaglami(
-                    gun = gun,
-                    sayfalar = sayfalar,
-                    girisOynasin = girisOynasin && buIlk,
-                    girisSaati = if (buIlk) ({ saat().toLong() }) else ({ Long.MAX_VALUE }),
-                    atlama = if (i == oturan) atlama else null,
-                    anaAtla = { dk -> halkayaAt(i, dk) },
-                    kaynaklaraGit = { kaynaklaraGit(i, izinIcin = true) },
-                    katmanAc = { acikKatman = it },
-                )
+                // Giriş yalnız Kulis'in açıldığı sayfada ve gün hiç değişmemişken.
+                val girisSayfasi = i == ilk && !girisBitti
+                val giris = girisOynasin && girisSayfasi
+                val atlamaBu = if (i == oturan) atlama else null
+                val baglam = remember(gun, sayfalar, giris, girisSayfasi, atlamaBu, i) {
+                    KulisYuvaBaglami(
+                        gun = gun,
+                        sayfalar = sayfalar,
+                        girisOynasin = giris,
+                        girisSaati = if (girisSayfasi) ({ saatSon().toLong() }) else ({ Long.MAX_VALUE }),
+                        atlama = atlamaBu,
+                        anaAtla = { dk -> halkayaAtSon(i, dk) },
+                        kaynaklaraGit = { kaynaklaraGitSon(i) },
+                        katmanAc = katmanAc,
+                    )
+                }
                 KulisGunSayfasi(
                     gun = gun,
                     sayfalar = sayfalar,
                     izleyici = izleyici(i),
                     yuvalar = yuvalar,
                     baglam = baglam,
-                    saat = if (buIlk) saat else ({ GIRIS_SONU_MS.toFloat() }),
+                    saat = if (girisSayfasi) saat else GIRIS_BITMIS,
                     modifier = Modifier.graphicsLayer {
                         rotationZ = if (i == oturan) oturma.value else 0f
                         transformOrigin = TransformOrigin.Center
@@ -399,7 +448,10 @@ private fun KulisSayfalariIcerigi(
                 modifier = Modifier.align(Alignment.TopCenter),
             )
         }
-        yuvalar.ustKatman?.invoke(KulisUstBaglami(gorunenGun, sayfalar, acikKatman) { acikKatman = null })
+        yuvalar.ustKatman?.let { ustKatman ->
+            val ust = remember(gorunenGun, sayfalar, acikKatman) { KulisUstBaglami(gorunenGun, sayfalar, acikKatman, katmanKapat) }
+            ustKatman(ust)
+        }
     }
 }
 

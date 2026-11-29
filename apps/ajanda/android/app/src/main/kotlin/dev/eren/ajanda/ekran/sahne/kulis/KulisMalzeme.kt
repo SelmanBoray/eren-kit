@@ -1,6 +1,9 @@
 package dev.eren.ajanda.ekran.sahne.kulis
 
+import android.content.res.Resources
+import android.graphics.BitmapFactory
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,7 +14,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
@@ -29,12 +35,14 @@ import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.ImageShader
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -49,8 +57,10 @@ import dev.eren.ajanda.ekran.sahne.tema.KulisRenkleri
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import dev.eren.ajanda.ekran.sahne.tema.kulisRenk
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.util.Locale
+import kotlin.coroutines.CoroutineContext
 import kotlin.math.ceil
 import kotlin.math.floor
 
@@ -356,19 +366,88 @@ fun Gravur(
 }
 
 /**
+ * Kapakların çözülmüş hâli, süreç boyu (en son kullanılan [EN_COK] kapak: açık gün ve iki komşusu). Kapaklar
+ * 1200 × 1500'dür; her sayfa kurulurken yeniden çözmek (açılışta, yeni bir hafta gününe ilk geçişte) ana iş
+ * parçacığını tutuyordu. Uygulamada ([LocalKapakArkaPlani] verilmişken) bellekteki kapak hemen çizilir, olmayan arka
+ * planda çözülür; önizleme ve testlerde bellek kullanılmaz.
+ */
+internal object KapakBellegi {
+    const val EN_COK = 3
+
+    private val bellek = object : LinkedHashMap<Int, ImageBitmap>(EN_COK + 1, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, ImageBitmap>?): Boolean = size > EN_COK
+    }
+
+    @Synchronized
+    fun bul(@DrawableRes id: Int): ImageBitmap? = bellek[id]
+
+    /** Bellekteyse onu, değilse çözüp belleğe koyarak verir (çağıran hangi iş parçacığındaysa orada çözer). */
+    fun coz(kaynaklar: Resources, @DrawableRes id: Int): ImageBitmap {
+        bul(id)?.let { return it }
+        val cozulen = BitmapFactory.decodeResource(kaynaklar, id, BitmapFactory.Options().apply { inScaled = false }).asImageBitmap()
+        synchronized(this) { return bellek.getOrPut(id) { cozulen } }
+    }
+
+    @Synchronized
+    fun bosalt() = bellek.clear()
+}
+
+/**
+ * Kapakların arka planda çözüleceği bağlam; `null` (varsayılan: önizleme ve testler) ise kapak bileşim sırasında,
+ * yerinde çözülür. Uygulama [kotlinx.coroutines.Dispatchers.Default] verir (`SahneEtkinligi`).
+ */
+val LocalKapakArkaPlani = staticCompositionLocalOf<CoroutineContext?> { null }
+
+/**
+ * [tarihler]'in kapaklarını arka planda önceden çözer (yalnız [LocalKapakArkaPlani] verilmişse): Kulis açılmadan
+ * bugününki, gün değiştikçe komşu günlerinki; sayfa kurulurken kapak bellekte hazır olur.
+ */
+@Composable
+fun KapaklariIsit(tarihler: List<LocalDate>) {
+    val arkaPlan = LocalKapakArkaPlani.current ?: return
+    val kaynaklar = LocalContext.current.resources
+    LaunchedEffect(tarihler, arkaPlan) {
+        withContext(arkaPlan) {
+            tarihler.take(KapakBellegi.EN_COK).forEach { KapakBellegi.coz(kaynaklar, KulisGorselleri.kapak(KulisGorselleri.kapakNo(it))) }
+        }
+    }
+}
+
+/**
  * Günün kapak görseli (§5.1, §11): haftanın gününe göre, odak noktasına göre kırpılmış; gri olanlar ikili ton, renkli
  * olanlar olduğu gibi; koyu temada parlaklık ×0.85. Dekoratif.
+ *
+ * Görsel [KapakBellegi]'nden gelir. Bellekte yoksa ve [LocalKapakArkaPlani] verilmişse arka planda çözülür; o ana dek
+ * yer boş kalır (altındaki kâğıt görünür), görsel gelince kısa bir solmayla belirir.
  */
 @Composable
 fun KapakGorseli(tarih: LocalDate, modifier: Modifier = Modifier) {
     val no = KulisGorselleri.kapakNo(tarih)
+    val id = KulisGorselleri.kapak(no)
     val odak = KulisGorselleri.kapakOdagi(no)
     val p = Sahne.kulisRenk.kapakParlakligi
     val suzgec = remember(no, p) { if (KulisGorselleri.kapakRenkliMi(no)) parlaklikSuzgeci(p) else gravurSuzgeci(p) }
+    val kaynaklar = LocalContext.current.resources
+    val arkaPlan = LocalKapakArkaPlani.current
+    val hazir = remember(id, arkaPlan) { if (arkaPlan == null) null else KapakBellegi.bul(id) }
+    val gorsel: ImageBitmap? = when {
+        // Önizleme ve testler: eskisi gibi yerinde (bellek kullanılmaz).
+        arkaPlan == null -> ImageBitmap.imageResource(id)
+        hazir != null -> hazir
+        else -> produceState<ImageBitmap?>(null, id, arkaPlan) { value = withContext(arkaPlan) { KapakBellegi.coz(kaynaklar, id) } }.value
+    }
+    // Baştan hazırsa hemen; sonradan geldiyse solarak.
+    val belirme = remember(id) { Animatable(if (hazir != null || arkaPlan == null) 1f else 0f) }
+    val solma = Sahne.hareket.solma<Float>(180)
+    LaunchedEffect(gorsel != null) { if (gorsel != null && belirme.value < 1f) belirme.animateTo(1f, solma) }
+    if (gorsel == null) {
+        Box(modifier.fillMaxSize())
+        return
+    }
     Image(
-        bitmap = ImageBitmap.imageResource(KulisGorselleri.kapak(no)),
+        bitmap = gorsel,
         contentDescription = null,
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().graphicsLayer { alpha = belirme.value },
         contentScale = ContentScale.Crop,
         alignment = BiasAlignment(odak.x * 2f - 1f, odak.y * 2f - 1f),
         colorFilter = suzgec,

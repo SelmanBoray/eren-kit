@@ -6,10 +6,6 @@ import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
-import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -42,9 +38,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
-import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
@@ -99,13 +92,18 @@ fun SuflorunNotlariBolumu(baglam: KulisYuvaBaglami) {
 
 /**
  * Bölümün kendisi: başlık ve en çok üç kâğıt not. Her not suflörün kulisten uzattığı yırtık kâğıttır: Kalam cümle,
- * iki çubuklu karşılaştırma, kurşun alt satır. Not ilk kez göründüğünde yukarıdan düşer (§8.6); sağa kaydırılınca
- * uçar ve yerinde "Bu tür notu artık göstermeyeceğim. Geri al" kalır.
+ * iki çubuklu karşılaştırma, kurşun alt satır ve yanında "Gizle". Not ilk kez göründüğünde yukarıdan düşer (§8.6).
+ *
+ * Gizleme (belgeden sapma, §5.8): not kaydırılarak değil, altındaki "Gizle"ye dokunarak gizlenir. Belgedeki sağa
+ * kaydırma, bugünden düne geçmenin tek hareketiyle aynı yöndeydi; not hareketi sayfalayıcıdan önce tüketiyor ve o not
+ * türü yanlışlıkla kalıcı gizleniyordu. Notun üstündeki yatay kaydırma artık günü değiştirir. "Gizle" kâğıdı uçurur,
+ * yerinde bir süre "Bu tür notu artık göstermeyeceğim. Geri al" kalır; sonrasında da bölümün altında "{n} not türü
+ * gizli. Geri getir" durur (gizli tür oldukça): gizleme her zaman geri alınabilir.
  *
  * - Öğreniyorsa ([IcgoruDurumu.ogreniyor]) iskeletin öğreniyor kartı çizilir (iskelet bu durumda yuvayı zaten
  *   çağırmaz; yedek olarak).
- * - Gösterilecek not yoksa (hiç örüntü çıkmadı ya da hepsi gizlendi) hiçbir şey çizilmez: boş bölüm başlığı yok
- *   (§5.1, §10.3 "tutmayan not gösterilmez").
+ * - Gösterilecek not ve gizlenmiş tür yoksa (hiç örüntü çıkmadı) hiçbir şey çizilmez: boş bölüm başlığı yok (§5.1,
+ *   §10.3 "tutmayan not gösterilmez"). Hepsi gizlendiyse başlık ve "Geri getir" satırı kalır.
  */
 @Composable
 fun SuflorunNotlari(
@@ -130,7 +128,9 @@ fun SuflorunNotlari(
             if (bekleyen?.no == b.no) bekleyen = null
         }
     }
-    if (notlar.isEmpty() && bekleyen == null) return
+    // Motorun şu an ürettiği türlerden gizli olanlar (bölümün altındaki kalıcı "Geri getir" satırı).
+    val gizliSayisi = remember(durum.icgoruler, gizli.anahtarlar) { durum.icgoruler.count { it.anahtar in gizli.anahtarlar } }
+    if (notlar.isEmpty() && bekleyen == null && gizliSayisi == 0) return
 
     val ogeler = remember(notlar, bekleyen) { ogeleriDiz(notlar, bekleyen) }
     KulisBolumu(
@@ -162,6 +162,11 @@ fun SuflorunNotlari(
                 }
             }
         }
+        // "Geri al" şeridi dururken ikinci bir geri alma satırı çıkmaz; şerit kalkınca bu satır kalır.
+        if (gizliSayisi > 0 && bekleyen == null) {
+            if (ogeler.isNotEmpty()) Spacer(Modifier.height(NOT_ARASI))
+            GizlenenlerSatiri(gizliSayisi, hareket, onGeriGetir = { gizli.hepsiniGeriGetir() })
+        }
     }
 }
 
@@ -191,7 +196,9 @@ private fun ogeleriDiz(notlar: List<Icgoru>, bekleyen: GeriAlinacak?): List<Oge>
 }
 
 /**
- * Bir kâğıt not. Üst kenarı yırtık (bant görseli K9 yok; iskeletin izin notuyla aynı dil), `kagitKart` + doku %50,
+ * Bir kâğıt not; altında alt satırın yanında "Gizle" (48 dp dokunma alanı): kâğıt sağa uçar ([NotKagidi] sonra
+ * [onGizle]'yi çağırır). Kâğıdın üstünde sürükleme hareketi yoktur: yatay kaydırma sayfalayıcıya, dikey sayfaya kalır.
+ * Üst kenarı yırtık (bant görseli K9 yok; iskeletin izin notuyla aynı dil), `kagitKart` + doku %50,
  * iç 16 dp, durağan eğiklik ±1.5° ([NotSecimi.egim]). Dönme ekseni üst orta: kâğıt bandından asılı gibi savrulur.
  */
 @Composable
@@ -230,14 +237,13 @@ private fun NotKagidi(
         cubuk.animateTo(1f, hareket.sayac())
     }
 
-    fun uc(hiz: Float) {
+    fun uc() {
         if (ucuyor) return
         ucuyor = true
         kapsam.launch {
             if (hareket.uzamsal) {
                 launch { kalkis.animateTo(0f, tween(UCUS_MS, delayMillis = UCUS_MS / 4)) }
-                val sure = if (hiz > 0f) (UCUS_MS * 0.75f).toInt() else UCUS_MS
-                kayma.animateTo(max(genislik, 1f) * 1.3f, tween(sure, easing = FastOutLinearInEasing))
+                kayma.animateTo(max(genislik, 1f) * 1.3f, tween(UCUS_MS, easing = FastOutLinearInEasing))
             } else {
                 kalkis.animateTo(0f, hareket.solma())
             }
@@ -247,7 +253,6 @@ private fun NotKagidi(
 
     val yirmiDort = with(yogunluk) { 24.dp.toPx() }
     val gorunurEsik = with(yogunluk) { 48.dp.toPx() }
-    val hizEsigi = with(yogunluk) { 900.dp.toPx() }
 
     Column(
         Modifier
@@ -268,47 +273,6 @@ private fun NotKagidi(
                 translationY = -yirmiDort * (1f - p)
                 rotationZ = bas + (son - bas) * p + UCUS_DONMESI * oran
                 alpha = (p / 0.35f).coerceIn(0f, 1f) * kalkis.value * (1f - 0.45f * oran)
-            }
-            .pointerInput(icgoru.anahtar) {
-                awaitEachGesture {
-                    val ilk = awaitFirstDown(requireUnconsumed = false)
-                    if (ucuyor) return@awaitEachGesture
-                    var asim = 0f
-                    // Yalnız sağa kaydırma notundur; sola ve dikey hareket sayfaya (pager, kaydırma) kalır.
-                    val tetik = awaitHorizontalTouchSlopOrCancellation(ilk.id) { d, a ->
-                        if (a > 0f) {
-                            d.consume()
-                            asim = a
-                        }
-                    } ?: return@awaitEachGesture
-                    val izci = VelocityTracker()
-                    izci.addPosition(tetik.uptimeMillis, tetik.position)
-                    var x = (kayma.value + asim).coerceAtLeast(0f)
-                    kapsam.launch { kayma.snapTo(x) }
-                    val bitti = horizontalDrag(tetik.id) { d ->
-                        x = (x + d.positionChange().x).coerceAtLeast(0f)
-                        izci.addPosition(d.uptimeMillis, d.position)
-                        d.consume()
-                        val hedef = x
-                        kapsam.launch { kayma.snapTo(hedef) }
-                    }
-                    val hiz = if (bitti) izci.calculateVelocity().x else 0f
-                    if (bitti && NotSecimi.ucsunMu(x, genislik, hiz, hizEsigi)) {
-                        uc(hiz)
-                    } else {
-                        kapsam.launch { kayma.animateTo(0f, hareket.yayHizli()) }
-                    }
-                }
-            }
-            .clearAndSetSemantics {
-                testTag = notEtiketi(icgoru.anahtar)
-                contentDescription = NotMetni.okunus(icgoru)
-                customActions = listOf(
-                    CustomAccessibilityAction(NotMetni.GIZLE_EYLEMI) {
-                        uc(0f)
-                        true
-                    },
-                )
             },
     ) {
         // Yırtık kenarın gölgesi: aynı kenar görseli gölge renginde, 1 dp yukarıda; açık temada kâğıt zeminden ayrılsın.
@@ -321,16 +285,46 @@ private fun NotKagidi(
             Modifier
                 .fillMaxWidth()
                 .shadow(3.dp, ALT_KOSE, ambientColor = r.golge, spotColor = r.golge)
-                .kagitDokusu(zemin = r.kagitKart, doku = 0.5f)
-                .padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 16.dp),
+                .kagitDokusu(zemin = r.kagitKart, doku = 0.5f),
         ) {
-            Metin(icgoru.metin, stil = y.elNotu, renk = r.murekkep)
-            if (karsilastirma != null) {
-                Spacer(Modifier.height(14.dp))
-                Cubuklar(karsilastirma) { cubuk.value }
+            // Notun okunan kısmı TalkBack'te tek düğüm (cümle, sayılar, alt satır); "Gizle" ayrı bir düğme.
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, top = 2.dp)
+                    .clearAndSetSemantics {
+                        testTag = notEtiketi(icgoru.anahtar)
+                        contentDescription = NotMetni.okunus(icgoru)
+                        customActions = listOf(
+                            CustomAccessibilityAction(NotMetni.GIZLE_EYLEMI) {
+                                uc()
+                                true
+                            },
+                        )
+                    },
+            ) {
+                Metin(icgoru.metin, stil = y.elNotu, renk = r.murekkep)
+                if (karsilastirma != null) {
+                    Spacer(Modifier.height(14.dp))
+                    Cubuklar(karsilastirma) { cubuk.value }
+                }
             }
-            Spacer(Modifier.height(12.dp))
-            Metin(NotMetni.alt(icgoru.gunSayisi), stil = y.kucuk, renk = r.kursun)
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                // Alt satır iki satıra kırılınca (dar ekran, büyük yazı) kâğıdın alt kenarına yapışmasın.
+                Metin(NotMetni.alt(icgoru.gunSayisi), Modifier.weight(1f).padding(vertical = 8.dp).clearAndSetSemantics { }, stil = y.kucuk, renk = r.kursun)
+                Box(
+                    Modifier
+                        .heightIn(min = 48.dp)
+                        .widthIn(min = 48.dp)
+                        .clip(KulisKose)
+                        .clickable(role = Role.Button, onClickLabel = NotMetni.GIZLE_EYLEMI, enabled = !ucuyor) { uc() }
+                        .semantics { testTag = notGizleEtiketi(icgoru.anahtar) }
+                        .padding(horizontal = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Metin(NotMetni.GIZLE, stil = y.kucuk.copy(textDecoration = TextDecoration.Underline), renk = r.kursun, satirSiniri = 1)
+                }
+            }
         }
     }
 }
@@ -344,7 +338,7 @@ private const val KADEME_MS = 120L
 /** Çubukların, kâğıt düşmeye başladıktan sonra çizilmeye başlaması (kâğıt otururken mürekkep akar). */
 private const val CUBUK_GECIKMESI_MS = 240L
 
-/** Kaydırılan kâğıdın uçuşu. */
+/** Gizlenen kâğıdın uçuşu. */
 private const val UCUS_MS = 300
 private const val UCUS_DONMESI = 12f
 
@@ -447,7 +441,47 @@ private fun GeriAlSeridi(hareket: SahneHareket, onGeriAl: () -> Unit) {
     }
 }
 
+/**
+ * Bölümün altındaki kalıcı satır: "{n} not türü gizli." ve "Geri getir" (48 dp). Gizli tür oldukça durur; dokununca
+ * gizlenen bütün türler geri gelir (notlar yeniden düşer).
+ */
+@Composable
+private fun GizlenenlerSatiri(sayi: Int, hareket: SahneHareket, onGeriGetir: () -> Unit) {
+    val r = Sahne.kulisRenk
+    val y = Sahne.kulisYazi
+    val gorunur = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { gorunur.animateTo(1f, hareket.solma()) }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .graphicsLayer { alpha = gorunur.value }
+            .semantics { testTag = GIZLENENLER_SATIRI }
+            .padding(start = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Metin(NotMetni.gizlenenler(sayi), Modifier.weight(1f), stil = y.kucuk, renk = r.kursun)
+        Box(
+            Modifier
+                .heightIn(min = 48.dp)
+                .widthIn(min = 48.dp)
+                .clip(KulisKose)
+                .clickable(role = Role.Button, onClick = onGeriGetir)
+                .semantics { testTag = GERI_GETIR_DUGMESI }
+                .padding(horizontal = 12.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Metin(NotMetni.GERI_GETIR, stil = y.dugme.copy(textDecoration = TextDecoration.Underline), renk = r.murekkep, satirSiniri = 1)
+        }
+    }
+}
+
 /** Notun test etiketi (anahtarla). */
 fun notEtiketi(anahtar: String): String = "kulis_not_$anahtar"
+
+/** Notun "Gizle" bağlantısının test etiketi. */
+fun notGizleEtiketi(anahtar: String): String = "kulis_not_gizle_$anahtar"
+
+const val GIZLENENLER_SATIRI = "kulis_not_gizlenenler"
+const val GERI_GETIR_DUGMESI = "kulis_not_geri_getir"
 
 const val GERI_AL_SERIDI = "kulis_not_geri_al"

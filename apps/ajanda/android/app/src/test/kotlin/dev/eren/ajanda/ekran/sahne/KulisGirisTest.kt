@@ -131,6 +131,33 @@ class KulisGirisTest {
         kural.onNodeWithText(KulisMetin.KULISE_GEC).assertExists()
     }
 
+    /**
+     * Perde'den açılan Kulis okunurken perdenin vakti geçerse (gece yarısı) Kulis kendiliğinden kapanmaz: kullanıcı
+     * kapatınca altında ne varsa (artık Bugün) ona döner.
+     */
+    @Test
+    fun perdeVaktiGecinceAcikKulisKapanmaz() {
+        ac("23:58", aksam = true)
+        kural.onNodeWithText(GUNU_KAPAT).performClick()
+        kural.waitForIdle()
+        kural.onNodeWithText(INDIR).performClick()
+        kural.waitUntil(10_000) { kural.onAllNodesWithText(KulisMetin.KULISE_GEC).fetchSemanticsNodes().isNotEmpty() }
+        kural.onNodeWithText(KulisMetin.KULISE_GEC).performClick()
+        kural.waitUntil(10_000) { kulisAcik() }
+        // Gece yarısı geçti: sahnenin saati dakikada bir okunur.
+        simdi = simdi.plusMinutes(5)
+        repeat(3) {
+            kural.mainClock.advanceTimeBy(61_000)
+            kural.waitForIdle()
+        }
+        assertTrue("Kulis açık kalmalı", kulisAcik())
+        kural.runOnUiThread { kural.activity.onBackPressedDispatcher.onBackPressed() }
+        kural.waitUntil(10_000) { !kulisAcik() }
+        // Perde kalkmış: Bugün.
+        kural.onAllNodes(perdePenceresi, useUnmergedTree = true).assertCountEquals(0)
+        kural.onNodeWithTag(KULIS_KOCANI).assertExists()
+    }
+
     /** G3: kısa çekme kâğıdı geri çeker, eşiği aşan çekme Kulis'i açar. */
     @Test
     fun asagiCekmeEsiktenSonraAcar() {

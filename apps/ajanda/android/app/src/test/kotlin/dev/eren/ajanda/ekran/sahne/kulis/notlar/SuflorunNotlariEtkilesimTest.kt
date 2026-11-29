@@ -49,10 +49,11 @@ import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDate
 
 /**
- * Suflörün notlarının davranışı: sağa kaydırınca kâğıt uçar, yerinde geri al şeridi kalır ve süresi dolunca kalkar;
- * geri al notu geri getirir; kısa kaydırma ve sola kaydırma notu kaldırmaz (sola kaydırma sayfalayıcıya gider);
- * TalkBack okuması ve "Bu tür notu gizle" eylemi; en çok üç not ve gizlenenin yerine sıradakinin gelmesi; boş ve
- * öğreniyor durumları; gizlenenin uygulama tercihlerine yazılması. Ekran 360 dp.
+ * Suflörün notlarının davranışı: "Gizle"ye dokununca kâğıt uçar, yerinde geri al şeridi kalır ve süresi dolunca
+ * yerini kalıcı "… not türü gizli. Geri getir" satırına bırakır; geri al ve geri getir notu geri getirir; notun
+ * üstünde kaydırma (sağa da sola da) notu gizlemez, sayfalayıcıya gider; TalkBack okuması ve "Bu tür notu gizle"
+ * eylemi; en çok üç not ve gizlenenin yerine sıradakinin gelmesi; boş ve öğreniyor durumları; gizlenenin uygulama
+ * tercihlerine yazılması. Ekran 360 dp.
  */
 @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
 @RunWith(SahneKosucusu::class)
@@ -100,15 +101,19 @@ class SuflorunNotlariEtkilesimTest {
         assertEquals(beklenen, toplam)
     }
 
+    private fun gizle(n: dev.eren.ajanda.gozlem.Icgoru) = kural.onNodeWithTag(notGizleEtiketi(n.anahtar), useUnmergedTree = true)
+
     @Test
-    fun saga_kaydirinca_ucar_serit_kalir_geri_al_getirir() {
+    fun gizleye_dokununca_ucar_serit_kalir_geri_al_getirir() {
         val g = kur(NotOrnekleri.durum(ILK, HAFTA_SONU))!!
-        not(ILK).performTouchInput { swipeRight(startX = left + 10f, endX = right, durationMillis = 200) }
+        gizle(ILK).assertIsDisplayed().performClick()
         ilerle(800)
         kural.onAllNodesWithTag(notEtiketi(ILK.anahtar)).assertCountEquals(0)
         assertEquals(setOf(ILK.anahtar), g.anahtarlar)
         kural.onNodeWithTag(GERI_AL_SERIDI).assertIsDisplayed()
         kural.onNodeWithText(KulisMetin.NOT_GIZLENDI).assertIsDisplayed()
+        // Şerit dururken ikinci bir geri alma satırı yok.
+        kural.onAllNodesWithTag(GIZLENENLER_SATIRI).assertCountEquals(0)
         // Öteki not yerinde.
         not(HAFTA_SONU).assertIsDisplayed()
 
@@ -117,52 +122,71 @@ class SuflorunNotlariEtkilesimTest {
         not(ILK).assertIsDisplayed()
         assertTrue(g.anahtarlar.isEmpty())
         kural.onAllNodesWithTag(GERI_AL_SERIDI).assertCountEquals(0)
+        kural.onAllNodesWithTag(GIZLENENLER_SATIRI).assertCountEquals(0)
     }
 
+    /** Şeridin süresi dolunca gizleme geri alınamaz olmaz: bölümün altında kalıcı "Geri getir" satırı durur. */
     @Test
-    fun serit_suresi_dolunca_kalkar_tek_notsa_bolum_de_kalkar() {
-        kur(NotOrnekleri.durum(ILK))
+    fun serit_suresi_dolunca_kalici_geri_getir_satiri_kalir() {
+        val g = kur(NotOrnekleri.durum(ILK))!!
         kural.onNodeWithText(KulisMetin.SUFLORUN_NOTLARI).assertIsDisplayed()
-        not(ILK).performTouchInput { swipeRight(startX = left + 10f, endX = right, durationMillis = 200) }
+        gizle(ILK).performClick()
         ilerle(800)
         kural.onNodeWithTag(GERI_AL_SERIDI).assertIsDisplayed()
-        kural.onNodeWithText(KulisMetin.SUFLORUN_NOTLARI).assertIsDisplayed()
         ilerle(4_400)
         kural.onAllNodesWithTag(GERI_AL_SERIDI).assertCountEquals(0)
-        kural.onAllNodesWithText(KulisMetin.SUFLORUN_NOTLARI).assertCountEquals(0)
+        // Tek not gizlendi: başlık ve geri getirme satırı kalır.
+        kural.onNodeWithText(KulisMetin.SUFLORUN_NOTLARI).assertIsDisplayed()
+        kural.onNodeWithTag(GIZLENENLER_SATIRI).assertIsDisplayed()
+        kural.onNodeWithText("Bir not türü gizli.").assertIsDisplayed()
+        // Çok sonra da (dakikalar) yerinde.
+        ilerle(120_000)
+        kural.onNodeWithTag(GERI_GETIR_DUGMESI, useUnmergedTree = true).assertIsDisplayed().performClick()
+        ilerle(1_500)
+        not(ILK).assertIsDisplayed()
+        assertTrue(g.anahtarlar.isEmpty())
+        kural.onAllNodesWithTag(GIZLENENLER_SATIRI).assertCountEquals(0)
     }
 
+    /** Notun üstünde sağa kaydırmak (uzun, hızlı da olsa) notu gizlemez: gizleme yalnız "Gizle" ile. */
     @Test
-    fun kisa_yavas_kaydirma_notu_kaldirmaz() {
+    fun saga_kaydirma_notu_gizlemez() {
         val g = kur(NotOrnekleri.durum(ILK))!!
-        not(ILK).performTouchInput { swipeRight(startX = left + 10f, endX = left + width * 0.2f, durationMillis = 900) }
+        not(ILK).performTouchInput { swipeRight(startX = left + 10f, endX = right, durationMillis = 200) }
         ilerle(800)
         not(ILK).assertIsDisplayed()
         assertTrue(g.anahtarlar.isEmpty())
         kural.onAllNodesWithTag(GERI_AL_SERIDI).assertCountEquals(0)
     }
 
+    /** Notun üstünden iki yöne de kaydırma sayfalayıcıya gider (sağa: önceki gün). */
     @Test
-    fun sola_kaydirma_sayfalayiciya_gider_notu_kaldirmaz() {
+    fun kaydirma_sayfalayiciya_gider_notu_gizlemez() {
         val g = GizliNotlar.bellekte()
         lateinit var sayfa: PagerState
         kural.mainClock.autoAdvance = false
         kural.setContent {
             SahneTema(koyu = false, hareket = SahneHareket.Tam) {
                 CompositionLocalProvider(LocalGizliNotlar provides g) {
-                    sayfa = rememberPagerState { 2 }
+                    sayfa = rememberPagerState(initialPage = 1) { 3 }
                     HorizontalPager(sayfa, Modifier.fillMaxSize()) { i ->
                         Box(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-                            if (i == 0) SuflorunNotlari(NotOrnekleri.durum(ILK), gun)
+                            if (i == 1) SuflorunNotlari(NotOrnekleri.durum(ILK), gun)
                         }
                     }
                 }
             }
         }
         ilerle(1_500)
+        not(ILK).performTouchInput { swipeRight(startX = left + 10f, endX = right, durationMillis = 200) }
+        ilerle(1_500)
+        assertEquals(0, sayfa.currentPage)
+        assertTrue(g.anahtarlar.isEmpty())
+        kural.runOnIdle { kotlinx.coroutines.runBlocking { sayfa.scrollToPage(1) } }
+        ilerle(500)
         not(ILK).performTouchInput { swipeLeft(startX = right - 10f, endX = left, durationMillis = 200) }
         ilerle(1_500)
-        assertEquals(1, sayfa.currentPage)
+        assertEquals(2, sayfa.currentPage)
         assertTrue(g.anahtarlar.isEmpty())
     }
 
@@ -212,10 +236,25 @@ class SuflorunNotlariEtkilesimTest {
         kural.onAllNodesWithText(KulisMetin.SUFLORUN_NOTLARI).assertCountEquals(0)
     }
 
+    /** Hepsi gizliyken bölüm kaybolmaz (kullanıcı geri getiremezdi): başlık ve "Geri getir" satırı durur. */
     @Test
-    fun hepsi_gizliyse_bolum_cizilmez() {
-        kur(NotOrnekleri.durum(ILK), gizli = GizliNotlar.bellekte(setOf(ILK.anahtar)))
-        kural.onAllNodesWithText(KulisMetin.SUFLORUN_NOTLARI).assertCountEquals(0)
+    fun hepsi_gizliyse_geri_getir_satiri_kalir() {
+        val g = kur(NotOrnekleri.durum(ILK, HAFTA_SONU), gizli = GizliNotlar.bellekte(setOf(ILK.anahtar, HAFTA_SONU.anahtar)))!!
+        kural.onNodeWithText(KulisMetin.SUFLORUN_NOTLARI).assertIsDisplayed()
+        kural.onNodeWithText("İki not türü gizli.").assertIsDisplayed()
+        notSayisi(ILK, HAFTA_SONU, beklenen = 0)
+        kural.onNodeWithText(NotMetni.GERI_GETIR).performClick()
+        ilerle(1_500)
+        notSayisi(ILK, HAFTA_SONU, beklenen = 2)
+        assertTrue(g.anahtarlar.isEmpty())
+    }
+
+    /** Motorun artık üretmediği bir türün gizlemesi satır doğurmaz (geri getirilecek not yok). */
+    @Test
+    fun uretilmeyen_turun_gizlemesi_satir_dogurmaz() {
+        kur(NotOrnekleri.durum(ILK), gizli = GizliNotlar.bellekte(setOf(GECE.anahtar)))
+        not(ILK).assertIsDisplayed()
+        kural.onAllNodesWithTag(GIZLENENLER_SATIRI).assertCountEquals(0)
     }
 
     @Test

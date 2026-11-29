@@ -38,14 +38,18 @@
     </queries>
 
     <!-- AjandaUygulamasi: ön plan bağlantısını etkinliklerin görünürlüğüne bağlar (ag/GorunurlukSayaci.kt). -->
+    <!-- dataExtractionRules (Android 12+): Kulis'in tercih dosyaları yedeğe ve cihazdan cihaza aktarıma girmez
+         (res/xml/kulis_veri_kurallari.xml; yalnız dışarıda bırakır, öteki verinin aktarımı değişmez). -->
     <application
         android:name=".AjandaUygulamasi"
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/kulis_veri_kurallari"
         android:icon="@android:drawable/ic_menu_agenda"
         android:label="Ajanda"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="true"
-        tools:ignore="MissingApplicationIcon">
+        tools:ignore="MissingApplicationIcon"
+        tools:targetApi="31">
 
         <!-- K4 -->
         <activity

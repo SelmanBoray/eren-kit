@@ -112,15 +112,25 @@ class KulisEsleyiciTest {
         assertEquals(KulisHali.Hata(HataTuru.OKUMA), KulisEsleyici.yukle(bozuk))
     }
 
+    /**
+     * Telefon kullanımı verisi varken izin kapatılmış: hata sayfası değil (kullanıcı kaynaklar bölümüne ve "Kulis
+     * geçmişini sil"e ulaşabilsin), Kulis'in izinsiz hâli.
+     */
     @Test
-    fun izinSonradanKalkincaIzinHatasi() {
+    fun izinSonradanKalkincaIzinsizHal() {
         val ic = kaynak(OrnekSenaryo.DOLU)
         val kalkan = object : KulisKaynagi by ic {
             override fun ozet(): KulisOzeti = ic.ozet().let { o ->
                 o.copy(kaynaklar = o.kaynaklar.map { if (it.kaynak == Kaynak.EKRAN) it.copy(izin = IzinDurumu.YOK) else it })
             }
         }
-        assertEquals(KulisHali.Hata(HataTuru.IZIN), KulisEsleyici.yukle(kalkan))
+        val hal = KulisEsleyici.yukle(kalkan)
+        assertTrue("$hal", hal is KulisHali.Hazir)
+        val s = (hal as KulisHali.Hazir).sayfalar
+        assertEquals(KaynakHali.IZIN_YOK, s.kaynaklar.kullanim)
+        assertTrue(s.gunler.all { it.durum == GunDurumu.IZIN_YOK })
+        // Toplanmış veri yerinde: ilk veri anı kaynak satırına gider.
+        assertTrue(s.kaynaklar.ham.first { it.kaynak == Kaynak.EKRAN }.ilkVeriMs != null)
     }
 
     @Test

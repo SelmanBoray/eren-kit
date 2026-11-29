@@ -42,6 +42,12 @@ object HalkaOlcu {
     /** Komşu ekran dilimleri arasındaki kâğıt boşluğu (yay uzunluğu, dp). */
     const val BOSLUK = 2f
 
+    /** Tutamağın yakını (yay boyunca, başvuru dp): bantta buradan başlayan dokunuş beklemeden halkanındır. */
+    const val TUTAMAK_YAKINI = 30f
+
+    /** Bantta parmak bu kadar (ms) yerinde durursa dokunuş halkanındır: sonraki her yöndeki sürükleme günü geri sarar. */
+    const val TUTMA_MS = 160L
+
     /** Büyük yazıda (ölçek ≥ 1.5) halka 300 dp'ye iner ve saat etiketleri kalkar (§12). */
     const val BUYUK_YAZI_TUVAL = 300f
     const val BUYUK_YAZI_ESIGI = 1.5f
@@ -91,6 +97,26 @@ object HalkaHesap {
         uzaklikDp < HalkaOlcu.DOKUNMA_IC -> Bolge.MERKEZ
         uzaklikDp <= HalkaOlcu.DOKUNMA_DIS -> Bolge.HALKA
         else -> Bolge.DIS
+    }
+
+    /**
+     * Bantta (tutamağın dışında) başlayan dokunuşun ilk hareketi kimin (§7.2'den sapma; belgenin §15'te kendi saydığı
+     * risk): halka 360–390 dp ekranda neredeyse kenardan kenara olduğu için sayfayı kaydıran başparmak bandın
+     * üstünden geçer. Belirgin dikey hareket sayfanındır (kaydırma), yatay hareket halkanın (sayfalayıcı kaymaz).
+     */
+    enum class IlkHareket { HALKA, SAYFA }
+
+    fun ilkHareket(dx: Float, dy: Float): IlkHareket =
+        if (kotlin.math.abs(dy) > kotlin.math.abs(dx)) IlkHareket.SAYFA else IlkHareket.HALKA
+
+    /**
+     * Dokunuş tutamağın üstünde mi: bandın içinde, tutamağın açısından yay boyunca en çok [HalkaOlcu.TUTAMAK_YAKINI]
+     * uzakta ([uzaklikDp] merkeze uzaklık, başvuru dp). Açılar derece, 0° tepe; 0/360 sınırı sarılır.
+     */
+    fun tutamakta(dokunusAci: Float, tutamakAci: Float, uzaklikDp: Float): Boolean {
+        var fark = kotlin.math.abs(dokunusAci - tutamakAci) % 360f
+        if (fark > 180f) fark = 360f - fark
+        return Math.toRadians(fark.toDouble()) * uzaklikDp <= HalkaOlcu.TUTAMAK_YAKINI
     }
 
     /**

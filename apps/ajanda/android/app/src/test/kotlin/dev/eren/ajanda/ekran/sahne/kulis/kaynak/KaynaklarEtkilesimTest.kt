@@ -213,7 +213,7 @@ class KaynaklarEtkilesimTest {
     fun silmeOnaylaninca() {
         val kapi = SahteKaynakKapisi(okunacak = o.kaynaklar(KaynakHali.ACIK, KaynakHali.ACIK, KaynakHali.ACIK))
         ciz(o.hepsiAcik(), kapi)
-        kural.onAllNodes(hasText("31 Ocak'tan beri toplanıyor.")).assertCountEquals(2)
+        kural.onAllNodes(hasText("Kayıtlar 31 Ocak'tan başlıyor.")).assertCountEquals(2)
         tikla(GECMISI_SIL_ETIKETI)
         kural.onNodeWithTag(SIL_DUGMESI_ETIKETI).performClick()
         kural.waitForIdle()
@@ -223,7 +223,7 @@ class KaynaklarEtkilesimTest {
         assertEquals(1, kapi.okuma)
         assertEquals(1, kapi.yenileme)
         // Silinen geçmişin "ne zamandan beri"si kalkar; açık kaynaklar dürüstçe "henüz" der.
-        kural.onAllNodes(hasText("31 Ocak'tan beri toplanıyor.")).assertCountEquals(0)
+        kural.onAllNodes(hasText("Kayıtlar 31 Ocak'tan başlıyor.")).assertCountEquals(0)
         kural.onAllNodes(hasText(KaynakMetni.HENUZ_YOK)).assertCountEquals(3)
     }
 

@@ -31,7 +31,7 @@ sealed interface KulisHali {
     /** Veri okunuyor (§6 "Yükleniyor"). */
     data object Yukleniyor : KulisHali
 
-    /** Okuma başarısız ya da telefon kullanımı izni sonradan geri alındı (§6 "Hata"). */
+    /** Okuma başarısız (§6 "Hata"). İzin sonradan geri alındıysa hata değil, izinsiz hâl ([GunDurumu.IZIN_YOK]). */
     data class Hata(val tur: HataTuru) : KulisHali
 
     data class Hazir(val sayfalar: KulisSayfalari) : KulisHali
@@ -41,7 +41,10 @@ enum class HataTuru {
     /** Kayıtlar okunurken bir sorun çıktı. */
     OKUMA,
 
-    /** Telefon kullanımı verisi vardı ama izin kapatılmış. */
+    /**
+     * Telefon kullanımı verisine ulaşılamadı. [KulisEsleyici] bunu üretmez (izin geri alınınca Kulis izinsiz hâliyle
+     * açılır); çizimi durur (§6 metni ve "Ayarları aç").
+     */
     IZIN,
 }
 

@@ -154,6 +154,18 @@ class KulisEtkilesimTest {
         kural.onNode(hasTestTag("halka") and bugunde).assertIsDisplayed()
     }
 
+    /** İlk okuma atar, toplamadan sonraki okuma başarır: hata sayfası kalmaz, Kulis kendiliğinden açılır. */
+    @Test
+    fun ilkOkumaAtsaDaToplamadanSonraAcilir() {
+        var deneme = 0
+        val ic = kaynak()
+        kur(kaynak = object : KulisKaynagi by ic {
+            override fun ozet(): KulisOzeti = if (deneme++ == 0) error("disk") else ic.ozet()
+        })
+        kural.onNodeWithText(baslik).assertIsDisplayed()
+        kural.onNodeWithText(KulisMetin.HATA_BASLIGI).assertDoesNotExist()
+    }
+
     /** Sağa kaydırma bir önceki güne geçer; üst çubuk TalkBack'e gün ve sırayı okur. */
     @Test
     fun gunlerArasiKaydirma() {
@@ -182,13 +194,13 @@ class KulisEtkilesimTest {
         kural.onNode(hasTestTag("kaynaklar") and bugunde).assertIsDisplayed()
     }
 
-    /** Okuma hatasında "Yeniden dene" yeniden okur. */
+    /** Okuma hatasında "Yeniden dene" yeniden okur (açılış iki kez okur: eldeki veri, sonra toplanmış veri). */
     @Test
     fun hatadanYenidenDene() {
         var deneme = 0
         val ic = kaynak()
         val bozukSonraIyi = object : KulisKaynagi by ic {
-            override fun ozet(): KulisOzeti = if (deneme++ == 0) error("disk") else ic.ozet()
+            override fun ozet(): KulisOzeti = if (deneme++ < 2) error("disk") else ic.ozet()
         }
         kur(kaynak = bozukSonraIyi)
         kural.onNodeWithText(KulisMetin.HATA_BASLIGI).assertIsDisplayed()

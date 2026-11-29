@@ -81,14 +81,10 @@ class NotSecimiTest {
     }
 
     @Test
-    fun ucma_karari() {
+    fun ucus_orani() {
         val w = 1000f
-        assertTrue(NotSecimi.ucsunMu(360f, w, 0f, 2000f))
-        assertFalse(NotSecimi.ucsunMu(300f, w, 0f, 2000f))
-        assertTrue(NotSecimi.ucsunMu(120f, w, 2500f, 2000f))
-        assertFalse(NotSecimi.ucsunMu(50f, w, 2500f, 2000f))
-        assertFalse(NotSecimi.ucsunMu(0f, w, 9000f, 2000f))
         assertEquals(0f, NotSecimi.kaydirmaOrani(100f, 0f))
+        assertEquals(0.36f, NotSecimi.kaydirmaOrani(360f, w), 1e-4f)
         assertEquals(1f, NotSecimi.kaydirmaOrani(3000f, w))
     }
 }

@@ -55,12 +55,14 @@ import dev.eren.ajanda.ekran.sahne.gezinme.Hedef
 import dev.eren.ajanda.ekran.sahne.gezinme.SahneGezinme
 import dev.eren.ajanda.ekran.sahne.gezinme.rememberGezgin
 import dev.eren.ajanda.ekran.sahne.isik.Isik
+import dev.eren.ajanda.ekran.sahne.kulis.KapaklariIsit
 import dev.eren.ajanda.ekran.sahne.kulis.KulisEkrani
 import dev.eren.ajanda.ekran.sahne.kulis.KulisKaynagi
 import dev.eren.ajanda.ekran.sahne.kulis.KulisKocani
 import dev.eren.ajanda.ekran.sahne.kulis.rememberBugununHalkasi
 import dev.eren.ajanda.ekran.sahne.kulis.rememberGununHalkasi
 import dev.eren.ajanda.ekran.sahne.kulis.rememberKulisGunleri
+import dev.eren.ajanda.ekran.sahne.kulis.rememberMiniHalkaSupurmesi
 import dev.eren.ajanda.ekran.sahne.gezinme.LocalHedefKapsami
 import dev.eren.ajanda.gozlem.Kaynak
 import androidx.activity.compose.BackHandler
@@ -105,7 +107,8 @@ import java.time.ZonedDateTime
  * - [spotDeposu]: Spot; Bugün'de gündüz boş anda, Tarihsizler'de çağrılınca. `null`: Spot yok.
  * - Perde: akşam Bugün'deki davetle açılır; bütün sahnenin (alt çubuk dahil) üstünde tam ekran bir katmandır, geri
  *   tuşu ve "Kapat" kaldırır. Vakti geçerse (gece yarısı) kendiliğinden kalkar. Hiçbir kaydı değiştirmez. Açıkken
- *   altındakiler dokunuş almaz (perde tutar) ve TalkBack'e kapalıdır.
+ *   altındakiler dokunuş almaz (perde tutar) ve TalkBack'e kapalıdır. Perdeden açılan Kulis perde kalksa da açık
+ *   kalır (kullanıcı kapatır).
  */
 @Composable
 fun SahneKok(
@@ -142,10 +145,22 @@ fun SahneKok(
     val perdeGorunur = perdeAcik && perdeOlur
     // Perde'den Kulis'e (G1): Kulis perdenin üstünde açılır; kapanınca perde (kapanış sözü) yerinde durur.
     var perdedenKulis by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(perdeGorunur) { if (!perdeGorunur) perdedenKulis = false }
-    val kulisPerdede = perdeGorunur && perdedenKulis && kulisKaynagi != null
+    // Perdenin vakti geçince (gece yarısı) ya da günün verisi okunamaz olunca perde kalkar; üstünde açık duran Kulis
+    // ise kendiliğinden kapanmaz (okuyan kullanıcının önünden sayfa hareketsiz kaybolurdu): kullanıcı kapatır, altında
+    // ne varsa ona döner.
+    val kulisPerdede = perdedenKulis && kulisKaynagi != null
     // Koçandan açılan Kulis kapanınca odak koçana döner (G2).
     var kocandanAcildi by remember { mutableStateOf(false) }
+    // Bugün başındaki koçanın mini halkası burada yaşar (koçan liste satırındadır; satır kaydırılıp geri gelince
+    // yeniden okunmasın, süpürme yeniden oynamasın). Yalnız Bugün üstteyken ve Kulis kapalıyken tazelenir: Kulis
+    // açıkken toplamayı o yapar, iki döngü birlikte çalışmaz.
+    val miniHalka = rememberBugununHalkasi(
+        kulisKaynagi, bugun,
+        etkin = gezgin.ust == Hedef.Sekme.BUGUN && !kulisPerdede && !perdeGorunur,
+    )
+    val miniSupurme = rememberMiniHalkaSupurmesi()
+    // Kulis açılmadan bugünün kapağı arka planda çözülür (açılışın ilk karesi görsel çözmeyi beklemesin).
+    if (kulisKaynagi != null) KapaklariIsit(remember(bugun) { listOf(bugun) })
     // Gün değişince Spot'un dünkü durumu (kabul ve geri alması, dinlenme) bugüne kalmaz.
     val gun = an?.toLocalDate()
     LaunchedEffect(spotDeposu, gun) { if (gun != null) spotDeposu?.gunuDenetle() }
@@ -182,8 +197,8 @@ fun SahneKok(
     Box(modifier.fillMaxSize().background(Sahne.renk.zemin)) {
         SahneGezinme(
             gezgin,
-            // Perde açıkken altındakiler TalkBack'e de kapalı (dokunuşu perdenin kendisi tutar).
-            modifier = if (perdeGorunur) Modifier.clearAndSetSemantics {} else Modifier,
+            // Perde (ya da perdeden açılmış Kulis) açıkken altındakiler TalkBack'e de kapalı (dokunuşu üstteki tutar).
+            modifier = if (perdeGorunur || kulisPerdede) Modifier.clearAndSetSemantics {} else Modifier,
             katmanUstu = { gecis ->
                 val hareket = Sahne.hareket
                 gecis.AnimatedVisibility(
@@ -219,9 +234,8 @@ fun SahneKok(
                     spot = spotDeposu,
                     spotVakti = spotVakti,
                     kulisKocani = if (kulisKaynagi == null) null else { tam ->
-                        val mini = rememberBugununHalkasi(kulisKaynagi, bugun)
                         KulisKocani(
-                            mini,
+                            miniHalka,
                             onClick = {
                                 kocandanAcildi = true
                                 gezgin.ac(Hedef.Kulis())
@@ -229,6 +243,7 @@ fun SahneKok(
                             tam = tam,
                             odakIste = kocandanAcildi && gezgin.ust == Hedef.Sekme.BUGUN,
                             onOdakIstendi = { kocandanAcildi = false },
+                            supurme = miniSupurme,
                         )
                     },
                     onKulis = if (kulisKaynagi == null) null else ({ gezgin.ac(Hedef.Kulis()) }),

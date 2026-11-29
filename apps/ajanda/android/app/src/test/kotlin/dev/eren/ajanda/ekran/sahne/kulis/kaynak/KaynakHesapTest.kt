@@ -41,7 +41,7 @@ class KaynakHesapTest {
             assertTrue(s.getValue(it).acik)
             assertTrue(s.getValue(it).murekkepli)
         }
-        assertEquals("31 Ocak'tan beri toplanıyor.", s.getValue(Kaynak.EKRAN).durum)
+        assertEquals("Kayıtlar 31 Ocak'tan başlıyor.", s.getValue(Kaynak.EKRAN).durum)
         // İzinli kaynakların izni sistemden geri alınabilir; şarjın izni yok.
         assertTrue(s.getValue(Kaynak.EKRAN).geriAlinabilir)
         assertTrue(s.getValue(Kaynak.ADIM).geriAlinabilir)
@@ -59,7 +59,19 @@ class KaynakHesapTest {
         assertFalse(s.getValue(Kaynak.ADIM).murekkepli)
         // Açık ama henüz verisi yok: dürüstçe söyler.
         assertEquals(KaynakMetni.HENUZ_YOK, s.getValue(Kaynak.SARJ).durum)
-        assertEquals("Bugün toplanmaya başladı.", s.getValue(Kaynak.AJANDA).durum)
+        assertEquals("Kayıtlar bugünden başlıyor.", s.getValue(Kaynak.AJANDA).durum)
+    }
+
+    /** Verisi varken izin geri alınmış: satır bunu ve toplanmışın durduğunu söyler; izin yeniden verilebilir. */
+    @Test
+    fun izinGeriAlinmisVeriDuruyor() {
+        val k = o.kaynaklar(KaynakHali.IZIN_YOK, KaynakHali.ACIK, KaynakHali.ACIK, ilk = mapOf(Kaynak.EKRAN to 10L, Kaynak.AJANDA to 30L))
+        val s = satirlar(k).getValue(Kaynak.EKRAN)
+        assertEquals(Denetim.AYARLARDAN_IZIN_VER, s.denetim)
+        assertEquals("İzin kapatılmış; yeni bir şey toplanmıyor. Toplanmış olan, sen silene dek durur.", s.durum)
+        assertFalse(s.acik)
+        // Hiç verisi olmayan (izin hiç verilmemiş) kaynakta yol tarifi kalır.
+        assertEquals(KaynakMetni.KULLANIM_YOLU, satirlar(o.hicbiri()).getValue(Kaynak.EKRAN).durum)
     }
 
     @Test
@@ -100,25 +112,25 @@ class KaynakHesapTest {
     @Test
     fun ogrenmeDonemindeGunSayar() {
         val s = satirlar(o.ogreniyor())
-        assertEquals("Üç gündür toplanıyor.", s.getValue(Kaynak.EKRAN).durum)
-        assertEquals("Dünden beri toplanıyor.", s.getValue(Kaynak.ADIM).durum)
-        assertEquals("Bugün toplanmaya başladı.", s.getValue(Kaynak.SARJ).durum)
+        assertEquals("Kayıtlar üç gün öncesinden başlıyor.", s.getValue(Kaynak.EKRAN).durum)
+        assertEquals("Kayıtlar dünden başlıyor.", s.getValue(Kaynak.ADIM).durum)
+        assertEquals("Kayıtlar bugünden başlıyor.", s.getValue(Kaynak.SARJ).durum)
     }
 
     @Test
     fun nedenBeri() {
         val b = LocalDate.of(2026, 11, 29)
-        assertEquals("Bugün toplanmaya başladı.", KaynakMetni.nedenBeri(b, b))
-        assertEquals("Bugün toplanmaya başladı.", KaynakMetni.nedenBeri(b.plusDays(2), b))
-        assertEquals("Dünden beri toplanıyor.", KaynakMetni.nedenBeri(b.minusDays(1), b))
-        assertEquals("İki gündür toplanıyor.", KaynakMetni.nedenBeri(b.minusDays(2), b))
-        assertEquals("Dokuz gündür toplanıyor.", KaynakMetni.nedenBeri(b.minusDays(9), b))
-        assertEquals("13 gündür toplanıyor.", KaynakMetni.nedenBeri(b.minusDays(13), b))
-        assertEquals("12 Kasım'dan beri toplanıyor.", KaynakMetni.nedenBeri(b.minusDays(17), b))
-        assertEquals("3 Mart'tan beri toplanıyor.", KaynakMetni.nedenBeri(LocalDate.of(2026, 3, 3), b))
-        assertEquals("20 Eylül'den beri toplanıyor.", KaynakMetni.nedenBeri(LocalDate.of(2026, 9, 20), b))
-        assertEquals("3 Aralık 2025'ten beri toplanıyor.", KaynakMetni.nedenBeri(LocalDate.of(2025, 12, 3), b))
-        assertEquals("3 Ocak 2026'dan beri toplanıyor.", KaynakMetni.nedenBeri(LocalDate.of(2026, 1, 3), LocalDate.of(2027, 1, 20)))
+        assertEquals("Kayıtlar bugünden başlıyor.", KaynakMetni.nedenBeri(b, b))
+        assertEquals("Kayıtlar bugünden başlıyor.", KaynakMetni.nedenBeri(b.plusDays(2), b))
+        assertEquals("Kayıtlar dünden başlıyor.", KaynakMetni.nedenBeri(b.minusDays(1), b))
+        assertEquals("Kayıtlar iki gün öncesinden başlıyor.", KaynakMetni.nedenBeri(b.minusDays(2), b))
+        assertEquals("Kayıtlar dokuz gün öncesinden başlıyor.", KaynakMetni.nedenBeri(b.minusDays(9), b))
+        assertEquals("Kayıtlar 13 gün öncesinden başlıyor.", KaynakMetni.nedenBeri(b.minusDays(13), b))
+        assertEquals("Kayıtlar 12 Kasım'dan başlıyor.", KaynakMetni.nedenBeri(b.minusDays(17), b))
+        assertEquals("Kayıtlar 3 Mart'tan başlıyor.", KaynakMetni.nedenBeri(LocalDate.of(2026, 3, 3), b))
+        assertEquals("Kayıtlar 20 Eylül'den başlıyor.", KaynakMetni.nedenBeri(LocalDate.of(2026, 9, 20), b))
+        assertEquals("Kayıtlar 3 Aralık 2025'ten başlıyor.", KaynakMetni.nedenBeri(LocalDate.of(2025, 12, 3), b))
+        assertEquals("Kayıtlar 3 Ocak 2026'dan başlıyor.", KaynakMetni.nedenBeri(LocalDate.of(2026, 1, 3), LocalDate.of(2027, 1, 20)))
     }
 
     @Test
@@ -151,7 +163,7 @@ class KaynakHesapTest {
     fun erisimOkumasi() {
         val s = satirlar(o.hicbiri())
         assertEquals(
-            "Ajanda kayıtları. Planlanan saat, biten an, ertelemeler. Bugün toplanmaya başladı. Her zaman açık.",
+            "Ajanda kayıtları. Planlanan saat, biten an, ertelemeler. Kayıtlar bugünden başlıyor. Her zaman açık.",
             s.getValue(Kaynak.AJANDA).erisim,
         )
         assertEquals("Adımlar. Telefonun adım sayacı. Konum kullanılmaz.", s.getValue(Kaynak.ADIM).erisim)

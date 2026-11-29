@@ -68,6 +68,9 @@ import kotlin.coroutines.CoroutineContext
  * - [izinIste]: telefon kullanımı iznini ister (etkinliğin işi: kullanım erişimi ayarı); hata ekranının "Ayarları
  *   aç"ı ([onIzinIste] yoksa) ve kaynaklar bölümü bağlı değilken halka notunun "İzin ver"i.
  *
+ * Açılış: önce eldeki veri okunur ve gösterilir ([KulisEsleyici.oku]), sonra yeni işaretler toplanıp sayfa sessizce
+ * tazelenir ([KulisEsleyici.yukle]); kullanıcı toplamanın bitmesini beklemez.
+ *
  * Tazeleme: öndeyken dakika sınırlarında bugünün sayfası yeniden okunur ([KulisTazeleme.bugunu]). Bütün Kulis'in
  * sessizce yeniden okunması ([KulisTazeleme.sessiz]) tek yoldan geçer: öne her dönüşte ve kaynaklar bölümünün
  * kapısı ([LocalKaynakKapisi], uygulamada [rememberAndroidKaynakKapisi]) `kulisiYenile` dediğinde; yakın istekler
@@ -103,10 +106,15 @@ fun KulisEkrani(
     LaunchedEffect(kaynak, deneme, yasam) {
         if (kaynak == null) return@LaunchedEffect
         if (deneme > 0) hal = KulisHali.Yukleniyor
-        hal = withContext(arkaPlan) { KulisEsleyici.yukle(kaynak) }
+        // Eldeki veri hemen: açılış toplamayı beklemez (bazı telefonlarda adım sensörü ilk adıma dek susar, toplama
+        // saniyeler sürer). Toplama ardından gelir ve sayfayı sessizce tazeler.
+        hal = withContext(arkaPlan) { KulisEsleyici.oku(kaynak) }
         istekler.tryReceive()
         val kilit = Mutex()
         coroutineScope {
+            launch {
+                kilit.withLock { hal = KulisTazeleme.sessiz(hal, withContext(arkaPlan) { KulisEsleyici.yukle(kaynak) }) }
+            }
             // Sessiz yeniden okuma: okunan sayfa yerinde kalır, "Yükleniyor"a dönülmez; izin geldiyse halka dolar (§8.3),
             // gittiyse hata görünür.
             launch {
