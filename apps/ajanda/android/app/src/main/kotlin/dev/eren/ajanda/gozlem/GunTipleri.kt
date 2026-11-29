@@ -182,9 +182,25 @@ data class GunOzeti(
     val zamanindaBiten: Int?,
     val gecBiten: Int?,
     val ortalamaFarkDk: Int?,
+    /** Bu günden başka bir güne (ya da tarihsize) alınan iş olayları; gün içi saat kaydırmaları sayılmaz. */
     val erteleme: Int?,
+    /** 18:00–24:00 arası ekran dakikası; ekran bilinmiyorsa ya da gün bitmediyse `null`. */
+    val aksamEkranDk: Int? = null,
+    /** Bitiş anı kesin bilinen işlerin bitiş dakikaları (gece yarısından, duvar saati); zaman sırasıyla. */
+    val bitisDakikalari: List<Int> = emptyList(),
+    /** Bitiş anı kesin bilinen saatli planlı işlerin plan saati ve sapması. */
+    val saatliFarklar: List<SaatliFark> = emptyList(),
+    /** Günün saatli planlı işleri (iptal hariç); ajanda kapalıysa `null`. */
+    val saatliIs: Int? = null,
+    /** Saatli işlerden planlanan saatin ±[GunHesabi.ZAMANINDA_PAYI_DK] dakikası içinde bitenler. */
+    val vaktindeBiten: Int? = null,
+    /** Bu gün biten tarihsiz işler. */
+    val tarihsizBiten: Int? = null,
 ) {
-    /** Gece yarısından beri dakika. */
+    /**
+     * Gece yarısından dakika, **duvar saatiyle** (09:12 → 552; yaz saati gününde de). Ertesi güne taşan an 1440'a
+     * eklenir (00:40 → 1480).
+     */
     val ilkElAlmaDk: Int? get() = ilkElAlma?.let { dakika(it) }
     val sonKullanimDk: Int? get() = sonKullanim?.let { dakika(it) }
     val uykuDk: Int? get() = uyku?.sureDk
@@ -197,14 +213,29 @@ data class GunOzeti(
         get() = kapsam.filterKeys { it != Kaynak.AJANDA }.values.all { it <= 0.0 } &&
             (planliIs ?: 0) == 0 && (bitenIs ?: 0) == 0
 
-    private fun dakika(z: ZonedDateTime): Int =
-        (java.time.Duration.between(tarih.atStartOfDay(z.zone), z).toMinutes()).toInt()
+    private fun dakika(z: ZonedDateTime): Int = duvarDakikasi(z, tarih)
 
     /** Bir türün süresi (dakika); tür yoksa 0, ekran bilinmiyorsa `null`. */
     fun turDk(vararg turler: UygulamaTuru): Int? = ekranDk?.let { turSureleri.filter { it.tur in turler }.sumOf { t -> t.dakika } }
 }
 
-/** Plan ile gerçeğin bir satırı (günün planlanmış işi). [farkDk]: bitiş eksi plan (eksi: erken); saatsizde `null`. */
+/**
+ * [z]'nin [gun]e göre duvar saati dakikası: `günFarkı × 1440 + saat × 60 + dakika` (yaz saati gününde de 09:12 → 552;
+ * ertesi günün 00:40'ı → 1480; önceki günün 23:30'u → -30).
+ */
+fun duvarDakikasi(z: ZonedDateTime, gun: LocalDate): Int =
+    (java.time.temporal.ChronoUnit.DAYS.between(gun, z.toLocalDate()) * 1440 + z.hour * 60 + z.minute).toInt()
+
+/** Saatli planlı bir işin plan saati (gece yarısından dakika, duvar saati) ve bitişinin plandan sapması (dakika). */
+data class SaatliFark(val planDk: Int, val farkDk: Int)
+
+/**
+ * Plan ile gerçeğin bir satırı (günün planlanmış işi). [farkDk]: bitiş eksi plan (eksi: erken); saatsizde `null`.
+ * @property ertelemeSayisi işin **başka günden** bu yana taşınma sayısı (her gün değiştiren erteleme bir kez);
+ *   gün içinde saati kaydırmak sayılmaz ([gunIciKaydirma]).
+ * @property tasindigiGunler işin taşındığı eski plan günleri, eskiden yeniye, tekrarsız (bu gün hariç; tarihsizden
+ *   gelen gün yazılmaz).
+ */
 data class PlanSatiri(
     val kimlik: String,
     val baslik: String,
@@ -215,6 +246,9 @@ data class PlanSatiri(
     val bitisKesin: Boolean,
     val farkDk: Int?,
     val ertelemeSayisi: Int,
+    val tasindigiGunler: List<LocalDate> = emptyList(),
+    /** Bu gün içinde saatinin ileri alınma sayısı. */
+    val gunIciKaydirma: Int = 0,
 )
 
 /** Bu günden ileri alınmış bir iş. [yeniPlanMs] `null`: tarihsize alındı. */
@@ -233,10 +267,12 @@ data class PlanGercek(
     val zamaninda: Int,
     val gec: Int,
     val ortalamaFarkDk: Int?,
-    /** Bu günden başka güne alınan işler (gün içinde saati kaydırılanlar [PlanSatiri.ertelemeSayisi]'nda). */
+    /** Bu günden başka güne (ya da tarihsize) alınan işler. */
     val ertelemeler: List<Erteleme>,
-    /** Planı bu günde olan bütün erteleme olayları (gün içi kaydırmalar dahil). */
+    /** Planı bu günde olan ve işi başka güne (ya da tarihsize) alan erteleme olayları; gün içi kaydırmalar hariç. */
     val ertelemeSayisi: Int,
+    /** Planı bu günde olup saati yine bu gün içinde ileri alınan olaylar. */
+    val gunIciKaydirma: Int = 0,
 )
 
 /** Türkçe gün anlatısı ([GunAnlatisi]). [baslik] tek cümle; [paragraflar] iki-dört kısa paragraf. */

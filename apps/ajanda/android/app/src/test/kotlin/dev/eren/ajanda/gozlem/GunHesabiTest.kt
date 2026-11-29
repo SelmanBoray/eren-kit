@@ -356,7 +356,10 @@ class GunHesabiTest {
         val a = p.satirlar.first { it.kimlik == "a" }
         assertEquals(20, a.farkDk)
         assertTrue(a.bitisKesin)
-        assertEquals(1, a.ertelemeSayisi)
+        // a'nın saati aynı gün 09:30'dan 10:00'a kaydı: taşınma değil, gün içi kaydırma.
+        assertEquals(0, a.ertelemeSayisi)
+        assertEquals(1, a.gunIciKaydirma)
+        assertEquals(emptyList<java.time.LocalDate>(), a.tasindigiGunler)
         val b = p.satirlar.first { it.kimlik == "b" }
         assertEquals(5, b.farkDk)
         assertFalse(b.bitisKesin)
@@ -366,8 +369,44 @@ class GunHesabiTest {
         assertEquals(13, p.ortalamaFarkDk)
         assertEquals(listOf("x"), p.ertelemeler.map { it.kimlik })
         assertEquals("Kitap iadesi", p.ertelemeler.single().baslik)
-        assertEquals(2, p.ertelemeSayisi)
-        assertEquals(2, s.ozet.erteleme)
+        assertEquals(1, p.ertelemeSayisi)
+        assertEquals(1, p.gunIciKaydirma)
+        assertEquals(1, s.ozet.erteleme)
+        // Saatli: f iptal; a (+20), b (+5, tahmini an), c açık. Vaktinde (±15): b.
+        assertEquals(3, s.ozet.saatliIs)
+        assertEquals(1, s.ozet.vaktindeBiten)
+        // Kesin bitişi olanlar: y 09:10, a 10:20, e 18:00 (z yeniden açıldı, w şimdi açık, b'nin anı tahmini).
+        assertEquals(listOf(9 * 60 + 10, 10 * 60 + 20, 18 * 60), s.ozet.bitisDakikalari.sorted())
+        assertEquals(listOf(SaatliFark(10 * 60, 20)), s.ozet.saatliFarklar)
+        // Tarihsiz: z yeniden açıldı; e saatsiz ama tarihli.
+        assertEquals(0, s.ozet.tarihsizBiten)
+    }
+
+    @Test
+    fun tasindigiGunlerSiraliVeTekrarsiz() {
+        val a = AjandaVerisi(
+            gunun = listOf(isi("k", saat = "10:00")),
+            tumu = emptyList(),
+            olaylar = listOf(
+                IsOlayi(an("2026-03-09T21:00"), IsOlayTuru.ERTELENDI, "k", an("2026-03-09T10:00"), an("2026-03-11T10:00"), true),
+                IsOlayi(an("2026-03-11T08:00"), IsOlayTuru.ERTELENDI, "k", an("2026-03-11T10:00"), an("2026-03-11T15:00"), true),
+                IsOlayi(an("2026-03-11T21:00"), IsOlayTuru.ERTELENDI, "k", an("2026-03-11T15:00"), an("2026-03-12T10:00"), true),
+            ),
+        )
+        val k = GunHesabi.planGercek(a, GUN, IST, Aralik(an("2026-03-12T00:00"), an("2026-03-13T00:00"))).satirlar.single()
+        assertEquals(2, k.ertelemeSayisi)
+        assertEquals(listOf(GUN.minusDays(3), GUN.minusDays(1)), k.tasindigiGunler)
+        assertEquals(0, k.gunIciKaydirma)
+    }
+
+    @Test
+    fun aksamEkraniOnSekizdenSonra() {
+        val ekran = oturum("2026-03-12T17:30", "2026-03-12T18:30", "ornek.sohbet") +
+            oturum("2026-03-12T22:00", "2026-03-12T22:20", "ornek.video")
+        val s = hesap(girdi(ekran = ekran))
+        assertEquals(50, s.ozet.aksamEkranDk)
+        // Gün bitmeden akşam ekranı bilinmez.
+        assertNull(hesap(girdi(ekran = ekran, simdi = an("2026-03-12T21:00"))).ozet.aksamEkranDk)
     }
 
     @Test

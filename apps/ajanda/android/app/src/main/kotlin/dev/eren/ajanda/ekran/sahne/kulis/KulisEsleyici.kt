@@ -8,8 +8,8 @@ import dev.eren.ajanda.gozlem.IzinDurumu
 import dev.eren.ajanda.gozlem.Kaynak
 import dev.eren.ajanda.gozlem.KulisOzeti
 import dev.eren.ajanda.gozlem.Rekor
+import dev.eren.ajanda.gozlem.duvarDakikasi
 import java.time.DayOfWeek
-import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZonedDateTime
@@ -33,6 +33,12 @@ object KulisEsleyici {
     const val PLAN_NOTU_EN_AZ_IS = 2
     const val PLAN_PAYI_DK = 15
     const val EKRANSIZ_NOT_DK = 180
+
+    /** Kadronun oturum sayısına giren en kısa dilim: halka bundan kısasını çizmez (`HalkaEsleyici`, [K] 30 sn). */
+    const val KADRO_EN_KISA_MS = 30_000L
+
+    /** Kenar notu "{iş} sonunda bitti ({kez}. ertelemeden sonra)": en az bu kadar taşınmış iş. */
+    const val SONUNDA_EN_AZ_ERTELEME = 2
 
     /**
      * Kaynaktan bütün Kulis'i okur. Hata sınıflandırması (§6): okuma atarsa [HataTuru.OKUMA]; telefon kullanımı
@@ -116,7 +122,7 @@ object KulisEsleyici {
             hikaye = hikaye,
             kenarNotu = if (durum == GunDurumu.AZ_VERI) null else kenarNotu(g, rekorlar, hafta),
             gorunum = g,
-            kocanlar = Kocanlar(o.ekranDk, o.elAlma, o.adim, o.bitenIs, o.planliIs, o.erteleme),
+            kocanlar = Kocanlar(o.ekranDk, o.elAlma, o.adim, o.bitenIs, o.planliIs, o.erteleme, planliBiten = o.planliBiten, kalan = o.kalanIs),
             plan = g.plan?.satirlar?.map { s ->
                 PlanSatiriModeli(
                     kimlik = s.kimlik,
@@ -127,10 +133,12 @@ object KulisEsleyici {
                     farkDk = s.farkDk,
                     durum = s.durum,
                     ertelemeSayisi = s.ertelemeSayisi,
+                    tasindigiGunler = s.tasindigiGunler,
                 )
             },
             kadro = o.enCokUygulamalar.filter { it.tur.sayilir }.take(5).map { u ->
-                KadroSatiri(u.paket, u.ad, KulisGrubu.turden(u.tur), u.dakika, g.halka.ekranDilimleri.count { it.paket == u.paket })
+                val oturum = g.halka.ekranDilimleri.count { it.paket == u.paket && it.sureMs >= KADRO_EN_KISA_MS }
+                KadroSatiri(u.paket, u.ad, KulisGrubu.turden(u.tur), u.dakika, oturum)
             },
             rekorlar = rekorlar.filter { it.tarih == tarih },
             ilkDokunusDk = o.ilkElAlmaDk,
@@ -155,7 +163,8 @@ object KulisEsleyici {
         val tarih = g.halka.tarih
         rekorlar.firstOrNull { it.yeni && it.tarih == tarih }?.let { return KenarNotu(KulisMetin.rekorNotu(it.tur, it.deger), plan = false) }
         val saatliler = g.plan?.satirlar.orEmpty().filter { it.planSaati != null && it.durum != IsDurumu.IPTAL }
-        if (saatliler.size >= PLAN_NOTU_EN_AZ_IS &&
+        // Başlık zaten "Plan tuttu." diyorsa kenar notu aynı şeyi tekrarlamaz.
+        if (g.anlati.baslik != "Plan tuttu." && saatliler.size >= PLAN_NOTU_EN_AZ_IS &&
             saatliler.all { it.durum == IsDurumu.TAMAM && it.farkDk != null && abs(it.farkDk!!) <= PLAN_PAYI_DK }
         ) {
             return KenarNotu(KulisMetin.PLAN_TUTTU_NOTU, plan = true)
@@ -168,6 +177,11 @@ object KulisEsleyici {
         if (adim != null && adim > 0 && hafta.enHareketliGun == tarih && adimliGun >= 3) {
             return KenarNotu(KulisMetin.yuruyusNotu(adim), plan = false)
         }
+        // §10.4 "{is} sonunda bitti ({kez}. ertelemeden sonra)": bu gün biten, en az iki kez taşınmış iş.
+        g.plan?.satirlar.orEmpty().filter { it.durum == IsDurumu.TAMAM && it.ertelemeSayisi >= SONUNDA_EN_AZ_ERTELEME }
+            .maxByOrNull { it.ertelemeSayisi }?.let { s ->
+                return KenarNotu("${s.baslik} sonunda bitti (${s.ertelemeSayisi}. ertelemeden sonra)", plan = false)
+            }
         return null
     }
 
@@ -196,7 +210,7 @@ object KulisEsleyici {
         return m?.value ?: paragraf.trim().ifEmpty { null }
     }
 
-    /** Günün başından dakika (gece yarısını aşan bitiş > 1440). */
+    /** Günün dakikası, duvar saatiyle (yaz saati gününde de; gece yarısını aşan bitiş > 1440). */
     private fun gunBasindan(ms: Long, g: GunGorunumu): Int =
-        Duration.between(g.halka.tarih.atStartOfDay(g.halka.dilim).toInstant(), Instant.ofEpochMilli(ms)).toMinutes().toInt()
+        duvarDakikasi(Instant.ofEpochMilli(ms).atZone(g.halka.dilim), g.halka.tarih)
 }

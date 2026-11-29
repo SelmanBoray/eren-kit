@@ -50,7 +50,7 @@ class OrnekGozlemTest {
         val o = k.icgoruler.ogreniyor!!
         assertEquals(5, o.eldekiGun)
         assertEquals(9, o.kalanGun)
-        assertTrue(k.icgoruler.metin.contains("9 gün daha"))
+        assertEquals("Suflör ezberliyor: beş günlük veri var, ilk notlar için dokuz gün daha gerekiyor.", k.icgoruler.metin)
     }
 
     @Test

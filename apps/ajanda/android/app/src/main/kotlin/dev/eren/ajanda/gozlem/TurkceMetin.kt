@@ -28,7 +28,7 @@ object TurkceMetin {
         return "milyar"
     }
 
-    private enum class Ek { BULUNMA, AYRILMA, YONELME, BELIRTME }
+    private enum class Ek { BULUNMA, AYRILMA, YONELME, BELIRTME, IYELIK, TAMLAYAN }
 
     private fun ek(sozcuk: String, ek: Ek): String {
         val s = sozcuk.lowercase(Locale.forLanguageTag("tr"))
@@ -37,16 +37,19 @@ object TurkceMetin {
         val sonHarf = s.lastOrNull() ?: 'e'
         val unluyleBiter = sonHarf in KALIN || sonHarf in INCE
         val sert = sonHarf in SERT
+        val dar = when (sonUnlu) {
+            'a', 'ı' -> "ı"
+            'o', 'u' -> "u"
+            'e', 'i' -> "i"
+            else -> "ü"
+        }
         return when (ek) {
             Ek.BULUNMA -> (if (sert) "t" else "d") + (if (kalin) "a" else "e")
             Ek.AYRILMA -> (if (sert) "t" else "d") + (if (kalin) "an" else "en")
             Ek.YONELME -> (if (unluyleBiter) "y" else "") + (if (kalin) "a" else "e")
-            Ek.BELIRTME -> (if (unluyleBiter) "y" else "") + when (sonUnlu) {
-                'a', 'ı' -> "ı"
-                'o', 'u' -> "u"
-                'e', 'i' -> "i"
-                else -> "ü"
-            }
+            Ek.BELIRTME -> (if (unluyleBiter) "y" else "") + dar
+            Ek.IYELIK -> (if (unluyleBiter) "s" else "") + dar
+            Ek.TAMLAYAN -> (if (unluyleBiter) "n" else "") + dar + "n"
         }
     }
 
@@ -72,6 +75,48 @@ object TurkceMetin {
 
     /** "3'ü", "6'yı", "2'yi", "10'u". */
     fun sayiyi(n: Long): String = sayi(n) + "'" + ek(sonSozcuk(n), Ek.BELIRTME)
+
+    /** Üçüncü kişi iyeliği ("işlerin %86'sı", "38 bitişin 19'u"): "86'sı", "2'si", "10'u", "40'ı", "4'ü". */
+    fun iyelik(n: Long): String = sayi(n) + "'" + ek(sonSozcuk(n), Ek.IYELIK)
+
+    private val YAZIYLA = arrayOf("sıfır", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz")
+    private val YAZIYLA_IYELIK = arrayOf("sıfırı", "biri", "ikisi", "üçü", "dördü", "beşi", "altısı", "yedisi", "sekizi", "dokuzu")
+
+    /** §10.1: 0–9 yazıyla ("iki"), 10 ve üstü rakamla, binlik noktalı ("12", "6.480"). */
+    fun yaziyla(n: Int): String = if (n in 0..9) YAZIYLA[n] else sayi(n)
+
+    /** "yedi işin beşi", "12 işin 10'u" (0–9 yazıyla, üstü rakam ve ek). */
+    fun yaziylaIyelik(n: Int): String = if (n in 0..9) YAZIYLA_IYELIK[n] else iyelik(n.toLong())
+
+    /**
+     * Süre insan diliyle (KULIS.md §10.7): < 60 dk "{dk} dakika"; 60–74 "bir saat kadar"; 75–104 "bir buçuk saate
+     * yakın"; sonra "{s} saat" (kalan < 15), "{s} buçuk saat" (kalan 15–44), "{s+1} saate yakın" (kalan ≥ 45).
+     * Saat sayısı 1–9 yazıyla ("iki saat", "üç buçuk saat").
+     */
+    fun insanSuresi(dk: Int): String {
+        if (dk < 60) return "${dk.coerceAtLeast(1)} dakika"
+        if (dk < 75) return "bir saat kadar"
+        if (dk < 105) return "bir buçuk saate yakın"
+        val s = dk / 60
+        val kalan = dk % 60
+        return when {
+            kalan < 15 -> "${yaziyla(s)} saat"
+            kalan < 45 -> "${yaziyla(s)} buçuk saat"
+            else -> "${yaziyla(s + 1)} saate yakın"
+        }
+    }
+
+    /** Anlatı için saat ve bulunma eki; 00:00 yazılmaz (§10.7): "gece yarısı", "09:12'de". */
+    fun anda(t: LocalTime): String = if (t == LocalTime.MIDNIGHT) "gece yarısı" else saatte(t)
+
+    /** Ayrılma ekli; 00:00 "gece yarısından". */
+    fun andan(t: LocalTime): String = if (t == LocalTime.MIDNIGHT) "gece yarısından" else saatten(t)
+
+    /** Saat, ek yok; 00:00 "gece yarısı". */
+    fun saatSoz(t: LocalTime): String = if (t == LocalTime.MIDNIGHT) "gece yarısı" else saat(t)
+
+    /** Ad ve tamlayan eki, kesmeyle: "Kasım'ın", "Temmuz'un", "Eylül'ün", "Ekim'in". */
+    fun tamlayan(ad: String): String = ad + "'" + ek(ad, Ek.TAMLAYAN)
 
     /** "8.432" (Türkçe binlik ayırıcı nokta). */
     fun sayi(n: Long): String {
@@ -123,6 +168,9 @@ object TurkceMetin {
 
     /** "12 Mart". */
     fun tarih(t: java.time.LocalDate): String = "${t.dayOfMonth} ${AYLAR[t.monthValue - 1]}"
+
+    /** "Mart". */
+    fun ayAdi(t: java.time.LocalDate): String = AYLAR[t.monthValue - 1]
 
     /** "Perşembe". */
     fun gunAdi(t: java.time.LocalDate): String = GUNLER[t.dayOfWeek.value - 1]

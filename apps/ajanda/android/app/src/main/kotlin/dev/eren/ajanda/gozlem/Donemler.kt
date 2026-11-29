@@ -27,6 +27,12 @@ data class HaftaSayilari(
     val erteleme: Int?,
     val ilkElAlmaDk: Int?,
     val sonKullanimDk: Int?,
+    /** Saatli işlerden planlanan saatin ±15 dk içinde bitenlerin oranı (0..1); saatli iş yoksa `null`. */
+    val planTutmaOrani: Double? = null,
+    /** Saatli planlı iş sayısı (plan tutma oranının paydası). */
+    val saatliIs: Int? = null,
+    /** Biten tarihsiz işler. */
+    val tarihsizBiten: Int? = null,
 )
 
 /** Haftaya kendiliğinden verilen ad ve kısa gerekçesi. [anahtar] arayüzün simge/renk seçimi içindir (değişmez). */
@@ -55,7 +61,12 @@ object Hafta {
         fun top(f: (GunOzeti) -> Int?): Int? = gunler.mapNotNull(f).takeIf { it.isNotEmpty() }?.sum()
         val zamaninda = gunler.mapNotNull { it.zamanindaBiten }.sum()
         val saatli = zamaninda + gunler.mapNotNull { it.gecBiten }.sum()
+        val saatliIs = top { it.saatliIs }
+        val vaktinde = gunler.mapNotNull { it.vaktindeBiten }.sum()
         return HaftaSayilari(
+            planTutmaOrani = saatliIs?.takeIf { it > 0 }?.let { vaktinde.toDouble() / it },
+            saatliIs = saatliIs,
+            tarihsizBiten = top { it.tarihsizBiten },
             veriliGun = gunler.count { !it.bos },
             ekranDk = ort { it.ekranDk },
             adim = ort { it.adim },
@@ -78,67 +89,64 @@ object Hafta {
     }
 
     /**
-     * Haftanın adı: haftanın en belirgin yanı. Geçmiş en az [GECMIS_EN_AZ] haftaysa kişinin kendi ortalamasına göre
-     * (%20 üstü), değilse genel eşiklere göre seçilir. Üç günden az veri varsa "Tanışma haftası".
-     * @param gecmis önceki haftaların sayıları (yeniden eskiye ya da tersi; sıra önemsiz).
+     * Haftanın adı (KULIS.md §10.8): tablodaki ilk tutan kural. Kişisel taban son [TABAN_HAFTA] haftadan, en az üç
+     * verili günü olan haftalarla; en az [GECMIS_EN_AZ] böyle hafta yoksa tabana dayanan kurallar (yürüyüş, sessiz
+     * sabah, sakin sezon) sınanmaz. [HaftaAdi.neden] afişin alt satırıdır.
+     * @param gecmis önceki haftaların sayıları, **yeniden eskiye**.
+     * @param baslangic haftanın pazartesisi (varsayılan adın "{ay}'ın {n}. Haftası" için); yoksa "Haftanın Oyunu".
+     * @param ertelenenDonen önceki haftalarda ertelenmiş olup bu hafta biten iş sayısı.
      */
-    fun ad(s: HaftaSayilari, gecmis: List<HaftaSayilari>): HaftaAdi {
-        if (s.veriliGun < 3) return HaftaAdi("tanisma", "Tanışma haftası", "Bu hafta için henüz az veri var; seni tanımaya devam ediyorum.")
-        val taban = gecmis.filter { it.veriliGun >= 3 }.takeIf { it.size >= GECMIS_EN_AZ }
-        data class Aday(val skor: Double, val ad: HaftaAdi)
-        val adaylar = ArrayList<Aday>()
-        fun oran(deger: Int?, genel: Double, kisisel: (HaftaSayilari) -> Int?): Double? {
-            deger ?: return null
-            val t = taban?.mapNotNull(kisisel)?.takeIf { it.isNotEmpty() }?.average()
-            val esik = if (t != null && t > 0) t * 1.2 else genel
-            return deger / esik
+    fun ad(s: HaftaSayilari, gecmis: List<HaftaSayilari>, baslangic: LocalDate? = null, ertelenenDonen: Int = 0): HaftaAdi {
+        val taban = gecmis.take(TABAN_HAFTA).filter { it.veriliGun >= 3 }.takeIf { it.size >= GECMIS_EN_AZ }
+        fun tabanOrt(f: (HaftaSayilari) -> Double?): Double? = taban?.mapNotNull(f)?.takeIf { it.size >= GECMIS_EN_AZ }?.average()
+        val yeterli = s.veriliGun >= 3
+        if (ertelenenDonen >= 3) {
+            return HaftaAdi("ertelenenler", "Ertelenenlerin Dönüşü", "Bekleyenler sonunda sahneye çıktı.")
         }
-        oran(s.adim, 9000.0) { it.adim }?.let {
-            adaylar.add(Aday(it, HaftaAdi("hareket", "Hareketli hafta", "Günde ortalama ${TurkceMetin.sayi(s.adim!!)} adım.")))
+        if (s.planTutmaOrani != null && (s.saatliIs ?: 0) >= 5 && s.planTutmaOrani >= 0.8) {
+            return HaftaAdi("dakik", "Dakik Kumpanya", "Perde her gün vaktinde açıldı.")
         }
-        oran(s.odakDk, 150.0) { it.odakDk }?.let {
-            adaylar.add(Aday(it, HaftaAdi("odak", "Odak haftası", "Günde ortalama ${TurkceMetin.sure(s.odakDk!!)} telefonsuz ara.")))
+        val tabanAdim = tabanOrt { it.adim?.toDouble() }
+        if (yeterli && s.adim != null && tabanAdim != null && tabanAdim > 0 && s.adim >= 1.3 * tabanAdim) {
+            return HaftaAdi("yuruyus", "Yedi Günlük Yürüyüş", "Günde ortalama ${TurkceMetin.sayi(s.adim)} adım.")
         }
-        val gunlukBiten = s.bitenIs?.let { it.toDouble() / maxOf(1, s.veriliGun) }
-        if (gunlukBiten != null) {
-            val t = taban?.mapNotNull { h -> h.bitenIs?.let { it.toDouble() / maxOf(1, h.veriliGun) } }?.takeIf { it.isNotEmpty() }?.average()
-            val esik = if (t != null && t > 0) t * 1.2 else 2.5
-            adaylar.add(Aday(gunlukBiten / esik, HaftaAdi("bitirme", "Bitirme haftası", "Bu hafta ${TurkceMetin.sayi(s.bitenIs!!)} iş bitti.")))
+        val tabanIlk = tabanOrt { it.ilkElAlmaDk?.toDouble() }
+        if (yeterli && s.ilkElAlmaDk != null && tabanIlk != null && s.ilkElAlmaDk >= tabanIlk + 45) {
+            return HaftaAdi("sessiz_sabah", "Sessiz Sabahlar", "Telefona sabahları genelde ${saatMetni(yuvarla(s.ilkElAlmaDk))} civarı dokundun.")
         }
-        if (s.zamanindaOrani != null && (s.planliIs ?: 0) >= 5) {
-            adaylar.add(Aday(s.zamanindaOrani / 0.85, HaftaAdi("dakik", "Dakik hafta", "Saatli işlerin %${TurkceMetin.sayiyi((s.zamanindaOrani * 100).roundToInt().toLong())} zamanında bitti.")))
+        if (s.sonKullanimDk != null && s.sonKullanimDk >= 24 * 60 + 30) {
+            return HaftaAdi("gece", "Gece Kuşunun Haftası", "Işıklar genelde ${saatMetni(yuvarla(s.sonKullanimDk))} civarı söndü.")
         }
-        oran(s.uykuDk, 480.0) { it.uykuDk }?.let {
-            adaylar.add(Aday(it, HaftaAdi("uyku", "Uykucu hafta", "Gecede ortalama ${TurkceMetin.sure(s.uykuDk!!)} uyku.")))
+        if ((s.tarihsizBiten ?: 0) >= 4) {
+            return HaftaAdi("temizlik", "Büyük Temizlik", "Tarihsizlerden ${TurkceMetin.yaziyla(s.tarihsizBiten!!)} iş bitti.")
         }
-        oran(s.ekranDk, 300.0) { it.ekranDk }?.let {
-            adaylar.add(Aday(it, HaftaAdi("ekran", "Ekran haftası", "Günde ortalama ${TurkceMetin.sure(s.ekranDk!!)} ekran.")))
+        val tabanBiten = tabanOrt { h -> h.bitenIs?.let { it.toDouble() / maxOf(1, h.veriliGun) } }
+        if (yeterli && s.bitenIs != null && tabanBiten != null && tabanBiten > 0 && s.bitenIs.toDouble() / s.veriliGun <= 0.6 * tabanBiten) {
+            return HaftaAdi("sakin", "Sakin Sezon", "Her sezon gürültülü olmaz.")
         }
-        s.sonKullanimDk?.let { d ->
-            val t = taban?.mapNotNull { it.sonKullanimDk }?.takeIf { it.isNotEmpty() }?.average()
-            val esik = t?.plus(45) ?: (24 * 60 + 30.0)
-            if (d >= esik) adaylar.add(Aday(1.2 + (d - esik) / 120.0, HaftaAdi("gece", "Gece kuşu haftası", "Telefonu genelde ${saatMetni(d)} sularında bıraktın.")))
+        if (gecmis.none { it.veriliGun > 0 }) {
+            return HaftaAdi("ilk_perde", "İlk Perde", "Kulis seni tanımaya başladı.")
         }
-        s.ilkElAlmaDk?.let { d ->
-            val t = taban?.mapNotNull { it.ilkElAlmaDk }?.takeIf { it.isNotEmpty() }?.average()
-            val esik = t?.minus(45) ?: (6 * 60 + 30.0)
-            if (d <= esik) adaylar.add(Aday(1.2 + (esik - d) / 120.0, HaftaAdi("erkenci", "Erkenci hafta", "Güne genelde ${saatMetni(d)} sularında başladın.")))
-        }
-        (s.erteleme ?: 0).let { e ->
-            if (e >= 6) adaylar.add(Aday(e / 6.0 * 0.9, HaftaAdi("kaydirma", "Kaydırma haftası", "Bu hafta $e iş başka bir zamana kaydı.")))
-        }
-        if ((s.ekranDk ?: Int.MAX_VALUE) <= 120 && (s.bitenIs ?: 0) <= 3) {
-            adaylar.add(Aday(1.15, HaftaAdi("sakin", "Sakin hafta", "Ekran da ajanda da sessizdi.")))
-        }
-        val en = adaylar.filter { it.skor >= 1.0 }.maxByOrNull { it.skor }
-        return en?.ad ?: HaftaAdi("dengeli", "Dengeli hafta", "Hiçbir yanı öne çıkmadı; olağan bir hafta.")
+        return HaftaAdi("ay_haftasi", baslangic?.let { ayHaftasi(it) } ?: "Haftanın Oyunu", "Kulisin defterinden bir hafta.")
     }
 
-    const val GECMIS_EN_AZ = 3
+    /** "Kasım'ın 4. Haftası": haftanın perşembesinin ayı ve o ayın kaçıncı haftası olduğu (ISO kuralı). */
+    fun ayHaftasi(baslangic: LocalDate): String {
+        val persembe = baslangic(baslangic).plusDays(3)
+        return "${TurkceMetin.tamlayan(TurkceMetin.ayAdi(persembe))} ${(persembe.dayOfMonth - 1) / 7 + 1}. Haftası"
+    }
+
+    /** Kişisel taban için en az bu kadar önceki hafta (son [TABAN_HAFTA] içinden). */
+    const val GECMIS_EN_AZ = 2
+
+    /** §10.8 "4 haftalık ortalama". */
+    const val TABAN_HAFTA = 4
+
+    private fun yuvarla(dk: Int): Int = ((dk + 7) / 15) * 15
 
     private fun saatMetni(dk: Int): String {
         val g = ((dk % 1440) + 1440) % 1440
-        return TurkceMetin.saat(java.time.LocalTime.of(g / 60, g % 60))
+        return TurkceMetin.saatSoz(java.time.LocalTime.of(g / 60, g % 60))
     }
 }
 
@@ -166,27 +174,39 @@ object Rekorlar {
     const val EN_AZ_GUN = 7
     const val YENI_ICIN_GUN = 14
 
+    /**
+     * Rekorlar bitmiş günlerden kurulur (en az [EN_AZ_GUN] verili gün). Süren gün yalnız değeri artık geri
+     * düşemeyecek türlerde sayılır ve önceki rekoru aşarsa (eşitlik eski günde kalır) rekor o gün kırılmış olur
+     * (§5.9 "bugün kırılan rekor"): adım, biten iş ve en uzun telefonsuz ara gün boyunca yalnız artar; bu sabahın
+     * uykusu (sürmüyorsa) ve sabahın ilk dokunuşu kesinleşmiştir. En az ekran günü gün bitmeden bilinmez.
+     */
     fun hesapla(gunler: List<GunOzeti>, bugun: LocalDate): List<Rekor> {
         val biten = gunler.filter { it.tamamlandi }
+        val suren = gunler.firstOrNull { !it.tamamlandi && it.tarih == bugun && !it.bos }
         val sonuc = ArrayList<Rekor>()
-        fun rekor(tur: RekorTuru, en: Boolean, deger: (GunOzeti) -> Int?, metin: (Int) -> String) {
+        fun rekor(tur: RekorTuru, en: Boolean, bugunSayilir: Boolean, deger: (GunOzeti) -> Int?, metin: (Int) -> String) {
             val adaylar = biten.mapNotNull { g -> deger(g)?.let { g.tarih to it } }
             if (adaylar.size < EN_AZ_GUN) return
-            val secilen = adaylar.sortedBy { it.first }.let { l -> if (en) l.maxBy { it.second } else l.minBy { it.second } }
+            var secilen = adaylar.sortedBy { it.first }.let { l -> if (en) l.maxBy { it.second } else l.minBy { it.second } }
             // maxBy/minBy ilk eşiti döndürür: eşitlikte erken tarih rekoru tutar.
+            var gunSayisi = adaylar.size
+            if (bugunSayilir && suren != null) deger(suren)?.let { d ->
+                gunSayisi++
+                if (if (en) d > secilen.second else d < secilen.second) secilen = suren.tarih to d
+            }
             sonuc.add(
                 Rekor(
-                    tur, secilen.second, secilen.first, metin(secilen.second), adaylar.size,
+                    tur, secilen.second, secilen.first, metin(secilen.second), gunSayisi,
                     yeni = adaylar.size >= YENI_ICIN_GUN && !secilen.first.isBefore(bugun.minusDays(6)),
                 ),
             )
         }
-        rekor(RekorTuru.EN_COK_ADIM, true, { it.adim?.takeIf { a -> a > 0 && (it.kapsam[Kaynak.ADIM] ?: 0.0) > 0.5 } }) { "${TurkceMetin.sayi(it)} adım" }
-        rekor(RekorTuru.EN_UZUN_ODAK, true, { it.enUzunOdakDk?.takeIf { d -> d > 0 } }) { TurkceMetin.sure(it) }
-        rekor(RekorTuru.EN_COK_BITEN, true, { it.bitenIs?.takeIf { b -> b > 0 } }) { "${TurkceMetin.sayi(it)} iş" }
-        rekor(RekorTuru.EN_AZ_EKRAN, false, { it.ekranDk?.takeIf { _ -> (it.kapsam[Kaynak.EKRAN] ?: 0.0) >= 0.95 } }) { TurkceMetin.sure(it) }
-        rekor(RekorTuru.EN_UZUN_UYKU, true, { it.uyku?.takeIf { u -> u.guven != Guven.DUSUK }?.sureDk }) { TurkceMetin.sure(it) }
-        rekor(RekorTuru.EN_GEC_ILK_EL_ALMA, true, { it.ilkElAlmaDk?.takeIf { d -> d <= 12 * 60 } }) {
+        rekor(RekorTuru.EN_COK_ADIM, true, true, { it.adim?.takeIf { a -> a > 0 && (it.kapsam[Kaynak.ADIM] ?: 0.0) > 0.5 } }) { "${TurkceMetin.sayi(it)} adım" }
+        rekor(RekorTuru.EN_UZUN_ODAK, true, true, { it.enUzunOdakDk?.takeIf { d -> d > 0 } }) { TurkceMetin.sure(it) }
+        rekor(RekorTuru.EN_COK_BITEN, true, true, { it.bitenIs?.takeIf { b -> b > 0 } }) { "${TurkceMetin.sayi(it)} iş" }
+        rekor(RekorTuru.EN_AZ_EKRAN, false, false, { it.ekranDk?.takeIf { _ -> (it.kapsam[Kaynak.EKRAN] ?: 0.0) >= 0.95 } }) { TurkceMetin.sure(it) }
+        rekor(RekorTuru.EN_UZUN_UYKU, true, true, { it.uyku?.takeIf { u -> u.guven != Guven.DUSUK && !u.suruyor }?.sureDk }) { TurkceMetin.sure(it) }
+        rekor(RekorTuru.EN_GEC_ILK_EL_ALMA, true, true, { it.ilkElAlmaDk?.takeIf { d -> d <= 12 * 60 } }) {
             TurkceMetin.saat(java.time.LocalTime.of(it / 60, it % 60))
         }
         return sonuc
@@ -200,7 +220,7 @@ object Rekorlar {
 enum class SeriTuru(val ad: String, val kural: String) {
     ADIM("Adım serisi", "Günde en az 8.000 adım"),
     IS("Bitirme serisi", "Her gün en az bir iş bitir"),
-    PLAN("Plan serisi", "Günün planlı işlerinin hepsini bitir (planı olmayan gün seriyi bozmaz)"),
+    PLAN("Plan serisi", "Günün saatli işlerinin hepsi planlanan saatin 15 dakika içinde bitsin (saatli işi olmayan gün seriyi bozmaz)"),
     ODAK("Odak serisi", "Günde en az bir saat telefonsuz ara"),
     EKRAN("Ölçülü ekran serisi", "Günde en çok 3 saat ekran"),
 }
@@ -222,10 +242,11 @@ object Seriler {
     private fun hal(t: SeriTuru, g: GunOzeti): Hal = when (t) {
         SeriTuru.ADIM -> if ((g.adim ?: -1) >= ADIM_HEDEFI) Hal.SAGLADI else Hal.KACIRDI
         SeriTuru.IS -> if ((g.bitenIs ?: 0) >= 1) Hal.SAGLADI else Hal.KACIRDI
+        // §5.9 plan tutma serisi: saatli işlerin hepsi ±15 dk içinde.
         SeriTuru.PLAN -> when {
-            g.planliIs == null -> Hal.KACIRDI
-            g.planliIs == 0 -> Hal.NOTR
-            g.kalanIs == 0 -> Hal.SAGLADI
+            g.saatliIs == null -> Hal.KACIRDI
+            g.saatliIs == 0 -> Hal.NOTR
+            g.vaktindeBiten == g.saatliIs -> Hal.SAGLADI
             else -> Hal.KACIRDI
         }
         SeriTuru.ODAK -> if ((g.enUzunOdakDk ?: -1) >= ODAK_HEDEFI_DK) Hal.SAGLADI else Hal.KACIRDI

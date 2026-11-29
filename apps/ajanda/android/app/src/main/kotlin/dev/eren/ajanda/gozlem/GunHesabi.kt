@@ -194,11 +194,26 @@ object GunHesabi {
             gecBiten = plan?.gec,
             ortalamaFarkDk = plan?.ortalamaFarkDk,
             erteleme = plan?.ertelemeSayisi,
+            aksamEkranDk = if (ekranVar && tamamlandi) {
+                val aksam = Aralik(ZonedDateTime.of(g.tarih, LocalTime.of(18, 0), g.dilim).toInstant().toEpochMilli(), gunSonu)
+                dakika(dilimler.sumOf { d -> Aralik(d.basMs, d.bitMs).kesisim(aksam)?.sureMs ?: 0L })
+            } else null,
+            bitisDakikalari = bitenler.filter { it.kesin && it.anMs != null }.map { duvarDakikasi(halka.yerel(it.anMs!!), g.tarih) },
+            saatliFarklar = plan?.satirlar.orEmpty()
+                .filter { it.durum == IsDurumu.TAMAM && it.planSaati != null && it.bitisKesin && it.farkDk != null }
+                .map { SaatliFark(it.planSaati!!.hour * 60 + it.planSaati.minute, it.farkDk!!) },
+            saatliIs = plan?.satirlar?.count { it.planSaati != null && it.durum != IsDurumu.IPTAL },
+            vaktindeBiten = plan?.satirlar?.count { vaktinde(it) },
+            tarihsizBiten = if (g.ajanda != null) bitenler.count { it.planMs == null } else null,
         )
         return Sonuc(halka, ozet, plan)
     }
 
     const val EN_COK_UYGULAMA = 5
+
+    /** Saatli iş planlanan saatin ±[ZAMANINDA_PAYI_DK] dakikası içinde bitti mi ("plan tuttu"; §5.9, §10.2). */
+    fun vaktinde(s: PlanSatiri): Boolean =
+        s.planSaati != null && s.durum == IsDurumu.TAMAM && s.farkDk != null && abs(s.farkDk) <= ZAMANINDA_PAYI_DK
 
     /** Bundan kısa kilit ekranı dilimi atlanır (kilit açıldıktan sonra uygulamanın öne gelmesi). */
     const val KISA_DILIM_MS = 5_000L
@@ -301,12 +316,20 @@ object GunHesabi {
         }
         // Art arda aynı paket (oturum sınırı değilse) birleşir; uygulama gelene dek geçen birkaç saniyelik kilit
         // ekranı ayrı dilim değildir.
+        // Uygulama içi etkinlik değişiminde (arkaya gidip hemen öne gelme) aradaki birkaç saniyelik boş dilim atlanır
+        // ve iki yan aynı kullanım olarak birleşir; yoksa uygulamanın oturum sayısı şişer.
         val birlesik = ArrayList<EkranDilimi>()
+        var atlanan: EkranDilimi? = null
         for (d in sonuc) {
-            if (d.paket == null && d.sureMs < KISA_DILIM_MS) continue
+            if (d.paket == null && d.sureMs < KISA_DILIM_MS) {
+                atlanan = d
+                continue
+            }
             val son = birlesik.lastOrNull()
-            if (son != null && son.paket == d.paket && son.bitMs == d.basMs) birlesik[birlesik.size - 1] = son.copy(bitMs = d.bitMs)
+            val bitisik = son != null && (son.bitMs == d.basMs || atlanan?.let { son.bitMs == it.basMs && it.bitMs == d.basMs } == true)
+            if (son != null && son.paket == d.paket && bitisik) birlesik[birlesik.size - 1] = son.copy(bitMs = d.bitMs)
             else birlesik.add(d)
+            atlanan = null
         }
         return birlesik
     }
@@ -555,15 +578,27 @@ object GunHesabi {
 
     internal fun planGercek(a: AjandaVerisi, tarih: LocalDate, dilim: ZoneId, gun: Aralik): PlanGercek {
         val bitisler = gunlukBitisleri(a.olaylar)
-        val ertelemeSayisi = a.olaylar.filter { it.tur == IsOlayTuru.ERTELENDI }.groupingBy { it.kimlik }.eachCount()
+        fun gunu(ms: Long?): LocalDate? = ms?.let { java.time.Instant.ofEpochMilli(it).atZone(dilim).toLocalDate() }
+        // Taşınma: işi başka güne (ya da tarihsize) alan erteleme. Aynı gün içinde saati ileri almak taşınma değildir.
+        fun tasinma(o: IsOlayi): Boolean = gunu(o.planMs) != gunu(o.yeniPlanMs)
+        val ertelemeOlaylari = a.olaylar.filter { it.tur == IsOlayTuru.ERTELENDI }.sortedBy { it.anMs }
+        val kimligeGore = ertelemeOlaylari.groupBy { it.kimlik }
         val satirlar = a.gunun.filter { it.planlanabilir && it.gun == tarih }.map { i ->
             val b: Bitis? = if (i.durum == IsDurumu.TAMAM) (bitisler[i.kimlik] ?: Bitis(i.guncellemeMs, false)) else null
             val planMs = GozlemToplayici.planAni(i.gun, i.saat, dilim)
             val fark = if (b != null && i.saat != null && planMs != null) ((b.anMs - planMs) / 60_000).toInt() else null
-            PlanSatiri(i.kimlik, i.baslik, i.tur, i.durum, i.saat, b?.anMs, b?.kesin ?: false, fark, ertelemeSayisi[i.kimlik] ?: 0)
+            val olaylar = kimligeGore[i.kimlik].orEmpty()
+            val tasinmalar = olaylar.filter(::tasinma)
+            PlanSatiri(
+                i.kimlik, i.baslik, i.tur, i.durum, i.saat, b?.anMs, b?.kesin ?: false, fark,
+                ertelemeSayisi = tasinmalar.size,
+                tasindigiGunler = tasinmalar.mapNotNull { gunu(it.planMs) }.filter { it != tarih }.distinct().sorted(),
+                gunIciKaydirma = olaylar.count { !tasinma(it) && gunu(it.planMs) == tarih },
+            )
         }.sortedWith(compareBy<PlanSatiri>({ it.planSaati == null }, { it.planSaati }, { it.baslik }))
         val isler = aranan(a)
-        val ertelemeler = a.olaylar.filter { it.tur == IsOlayTuru.ERTELENDI && it.planMs != null && gun.icerir(it.planMs) }
+        val buGundenTasinan = ertelemeOlaylari.filter { it.planMs != null && gun.icerir(it.planMs) && tasinma(it) }
+        val ertelemeler = buGundenTasinan
             .groupBy { it.kimlik }
             .map { (kimlik, l) ->
                 val son = l.maxBy { it.anMs }
@@ -572,9 +607,9 @@ object GunHesabi {
             .filter { e -> isler[e.kimlik]?.let { it.gun != tarih } ?: true }
             .sortedBy { it.anMs }
         val farklar = satirlar.mapNotNull { it.farkDk }
-        val gunErtelemeleri = a.olaylar.count { it.tur == IsOlayTuru.ERTELENDI && it.planMs != null && gun.icerir(it.planMs) }
         return PlanGercek(
-            ertelemeSayisi = gunErtelemeleri,
+            ertelemeSayisi = buGundenTasinan.size,
+            gunIciKaydirma = ertelemeOlaylari.count { it.planMs != null && gun.icerir(it.planMs) && !tasinma(it) },
             satirlar = satirlar,
             planli = satirlar.count { it.durum != IsDurumu.IPTAL },
             biten = satirlar.count { it.durum == IsDurumu.TAMAM },

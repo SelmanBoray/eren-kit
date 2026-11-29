@@ -1,30 +1,68 @@
 package dev.eren.ajanda.gozlem
 
 import java.time.Instant
-import java.time.ZoneId
+import java.time.LocalTime
 import java.time.ZonedDateTime
+import kotlin.math.abs
 
 /**
- * Günün Türkçe hikâyesi (saf; cihazda, şablonla). Cümleler gün başına çeşitlenir: aynı gün hep aynı metni verir
- * (tohum tarihtir), komşu günler farklı kalıplar seçer. Bilinmeyen sayı cümleye girmez; az emin olunan tahmin
- * (düşük güvenli uyku, tahmini bitiş anı) öyle söylenir. Suçlayıcı dil yok: kalan iş "kaldı", "bekliyor" diye anılır.
+ * Başlık kurallarının (§10.2) "haftalık ortalaması": önceki yedi günün bitmiş, verili günlerinden. Bir alan için en
+ * az üç gün yoksa `null` (o kural sınanmaz).
+ */
+data class AnlatiBaglami(val ilkElAlmaDk: Double?, val bitenIs: Double?, val adim: Double?) {
+    companion object {
+        val BOS = AnlatiBaglami(null, null, null)
+
+        fun gunlerden(oncekiGunler: List<GunOzeti>): AnlatiBaglami {
+            val l = oncekiGunler.filter { it.tamamlandi && !it.bos }
+            fun ort(f: (GunOzeti) -> Int?): Double? = l.mapNotNull(f).takeIf { it.size >= 3 }?.average()
+            return AnlatiBaglami(ort { it.ilkElAlmaDk }, ort { it.bitenIs }, ort { it.adim?.takeIf { a -> a > 0 } })
+        }
+    }
+}
+
+/**
+ * Günün Türkçe hikâyesi (saf; cihazda, şablonla; KULIS.md §10.1, §10.2, §10.6).
+ *
+ * Ses: anlatıcı suflördür; ikinci tekil kişiye konuşur ("dokundun", "bıraktın"), kendinden söz etmez. Yargı yok
+ * ("çok", "fazla", "boşa" kullanılmaz), sebep iddiası yok. Gün sürüyorsa "şimdilik" ve şimdiki zaman. Sayılar 1–9
+ * yazıyla, süreler insan diliyle (§10.7); 00:00 "gece yarısı" yazılır.
+ *
+ * Hikâye tek paragraftır, dört yuvadan kurulur (açılış, işler, dönüm, kapanış) ve gün bittiyse sonuna gecenin uyku
+ * tahmini eklenir. Her yuvada koşulu tutan ilk kalıp alınır; eşdeğer kalıplar arasında gün tarihinden türeyen tohumla
+ * seçilir (aynı gün hep aynı metin). Bilinmeyen sayı cümleye girmez; iş adları “…” içinde yazılır.
  */
 object GunAnlatisi {
 
-    fun kur(o: GunOzeti, plan: PlanGercek?, halka: GunHalkasi): Anlati {
+    /** Dönüm yuvasına aday olmak için en kısa ekran bloğu, telefonsuz ara ve en küçük plan sapması (dk). */
+    const val UZUN_BLOK_DK = 45
+    const val SESSIZ_ARA_DK = 120
+    const val SAPMA_DK = 30
+
+    fun kur(o: GunOzeti, plan: PlanGercek?, halka: GunHalkasi, baglam: AnlatiBaglami? = null): Anlati {
         val s = Secici(o.tarih.toEpochDay())
         if (o.bos) {
             return Anlati(
-                s.sec("Bu gün için elimde veri yok.", "Bu günü göremedim."),
+                bosBaslik(o),
                 listOf(
-                    if (o.tamamlandi) "Gözlem kaynakları bu gün kapalıydı ya da henüz başlamamıştı; anlatacak bir şey bulamadım."
-                    else "Gün ilerledikçe ve kaynaklar veri topladıkça olanları burada anlatacağım.",
+                    if (o.tamamlandi) "Bu gün için kaynaklar kapalıydı ya da gözlem henüz başlamamıştı."
+                    else "Gün ilerledikçe olanlar bu deftere yazılacak.",
                 ),
             )
         }
-        val paragraflar = listOfNotNull(sabah(o, halka, s), isler(o, plan, halka, s), telefon(o, halka, s), aksam(o, halka, s))
-        return Anlati(baslik(o, plan, s), paragraflar.ifEmpty { listOf("Bu gün için anlatacak kadar veri birikmedi.") })
+        val b = Bilgi(o, plan, halka)
+        // Gün bittiyse kapanış (son ekran ve gecenin uykusu) ayrı paragraftır: oradaki saatler gece yarısını aşabilir
+        // ve arayüzün hikâye çözücüsü saatleri paragraf başına yorumlar.
+        val gun = listOfNotNull(acilis(b, s), isler(b, s), donum(b)).joinToString(" ")
+        val gece = listOfNotNull(kapanis(b, s), uyku(b)).joinToString(" ")
+        val paragraflar = (if (b.tamam) listOf(gun, gece) else listOf("$gun $gece".trim())).filter { it.isNotBlank() }
+        return Anlati(
+            baslik(b, baglam ?: AnlatiBaglami.BOS, s),
+            paragraflar.ifEmpty { listOf(if (o.tamamlandi) "O güne ait yalnız birkaç iz var." else "Gün ilerledikçe olanlar bu deftere yazılacak.") },
+        )
     }
+
+    private fun bosBaslik(o: GunOzeti) = if (o.tamamlandi) "Kulise o gün pek bir şey düşmedi." else "Kulise bugün pek bir şey düşmedi."
 
     /** Gün başına sabit, cümle başına değişen seçim. */
     private class Secici(private val tohum: Long) {
@@ -35,123 +73,247 @@ object GunAnlatisi {
         }
     }
 
-    private fun yerel(ms: Long, dilim: ZoneId): ZonedDateTime = Instant.ofEpochMilli(ms).atZone(dilim)
-    private fun saatte(z: ZonedDateTime) = TurkceMetin.saatte(z.toLocalTime())
-    private fun saatten(z: ZonedDateTime) = TurkceMetin.saatten(z.toLocalTime())
+    /** Yuvaların ortak hesabı. */
+    private class Bilgi(val o: GunOzeti, val plan: PlanGercek?, val h: GunHalkasi) {
+        fun yerel(ms: Long): ZonedDateTime = Instant.ofEpochMilli(ms).atZone(h.dilim)
+        fun saat(ms: Long): LocalTime = yerel(ms).toLocalTime()
+        fun an(t: LocalTime): Long = h.saattenAn(t)
 
-    private fun baslik(o: GunOzeti, plan: PlanGercek?, s: Secici): String {
-        val biten = o.bitenIs ?: 0
+        val planIdleri: Set<String> = plan?.satirlar?.map { it.kimlik }?.toSet().orEmpty()
+        val disaridan: Int = h.bitenIsler.count { it.kimlik !in planIdleri }
+        val bitti: Int = (plan?.biten ?: 0) + disaridan
+        val toplam: Int = (plan?.planli ?: 0) + disaridan
+        val tasinan: List<Erteleme> = plan?.ertelemeler.orEmpty()
+        val saatliler: List<PlanSatiri> = plan?.satirlar.orEmpty().filter { it.planSaati != null && it.durum != IsDurumu.IPTAL }
+
+        /** Gün sürüyorsa şimdiki an, bittiyse gün sonu. */
+        val ufukMs: Long = minOf(h.simdiMs, h.bitMs)
+        val tamam: Boolean = o.tamamlandi
+
+        fun ekranDk(bas: Long, bit: Long): Int = (h.ekranDilimleri.sumOf { d -> Aralik(d.basMs, d.bitMs).kesisim(Aralik(bas, bit))?.sureMs ?: 0L } / 60_000).toInt()
+    }
+
+    // ---- başlık (§10.2) ----------------------------------------------------------------------------------------------
+
+    private fun baslik(b: Bilgi, bg: AnlatiBaglami, s: Secici): String {
+        val o = b.o
+        val biten = b.bitti
+        val planTuttu = b.saatliler.size >= 3 && b.saatliler.all { GunHesabi.vaktinde(it) }
+        val ogle = b.an(LocalTime.NOON)
+        val sabahBiten = b.h.bitenIsler.count { it.anMs != null && it.anMs < ogle }
+        val aksam = b.an(LocalTime.of(18, 0))
+        val ogledenSonra = b.h.bitenIsler.count { it.anMs != null && it.anMs >= ogle && it.anMs < aksam }
+        val ogleSonuGecti = b.tamam || b.ufukMs >= b.an(LocalTime.of(18, 0))
+        val ekranBilinir = o.ekranDk != null && (o.kapsam[Kaynak.EKRAN] ?: 0.0) >= 0.9
+        val ogleBas = b.an(LocalTime.of(11, 0))
+        val ogleBit = b.an(LocalTime.of(16, 0))
+        val ilkDk = o.ilkElAlmaDk
         return when {
-            plan != null && plan.planli > 0 && plan.kalan == 0 && o.tamamlandi -> s.sec("Planın tamamı bitti.", "Plan eksiksiz kapandı.", "Söz verilen her şey yapıldı.")
-            biten >= 5 -> s.sec("Dolu bir gün.", "Bereketli bir gün.", "İşlerin aktığı bir gün.")
-            (o.adim ?: 0) >= 12_000 -> s.sec("Ayakta geçen bir gün.", "Bol adımlı bir gün.")
-            (o.enUzunOdakDk ?: 0) >= 120 -> s.sec("Derin odaklı bir gün.", "Telefonun sustuğu bir gün.")
-            (o.ekranDk ?: 0) >= 360 -> s.sec("Ekranla geçen bir gün.", "Telefonun başrolde olduğu bir gün.")
-            !o.tamamlandi -> s.sec("Gün sürüyor.", "Gün henüz bitmedi.", "Günün ortasındayız.")
-            else -> s.sec("Sakin bir gün.", "Olağan bir gün.", "Yavaş akan bir gün.")
+            planTuttu -> if (b.tamam) "Plan tuttu." else "Plan şimdilik tutuyor."
+            b.tamam && ilkDk != null && bg.ilkElAlmaDk != null && bg.bitenIs != null &&
+                ilkDk >= bg.ilkElAlmaDk + 60 && biten >= 1 && biten >= bg.bitenIs -> "Gün geç açıldı, güçlü kapandı."
+            ogleSonuGecti && ogledenSonra >= 3 && ogledenSonra >= 2 * sabahBiten -> "Sakin bir sabah, kalabalık bir öğleden sonra."
+            o.adim != null && bg.adim != null && o.adim >= 5000 && o.adim >= 1.5 * bg.adim -> "Yürüyerek geçen bir gün."
+            ekranBilinir && b.ufukMs >= ogleBit && (o.elAlma ?: 0) >= 3 && b.ekranDk(ogleBas, ogleBit) <= 15 -> "Ekransız bir öğle."
+            b.tasinan.size >= 2 && biten <= 1 -> if (b.tamam) "Erteleme günüydü; olur böyle." else "Bugün erteleme günü; olur böyle."
+            b.toplam >= 3 && biten == b.toplam && b.tasinan.isEmpty() -> if (b.tamam) "Yarına bir şey kalmadı." else "Yarına şimdilik bir şey kalmadı."
+            biten == 0 && b.toplam == 0 && b.tasinan.isEmpty() && (o.elAlma ?: 0) == 0 && (o.adim ?: 0) < 500 -> bosBaslik(o)
+            b.tamam -> "${TurkceMetin.gunAdi(o.tarih)} böyle geçti."
+            // "Gün şimdilik … gidiyor" kapanış yuvasında; başlık onu tekrarlamaz.
+            else -> "${TurkceMetin.gunAdi(o.tarih)} henüz sürüyor."
         }
     }
 
-    private fun sabah(o: GunOzeti, h: GunHalkasi, s: Secici): String? {
+    private fun durum(b: Bilgi): String = when {
+        b.bitti >= 3 -> "dolu"
+        b.bitti == 0 && (b.o.elAlma ?: 0) <= 10 -> "sakin"
+        else -> "dengeli"
+    }
+
+    // ---- 1. açılış ---------------------------------------------------------------------------------------------------
+
+    private fun acilis(b: Bilgi, s: Secici): String? {
+        val o = b.o
         val u = o.uyku
         val ilk = o.ilkElAlma
-        val cumleler = ArrayList<String>()
-        if (u != null && !u.suruyor) {
-            val bas = yerel(u.basMs, h.dilim)
-            val bit = yerel(u.bitMs, h.dilim)
-            val sure = TurkceMetin.sure(u.sureDk)
-            cumleler.add(
-                s.sec(
-                    "${if (bas.hour in 17..20) "Akşam" else "Gece"} ${saatte(bas)} telefonu bıraktın, sabah ${saatte(bit)} yeniden eline aldın; yaklaşık $sure uyku.",
-                    "Tahminime göre $sure uyudun: ${TurkceMetin.aralik(bas.toLocalTime(), bit.toLocalTime())}.",
-                    "${TurkceMetin.buyukBasla(saatten(bas))} ${TurkceMetin.saate(bit.toLocalTime())} kadar telefona dokunmadın; bu yaklaşık $sure uyku demek.",
-                ),
-            )
-            if (u.guven == Guven.DUSUK) cumleler.add("Bu uyku tahmininden pek emin değilim.")
-            else if (u.kesintiSayisi >= 2) cumleler.add("Gece ${u.kesintiSayisi} kez kısa süre telefona baktın.")
-        } else if (u != null) {
-            cumleler.add("Telefon ${saatten(yerel(u.basMs, h.dilim))} beri kenarda; belki hâlâ uyuyorsun.")
-        } else if (ilk != null) {
-            cumleler.add(s.sec("Telefonu sabah ilk kez ${saatte(ilk)} eline aldın.", "Günün ilk dokunuşu ${saatte(ilk)} geldi."))
+        if (u != null && u.suruyor) return "Telefon ${TurkceMetin.andan(b.saat(u.basMs))} beri kenarda; belki hâlâ uyuyorsun."
+        if (ilk != null) {
+            val ilkMs = ilk.toInstant().toEpochMilli()
+            val ilkUygulama = b.h.ekranDilimleri.firstOrNull {
+                it.paket != null && it.tur?.sayilir == true && it.basMs >= ilkMs && it.basMs - ilkMs <= 30 * 60_000L
+            }?.uygulamaAdi
+            val t = TurkceMetin.anda(ilk.toLocalTime())
+            return if (ilkUygulama != null) s.sec("Telefona ilk $t dokundun.", "Gün $t başladı; ilk açılan $ilkUygulama oldu.")
+            else "Telefona ilk $t dokundun."
         }
-        return cumleler.takeIf { it.isNotEmpty() }?.joinToString(" ")
+        if (o.ekranDk == null && b.plan != null) {
+            // İzinsiz: günün ilk ajanda olayı (kesin bitiş ya da erteleme anı).
+            val anlar = b.h.bitenIsler.filter { it.kesin && it.anMs != null }.map { it.anMs!! } +
+                b.tasinan.map { it.anMs }.filter { it in b.h.basMs until b.h.bitMs }
+            anlar.minOrNull()?.let { return "Ajandaya ilk ${TurkceMetin.anda(b.saat(it))} uğradın." }
+        }
+        return null
     }
 
-    private fun isler(o: GunOzeti, plan: PlanGercek?, h: GunHalkasi, s: Secici): String? {
-        plan ?: return null
-        val c = ArrayList<String>()
-        val planIdleri = plan.satirlar.map { it.kimlik }.toSet()
-        val disaridan = h.bitenIsler.count { it.kimlik !in planIdleri }
-        when {
-            plan.planli == 0 && disaridan == 0 ->
-                c.add(s.sec("Ajandada bu güne planlanmış iş yoktu.", "Bu gün için plan yoktu; serbest bir gün."))
-            plan.planli == 0 -> {}
-            plan.biten == plan.planli ->
-                c.add(s.sec("Planlanan ${plan.planli} işin hepsi bitti.", "Planındaki ${plan.planli} işin tamamını bitirdin."))
-            plan.biten > 0 ->
-                c.add(s.sec("Planlanan ${plan.planli} işten ${plan.biten} tanesi bitti.", "${plan.planli} planlı işin ${plan.biten} tanesini bitirdin."))
-            else ->
-                c.add(if (o.tamamlandi) "Planlanan ${plan.planli} iş bu gün bitmedi." else "Planlanan ${plan.planli} iş seni bekliyor.")
+    // ---- 2. işler ----------------------------------------------------------------------------------------------------
+
+    private fun isler(b: Bilgi, s: Secici): String? {
+        val plan = b.plan ?: return null
+        val tasinanSoz = tasinanHedefi(b)
+        // Ek yan cümle: taşınan işler, yoksa (en az iki iş bittiyse) günün ilk biten işi (adı dokunulabilir değerdir).
+        val ilkBiten = b.h.bitenIsler.filter { it.kesin && it.anMs != null }.minByOrNull { it.anMs!! }
+        val ek = when {
+            b.bitti > 0 && b.tasinan.isNotEmpty() -> "; ${TurkceMetin.yaziyla(b.tasinan.size)} iş de $tasinanSoz kaydı"
+            // İzinsiz günde açılış zaten ilk ajanda anını söyler.
+            b.bitti >= 2 && ilkBiten != null && b.o.ekranDk != null -> "; ilki “${ilkBiten.baslik}”, ${TurkceMetin.anda(b.saat(ilkBiten.anMs!!))}"
+            else -> ""
         }
-        val ilkBiten = h.bitenIsler.firstOrNull { it.anMs != null }
-        if (ilkBiten != null && h.bitenIsler.size >= 2) {
-            val z = yerel(ilkBiten.anMs!!, h.dilim)
-            val yaklasik = if (ilkBiten.kesin) "" else "yaklaşık "
-            c.add(s.sec("İlk biten “${ilkBiten.baslik}” oldu (${yaklasik}${TurkceMetin.saat(z.toLocalTime())}).", "Gün “${ilkBiten.baslik}” ile açıldı."))
-        }
-        if (disaridan > 0 && plan.planli > 0) c.add("Bunların dışında $disaridan iş daha bitti.")
-        else if (disaridan > 0) c.add(if (disaridan == 1) "Yine de bir iş bitti: “${h.bitenIsler.first { it.kimlik !in planIdleri }.baslik}”." else "Yine de $disaridan iş bitti.")
-        plan.ortalamaFarkDk?.let { f ->
-            when {
-                f > GunHesabi.ZAMANINDA_PAYI_DK -> c.add("Saatli işler plandan ortalama ${TurkceMetin.sure(f)} sonra bitti.")
-                f < -5 -> c.add("Saatli işleri plandan ortalama ${TurkceMetin.sure(-f)} önce bitirdin.")
-                else -> c.add(s.sec("Saatli işler vaktinde bitti.", "Saatli işlerde saat şaşmadı."))
+        val cumle = when {
+            b.toplam == 0 && b.tasinan.isEmpty() -> return if (b.tamam) "Ajandada o gün için iş yoktu." else "Ajandada bugün için iş yok."
+            b.bitti == 0 && b.tasinan.isNotEmpty() -> return "${buyuk(TurkceMetin.yaziyla(b.tasinan.size))} iş $tasinanSoz kaydı; acelesi yok."
+            b.bitti == 0 -> return if (b.tamam) "${buyuk(TurkceMetin.yaziyla(plan.planli))} iş açık kaldı; acelesi yok."
+            else "${buyuk(TurkceMetin.yaziyla(plan.planli))} iş seni bekliyor."
+            b.saatliler.size >= 2 && plan.kalan == 0 && b.saatliler.all { GunHesabi.vaktinde(it) } -> "Planlı işlerin hepsi vaktinde bitti"
+            b.bitti == b.toplam -> if (b.toplam == 1) "Günün tek işi kapandı" else "${buyuk(TurkceMetin.yaziyla(b.toplam))} işin hepsi kapandı"
+            else -> {
+                val kapandi = "${buyuk(TurkceMetin.yaziyla(b.toplam))} işin ${TurkceMetin.yaziylaIyelik(b.bitti)} kapandı"
+                val bolum = gunBolumu(b)
+                if (bolum != null) s.sec(kapandi, "$bolum ${TurkceMetin.yaziyla(b.bitti)} iş bitti") else kapandi
             }
         }
-        if (plan.kalan > 0 && plan.biten > 0) c.add(if (o.tamamlandi) "${plan.kalan} iş başka güne kaldı." else "${plan.kalan} iş daha bekliyor.")
-        if (plan.ertelemeSayisi > 0) c.add(s.sec("${plan.ertelemeSayisi} kez bir iş ileri kaydırıldı.", "Gün içinde ${plan.ertelemeSayisi} erteleme oldu."))
-        return c.takeIf { it.isNotEmpty() }?.joinToString(" ")
+        return "$cumle$ek."
     }
 
-    private fun telefon(o: GunOzeti, h: GunHalkasi, s: Secici): String? {
-        val c = ArrayList<String>()
-        val ekran = o.ekranDk
-        val el = o.elAlma
-        if (ekran != null && el != null) {
-            if (el == 0) c.add("Telefonu hiç eline almadın.")
-            else c.add(
-                s.sec(
-                    "Ekranda toplam ${TurkceMetin.sure(ekran)} geçirdin; telefonu $el kez eline aldın.",
-                    "Telefonu $el kez eline aldın, toplam ${TurkceMetin.sure(ekran)} ekran.",
-                    "${TurkceMetin.sure(ekran)} ekran, $el kez el alma.",
-                ),
+    /** "Öğleye kadar" / "Akşama kadar" (bütün bitişler o saatten önceyse), gün sürüyorsa "Şu ana dek". */
+    private fun gunBolumu(b: Bilgi): String? {
+        if (!b.tamam) return "Şu ana dek"
+        val anlar = b.h.bitenIsler.mapNotNull { it.anMs }
+        if (anlar.size != b.h.bitenIsler.size || anlar.isEmpty()) return null
+        val son = anlar.max()
+        return when {
+            son < b.an(LocalTime.NOON) -> "Öğleye kadar"
+            son < b.an(LocalTime.of(18, 0)) -> "Akşama kadar"
+            else -> null
+        }
+    }
+
+    /** Taşınan işlerin gittiği yer: "yarına" (bugünse) / "ertesi güne", "tarihsizlere", "başka bir güne". */
+    private fun tasinanHedefi(b: Bilgi): String {
+        val gunler = b.tasinan.map { e -> e.yeniPlanMs?.let { b.yerel(it).toLocalDate() } }
+        val ertesi = b.o.tarih.plusDays(1)
+        return when {
+            gunler.all { it == ertesi } -> if (b.tamam) "ertesi güne" else "yarına"
+            gunler.all { it == null } -> "tarihsizlere"
+            else -> "başka bir güne"
+        }
+    }
+
+    // ---- 3. dönüm (günün en belirgin olayı) ---------------------------------------------------------------------------
+
+    private fun donum(b: Bilgi): String? {
+        data class Aday(val puan: Double, val metin: String)
+        val adaylar = ArrayList<Aday>()
+        enUzunBlok(b)?.let { (bas, bit, grup) ->
+            val dk = ((bit - bas) / 60_000).toInt()
+            val ar = arasi(b.saat(bas), b.saat(bit))
+            adaylar += Aday(dk / 60.0, if (grup != null) "$ar ekran uzun açık kaldı, çoğu $grup." else "$ar ekran uzun açık kaldı.")
+        }
+        b.h.odakBloklari.filter { it.tur == OdakTuru.HAREKETLI && (it.adim ?: 0) >= 1500 }.maxByOrNull { it.adim ?: 0 }?.let { y ->
+            val bolum = bolumAdi(b.saat(y.basMs))
+            val adim = "${TurkceMetin.sayi(y.adim!!)} adım"
+            adaylar += Aday(
+                y.adim / 2500.0,
+                if (bolum == "Akşamüstü" || bolum == "Akşam") "$bolum yürüyüşü ${adim}la günü toparladı." else "$bolum yürüyüşüne $adim sığdı.",
             )
-            o.turSureleri.firstOrNull { it.tur.sayilir }?.takeIf { ekran > 0 && it.dakika * 3 >= ekran }?.let {
-                c.add("En çok vakit alan: ${it.tur.ad.lowercase(java.util.Locale.forLanguageTag("tr"))} (${TurkceMetin.sure(it.dakika)}).")
+        }
+        b.h.odakBloklari.filter { it.tur == OdakTuru.SESSIZ && it.sureDk >= SESSIZ_ARA_DK }.maxByOrNull { it.sureDk }?.let { a ->
+            adaylar += Aday(a.sureDk / 150.0, "${arasi(b.saat(a.basMs), b.saat(a.bitMs))} telefon hiç açılmadı.")
+        }
+        b.plan?.satirlar.orEmpty().filter { it.bitisKesin && it.farkDk != null && abs(it.farkDk) >= SAPMA_DK }.maxByOrNull { abs(it.farkDk!!) }?.let { p ->
+            val f = p.farkDk!!
+            adaylar += Aday(abs(f) / 45.0, "“${p.baslik}” planından ${TurkceMetin.insanSuresi(abs(f))} ${if (f > 0) "sonra" else "önce"} bitti.")
+        }
+        // Eşit puanda sıra: ekran bloğu, yürüyüş, sessiz ara, plan sapması (maxBy ilk eşiti döndürür).
+        adaylar.filter { it.puan >= 1.0 }.maxByOrNull { it.puan }?.let { return it.metin }
+        // Belirgin olay yoksa ve gün yalnız adımla görünüyorsa adım söylenir.
+        val a = b.o.adim
+        if (a != null && a > 0 && b.o.ekranDk == null && (b.o.kapsam[Kaynak.ADIM] ?: 0.0) >= 0.3) return "Gün boyu ${TurkceMetin.sayi(a)} adım attın."
+        return null
+    }
+
+    /** "14:05–15:40 arası"; gece yarısında biten aralık "23:10'dan gece yarısına kadar" (00:00 yazılmaz). */
+    private fun arasi(bas: LocalTime, bit: LocalTime): String = when {
+        bit == LocalTime.MIDNIGHT -> "${TurkceMetin.andan(bas)} gece yarısına kadar"
+        bas == LocalTime.MIDNIGHT -> "Gece yarısından ${TurkceMetin.saate(bit)} kadar"
+        else -> "${TurkceMetin.aralik(bas, bit)} arası"
+    }
+
+    /** Art arda ekran dilimlerinin (aralarında en çok iki dakika) en uzun bloğu, en az [UZUN_BLOK_DK]. */
+    private fun enUzunBlok(b: Bilgi): Triple<Long, Long, String?>? {
+        val d = b.h.ekranDilimleri.sortedBy { it.basMs }
+        if (d.isEmpty()) return null
+        var enIyi: List<EkranDilimi>? = null
+        var simdiki = ArrayList<EkranDilimi>()
+        fun kapat() {
+            if (simdiki.isNotEmpty() && (enIyi == null || simdiki.last().bitMs - simdiki.first().basMs > enIyi!!.last().bitMs - enIyi!!.first().basMs)) enIyi = simdiki
+        }
+        for (x in d) {
+            if (simdiki.isNotEmpty() && x.basMs - simdiki.last().bitMs > 2 * 60_000L) {
+                kapat()
+                simdiki = ArrayList()
             }
+            simdiki.add(x)
         }
-        val enUzun = h.odakBloklari.maxByOrNull { it.sureDk }
-        if (enUzun != null && enUzun.sureDk >= GunHesabi.ODAK_ESIGI_DK) {
-            val ar = TurkceMetin.aralik(yerel(enUzun.basMs, h.dilim).toLocalTime(), yerel(enUzun.bitMs, h.dilim).toLocalTime())
-            c.add(
-                if (enUzun.tur == OdakTuru.HAREKETLI) "En uzun telefonsuz aranda hareketteydin: ${TurkceMetin.sure(enUzun.sureDk)} ($ar)."
-                else s.sec("En uzun telefonsuz aran ${TurkceMetin.sure(enUzun.sureDk)} sürdü ($ar).", "$ar arası telefona hiç dokunmadın."),
-            )
-        }
-        o.adim?.let { a ->
-            if (a > 0 && (o.kapsam[Kaynak.ADIM] ?: 0.0) >= 0.3) c.add(
-                if (a >= 10_000) s.sec("Bol hareketli: ${TurkceMetin.sayi(a)} adım.", "${TurkceMetin.sayi(a)} adımla ayakta bir gün.")
-                else s.sec("Gün boyu ${TurkceMetin.sayi(a)} adım attın.", "Adım sayacı ${TurkceMetin.sayi(a)} dedi."),
-            )
-        }
-        return c.takeIf { it.isNotEmpty() }?.joinToString(" ")
+        kapat()
+        val blok = enIyi ?: return null
+        val bas = blok.first().basMs
+        val bit = blok.last().bitMs
+        if (bit - bas < UZUN_BLOK_DK * 60_000L) return null
+        val gruplar = blok.filter { it.tur != null }.groupBy { grupAdi(it.tur!!) }.mapValues { (_, l) -> l.sumOf { it.sureMs } }
+        val enCok = gruplar.filterKeys { it != null }.maxByOrNull { it.value }
+        val grup = enCok?.takeIf { it.value * 2 >= blok.sumOf { x -> x.sureMs } }?.key
+        return Triple(bas, bit, grup)
     }
 
-    private fun aksam(o: GunOzeti, h: GunHalkasi, s: Secici): String? {
-        if (!o.tamamlandi) return null
-        val son = o.sonKullanim ?: return null
-        val geceYarisiGecti = son.toLocalDate().isAfter(o.tarih)
-        return if (geceYarisiGecti) "Telefonu gece yarısını geçe, ${saatte(son)} bıraktın."
-        else s.sec("Telefonu en son ${saatte(son)} bıraktın.", "Gün ${saatte(son)} kapandı.")
+    /** Kulis'in üç grubu (KULIS.md §3.3; arayüzdeki `KulisGrubu` ile aynı eşleme), küçük harfle; "Diğer" `null`. */
+    internal fun grupAdi(t: UygulamaTuru): String? = when (t) {
+        UygulamaTuru.SOSYAL, UygulamaTuru.MESAJ, UygulamaTuru.ARAMA -> "sosyal ve mesaj"
+        UygulamaTuru.VIDEO, UygulamaTuru.MUZIK, UygulamaTuru.OYUN, UygulamaTuru.FOTOGRAF -> "izle ve dinle"
+        UygulamaTuru.OKUMA, UygulamaTuru.URETKENLIK, UygulamaTuru.HARITA, UygulamaTuru.TARAYICI -> "oku ve üret"
+        else -> null
     }
+
+    private fun bolumAdi(t: LocalTime): String = when (t.hour) {
+        in 4..10 -> "Sabah"
+        in 11..13 -> "Öğle"
+        in 14..16 -> "Öğleden sonra"
+        in 17..19 -> "Akşamüstü"
+        else -> "Akşam"
+    }
+
+    // ---- 4. kapanış ve uyku ------------------------------------------------------------------------------------------
+
+    private fun kapanis(b: Bilgi, s: Secici): String? {
+        if (!b.tamam) return if (b.o.ekranDk != null || b.plan != null) "Gün şimdilik ${durum(b)} gidiyor." else null
+        val son = b.o.sonKullanim ?: return null
+        val t = son.toLocalTime()
+        return when {
+            son.toLocalDate().isAfter(b.o.tarih) && t != LocalTime.MIDNIGHT -> "Işıklar gece yarısını geçe, ${TurkceMetin.saatte(t)} söndü."
+            else -> s.sec("Işıklar ${TurkceMetin.anda(t)} söndü.", "Telefonu en son ${TurkceMetin.anda(t)} bıraktın.")
+        }
+    }
+
+    /** Gün bittiyse o gecenin uyku tahmini (akşam başlayan; düşük güvenli tahmin söylenmez). */
+    private fun uyku(b: Bilgi): String? {
+        if (!b.tamam) return null
+        val ogle = b.an(LocalTime.NOON)
+        val u = b.h.uykular.firstOrNull { it.basMs >= ogle && !it.suruyor && it.guven != Guven.DUSUK } ?: return null
+        val bas = b.saat(u.basMs)
+        val bit = b.saat(u.bitMs)
+        // 00:00 yazılmaz (§10.7).
+        return if (bas == LocalTime.MIDNIGHT) "Uyku, tahminen gece yarısından ${TurkceMetin.saate(bit)} kadar."
+        else "Uyku, tahminen ${TurkceMetin.aralik(bas, bit)}."
+    }
+
+    private fun buyuk(s: String) = TurkceMetin.buyukBasla(s)
 }
