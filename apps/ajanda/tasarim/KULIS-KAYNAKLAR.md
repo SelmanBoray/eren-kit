@@ -604,18 +604,20 @@ haritasındaki ortak dosya sırasına girer.
 
 ## 9. Kullanıcının karar vermesi gerekenler
 
-| # | Soru | Öneri |
-|---|---|---|
-| 1 | **PlayStation: ana hesap mı, ayrı hesap mı, erteleme mi?** Gayriresmî girişi kabul ettin, ama şunu o gün bilmiyordun: bu yol kalıcı hesap yasağıyla sonuçlanabiliyor (§4.6); kaybedilecek olan satın alınmış oyunlar ve kupalar | Ertele. Önce ayrı hesapla deney; ana hesabın sürelerini okuyabiliyorsa yalnız onunla gir. Okuyamıyorsa kararı o zaman, riski bilerek ver |
-| 2 | **PC toplayıcı: ActivityWatch mı, kendi küçük yoklayıcımız mı?** | Kendi yoklayıcımız. Servis zaten kullanıcı oturumunda çalışıyor, ayrı kurulum gerekmiyor ve başlığı kaynakta süzebiliyoruz; ActivityWatch pencere başlıklarını kendi veritabanında tutar (saklama süresi ve silme denetimi bizde değil; ayrıntısı [D?]). §5.1 deneyi başarısız olursa ActivityWatch yedek yoldur |
-| 3 | **YouTube: medya dinleyicisi ve PC başlığıyla yetinelim mi?** Televizyonda ve konsolda izlenen görünmez | Evet. Hesap yolu büyük olasılıkla Türkiye'de kapalı ve pahalı bir denetim istiyor. İstersen sonra Takeout dosyasını elle içe aktarma eklenir |
-| 4 | **Bildirim erişimi iznini verir misin?** İzin geniştir; yalnız "ne çalıyor" için kullanılır, bildirimler okunmaz | Evet; izin satırı bunu açıkça yazar ve test sabitler |
-| 5 | **Video ve müzik adları ne kadar saklansın?** | Varsayılan açık (görmek istediğin bu); adlar 90 gün sonra silinsin, süre ve tür 400 gün kalsın |
-| 6 | **PC kapalıyken oynanan oyunun saati belirsiz kalır; kabul mü?** Seçenek: telefon da Steam'e sorsun | Kabul. Telefona üçüncü taraf bağlantısı eklemeyelim; süre kaybolmuyor, yalnız saati belirsiz |
-| 7 | **Asistanın attığı commit'ler sayılsın mı?** | Sayılsın, ayrı gösterilsin ("6 commit, 4'ü asistanla") |
-| 8 | **PC'deki kopya: teslimden 7 gün sonra silinmesi yeterli mi, şifreleme ister misin?** Asistan PC'de dosyalara erişebilir | Yeterli. Ham başlık zaten yazılmıyor; şifreleme şimdilik yok |
-| 9 | **Hangi klasörler "proje" sayılsın?** | Servisin proje listesiyle başla; eksik olanı sen eklersin |
-| 10 | **Health Connect'e uyku yazan bir saatin ya da uygulaman var mı?** (bilgi) | Yoksa uyku tahmini aynen sürer; kaynak yine adım için işe yarar |
+| # | Soru | Öneri | Karar |
+|---|---|---|---|
+| 1 | **PlayStation: ana hesap mı, ayrı hesap mı, erteleme mi?** Gayriresmî girişi kabul ettin, ama şunu o gün bilmiyordun: bu yol kalıcı hesap yasağıyla sonuçlanabiliyor (§4.6); kaybedilecek olan satın alınmış oyunlar ve kupalar | Ertele. Önce ayrı hesapla deney; ana hesabın sürelerini okuyabiliyorsa yalnız onunla gir. Okuyamıyorsa kararı o zaman, riski bilerek ver | Öneri kabul (2026-11-29) |
+| 2 | **PC toplayıcı: ActivityWatch mı, kendi küçük yoklayıcımız mı?** | Kendi yoklayıcımız. Servis zaten kullanıcı oturumunda çalışıyor, ayrı kurulum gerekmiyor ve başlığı kaynakta süzebiliyoruz; ActivityWatch pencere başlıklarını kendi veritabanında tutar (saklama süresi ve silme denetimi bizde değil; ayrıntısı [D?]). §5.1 deneyi başarısız olursa ActivityWatch yedek yoldur | Öneri kabul (2026-11-29) |
+| 3 | **YouTube: medya dinleyicisi ve PC başlığıyla yetinelim mi?** Televizyonda ve konsolda izlenen görünmez | Evet. Hesap yolu büyük olasılıkla Türkiye'de kapalı ve pahalı bir denetim istiyor. İstersen sonra Takeout dosyasını elle içe aktarma eklenir | Öneri kabul (2026-11-29) |
+| 4 | **Bildirim erişimi iznini verir misin?** İzin geniştir; yalnız "ne çalıyor" için kullanılır, bildirimler okunmaz | Evet; izin satırı bunu açıkça yazar ve test sabitler | Öneri kabul (2026-11-29) |
+| 5 | **Video ve müzik adları ne kadar saklansın?** | Varsayılan açık (görmek istediğin bu); adlar 90 gün sonra silinsin, süre ve tür 400 gün kalsın | Öneri kabul (2026-11-29) |
+| 6 | **PC kapalıyken oynanan oyunun saati belirsiz kalır; kabul mü?** Seçenek: telefon da Steam'e sorsun | Kabul. Telefona üçüncü taraf bağlantısı eklemeyelim; süre kaybolmuyor, yalnız saati belirsiz | Sorulmadı; öneriyle ilerleniyor, geri alınabilir |
+| 7 | **Asistanın attığı commit'ler sayılsın mı?** | Sayılsın, ayrı gösterilsin ("6 commit, 4'ü asistanla") | Sorulmadı; öneriyle ilerleniyor, geri alınabilir |
+| 8 | **PC'deki kopya: teslimden 7 gün sonra silinmesi yeterli mi, şifreleme ister misin?** Asistan PC'de dosyalara erişebilir | Yeterli. Ham başlık zaten yazılmıyor; şifreleme şimdilik yok | Öneri kabul (2026-11-29) |
+| 9 | **Hangi klasörler "proje" sayılsın?** | Servisin proje listesiyle başla; eksik olanı sen eklersin | Sorulmadı; öneriyle ilerleniyor, geri alınabilir |
+| 10 | **Health Connect'e uyku yazan bir saatin ya da uygulaman var mı?** (bilgi) | Yoksa uyku tahmini aynen sürer; kaynak yine adım için işe yarar | Sorulmadı |
+
+2026-11-29: kullanıcı 1-5 ve 8 için önerileri kabul etti. Sonuç: PlayStation ertelendi (K9 ayrı hesap deneyine kadar başlamaz); PC için kendi yoklayıcımız yazılıyor; YouTube için hesap yolu yok, medya dinleyicisi ve PC başlığı; bildirim erişimi izni verilecek; adlar 90 gün, süre ve tür 400 gün saklanır; PC'deki kopya teslimden 7 gün sonra silinir, şifreleme yok. K1 ve K3 başladı; K2, K1'in ardından.
 
 ## 10. Riskler ve dilimlerin ilk adımında ölçülecekler
 
