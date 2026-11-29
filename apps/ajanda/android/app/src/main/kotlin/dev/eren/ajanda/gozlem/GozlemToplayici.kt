@@ -424,6 +424,11 @@ class GozlemToplayici(
      * okunmaz, yazılmaz; dönen etki boştur): dinleyici ne kadar sık çağırırsa çağırsın yazım dakikalık yoklamayla ve
      * gerçek olaylarla sınırlı kalır. "Başladı"sı bu süreçte görülmemiş oturumun adı ve bitişi yazılmaz
      * ([medyaAciklar]). Mesajlaşma uygulamasının oturumu hiç yazılmaz ([medyaElenir]); kapsam yine uzar.
+     *
+     * Kullanıcının çizdiği sınırdan ([GozlemKayitlari.geriDoldurmaSiniri]: "Kulis geçmişini sil", kaynağı yeniden açma)
+     * **önce damgalanmış** olay yazılmaz: "başladı"sı açıklar arasına girmez, dolayısıyla adı ve bitişi de yazılmaz.
+     * Silme anından önceye ait hiçbir ad ya da olay, silmeden sonra diske düşmez; o an süren içerik dinleyicinin yeniden
+     * göstermesiyle ([MedyaOkuyucu.yenidenEsle]) sınırdan sonraki damgayla yeniden başlar.
      * @param bagliBeriMs olayları üreten bağlantının başladığı an (dinleyici koparken yolladığı son olaylarda da).
      */
     @Synchronized
@@ -434,13 +439,18 @@ class GozlemToplayici(
             if (son != null && son.first == bagliBeriMs && simdi - son.second in 0 until YOKLAMA_EN_SIK_MS) return ToplamaEtkisi()
         }
         if (!calisiyor(Kaynak.MEDYA)) return ToplamaEtkisi()
+        // Kullanıcının çizdiği sınır (silme, yeniden açma). Olayı dinleyici damgalar, yazım bu kilitte sırasını bekler:
+        // silme ya da açma işi öndeyken damgalanan olay buraya sınırdan sonra, sınırdan önceki damgayla gelir.
+        val sinir = kayit.geriDoldurmaSiniri(Kaynak.MEDYA)
+        val sinirdanSonra = { o: MedyaOlayi -> sinir == null || o.anMs >= sinir }
         val gecerli = ArrayList<MedyaOlayi>(olaylar.size)
         for (o in olaylar) {
             val yazilir = when (o.tur) {
-                // Mesajlaşma uygulamasının "başladı"sı yazılmaz; açıklar arasına girmediği için adı ve bitişi de yazılmaz.
-                MedyaOlayTuru.BASLADI -> o.paket != null && !medyaElenir(o.paket) && medyaAciklar.add(o.oturum)
-                MedyaOlayTuru.BITTI -> medyaAciklar.remove(o.oturum)
-                MedyaOlayTuru.AD -> o.oturum in medyaAciklar
+                // Mesajlaşma uygulamasının ve sınırdan önce damgalanmış "başladı" yazılmaz; açıklar arasına girmediği
+                // için adı ve bitişi de yazılmaz.
+                MedyaOlayTuru.BASLADI -> sinirdanSonra(o) && o.paket != null && !medyaElenir(o.paket) && medyaAciklar.add(o.oturum)
+                MedyaOlayTuru.BITTI -> medyaAciklar.remove(o.oturum) && sinirdanSonra(o)
+                MedyaOlayTuru.AD -> sinirdanSonra(o) && o.oturum in medyaAciklar
             }
             if (yazilir) gecerli.add(o)
         }
@@ -454,7 +464,7 @@ class GozlemToplayici(
             val okuyucu = kaynaklar.medya
             kayit.medyaUygulamaYaz(paketler.filter { it !in bilinen }.mapNotNull { p -> runCatching { okuyucu?.uygulama(p) }.getOrNull() })
         }
-        val kapsamBas = medyaKapsami(ms, bagliBeriMs, guvenilen, kayit.geriDoldurmaSiniri(Kaynak.MEDYA))
+        val kapsamBas = medyaKapsami(ms, bagliBeriMs, guvenilen, sinir)
         return ToplamaEtkisi(telefonBas = minOf(kapsamBas, gecerli.minOfOrNull { it.anMs } ?: kapsamBas))
     }
 
