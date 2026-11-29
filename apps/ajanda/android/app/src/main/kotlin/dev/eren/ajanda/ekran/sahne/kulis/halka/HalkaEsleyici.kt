@@ -81,10 +81,13 @@ object HalkaEsleyici {
     }
 
     /**
-     * Çalan medyanın o gün bilinmediği aralıklar (motorun `gozlenmeyenler`'i): kaynak çalışıyorken dinleyicinin bağlı
-     * olmadığı, kaynağın kapalı kaldığı ya da gözlemin henüz başlamadığı kısımlar. En kısa oturumdan kısa boşluk
-     * sayılmaz (gösterilecek bir oturumu saklayamaz). Kaynak çalışmıyorsa (bu yapıda yok, kapalı, izinsiz) boştur:
-     * medyanın hiçbir izi olmaz.
+     * Çalan medyanın o gün bilinmediği aralıklar (motorun `gozlenmeyenler`'i): kaynağın yaşadığı dönemin içindeki
+     * kopukluklar, yani kaynak çalışıyorken dinleyicinin bağlı olmadığı ya da kaynağın bir süre kapalı kaldığı kısımlar.
+     * En kısa oturumdan kısa boşluk sayılmaz (gösterilecek bir oturumu saklayamaz).
+     *
+     * Kaynağın ilk gözleminden (ve "Kulis geçmişini sil"den) **önceki** zaman boşluk değildir: kaynak bugün açıldıysa
+     * önceki günlerin sayfaları kaynak eklenmeden önceki hâliyle görünür (halkada, lejantta, okumada, dökümde ve
+     * Repertuvar'da medyanın izi olmaz). Kaynak çalışmıyorsa (bu yapıda yok, kapalı, izinsiz) da boştur.
      */
     fun medyaBosluklari(g: GunGorunumu): List<Aralik> {
         val kaynak = g.kaynaklar.firstOrNull { it.kaynak == Kaynak.MEDYA }

@@ -25,9 +25,10 @@ import kotlin.math.floor
  * @property uykular tahmini uykular, **kırpılmamış**: önceki geceden gelen uyku eksi dakikayla başlayabilir.
  * @property medya telefonda çalan medya oturumları (dinleme çizgisi; ekran kapalıyken de), zaman sırasıyla. Çalan medya
  *   kaynağı çalışmıyorsa boştur ve halkada, lejantta, okumada hiçbir izi olmaz.
- * @property medyaBosluklari çalan medya kaynağı çalışırken günün **gözlenmeyen** aralıkları (dinleyici bağlı değildi,
- *   kaynak kapalıydı ya da gözlem henüz başlamamıştı), zaman sırasıyla. Buralarda "bir şey çalmadı" denmez: ne çaldığı
- *   **bilinmiyor**dur; halkada ayrı bir işaretle, okumada ve dökümde sözle söylenir. Kaynak çalışmıyorsa boştur.
+ * @property medyaBosluklari çalan medya kaynağı çalışırken günün **gözlenmeyen** aralıkları (dinleyici bağlı değildi ya
+ *   da kaynak bir süre kapalı kaldı), zaman sırasıyla. Buralarda "bir şey çalmadı" denmez: ne çaldığı **bilinmiyor**dur;
+ *   halkada ayrı bir işaretle, okumada ve dökümde sözle söylenir. Kaynak çalışmıyorsa boştur; kaynağın ilk gözleminden
+ *   (ve geçmişin silinmesinden) önceki zaman da buraya girmez (o günlerde medyanın hiçbir izi olmaz).
  */
 @Immutable
 data class HalkaGunu(

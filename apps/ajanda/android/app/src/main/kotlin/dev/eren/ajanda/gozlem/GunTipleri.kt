@@ -151,6 +151,10 @@ data class AnCevabi(
  *   bilinmez; [adimDilimleri]'ne girmezler, günün toplamına ([GunOzeti.adim]) girerler.
  * @property medya günün çalan medya oturumları (güne kırpılmış, zaman sırasıyla); [Kaynak.MEDYA] çalışmıyorsa boş.
  *   Dinleyicinin bağlı olmadığı aralar [kapsamlar]'ın dışındadır: orada "hiçbir şey çalmadı" denmez.
+ * @property gozlemBasi kaynak başına gözlemin başladığı an: kaynağın **bütün** dönemlerinin ilkinin başı (bu günden
+ *   önce de sonra da olabilir; veri silindiyse silmeden sonraki ilk gözlem). Kaynak hiç gözlenmediyse yok. Bundan
+ *   önceki zaman için kaynağın söyleyeceği bir şey yoktur: orası kopukluk ("bilinmiyor") değildir, kaynak henüz yoktu
+ *   ([gozlenmeyenler]).
  */
 data class GunHalkasi(
     val tarih: LocalDate,
@@ -170,20 +174,28 @@ data class GunHalkasi(
     val kapsamlar: Map<Kaynak, List<Aralik>> = emptyMap(),
     val kabaAdimlar: List<AdimDilimi> = emptyList(),
     val medya: List<MedyaOturumu> = emptyList(),
+    val gozlemBasi: Map<Kaynak, Long> = emptyMap(),
 ) {
     /** [ms] anında [k] gözleniyor muydu ([kapsamlar]; yoksa [kapsam]). */
     fun gozlendi(k: Kaynak, ms: Long): Boolean = (kapsamlar[k] ?: listOfNotNull(kapsam[k])).any { it.icerir(ms) }
 
     /**
-     * [k]'nin günün geçen kısmında (bugünde şimdiye dek) **gözlenmediği** aralıklar: [kapsamlar]'ın tümleyeni, eskiden
-     * yeniye. Buralarda kaynağın gösterdiği şey "yok" değil, bilinmiyordur (çalan medyada: dinleyici bağlı değildi,
-     * kaynak kapalıydı ya da gözlem henüz başlamamıştı). [enKisaMs]'den kısa aralık sayılmaz.
+     * [k]'nin günün geçen kısmında (bugünde şimdiye dek) gözlenmesi beklenirken **gözlenmediği** aralıklar: kaynağın
+     * yaşadığı dönemin ([gozlemBasi]'ndan sonrası) içinde [kapsamlar]'ın tümleyeni, eskiden yeniye. Buralarda kaynağın
+     * gösterdiği şey "yok" değil, bilinmiyordur (çalan medyada: dinleyici bağlı değildi ya da kaynak bir süre kapalı
+     * kaldı). [enKisaMs]'den kısa aralık sayılmaz.
+     *
+     * Kaynağın ilk gözleminden **önceki** zaman bunlara girmez: kaynak bugün açıldıysa (ya da geçmişi bugün silindiyse)
+     * önceki günler ve bugünün o ana kadarki kısmı kopukluk değildir; o günlerde kaynağın hiçbir izi olmaz. Gözlemin
+     * başı verilmemişse (elle kurulmuş halka) günün bilinen ilk döneminin başı sayılır; hiç dönem yoksa boş döner.
      */
     fun gozlenmeyenler(k: Kaynak, enKisaMs: Long = 0): List<Aralik> {
+        val donemler = (kapsamlar[k] ?: listOfNotNull(kapsam[k])).sortedBy { it.basMs }
+        val ilk = gozlemBasi[k] ?: donemler.firstOrNull()?.basMs ?: return emptyList()
         val son = minOf(bitMs, maxOf(basMs, simdiMs))
         val sonuc = ArrayList<Aralik>()
-        var t = basMs
-        for (d in (kapsamlar[k] ?: listOfNotNull(kapsam[k])).sortedBy { it.basMs }) {
+        var t = maxOf(basMs, ilk)
+        for (d in donemler) {
             if (t >= son) break
             if (d.basMs > t) sonuc.add(Aralik(t, minOf(d.basMs, son)))
             t = maxOf(t, d.bitMs)

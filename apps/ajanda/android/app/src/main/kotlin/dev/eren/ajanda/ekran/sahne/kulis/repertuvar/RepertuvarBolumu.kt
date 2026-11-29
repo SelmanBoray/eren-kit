@@ -43,8 +43,9 @@ import dev.eren.ajanda.gozlem.TurkceMetin
  * süre; aynı içerik gün içinde yinelendiyse tek satır ve "3 kez". Uygulama ad vermiyorsa satır uygulamanın adıyla
  * görünür. Satıra dokununca halka o içeriğin ilk çaldığı ana döner.
  *
- * Gösterecek bir şey yoksa (çalan medya kaynağı çalışmıyor, ad saklama kapalı ya da o gün baştan sona gözlenmiş ve
- * hiçbir şey çalmamış) bölüm hiçbir şey çizmez. İçerik adları yalnız buradadır: hikâyeye, nota, rekora, afişe taşınmaz.
+ * Gösterecek bir şey yoksa (çalan medya kaynağı çalışmıyor, ad saklama kapalı, o gün baştan sona gözlenmiş ve hiçbir şey
+ * çalmamış, ya da gün kaynağın ilk gözleminden önce) bölüm hiçbir şey çizmez. İçerik adları yalnız buradadır: hikâyeye,
+ * nota, rekora, afişe taşınmaz.
  *
  * Günün bir kısmında çalan medya gözlenmediyse (dinleyici bağlı değildi; [dev.eren.ajanda.ekran.sahne.kulis.KulisGunu.repertuvarBosluklari])
  * bölümün altında bunu söyleyen bir not durur: liste o aralıkta çalanı içermez, "çalmadı" da demez. Hiç satır yokken de

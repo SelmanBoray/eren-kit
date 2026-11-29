@@ -84,12 +84,13 @@ class GozlemMotoru(
     /**
      * `[basMs, bitMs)` penceresinin medya olayları ve yalnız o pencereye değen kapsam dönemleri. Dinleyicinin her
      * bağlanışı bir dönemdir ve yüzlercesi birikir; bir günün hesabına hepsi verilmez (her dönem ayrı hesaplanır).
-     * Hiçbir dönemin içine düşmeyen satır (kapsamı kaybolmuş) hesaba girmez.
+     * Hiçbir dönemin içine düşmeyen satır (kapsamı kaybolmuş) hesaba girmez. Gözlemin başladığı an ([kapsam]'ın ilk
+     * döneminin başı) ayrıca taşınır: pencere ondan önceyse gün "bilinmiyor" değildir, kaynak o gün henüz yoktu.
      */
     private fun medyaPenceresi(kapsam: List<Aralik>, basMs: Long, bitMs: Long): KaynakVerisi<MedyaOlayi> {
         val donemler = kapsam.filter { it.bitMs >= basMs && it.basMs <= bitMs }
         val satirlar = kayit.medya(basMs, bitMs).filter { o -> donemler.any { o.anMs >= it.basMs && o.anMs <= it.bitMs } }
-        return KaynakVerisi(satirlar, donemler.lastOrNull(), donemler)
+        return KaynakVerisi(satirlar, donemler.lastOrNull(), donemler, ilkGozlemMs = kapsam.firstOrNull()?.basMs)
     }
 
     /** Video ve müzik adları saklanıyor mu (kaynak satırının ikinci anahtarı). */

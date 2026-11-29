@@ -13,10 +13,16 @@ import kotlin.math.roundToInt
  * @property kapsamlar gözlem kesintiliyse (kaynak kapatılıp açıldı, silindi, uzun süre okunamadı) gözlenen
  *   dönemlerin hepsi; verilmişse [kapsam] yerine bu kullanılır. Dönemler arası boşluk gözlenmemiştir: oradan ekran
  *   süresi, telefonsuz ara, uyku ya da adım çıkarılmaz.
+ * @property ilkGozlemMs kaynağın gözlenmeye başladığı an (bütün dönemlerinin ilkinin başı; veri silindiyse silmeden
+ *   sonraki ilk gözlem). Yalnız [kapsamlar] kaynağın bütün dönemlerini taşımıyorsa verilir (çalan medyada motor güne
+ *   yalnız o günün penceresine değen dönemleri verir); verilmemişse verilen dönemlerin ilkinin başıdır.
  */
-data class KaynakVerisi<T>(val satirlar: List<T>, val kapsam: Aralik?, val kapsamlar: List<Aralik>? = null) {
+data class KaynakVerisi<T>(val satirlar: List<T>, val kapsam: Aralik?, val kapsamlar: List<Aralik>? = null, val ilkGozlemMs: Long? = null) {
     /** Gözlenen dönemler (boş olmayanlar), eskiden yeniye. */
     val donemler: List<Aralik> get() = (kapsamlar ?: listOfNotNull(kapsam)).filter { it.sureMs > 0 }.sortedBy { it.basMs }
+
+    /** Kaynağın gözlenmeye başladığı an ([GunHalkasi.gozlemBasi]); hiç gözlenmediyse `null`. */
+    val gozlemBasi: Long? get() = ilkGozlemMs ?: donemler.firstOrNull()?.basMs
 
     /**
      * Tek dönemde bütün satırlarla (eski davranış), kesintili gözlemde her dönem yalnız kendi satırlarıyla hesaplanır:
@@ -155,18 +161,20 @@ object GunHesabi {
         val kapsam = LinkedHashMap<Kaynak, Aralik>()
         val kapsamlar = LinkedHashMap<Kaynak, List<Aralik>>()
         val kapsamOrani = LinkedHashMap<Kaynak, Double>()
-        fun kapsamYaz(k: Kaynak, donemler: List<Aralik>) {
-            val kesler = donemler.mapNotNull { it.kesisim(gozlenen) }
+        val gozlemBasi = LinkedHashMap<Kaynak, Long>()
+        fun kapsamYaz(k: Kaynak, v: KaynakVerisi<*>) {
+            val kesler = v.donemler.mapNotNull { it.kesisim(gozlenen) }
             if (kesler.isNotEmpty()) {
                 kapsam[k] = kesler.maxBy { it.sureMs }
                 kapsamlar[k] = kesler
             }
             kapsamOrani[k] = kesler.sumOf { it.sureMs }.toDouble() / gozlenen.sureMs
+            v.gozlemBasi?.let { gozlemBasi[k] = it }
         }
-        g.ekran?.let { kapsamYaz(Kaynak.EKRAN, it.donemler) }
-        g.adim?.let { kapsamYaz(Kaynak.ADIM, it.donemler) }
-        g.sarj?.let { kapsamYaz(Kaynak.SARJ, it.donemler) }
-        g.medya?.let { kapsamYaz(Kaynak.MEDYA, it.olaylar.donemler) }
+        g.ekran?.let { kapsamYaz(Kaynak.EKRAN, it) }
+        g.adim?.let { kapsamYaz(Kaynak.ADIM, it) }
+        g.sarj?.let { kapsamYaz(Kaynak.SARJ, it) }
+        g.medya?.let { kapsamYaz(Kaynak.MEDYA, it.olaylar) }
 
         // ---- medya: oturumlar güne kırpılır; ekran hesabına karışmaz
         val medyaVar = g.medya != null && kapsam.containsKey(Kaynak.MEDYA)
@@ -250,6 +258,7 @@ object GunHesabi {
             kapsamlar = kapsamlar,
             kabaAdimlar = kabaAdimlar,
             medya = medya,
+            gozlemBasi = gozlemBasi,
         )
 
         // ---- özet
