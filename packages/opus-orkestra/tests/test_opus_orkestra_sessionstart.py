@@ -966,3 +966,42 @@ class TestBayatKurulum(Base):
         procs = self.all_parts("tam", home)
         self.assertIn(self.PKG, ctx_of(procs[0]))
         self.assertNoStaleWarning(procs)
+
+
+class TestIsciAgent(unittest.TestCase):
+    """Kod işi alt agent'ı varsayılan olarak hafif `isci` tipidir; tanım dar araç listesi taşır,
+    `model` sabitlemez (Mythos kademesinde boş `model` şefin modelini devralmalı)."""
+
+    AGENT = os.path.join(HERE, "..", "agents", "isci.md")
+
+    def frontmatter(self):
+        with open(self.AGENT, encoding="utf-8") as f:
+            text = f.read()
+        m = re.match(r"---\n(.*?)\n---\n(.+)", text, re.S)
+        self.assertIsNotNone(m, "frontmatter yok")
+        alanlar = dict(l.split(":", 1) for l in m.group(1).splitlines() if ":" in l)
+        return {k.strip(): v.strip() for k, v in alanlar.items()}, m.group(2)
+
+    def test_tanim_dar_araclar_model_yok(self):
+        fm, govde = self.frontmatter()
+        self.assertEqual(fm["name"], "isci")
+        self.assertNotIn("model", fm)
+        araclar = [a.strip() for a in fm["tools"].split(",")]
+        for gerekli in ("Read", "Edit", "Write", "Glob", "Grep", "Bash"):
+            self.assertIn(gerekli, araclar)
+        for yasak in ("Skill", "ToolSearch", "Agent", "Task", "*"):
+            self.assertNotIn(yasak, araclar)
+        self.assertFalse([a for a in araclar if a.startswith("mcp__")])
+        self.assertNotIn("NotebookEdit", araclar)
+        self.assertEqual(fm["disallowedTools"], "mcp__*")
+        self.assertIn("defter yaz", govde)
+        self.assertLess(len(govde), 2000)  # gövde her istekte okunur
+
+    def test_cekirdek_ve_skill_isci_varsayilan(self):
+        ctx = ctx_of(run(["--skill", REAL_SKILL, "--parca", "1"], mod=None))
+        self.assertIn('subagent_type: "isci"', ctx)
+        self.assertRegex(ctx, r"`general-purpose` only for skills, MCP, a browser or the web")
+        with open(REAL_SKILL, encoding="utf-8") as f:
+            skill = f.read()
+        self.assertIn('Kod yazan işler için `subagent_type: "isci"` kullan', skill)
+        self.assertNotIn('Kod yazan işler için `subagent_type: "general-purpose"`', skill)
