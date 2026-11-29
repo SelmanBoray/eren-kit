@@ -1004,6 +1004,18 @@ bölüm 7'nin başındaki nottadır. Öteki kurallar geçerlidir.
 - Açık kalanlar: `kulis_kaynak_medya` gravürü yok (geçici olarak suflör gravürünün köşesi); K1 geri çağrıları hâlâ
   ana iş parçacığında (cihazsız taşınmadı); PC servisinde `dis-dunya.test.ts › tekilKilit.al` testi canlı servis
   çalışırken bu makinede düşer (dal kaynaklı değil). Cihazda doğrulanacakların listesi `KULIS-KAYNAKLAR.md` §10'da.
+- iPad (2026-11-30): Kullanıcı videoları asıl iPad'de izliyor ve Kulis'in bunu da görmesini istiyor. Bu, 29.11'deki
+  "YouTube için medya dinleyicisi ve PC başlığı yeter" kararının dayanağını değiştirir.
+- YouTube araştırması (2026-11-30, web araması; ayrıntı `tasarim/KULIS-KAYNAKLAR.md`'deki YouTube bölümünde):
+  hesap verisi dışa aktarma API'si Türkiye'de kapalı görünüyor; YouTube Data API izleme geçmişini vermiyor.
+  Gerçekçi yol iki parçalı: (a) iPad'de Kestirmeler otomasyonuyla "uygulama açıldı/kapandı" olaylarını PC servisine
+  göndermek (süre verir, ad vermez; güvenilirliği kaynaklarla doğrulanamadı, iPad'de deneme yapılıyor); (b) Google
+  Takeout izleme geçmişi dosyasını içe aktarmak (ad, kanal, izlenme zamanı var; süre ve cihaz yok). İkisi zaman
+  damgasıyla birleştirilir. Kullanıcı iPad'de telefondakiyle aynı Google hesabını kullanıyor.
+- Telefon bulgusu (2026-11-30, cihazda ölçüldü): Instagram videoları medya oturumu açmıyor; çalan medya kaynağı
+  Instagram'da izleneni göremez, yalnız ekran kaynağı süreyi verir. YouTube uygulaması telefonda henüz sınanmadı.
+  APK `d5ee84e` telefona `adb` ile kuruldu (mağaza dışı kurulumu sistem engelliyordu); bildirim erişimi verildi,
+  dinleyici bağlandı.
 
 **Sahne: ileri güne konan kayıt**
 
@@ -1040,3 +1052,15 @@ bölüm 7'nin başındaki nottadır. Öteki kurallar geçerlidir.
   uygulaması bu kitaplıkla derleniyor; ayarlarına oradan bakılabilir).
 - F-Droid'in alt dizinden Rust ve NDK derlemesi.
 - `setAlarmClock` yolunun bugünkü uygulamada hangi izinle çalıştığı ve Play beyanıyla uyumu.
+
+**Gelecek planları**
+
+- iOS/iPadOS uygulaması. Kullanıcı (2026-11-30): "geleceğe plan olarak ios uygulaması yapma planı koyalım üyelikle
+  giriş yapılır aynı üyelikler birleştirilir." Plan gelecektir, tarihsizdir: Ajanda'nın iOS/iPadOS uygulaması
+  yapılır; üyelikle giriş yapılır, aynı üyeliğe bağlı cihazların (Android telefon, iPad, PC) verisi birleştirilir.
+- Açık tasarım soruları (karar verilmedi): üyeliğin ne olduğu (kendi hesap sistemi mi, mevcut PC servisi
+  eşleşmesi mi); verinin nerede birleştiği (bugün veri telefonda ve kullanıcının kendi PC servisinde duruyor;
+  Kulis'in "veri telefondan çıkmaz" sözü üyelik ve çok cihazla yeniden yazılmalı); Mac'siz derleme ve Apple
+  geliştirici hesabı.
+- Bilinen sınır (2026-11-30 araştırması): iOS/iPadOS'te bir uygulama başka uygulamaların çaldığı medyayı okuyamaz
+  ve Ekran Süresi verisi cihazdan dışarı çıkarılamaz. iOS uygulaması tek başına "iPad'de ne izlendi"yi getirmez.
