@@ -114,7 +114,8 @@ Sıra: fizibilite (yapıldı; özeti §11), tasarım (bu belge), kod.
 - **Asistan ve PC.** Asistan PC'de çalışır ve dosya sistemine erişebilir. Bu yüzden PC grubunun cümlesinde
   "asistan göremez" **denmez**. Verdiğimiz söz daha dardır ve sınanabilir: gözlem günlüğünü hiçbir asistan aracı,
   istem ya da özet taşımaz; ajanda deposuna (`eren.db`) girmez. Asıl koruma veriyi kaynakta küçültmektir (§4.3:
-  ham pencere başlığı diske hiç yazılmaz) ve PC'deki kopyanın kısa ömrüdür (teslimden 7 gün sonra silinir).
+  yalnız medya sitesi ve oynatıcı başlığı "ad" olarak yazılır, başka pencere başlığı diske yazılmaz) ve PC'deki
+  kopyanın kısa ömrüdür (teslimden 7 gün sonra silinir; teslim yokken en çok 60 gün).
   Telefonun anahtarına şifreleme düşünüldü, tek kullanıcılı kurulumda getirisi karmaşıklığını karşılamadığı için
   alınmadı **[?]** (§9, soru 8).
 - **Bildirim erişimi.** Medya oturumlarını okumanın tek yolu bildirim dinleyicisi iznidir (§4.1); bu izin
@@ -147,8 +148,15 @@ satırının açıklama yerinde, `govde` `kursun` ile görünür; koçan ve halk
   birleşir (halkanın dilim kuralıyla aynı).
 - **Ayrıntı.** Oturum düzeyi. Hangi uygulamanın ne kadar meta veri verdiği **[D?]**: dilimin ilk adımı cihazda
   denemektir (video uygulaması, müzik uygulaması, tarayıcı; ekran açık ve kapalı).
-- **Nerede.** Telefonda `medya` defteri. Başlık saklama kapalıysa başlık ve sanatçı hiç yazılmaz, yalnız süre ve
-  uygulama.
+- **Nerede.** Telefonda iki defter: `medya` (süre, uygulama; 400 gün) ve `medya-ad` (başlık, sanatçı, içerik
+  uzunluğu; 90 gün; içerik uzunluğu adla birlikte silinir). Başlık saklama kapalıysa başlık ve sanatçı hiç
+  yazılmaz, yalnız süre ve uygulama.
+- **Saklama.** Gözlem dönemleri artık 200 ile sınırlı değildir (güvenlik sınırı 20 000); asıl sınır saklama
+  süresidir. Eski dönemler `<kaynak>-donemler` arşiv tablosunda durur (en yeni 16'sı `<kaynak>-imlec`'te);
+  "Kulis geçmişini sil" arşivi de siler. Ad budaması (90 gün) saat sıçramasından sonra beklemeden, sıçramadan
+  önceki saate göre yapılır. Saat ileri sıçradığında bütün budamalar (ham satırlar, adlar, dönemler) güvenilen
+  saate göre yapılır; sıçrama hangi yoldan fark edilirse edilsin (saatlik toplama, dinleyici yoklaması, medya
+  olayı, şarj alıcısı, ajanda gözlemcisi) geçmiş silinmez.
 - **Kullanıcı ne yapar.** Ayarlar'dan "Bildirim erişimi"ni açar. Yan yüklenen uygulamada Android 13+ önce kısıtlı
   ayar engeli çıkarır: Uygulama bilgisi, üç nokta, "Kısıtlı ayarlara izin ver" (ikincil kaynak, §11). Kaynak
   satırı bu iki adımı sırayla anlatır.
@@ -163,6 +171,19 @@ satırının açıklama yerinde, `govde` `kursun` ile görünür; koçan ve halk
 
 - **Kapsam.** Dinleyicinin bağlı olduğu aralıklar (`onListenerConnected` / `onListenerDisconnected` ve saatlik
   işteki yoklama) `MEDYA` kapsamıdır; dışında "hiçbir şey çalmadı" denmez.
+  - 30 saniyeden kısa dinleyici kopukluğu boşluk sayılmaz (en kısa oturumdan kısa; saklanacak oturum barındıramaz).
+  - "Bilinmiyor" yalnız kaynağın ilk gözleminden sonraki kopukluklar içindir. İlk gözlemden ve geçmiş silmeden
+    önceki zamanda medyanın hiçbir izi olmaz: o günler kaynak eklenmeden önceki hâliyle görünür. Kaynağın
+    kapatılıp yeniden açıldığı ara "bilinmiyor"dur.
+- **Mesajlaşma uygulamaları [K, kullanıcı kararı 2026-11-29].** Mesajlaşma türündeki uygulamaların medya oturumu
+  (sesli mesaj) kaydedilmez: olay, ad ve uygulama satırı yazılmaz. Önceden yazılmış olan gösterilmez; diskte
+  ömrü dolana ya da "Kulis geçmişini sil"e dek durur. Mesajlaşma yalnız yerleşik uygulama türü listesindeki
+  paketlerle tanınır; listede olmayan mesajlaşma uygulaması elenmez.
+- **Silme ve yeniden açma.** Silme ve yeniden açma sınırından önce damgalanmış medya olayı yazılmaz. Çalarken
+  "Kulis geçmişini sil" yapılırsa süren oturumun kalanı yeni bir "başladı" ile kaydedilir; silinen kısmın adı ve
+  bitişi yazılmaz.
+- **Yazım sıklığı.** Olay üretmeyen medya geri çağrısı diske yazmaz ve hesap önbelleğini boşa düşürmez.
+  Aynı bağlantının 30 saniye içindeki olaysız yoklaması depoya dokunmaz.
 
 ### 4.2 Health Connect (telefon)
 
@@ -189,17 +210,21 @@ satırının açıklama yerinde, `govde` `kursun` ile görünür; koçan ve halk
 
 ### 4.3 PC kullanımı
 
-- **Ne toplanır.** Öndeki uygulamanın dilimleri: başlangıç, bitiş, uygulama (yürütülebilir dosya adı ve görünen
-  ad), tür (`UygulamaTuru` kodu), varsa site adı, varsa proje adı, varsa medya başlığı. Ayrıca PC'nin hâli:
-  izleniyor, kilitli, uykuda, kapalı.
-- **Kaynakta küçültme [K].** Ham pencere başlığı bellekte işlenir, **diske yazılmaz**. Başlıktan yalnız üç şey
-  çıkarılıp saklanır:
+- **Ne toplanır (tam liste).** Öndeki uygulamanın adı (exe adıyla), başlangıç ve bitiş anı, tanınan sitenin adı;
+  ayrıca PC'nin açık (izlenen), kilitli, uykuda ve kapalı olduğu aralıklar (uyku ve kapanış Windows olay
+  günlüğünden okunur). Tür (`UygulamaTuru` kodu) bunlardan türetilir.
+- **Kaynakta küçültme [K].** Ham pencere başlığı bellekte işlenir; diske yalnız aşağıdakiler yazılır:
   1. `site`: tarayıcı başlığı bilinen bir kalıpla bitiyorsa sitenin adı (kapalı liste; video, müzik, mesaj ve
      sosyal siteler).
-  2. `baslik` ve `sanatci`: yalnız medya sitesinde ya da oynatıcıda ve "başlıkları sakla" açıksa.
+  2. `ad`: medya sitelerinde ve oynatıcılarda pencere başlığının tamamı saklanır. Bu, video ya da parça adının
+     yanında o sitedeki arama sorgusunu, hesap sayfası başlığını ve oynatıcıda açılan dosya adını da kapsar;
+     Spotify uygulamasında sanatçı adı da yazılır. Kullanıcı bunu kabul etti (2026-11-29); koşul:
+     `eren kulis pc ac` iletisi bunu açıkça söyler (söylüyor). İstemeyen `eren kulis pc ac --basliksiz` kullanır.
   3. `proje`: başlık, proje listesindeki bir adı içeriyorsa (§4.4).
-  Listede olmayan her başlık atılır. Tarayıcının gizli penceresi başlığından tanınabiliyorsa `site` ve `baslik`
-  yazılmaz; her tarayıcıda tanınıp tanınmadığı **[D?]**.
+  Başka her pencere başlığı (editör, terminal, ofis, medya dışı tarayıcı sayfası) atılır. Tarayıcının gizli
+  penceresi başlıktaki işaretle tanınır ve `site` ile `ad` yazılmaz. İleti kullanıcıya "yalnız Edge ve Firefox'ta
+  tanınır; Chrome, Brave, Opera ve Vivaldi'nin gizli penceresinde site adı ve medya başlığı yazılır" der. Bu
+  cihazda ölçülmedi **[D?]**.
 - **Nasıl.** Yoklayıcı 5 saniyede bir öndeki pencereyi, sürecini ve son girdiden beri geçen süreyi okur (§5.1).
   Girdi 3 dakikadır yoksa dilim son girdi anında biter (ActivityWatch'ın varsayılan eşiği; §11).
   İstisna: türü video, müzik ya da oyun olan dilimde boşta kesmesi uygulanmaz (izlerken ve oyun kumandasıyla
@@ -329,12 +354,25 @@ tarayıcı eklentisi (adres çubuğu; başlık kuralı yetiyor), erişilebilirli
 - Her kayıt tek artan bir sıra numarası taşır. Biçim **[Ö]**: günlük dosya başına satır satır JSON; depolama
   portu üzerinden SQLite de olabilir (`depo.ts` "tek `node:sqlite` kullanıcısı" kuralını bozmadan).
 - **Ömür [K].** Telefonun teslim aldığı kayıt 7 gün sonra silinir. Teslim alınmayan kayıt en çok 60 gün bekler,
-  sonra en eskiden düşer; telefonda o aralık bilinmiyor olur. Uzun süreli geçmişi yalnız telefon tutar (400 gün,
-  `HAM_SAKLAMA_GUN`).
+  sonra en eskiden düşer; telefonda o aralık bilinmiyor olur. 60 gün kuralı durum dosyası olmadan da işler.
+  Telefona teslim (K4) henüz yok; o yüzden şimdilik her kayıt 60 güne kadar durur. Uzun süreli geçmişi yalnız
+  telefon tutar (400 gün, `HAM_SAKLAMA_GUN`).
+- **Dayanıklılık.** `durum.json` yok, boş ya da bozuksa günlük sıfırlanmaz: sayaç ve dizin gün dosyalarından
+  yeniden kurulur, günlük kimliği yenilenir, teslim geçmişi boşalır. Yazmalar diske boşaltılır (`fsync`); yarım
+  kalan son satır sonraki kaydı bozmaz.
+- **Artıklar.** Geçici dosya artıkları (`durum.json.*.tmp`, `gunluk\*.tmp`) açılışta ve saatlik işte, özellik
+  kapalıyken de süpürülür; silinemeyen dosya atlanır ve yüklemeyi durdurmaz. Özellik kapalıyken `durum.json`'da
+  PC izi (açık dilim) kalmaz: servis açılınca denetim noktası günlüğe geçirilir, durum boşaltılır.
+- **Elle silme.** Silme komutu yok. Koşul: `eren kulis pc kapat`; `eren kulis durum` çıktısında Yoklayıcı satırı
+  "çalışmıyor" olana dek bekle (erken silinirse servis son açık kaydı yeniden yazar); sonra önce `gunluk`
+  klasörünü, sonra `durum.json`'u sil.
 - Açık dilim en çok 15 dakikada bir kesilip yazılır; telefon bitmemiş bir oturumun yazılmış kısmını görür, motor
   bitişik parçaları birleştirir.
 - İşletim: `eren kulis durum` (kaynaklar, son kayıt, bekleyen kayıt sayısı; içerik göstermez), `eren kulis steam`,
-  `eren kulis psn-giris`, `eren kulis sil`.
+  `eren kulis psn-giris`, `eren kulis sil`. `eren kulis durum` Yoklayıcı satırında dört durum söyler: çalışıyor,
+  çalışmıyor, "durmayı bekliyor" (anahtar kapalı ama servis henüz uygulamadı), "bilinmiyor" (durum dosyası
+  okunamadı). Servis günlüğüne yalnız sayı taşıyan yeni olaylar düşer: `gunluk_yeniden_kuruldu`,
+  `pc_artigi_kapandi`, `artik_supuruldu`.
 
 ### 5.3 Kanal: `/gozlem` **[Ö; sözleşme sahibi karar verir]**
 
@@ -349,8 +387,13 @@ tarayıcı eklentisi (adres çubuğu; başlık kuralı yetiyor), erişilebilirli
   `parca{kayitlar, son_sira, devami}` (yinelenir) → telefon kapatır. Öteki yukarı çerçeveler:
   `ayar{kaynak, acik, basliklar?}` ve `sil{kaynak?}`; ikisine de `tamam`.
 - **Değişmezler [K].** (1) Yukarı çerçevelerin hiçbiri serbest metin ya da gözlem verisi taşıyamaz; şema katıdır.
-  (2) `gunluk_id` değişmişse (PC'de günlük sıfırlanmış) telefon PC defterini atar ve baştan çeker. (3) Parça en
-  çok 500 kayıt ya da 256 KiB. (4) `iste` teslim onayıdır: `sonra_sira`'ya kadar olanlar teslim alınmış sayılır.
+  (2) `gunluk_id` değişmişse telefon PC defterini atar ve baştan çeker. Kimlik değişimi artık "PC'de veri silindi"
+  demek değildir (durum dosyası kaybında günlük gün dosyalarından yeniden kurulur, §5.2); telefon baştan çekince
+  PC'de duran kayıtların hepsini alır. (3) Parça en çok 500 kayıt ya da 256 KiB. (4) `iste` teslim onayıdır:
+  `sonra_sira`'ya kadar olanlar teslim alınmış sayılır. (5) Ekleme hatasından sonra sıra numaralarında boşluk
+  olabilir; telefon sıranın yoğun olduğunu varsaymaz.
+- **Açık karar (K4; tasarlanırken kullanıcıya sorulacak).** Kimlik yenilenince bugünkü değişmez 2'ye göre telefon
+  PC defterinin tamamını (400 güne kadar) atar ve PC'den en çok 60 günü geri alır.
 - **Kayıt türleri.**
 
 | Tür | Alanlar | Not |
@@ -455,14 +498,14 @@ adım, etiketler) **değişmez**. İç bölge, PC ya da hesap kaynağı çalış
 | Konsol izi | 60–68 | 8 | Dilim: "İzle ve dinle" grup rengi. Belirsiz süre: pencere boyunca `kursun` %40 taralı yay |
 | PC izi | 72–86 | 14 | İzlenen ama boş: `oluk`. Dilim: grup rengi. Bilinmeyen aralık: oluk yok (kâğıt) |
 | Commit | 79 | | PC izinin içinde 5 dp daire: `kagit` dolgu, 1,5 dp `murekkep` çerçeve |
-| Dinleme çizgisi | 100 | 2 | Telefonda çalan medya: `murekkep` %50 çizgi (ekran kapalıyken de) |
+| Dinleme çizgisi | 100 | 2 | Telefonda çalan medya: `murekkep` %50 kesik çizgi (ekran kapalıyken de; düz çizgi şarj çizgisinden ayırt edilemiyordu). Bilinmeyen medya aralığı: aynı yarıçapta noktalı yay (`kursun` %70, 2 dp nokta, 6 dp adım) |
 
 - Sıra dıştan içe: telefon (eski "ekran izi"; ad değişir, ölçü değişmez), PC, konsol. Aynı açıda üst üste gelen
   yaylar aynı anı gösterir: PC'de çalışırken ele alınan telefon, dolu PC yayının hizasında kısa telefon dilimi
   olarak kendiliğinden görünür.
 - Dilim kuralları aynı (30 saniyeden kısa atılır, 3 dakikadan kısa aralı aynı grup birleşir, en küçük 0,8°).
 - Lejanta, yalnız ilgili katman varsa, üçüncü satır eklenir: "dıştan içe: telefon, PC, konsol", "○ commit",
-  "▨ saati belirsiz". Öğeler metindir.
+  "▨ saati belirsiz", "medya bilinmiyor" (noktalı yay; yalnız medya boşluğu varsa). Öğeler metindir.
 - Gün dökümü satırları cihaz adıyla başlar: "14:05–15:40 PC, {uygulama}, Oku ve üret, 1 sa 35 dk";
   "16:12 Commit, {proje}"; "21:00–10:00 arası PlayStation, {oyun}, yaklaşık 1 sa 20 dk, saati belirsiz";
   "17:00–18:10 PC bu aralıkta görünmüyor".
@@ -500,12 +543,16 @@ Günün izlenenleri ve dinlenenleri. Başlık "Repertuvar"; en çok 5 satır, fa
   site} · PC" (telefonda cihaz yazılmaz); sağda `deger` süre. Aynı başlık gün içinde yinelendiyse tek satır,
   süreler toplanır, sonuna "3 kez".
 - Sıra süreye göre. Satıra dokununca halka o oturumun başına döner.
-- Başlık saklama kapalıysa ya da hiç oturum yoksa bölüm görünmez.
+- Başlık saklama kapalıysa bölüm görünmez; hiç oturum yoksa da görünmez, yalnız medya bilinmeyen bir aralık
+  varsa bölüm yalnız notla görünür: "Bu günün çalanları bilinmiyor.". Adsız satırın alt yazısı "içeriğin adı gelmedi".
 - **Başlıklar başka hiçbir yere taşınmaz [K]:** hikâyeye, başlık cümlesine, nota, rekora ve haftanın afişine
   içerik adı girmez; oralarda yalnız tür ve süre geçer ("40 dakika video").
 
 ### 7.5 Okuma satırı ve hikâye
 
+- Medya bilinmeyen aralık varsa okuma satırına "Çalan medya bilinmiyor" eki gelir; gün dökümünde aralık satırı
+  "Çalan medya bu aralıkta bilinmiyor". Okumada ve dökümde medya için yalnız uygulama adı geçer ("Kısa Video
+  çalıyordu"); içerik adı yalnız Repertuvar'dadır.
 - Halka okuması tek satır kalır; en çok iki cihaz: "PC'de {uygulama}; telefonda {uygulama}." Konsol: "{oyun},
   PlayStation." Belirsiz yayda: "{oyun}: bu aralıkta bir yerde 1 sa 20 dk."
 - Hikâyeye eklenen şablonlar (ses `KULIS.md` §10.1; saatler dokunulabilir):
@@ -553,7 +600,7 @@ olan günlerde. Oyun ve izleme süresine rekor ya da seri verilmez.
 | Bu telefondan | Ajanda kayıtları, Telefon kullanımı, Adımlar, Şarj | Bugünkü gibi | Bugünkü gibi |
 | | Çalan medya | "Bu telefonda çalan videonun ve müziğin adı. Bildirimlerin okunmaz." | "Ayarlardan izin ver" ya da anahtar |
 | | Health Connect | "Saatinden ve sağlık uygulamalarından adım ve uyku." | "İzin ver" ya da anahtar |
-| PC'nden | PC kullanımı | "PC'de öndeki uygulama, projelerin ve commit'lerin. Pencere başlıkları saklanmaz." | Anahtar; eşleşmemişse "PC ile eşleş" |
+| PC'nden | PC kullanımı | "PC'de öndeki uygulama, projelerin ve commit'lerin. Medya sitelerinin ve oynatıcıların pencere başlığı dışında başlık saklanmaz." | Anahtar; eşleşmemişse "PC ile eşleş" |
 | Hesaplarından | Steam | "Oyun sürelerin. PC'n Steam'e senin anahtarınla sorar." | Anahtar; kurulmamışsa "PC'de kurulur" |
 | | PlayStation | "Oyun sürelerin. Resmi olmayan bir yoldan okunur." | Anahtar; kurulmamışsa "PC'de kurulur" |
 
@@ -587,7 +634,7 @@ birbirinden bağımsızdır ve hemen başlayabilir.
 |---|---|---|---|
 | **K1 Çalan medya** | motor, ekran | Yok | İlk adım cihaz denemesi: üç uygulama türünde hangi meta veri geliyor, dinleyici bir gece yaşıyor mu; sonuç §10 tablosuna yazılır. Sonra: `MEDYA` kaynağı, oturum üretimi ve kapsamı sahte denetleyicilerle sınanmış; kaynak satırı ve izin akışı; Repertuvar ve dinleme çizgisi; bildirim geri çağrılarının boş olduğunu sabitleyen test |
 | **K2 Health Connect** | motor, ekran | Yok | `SAGLIK` kaynağı; adımda öncelik ve sensöre düşüş sınanmış; uyku kaydı tahminin yerine geçiyor; kaynak satırı; Health Connect'siz cihazda satır pasif; 30 günlük ilk dolum |
-| **K3 PC yoklayıcı** | PC servisi | Yok | İlk adım §5.1 deneyi. Sonra: yoklayıcı, dilim üretimi, tür ve başlık kuralları, günlük, `eren kulis durum`; ham başlığın diske yazılmadığını sabitleyen test; kendi makinede 3 gün çalışmış ve bir günün dökümü elle doğrulanmış; işlemci ve bellek ölçülmüş. Telefon gerekmez |
+| **K3 PC yoklayıcı** | PC servisi | Yok | İlk adım §5.1 deneyi. Sonra: yoklayıcı, dilim üretimi, tür ve başlık kuralları, günlük, `eren kulis durum`; medya dışı ham başlığın diske yazılmadığını sabitleyen test; kendi makinede 3 gün çalışmış ve bir günün dökümü elle doğrulanmış; işlemci ve bellek ölçülmüş. Telefon gerekmez |
 | **K4 Kanal** | köprü, PC servisi, motor | K3 | `/gozlem` şemaları ve vektörleri; servis ucu; telefonda istemci ve `PC` defteri; sahte servisle uçtan uca test (imleç, parça, günlük kimliği değişimi, silme kuyruğu); yukarı çerçevelerin veri taşıyamadığını sabitleyen şema testi |
 | **K5 PC ekranda** | motor, ekran | K4 | `CihazDilimi`, PC özeti, kapsam, saat farkı, uyku düzeltmesi; PC izi, PC koçanı, kadro, okuma ve hikâye şablonları; yalnız telefon kaynaklı Kulis'in ekran görüntüleri değişmemiş |
 | **K6 Projeler ve commit** | PC servisi, motor, ekran | K5 | Proje eşleme ve commit okuma; commit işaretleri, proje süresi, "eşlenmedi" süresi; ilk haftanın eşleme oranı ölçülüp bu belgeye yazılmış |
@@ -617,6 +664,8 @@ haritasındaki ortak dosya sırasına girer.
 | 9 | **Hangi klasörler "proje" sayılsın?** | Servisin proje listesiyle başla; eksik olanı sen eklersin | Sorulmadı; öneriyle ilerleniyor, geri alınabilir |
 | 10 | **Health Connect'e uyku yazan bir saatin ya da uygulaman var mı?** (bilgi) | Yoksa uyku tahmini aynen sürer; kaynak yine adım için işe yarar | Sorulmadı |
 
+Not (2026-11-29): medya sitelerinde ve oynatıcılarda başlık "ad" olarak yazılır (§4.3); kullanıcı bunu ayrıca kabul etti.
+
 2026-11-29: kullanıcı 1-5 ve 8 için önerileri kabul etti. Sonuç: PlayStation ertelendi (K9 ayrı hesap deneyine kadar başlamaz); PC için kendi yoklayıcımız yazılıyor; YouTube için hesap yolu yok, medya dinleyicisi ve PC başlığı; bildirim erişimi izni verilecek; adlar 90 gün, süre ve tür 400 gün saklanır; PC'deki kopya teslimden 7 gün sonra silinir, şifreleme yok. K1 ve K3 başladı; K2, K1'in ardından.
 
 ## 10. Riskler ve dilimlerin ilk adımında ölçülecekler
@@ -630,6 +679,8 @@ haritasındaki ortak dosya sırasına girer.
 | K3 | `conhost --headless` altından öndeki pencere okunuyor mu | §5.1 deneyi | İkinci zamanlanmış görev ya da ActivityWatch |
 | K3 | Uyku ve kapanış olay günlüğünden sınıflanabiliyor mu; evrensel uygulamanın gerçek süreci çözülüyor mu; kumanda girdisi "son girdi"yi yeniliyor mu | Deney | Aralık bilinmiyor kalır; ad çerçeveden; oyun türünde boşta kesmesi zaten yok |
 | K3 | Antivirüs yoklayıcıyı işaretliyor mu | Kendi makinede 3 gün | Süreç içi yerel çağrıya geç |
+| K1 (2026-11-29, kod main'de; cihazda hiç çalışmadı) | **[D?]** Manifest süzgecinin değer biçimi (`dumpsys notification`); bir gecede oluşan dönemler ve boşluk saatleri (bir şey çalmıyorken süreç ölürse kapsam yalnız saatlik işle uzar, uzun "bilinmiyor" aralıkları çıkabilir); sık durum yayınlayan uygulamada yazımın seyrelmesi (`medya-imlec.tsv` değişim zamanı); çalarken silme; sesli mesajın deftere düşmemesi; 2 dp noktaların gerçek ekranda okunması; izni bugün verince önceki sayfaların eskisiyle aynı kalması; tarihi yıllar ileri alıp geri alınca geçmişin durması | Cihazda, yukarıdaki satırlarla birlikte | Noktalar okunmuyorsa adım ya da çap ayarlanır; öteki bulgularda sonuca göre düzeltilir |
+| K3 (2026-11-29, kod main'de; varsayılan kapalı, canlıya kurulmadı) | **[D?]** Kilit canlı ölçülmedi (`-AralikMs 2000 -Adet 30` ile Win+L); gizli pencere tanıma (Edge ve Firefox dışında); kumanda girdisi; 3 gün ölçütü ve antivirüs | Kurulumdan sonra kendi makinede | Gizli pencere kuralı daraltılır ya da kullanıcı `--basliksiz` kullanır |
 | K7 | Steam yanıt alanları ve sayacın güncellenme gecikmesi | Bir oyun oturumunda 5 dakikada bir sorgu | §6.3 kural 6 sıkılaştırılır |
 | K9 | İkinci hesap ana hesabın sürelerini görebiliyor mu; son oynama anının anlamı; sayaç gecikmesi | Ayrı hesapla deney | Soru 1'e dönülür |
 

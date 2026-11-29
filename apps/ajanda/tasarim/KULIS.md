@@ -353,7 +353,8 @@ altında 12 dp.
 - Bugün için "şimdi"den sonrası boş oluk; geçmiş günde tutamak 23:59'da değil, son veri noktasındadır.
 - **Lejant** (halkanın 12 dp altında, iki satır, sola yaslı): dört grup (10 dp daire + ad, `kucuk`), sonra
   ikinci satırda işaretler: "● biten iş", "| plan" (mavi çentik), "— gecikme" (kırmızı), "▬ tahmini uyku",
-  "▮ adım". Lejant öğeleri metindir; renk tek başına anlam taşımaz.
+  "▮ adım", ve yalnız çalan medya kaynağında bilinmeyen aralık varsa "┄ medya bilinmiyor" (noktalı yay).
+  Lejant öğeleri metindir; renk tek başına anlam taşımaz.
 - Lejantın altında metin düğmesi **"Gün dökümünü oku"** (`dugme`, `murekkep`, altı çizili, 48 dp): alt
   sayfa açar; her satır bir blok: "09:12–09:40 Ekran açık, Sosyal ve mesaj, 28 dk", "11:05 İş bitti:
   {iş}, plan 11:00", "00:40–07:55 Tahmini uyku". Satır 52 dp, `kagitKart` zemin, saat `deger`.

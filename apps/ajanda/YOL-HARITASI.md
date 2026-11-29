@@ -627,7 +627,11 @@ etiketler, boş günde gravür) girdi; Spot açıklarından (a) ve (c) kapandı.
 
 Telefon dışı ve ek kaynakların (çalan medya, Health Connect, PC kullanımı, projeler ve commit'ler, Steam,
 PlayStation) Kulis'e getirilmesi `tasarim/KULIS-KAYNAKLAR.md`'de tasarlandı (`78feb84`). Durum: tasarım
-yazıldı, belgenin §9'undaki kullanıcı kararları bekleniyor; kod başlamadı.
+yazıldı; §9'daki kullanıcı kararlarından 1-5 ve 8 kabul edildi. K1 çalan medya ve K3 PC yoklayıcı 2026-11-29'da
+main'e birleşti (K1 iki gözden geçirme ve iki düzeltme turundan, K3 de aynı turlardan geçti). K3 varsayılan kapalı
+ve canlı makineye kurulmadı (kurulum kullanıcıya sorulacak); K1 cihazda hiç çalışmadı. Sırada: K2 Health Connect
+(kullanıcıya soru: Health Connect'e uyku yazan saat ya da uygulama var mı), K4 telefona teslim, cihaz bulguları,
+vektör levhaların gravürle değişmesi. Ayrıntı bölüm 8'de.
 
 ---
 
@@ -987,6 +991,25 @@ bölüm 7'nin başındaki nottadır. Öteki kurallar geçerlidir.
 - (l) "Adım, yaklaşık" yazısı ve plan dipnotu hiçbir görüntüde ve cihazda görülmedi.
 - (m) Takvim'in boş gün kartı vektör kaldı; Perde'de sırma, zemin, lamba ve gül de vektör.
 - (n) Hafta kuralı iki yerde (`KulisEsleyici` ve `PerdeMalzemesi`); ortaklaştırılabilir.
+
+**Kulis ek kaynakları (K1 ve K3, 2026-11-29 main)**
+
+- Durum: K1 çalan medya ve K3 PC yoklayıcı main'de. K3 varsayılan kapalı, canlıya kurulmadı. K1 cihazda hiç
+  çalışmadı. Sözleşme ve kurallar `tasarim/KULIS-KAYNAKLAR.md` §4.1, §4.3, §5.2, §5.3, §7 ve §10'dadır; lejant
+  `tasarim/KULIS.md` §5.4'te.
+- KAPANDI: mesajlaşma uygulamalarının sesli mesajları kararı (kullanıcı, 2026-11-29): kaydedilmez, §4.1.
+- Sırada: K2 Health Connect (kullanıcıya soru: Health Connect'e uyku yazan saat ya da uygulama var mı), K4
+  telefona teslim (açık karar: günlük kimliği yenilenince telefonun PC defterini atıp en çok 60 günü geri alması,
+  K4 tasarlanırken kullanıcıya sorulacak), cihaz bulguları, Sahne'deki vektör levhaların gravürle değişmesi.
+- Açık kalanlar: `kulis_kaynak_medya` gravürü yok (geçici olarak suflör gravürünün köşesi); K1 geri çağrıları hâlâ
+  ana iş parçacığında (cihazsız taşınmadı); PC servisinde `dis-dunya.test.ts › tekilKilit.al` testi canlı servis
+  çalışırken bu makinede düşer (dal kaynaklı değil). Cihazda doğrulanacakların listesi `KULIS-KAYNAKLAR.md` §10'da.
+
+**Sahne: ileri güne konan kayıt**
+
+- İleri güne konan yeni kayıt 09:00 önerisiyle saatli açılır; davranış main'dedir (sözleşmesi `tasarim/SAHNE.md`
+  §3.8 ve §8.6). Cihazda bakılacak: sayfayı mezuranın üstünden çapraz kaydırınca önerinin sahiplenilip
+  sahiplenilmediği; "Bitti"den sonra mezuranın görünür yere gelmesi.
 
 **Takvim**
 
