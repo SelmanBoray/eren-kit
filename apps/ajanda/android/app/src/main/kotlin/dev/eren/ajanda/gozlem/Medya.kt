@@ -269,10 +269,23 @@ data class MedyaVerisi(
  * - Her kapsam dönemi kendi içinde hesaplanır; dönemler arası boşlukta köprü kurulmaz.
  * - Aynı uygulamanın aynı başlıklı parçaları, araları [BIRLESME_MS]'den kısaysa birleşir (duraklatıp sürdürme).
  * - Birleşmeden sonra [EN_KISA_MS]'den kısa kalan oturum atılır.
+ * - Mesajlaşma uygulamasının oturumu hiç sayılmaz ([elenir]).
  */
 object MedyaHesabi {
     const val EN_KISA_MS = 30_000L
     const val BIRLESME_MS = 3 * 60_000L
+
+    /**
+     * Bu türdeki uygulamanın medya oturumu kaynağa girmez: mesajlaşma. Sesli mesaj oynatıcısı da medya oturumu açar ve
+     * başlığa kişi ya da sohbet adını koyar; o ad "video ve müzik adı" değildir, süresi de dinleme sayılmaz. Eleme iki
+     * yerdedir: yazarken ([GozlemToplayici.medyaOlaylariEtkili]: ne olay ne ad ne uygulama satırı yazılır) ve okurken
+     * ([oturumlar]: eleme yokken yazılmış eski satır hesaba ve ekrana girmez). Kapsamı değiştirmez: dinleyici o sırada
+     * gözlüyordu, orada video ya da müzik çalmadı.
+     *
+     * Tür [UygulamaTurleri]'nden gelir; mesajlaşma yalnız oradaki yerleşik paket listesiyle tanınır (Android'in
+     * kategorisi mesajlaşmayı "sosyal" bildirir). Listede olmayan mesajlaşma uygulaması elenmez.
+     */
+    fun elenir(tur: UygulamaTuru): Boolean = tur == UygulamaTuru.MESAJ
 
     private class Ham(val basMs: Long, var bitMs: Long, val paket: String, val baslik: String?, var sanatci: String?, var icerikSureMs: Long?)
 
@@ -288,8 +301,10 @@ object MedyaHesabi {
         }
         val adHaritasi = adlar.mapValues { (_, a) -> Triple(a.baslik, a.sanatci, a.sure) }
         val sonuc = v.olaylar.donemBasina({ it.anMs }) { satirlar, donem -> donemin(satirlar, donem, adHaritasi) }
-        return sonuc.sortedBy { it.basMs }.map { h ->
+        return sonuc.sortedBy { it.basMs }.mapNotNull { h ->
             val b = v.uygulamalar[h.paket]
+            val tur = b?.tur ?: UygulamaTurleri.tur(h.paket, null)
+            if (elenir(tur)) return@mapNotNull null
             MedyaOturumu(
                 basMs = h.basMs,
                 bitMs = h.bitMs,
@@ -298,7 +313,7 @@ object MedyaHesabi {
                 kaynakAdi = b?.ad ?: UygulamaTurleri.BILINMEYEN_AD,
                 baslik = h.baslik,
                 sanatci = h.sanatci,
-                tur = b?.tur ?: UygulamaTurleri.tur(h.paket, null),
+                tur = tur,
                 icerikSureMs = h.icerikSureMs,
             )
         }

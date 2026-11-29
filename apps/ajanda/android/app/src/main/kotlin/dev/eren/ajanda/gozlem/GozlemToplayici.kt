@@ -377,6 +377,17 @@ class GozlemToplayici(
         medyaSonYazim = null
     }
 
+    /** Paket -> tür; bu süreçte paket başına bir kez sorulur. */
+    private val medyaTurleri = HashMap<String, UygulamaTuru>()
+
+    /**
+     * Paketin medya oturumu kaynağa girmiyor mu ([MedyaHesabi.elenir]: mesajlaşma). Tür okuyucudan; paket görünmüyorsa
+     * yerleşik listeden.
+     */
+    private fun medyaElenir(paket: String): Boolean = MedyaHesabi.elenir(
+        medyaTurleri.getOrPut(paket) { runCatching { kaynaklar.medya?.uygulama(paket) }.getOrNull()?.tur ?: UygulamaTurleri.tur(paket, null) },
+    )
+
     /**
      * Dinleyiciden: yeni olaylar ([olaylar] boşsa yalnız yoklama: "hâlâ bağlıyım"). Olaylar yazılır, yeni uygulamanın
      * adı öğrenilir ve kapsam şimdiye uzar. Kaynak çalışmıyorsa (kapalı ya da izinsiz) hiçbir şey yazılmaz.
@@ -384,7 +395,7 @@ class GozlemToplayici(
      * Olaysız yoklama, aynı bağlantının son yazımından [YOKLAMA_EN_SIK_MS] geçmeden gelirse hiçbir şey yapmaz (depo
      * okunmaz, yazılmaz; dönen etki boştur): dinleyici ne kadar sık çağırırsa çağırsın yazım dakikalık yoklamayla ve
      * gerçek olaylarla sınırlı kalır. "Başladı"sı bu süreçte görülmemiş oturumun adı ve bitişi yazılmaz
-     * ([medyaAciklar]).
+     * ([medyaAciklar]). Mesajlaşma uygulamasının oturumu hiç yazılmaz ([medyaElenir]); kapsam yine uzar.
      * @param bagliBeriMs olayları üreten bağlantının başladığı an (dinleyici koparken yolladığı son olaylarda da).
      */
     @Synchronized
@@ -398,7 +409,8 @@ class GozlemToplayici(
         val gecerli = ArrayList<MedyaOlayi>(olaylar.size)
         for (o in olaylar) {
             val yazilir = when (o.tur) {
-                MedyaOlayTuru.BASLADI -> o.paket != null && medyaAciklar.add(o.oturum)
+                // Mesajlaşma uygulamasının "başladı"sı yazılmaz; açıklar arasına girmediği için adı ve bitişi de yazılmaz.
+                MedyaOlayTuru.BASLADI -> o.paket != null && !medyaElenir(o.paket) && medyaAciklar.add(o.oturum)
                 MedyaOlayTuru.BITTI -> medyaAciklar.remove(o.oturum)
                 MedyaOlayTuru.AD -> o.oturum in medyaAciklar
             }
