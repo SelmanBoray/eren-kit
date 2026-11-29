@@ -7,11 +7,68 @@ import java.time.ZonedDateTime
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** Bir kaynağın günü kapsayan geniş aralıktaki satırları ve kaynağın gözlediği dönem. */
-data class KaynakVerisi<T>(val satirlar: List<T>, val kapsam: Aralik?)
+/**
+ * Bir kaynağın günü kapsayan geniş aralıktaki satırları ve kaynağın gözlediği dönem.
+ * @property kapsam gözlenen tek dönem (kesintisiz gözlem).
+ * @property kapsamlar gözlem kesintiliyse (kaynak kapatılıp açıldı, silindi, uzun süre okunamadı) gözlenen
+ *   dönemlerin hepsi; verilmişse [kapsam] yerine bu kullanılır. Dönemler arası boşluk gözlenmemiştir: oradan ekran
+ *   süresi, telefonsuz ara, uyku ya da adım çıkarılmaz.
+ */
+data class KaynakVerisi<T>(val satirlar: List<T>, val kapsam: Aralik?, val kapsamlar: List<Aralik>? = null) {
+    /** Gözlenen dönemler (boş olmayanlar), eskiden yeniye. */
+    val donemler: List<Aralik> get() = (kapsamlar ?: listOfNotNull(kapsam)).filter { it.sureMs > 0 }.sortedBy { it.basMs }
 
-/** Ajandanın günü: günün öğeleri ([AjandaOkuyucu.gun]), bütün kayıtlar ve motorun iş olayları (hepsi). */
-data class AjandaVerisi(val gunun: List<AjandaIsi>, val tumu: List<AjandaIsi>, val olaylar: List<IsOlayi>)
+    /**
+     * Tek dönemde bütün satırlarla (eski davranış), kesintili gözlemde her dönem yalnız kendi satırlarıyla hesaplanır:
+     * dönemin son okuması ile sonraki dönemin ilk okuması arası köprü kurulmaz.
+     */
+    internal fun <R> donemBasina(an: (T) -> Long, hesap: (List<T>, Aralik?) -> List<R>): List<R> {
+        val d = donemler
+        return if (d.size <= 1) hesap(satirlar, d.firstOrNull() ?: kapsam)
+        else d.flatMap { p -> hesap(satirlar.filter { an(it) in p.basMs..p.bitMs }, p) }
+    }
+}
+
+/**
+ * Ajandanın günü: günün öğeleri ([AjandaOkuyucu.gun]), bütün kayıtlar ve motorun iş olayları (hepsi).
+ * @property bitmisGorulen kimlik -> işin bitmiş olarak ilk görüldüğü andaki güncelleme anı (motorun ajanda izinden,
+ *   [GozlemKayitlari.bitmisGorulenler]). Bitişi günlükte olmayan tekrarsız işin tahmini bitiş anıdır; boşsa kaydın
+ *   şimdiki güncelleme anı kullanılır.
+ */
+data class AjandaVerisi(
+    val gunun: List<AjandaIsi>,
+    val tumu: List<AjandaIsi>,
+    val olaylar: List<IsOlayi>,
+    val bitmisGorulen: Map<String, Long> = emptyMap(),
+) {
+    /** Günden bağımsız dizinler; motor aynı okumadan çok gün hesaplarken tek dizini paylaştırır. */
+    internal var dizin: AjandaDizini? = null
+
+    internal fun dizini(): AjandaDizini = dizin ?: AjandaDizini(tumu, olaylar).also { dizin = it }
+}
+
+/** Günlükteki bir bitiş. [anMs] `null`: bittiği görüldü ama anı bilinmiyor ([IsOlayTuru.BITTI_ANSIZ]). */
+internal data class Bitis(val anMs: Long?, val kesin: Boolean)
+
+/** Ajanda verisinin günden bağımsız dizinleri ([tumu] ve [olaylar] için bir kez kurulur). */
+internal class AjandaDizini(tumu: List<AjandaIsi>, olaylar: List<IsOlayi>) {
+    /** Kimlik başına son geçerli bitiş (yeniden açılan ya da iptal edilen bitiş `null`). */
+    val bitisler: Map<String, Bitis?> = GunHesabi.gunlukBitisleri(olaylar)
+
+    /** Kimlik -> kayıt. */
+    val tumu: Map<String, AjandaIsi> = HashMap<String, AjandaIsi>().also { m -> for (i in tumu) m[i.kimlik] = i }
+
+    /** `kayitId` -> kayıt (tekrar örneğinin başlığı ve saati için serisi). */
+    val seri: Map<String, AjandaIsi> = HashMap<String, AjandaIsi>().also { m -> for (i in tumu) if (i.kayitId !in m) m[i.kayitId] = i }
+
+    /** Bitmiş ama bitişi günlükte olmayan tekrarsız kayıtlar. */
+    val gunluksuzBitmis: List<AjandaIsi> = tumu.filter {
+        !it.tekrarli && it.ornekTarihi == null && it.durum == IsDurumu.TAMAM && bitisler[it.kimlik] == null
+    }.distinctBy { it.kimlik }
+
+    val ertelemeSirali: List<IsOlayi> = olaylar.filter { it.tur == IsOlayTuru.ERTELENDI }.sortedBy { it.anMs }
+    val ertelemeler: Map<String, List<IsOlayi>> = ertelemeSirali.groupBy { it.kimlik }
+}
 
 /**
  * Bir günün hesabının girdisi. Kaynak `null`: çalışmıyor (kapalı ya da izinsiz). Ekran ve adım satırları günün
@@ -41,9 +98,15 @@ data class GunGirdisi(
  *   dakikada [HAREKET_DAKIKA_ADIM] adımdan çok varsa hareketli.
  * - **Adım**: ardışık iki okumanın farkı aralığa eşit dağıtılır. Yeniden başlatma (açılış numarası değişti, açılıştan
  *   beri süre ya da sayaç geriledi) sayacı sıfırlar: yeni sayaç açılıştan bu yana sayılır. Aralığın süresi
- *   `elapsedRealtime` farkından gelir (duvar saati değişse de doğru). İlk okuma yalnız taban olur.
- * - **İşler**: bitiş anı motorun olay günlüğünden; günlükte yoksa kaydın son değişimi (tahmini). Kaydın şimdiki
- *   durumu bitmiş değilse (yeniden açıldı) bitiş sayılmaz. Not ve taslak plana girmez.
+ *   `elapsedRealtime` farkından gelir (duvar saati değişse de doğru). İlk okuma yalnız taban olur. İki okuma arası
+ *   [ADIM_KABA_ARALIK_MS]'den uzunsa adımın ne zaman atıldığı bilinmez: saatlere dağıtılmaz; günün toplamına uyanık
+ *   süreyle orantılı tahminle girer ve gün sınırını aşan kısmı [GunOzeti.adimBelirsiz]'dir.
+ * - **Kapsam**: kaynağın gözlendiği dönemler ([KaynakVerisi.kapsamlar]). Kullanıcının kaynağı kapalı tuttuğu ya da
+ *   sildiği dönem gözlenmemiştir: oradan sıfır ekran süresi, telefonsuz ara, uyku ya da adım çıkmaz (bilinmez).
+ * - **İşler**: bitiş anı motorun olay günlüğünden. Günlükte yoksa (motor bitişi görmedi): tekrarsız kayıtta bitmiş
+ *   görüldüğü andaki güncelleme anı (tahmini; plan satırında yalnız planlanan günün içindeyse); tekrar örneğinde an
+ *   bilinmez (örnek serinin güncelleme anını taşır), iş yalnız kendi gününde ansız sayılır. Kaydın şimdiki durumu
+ *   bitmiş değilse (yeniden açıldı) bitiş sayılmaz. Not ve taslak plana girmez.
  */
 object GunHesabi {
     const val AZAMI_OTURUM_MS = 6 * 3_600_000L
@@ -68,45 +131,55 @@ object GunHesabi {
 
     internal data class Oturum(val basMs: Long, val bitMs: Long)
 
-    fun hesapla(g: GunGirdisi): Sonuc {
+    /**
+     * Günün bütün hesabı: telefon kaynaklarının kısmı ([telefon]) ve onun üstüne ajanda kısmı ([ajandaYenile]). İkisi
+     * ayrıdır: ajanda kayıtları değişince motor yalnız ikinciyi yineler (ham satırlar yeniden okunmaz).
+     */
+    fun hesapla(g: GunGirdisi): Sonuc = ajandaYenile(telefon(g), g)
+
+    private class EkranDonemi(val kapsam: Aralik, val oturumlar: List<Oturum>)
+
+    /** Ekran, adım ve şarjdan günün hesabı; ajandaya bağlı alanlar boştur ([ajandaYenile] doldurur). */
+    private fun telefon(g: GunGirdisi): Sonuc {
         val gunBasi = g.tarih.atStartOfDay(g.dilim).toInstant().toEpochMilli()
         val gunSonu = g.tarih.plusDays(1).atStartOfDay(g.dilim).toInstant().toEpochMilli()
         val gun = Aralik(gunBasi, gunSonu)
         val tamamlandi = g.simdiMs >= gunSonu
         val gozlenen = Aralik(gunBasi, minOf(gunSonu, maxOf(gunBasi + 1, g.simdiMs)))
 
-        // ---- kapsam
+        // ---- kapsam: kaynağın gözlendiği dönemlerin günle kesişimi (kapatılan, silinen dönem dışarıda kalır)
         val kapsam = LinkedHashMap<Kaynak, Aralik>()
+        val kapsamlar = LinkedHashMap<Kaynak, List<Aralik>>()
         val kapsamOrani = LinkedHashMap<Kaynak, Double>()
-        fun kapsamYaz(k: Kaynak, a: Aralik?) {
-            val kes = a?.kesisim(gozlenen)
-            if (kes != null) kapsam[k] = kes
-            kapsamOrani[k] = (kes?.sureMs ?: 0L).toDouble() / gozlenen.sureMs
+        fun kapsamYaz(k: Kaynak, donemler: List<Aralik>) {
+            val kesler = donemler.mapNotNull { it.kesisim(gozlenen) }
+            if (kesler.isNotEmpty()) {
+                kapsam[k] = kesler.maxBy { it.sureMs }
+                kapsamlar[k] = kesler
+            }
+            kapsamOrani[k] = kesler.sumOf { it.sureMs }.toDouble() / gozlenen.sureMs
         }
-        g.ekran?.let { kapsamYaz(Kaynak.EKRAN, it.kapsam) }
-        g.adim?.let { kapsamYaz(Kaynak.ADIM, it.kapsam) }
-        g.sarj?.let { kapsamYaz(Kaynak.SARJ, it.kapsam) }
-        // Ajanda her an okunur; gelecek gün yine de gözlenmemiş sayılır.
-        if (g.ajanda != null && g.simdiMs > gunBasi) {
-            kapsam[Kaynak.AJANDA] = gozlenen
-            kapsamOrani[Kaynak.AJANDA] = 1.0
-        } else if (g.ajanda != null) kapsamOrani[Kaynak.AJANDA] = 0.0
+        g.ekran?.let { kapsamYaz(Kaynak.EKRAN, it.donemler) }
+        g.adim?.let { kapsamYaz(Kaynak.ADIM, it.donemler) }
+        g.sarj?.let { kapsamYaz(Kaynak.SARJ, it.donemler) }
 
         // ---- adım ve şarj (uyku ve odak bunları kullanır)
-        val adimAraliklari = g.adim?.let { adimAraliklari(it.satirlar) }.orEmpty()
-        val adimDilimleri = if (g.adim != null && kapsam.containsKey(Kaynak.ADIM)) saatlikAdim(adimAraliklari, g.tarih, g.dilim) else emptyList()
-        // Günle kesişen okuma aralığı yoksa (yalnız taban okuması, ya da o gün okunmadı) adım bilinmez.
-        val gunAdim = if (g.adim != null && kapsam.containsKey(Kaynak.ADIM) &&
-            adimAraliklari.any { Aralik(it.basMs, maxOf(it.bitMs, it.basMs + 1)).kesisim(gun) != null }
-        ) adimToplami(adimAraliklari, gun) else null
-        val tumSarj = g.sarj?.let { sarjDilimleri(it.satirlar, it.kapsam) }.orEmpty()
+        val adimAraliklari = g.adim?.let { v -> v.donemBasina({ it.anMs }) { satirlar, _ -> adimAraliklari(satirlar) } }.orEmpty()
+        val adimVar = g.adim != null && kapsam.containsKey(Kaynak.ADIM)
+        val adimDilimleri = if (adimVar) saatlikAdim(adimAraliklari, g.tarih, g.dilim) else emptyList()
+        val tumSarj = g.sarj?.let { v -> v.donemBasina({ it.anMs }) { satirlar, donem -> sarjDilimleri(satirlar, donem) } }.orEmpty()
         val sarjDilimleri = tumSarj.mapNotNull { it.kesisim(gun) }
 
-        // ---- ekran, uyku, odak
-        val ekranKapsam = g.ekran?.kapsam
-        val ekranVar = g.ekran != null && ekranKapsam != null && kapsam.containsKey(Kaynak.EKRAN)
+        // ---- ekran, uyku, odak (her gözlem dönemi kendi içinde: dönemler arası boşluk "ekran kapalı" değildir)
+        val ekranDonemleri = g.ekran?.let { v -> v.donemler.ifEmpty { listOfNotNull(v.kapsam) } }.orEmpty()
+        val ekranVar = g.ekran != null && ekranDonemleri.isNotEmpty() && kapsam.containsKey(Kaynak.EKRAN)
         val olaylar = g.ekran?.satirlar.orEmpty().sortedBy { it.anMs }
-        val oturumlar = if (ekranKapsam != null) oturumlar(olaylar, ekranKapsam.bitMs) else emptyList()
+        val ekranParcalari = if (ekranDonemleri.size <= 1) {
+            ekranDonemleri.map { EkranDonemi(it, oturumlar(olaylar, it.bitMs, it.basMs)) }
+        } else {
+            ekranDonemleri.map { d -> EkranDonemi(d, oturumlar(olaylar.filter { it.anMs in d.basMs..d.bitMs }, d.bitMs, d.basMs)) }
+        }
+        val oturumlar = ekranParcalari.flatMap { it.oturumlar }.sortedBy { it.basMs }
         val dilimler = if (ekranVar) {
             dilimler(oturumlar, olaylar, g.uygulamalar).mapNotNull { d ->
                 val b = maxOf(d.basMs, gunBasi)
@@ -114,18 +187,35 @@ object GunHesabi {
                 if (s > b) d.copy(basMs = b, bitMs = s) else null
             }
         } else emptyList()
-        val sabahUyku = if (ekranVar) uykuBul(oturumlar, ekranKapsam!!, g.tarih, g.dilim, tumSarj, adimAraliklari, g.simdiMs) else null
-        val aksamUyku = if (ekranVar && tamamlandi) uykuBul(oturumlar, ekranKapsam!!, g.tarih.plusDays(1), g.dilim, tumSarj, adimAraliklari, g.simdiMs) else null
+        fun uyku(uyanisGunu: LocalDate): UykuTahmini? = ekranParcalari
+            .mapNotNull { uykuBul(it.oturumlar, it.kapsam, uyanisGunu, g.dilim, tumSarj, adimAraliklari, g.simdiMs) }
+            .maxByOrNull { it.bitMs - it.basMs }
+        val sabahUyku = if (ekranVar) uyku(g.tarih) else null
+        val aksamUyku = if (ekranVar && tamamlandi) uyku(g.tarih.plusDays(1)) else null
         val uykular = listOfNotNull(sabahUyku, aksamUyku).filter { it.bitMs > gunBasi && it.basMs < gunSonu }.distinct()
         val gunOturumlari = oturumlar.filter { it.basMs in gunBasi until gunSonu }
         val elAlmalar = if (ekranVar) gunOturumlari.map { it.basMs } else emptyList()
         val kilitBilinir = olaylar.any { it.tur == EkranOlayTuru.KILIT_ACILDI || it.tur == EkranOlayTuru.KILITLENDI }
         val kilitAcmalar = if (ekranVar) olaylar.filter { it.tur == EkranOlayTuru.KILIT_ACILDI && it.anMs in gunBasi until gunSonu }.map { it.anMs } else emptyList()
-        val odaklar = if (ekranVar) odakBloklari(oturumlar, ekranKapsam!!, g.tarih, g.dilim, gozlenen, listOfNotNull(sabahUyku, aksamUyku), adimAraliklari, g.adim != null) else emptyList()
+        val odaklar = if (ekranVar) {
+            ekranParcalari.flatMap {
+                odakBloklari(it.oturumlar, it.kapsam, g.tarih, g.dilim, gozlenen, listOfNotNull(sabahUyku, aksamUyku), adimAraliklari, g.adim != null)
+            }.sortedBy { it.basMs }
+        } else emptyList()
 
-        // ---- işler
-        val bitenler = g.ajanda?.let { bitenIsler(it, gun, g.dilim) }.orEmpty()
-        val plan = g.ajanda?.let { planGercek(it, g.tarih, g.dilim, gun) }
+        // ---- günün adımı: kısa aralıklar eşit dağılımla; uzun (kaba) aralıklar bütünüyle gün içindeyse tam, gün
+        // sınırını aşıyorsa uyanık geçen süreyle orantılı tahmin (bilinen uyku dışarıda) ve "belirsiz" işaretli.
+        val uykuAraliklari = listOfNotNull(sabahUyku, aksamUyku).filter { it.guven != Guven.DUSUK }.map { Aralik(it.basMs, it.bitMs) }.distinct()
+        val kabalar = adimAraliklari.filter { kaba(it) && Aralik(it.basMs, it.bitMs).kesisim(gun) != null }
+        val kabaPaylar = kabalar.map { d -> if (icinde(d, gun)) d.adim.toDouble() else kabaPay(d, gun, uykuAraliklari) }
+        val belirsizPay = kabalar.indices.filter { !icinde(kabalar[it], gun) }.sumOf { kabaPaylar[it] }
+        // Günle kesişen okuma aralığı yoksa (yalnız taban okuması, ya da o gün okunmadı) adım bilinmez.
+        val gunAdim = if (adimVar && adimAraliklari.any { Aralik(it.basMs, maxOf(it.bitMs, it.basMs + 1)).kesisim(gun) != null }) {
+            (adimAraliklari.sumOf { kesinPay(it, gun) } + belirsizPay).roundToInt()
+        } else null
+        val kabaAdimlar = if (adimVar) {
+            kabalar.mapIndexed { n, d -> AdimDilimi(maxOf(d.basMs, gunBasi), minOf(d.bitMs, gunSonu), kabaPaylar[n].roundToInt()) }
+        } else emptyList()
 
         val halka = GunHalkasi(
             tarih = g.tarih,
@@ -136,12 +226,14 @@ object GunHesabi {
             ekranDilimleri = dilimler,
             elAlmalar = elAlmalar,
             kilitAcmalar = kilitAcmalar,
-            bitenIsler = bitenler,
+            bitenIsler = emptyList(),
             adimDilimleri = adimDilimleri,
             uykular = uykular,
             sarjDilimleri = sarjDilimleri,
             odakBloklari = odaklar,
             kapsam = kapsam,
+            kapsamlar = kapsamlar,
+            kabaAdimlar = kabaAdimlar,
         )
 
         // ---- özet
@@ -151,7 +243,7 @@ object GunHesabi {
             .sortedByDescending { it.second }
         val enCok = paketSure.map { (p, ms) ->
             val b = g.uygulamalar[p]
-            UygulamaSuresi(p, b?.ad ?: p, b?.tur ?: UygulamaTuru.DIGER, dakika(ms))
+            UygulamaSuresi(p, b?.ad ?: UygulamaTurleri.BILINMEYEN_AD, b?.tur ?: UygulamaTurleri.tur(p, null), dakika(ms))
         }.filter { it.dakika >= 1 }.take(EN_COK_UYGULAMA)
         val turSure = dilimler.filter { it.tur != null }.groupBy { it.tur!! }
             .map { (t, l) -> TurSuresi(t, dakika(l.sumOf { it.sureMs })) }
@@ -186,30 +278,79 @@ object GunHesabi {
             uyku = sabahUyku,
             adim = gunAdim,
             sarjDk = if (g.sarj != null && kapsam.containsKey(Kaynak.SARJ)) dakika(sarjDilimleri.sumOf { it.sureMs }) else null,
-            planliIs = plan?.planli,
-            planliBiten = plan?.biten,
-            kalanIs = plan?.kalan,
-            bitenIs = if (g.ajanda != null) bitenler.size else null,
-            zamanindaBiten = plan?.zamaninda,
-            gecBiten = plan?.gec,
-            ortalamaFarkDk = plan?.ortalamaFarkDk,
-            erteleme = plan?.ertelemeSayisi,
+            planliIs = null,
+            planliBiten = null,
+            kalanIs = null,
+            bitenIs = null,
+            zamanindaBiten = null,
+            gecBiten = null,
+            ortalamaFarkDk = null,
+            erteleme = null,
             aksamEkranDk = if (ekranVar && tamamlandi) {
                 val aksam = Aralik(ZonedDateTime.of(g.tarih, LocalTime.of(18, 0), g.dilim).toInstant().toEpochMilli(), gunSonu)
                 dakika(dilimler.sumOf { d -> Aralik(d.basMs, d.bitMs).kesisim(aksam)?.sureMs ?: 0L })
             } else null,
+            adimBelirsiz = if (gunAdim != null) belirsizPay.roundToInt() else null,
+        )
+        return Sonuc(halka, ozet, null)
+    }
+
+    /**
+     * [s]'nin ajandaya bağlı alanlarını [g]'nin ajandasıyla yeniden kurar (biten işler, plan ile gerçek, ajanda
+     * sayıları ve ajanda kapsamı); telefon alanlarına dokunmaz. `hesapla(g)` ile aynı sonucu verir.
+     */
+    internal fun ajandaYenile(s: Sonuc, g: GunGirdisi): Sonuc {
+        val h = s.halka
+        val gun = Aralik(h.basMs, h.bitMs)
+        val gozlenen = Aralik(h.basMs, minOf(h.bitMs, maxOf(h.basMs + 1, g.simdiMs)))
+        val a = g.ajanda
+        // Henüz başlamamış günde biten iş olmaz (önceden işaretlenmiş örnek o gün gelince sayılır).
+        val bitenler = a?.takeIf { g.simdiMs > h.basMs }?.let { bitenIsler(it, gun, g.dilim) }.orEmpty()
+        val plan = a?.let { planGercek(it, g.tarih, g.dilim, gun) }
+
+        val kapsam = LinkedHashMap(h.kapsam).apply { remove(Kaynak.AJANDA) }
+        val kapsamlar = LinkedHashMap(h.kapsamlar).apply { remove(Kaynak.AJANDA) }
+        val kapsamOrani = LinkedHashMap(s.ozet.kapsam).apply { remove(Kaynak.AJANDA) }
+        // Ajanda her an okunur; gelecek gün yine de gözlenmemiş sayılır.
+        if (a != null && g.simdiMs > h.basMs) {
+            kapsam[Kaynak.AJANDA] = gozlenen
+            kapsamlar[Kaynak.AJANDA] = listOf(gozlenen)
+            kapsamOrani[Kaynak.AJANDA] = 1.0
+        } else if (a != null) kapsamOrani[Kaynak.AJANDA] = 0.0
+
+        val halka = h.copy(bitenIsler = bitenler, kapsam = kapsam, kapsamlar = kapsamlar)
+        val ozet = s.ozet.copy(
+            kapsam = kapsamOrani,
+            planliIs = plan?.planli,
+            planliBiten = plan?.biten,
+            kalanIs = plan?.kalan,
+            bitenIs = if (a != null) bitenler.size else null,
+            zamanindaBiten = plan?.zamaninda,
+            gecBiten = plan?.gec,
+            ortalamaFarkDk = plan?.ortalamaFarkDk,
+            erteleme = plan?.ertelemeSayisi,
             bitisDakikalari = bitenler.filter { it.kesin && it.anMs != null }.map { duvarDakikasi(halka.yerel(it.anMs!!), g.tarih) },
             saatliFarklar = plan?.satirlar.orEmpty()
                 .filter { it.durum == IsDurumu.TAMAM && it.planSaati != null && it.bitisKesin && it.farkDk != null }
                 .map { SaatliFark(it.planSaati!!.hour * 60 + it.planSaati.minute, it.farkDk!!) },
-            saatliIs = plan?.satirlar?.count { it.planSaati != null && it.durum != IsDurumu.IPTAL },
+            // Bitiş anı bilinmeyen bitmiş iş ne tuttu ne kaçtı: plan tutma sayımına girmez.
+            saatliIs = plan?.satirlar?.count { it.planSaati != null && it.durum != IsDurumu.IPTAL && !(it.durum == IsDurumu.TAMAM && it.farkDk == null) },
             vaktindeBiten = plan?.satirlar?.count { vaktinde(it) },
-            tarihsizBiten = if (g.ajanda != null) bitenler.count { it.planMs == null } else null,
+            tarihsizBiten = if (a != null) bitenler.count { it.planMs == null } else null,
+            gozlenenBiten = if (a != null) bitenler.count { it.gozlendi } else null,
         )
         return Sonuc(halka, ozet, plan)
     }
 
     const val EN_COK_UYGULAMA = 5
+
+    /**
+     * İki adım okuması arası bundan uzunsa aralık "kaba"dır: adımın aralığın neresinde atıldığı bilinmez. Kaba
+     * aralık saatlere dağıtılmaz, hareket ve uyku tahminine yalnız bütünüyle içine düştüğü dilimde girer; gün
+     * sınırını aşıyorsa günün toplamındaki payı [GunOzeti.adimBelirsiz]'e yazılır. (Saatlik iş en çok iki saatte bir
+     * okur; daha uzun ara, sayacın arka planda okunamadığı ya da uygulamanın uzun süre açılmadığı zamandır.)
+     */
+    const val ADIM_KABA_ARALIK_MS = 3 * 3_600_000L
 
     /** Saatli iş planlanan saatin ±[ZAMANINDA_PAYI_DK] dakikası içinde bitti mi ("plan tuttu"; §5.9, §10.2). */
     fun vaktinde(s: PlanSatiri): Boolean =
@@ -224,23 +365,38 @@ object GunHesabi {
     // Ekran
     // =============================================================================================================
 
-    /** Ekran oturumları (an sırasıyla olaylardan). Açık kalan oturum [kapsamSonMs]'de kapanır. */
-    internal fun oturumlar(olaylar: List<EkranOlayi>, kapsamSonMs: Long): List<Oturum> {
+    /**
+     * Ekran oturumları (an sırasıyla olaylardan). Açık kalan oturum [kapsamSonMs]'de kapanır. [kapsamBasMs]
+     * verilmişse ve gözlem ekran açıkken başlamışsa (ilk ekran olayı bir kapanış: açılışı gözlemden önceydi, ör.
+     * kaynak uygulamanın içinden yeniden açıldı) ilk oturum gözlemin başından sayılır.
+     */
+    internal fun oturumlar(olaylar: List<EkranOlayi>, kapsamSonMs: Long, kapsamBasMs: Long? = null): List<Oturum> {
         val ekranOlayiVar = olaylar.any { it.tur == EkranOlayTuru.EKRAN_ACILDI || it.tur == EkranOlayTuru.EKRAN_KAPANDI }
-        val ham = if (ekranOlayiVar) ekranOturumlari(olaylar, kapsamSonMs) else uygulamaOturumlari(olaylar, kapsamSonMs)
+        val ham = if (ekranOlayiVar) ekranOturumlari(olaylar, kapsamSonMs, kapsamBasMs) else uygulamaOturumlari(olaylar, kapsamSonMs)
         return ham.map { Oturum(it.basMs, minOf(it.bitMs, it.basMs + AZAMI_OTURUM_MS)) }.filter { it.bitMs > it.basMs }
     }
 
-    private fun ekranOturumlari(olaylar: List<EkranOlayi>, kapsamSonMs: Long): List<Oturum> {
+    private fun ekranOturumlari(olaylar: List<EkranOlayi>, kapsamSonMs: Long, kapsamBasMs: Long?): List<Oturum> {
         val sonuc = ArrayList<Oturum>()
         var acik: Long? = null
         var sonOlay = Long.MIN_VALUE
+        var ekranOlayiGoruldu = false
         for (o in olaylar) {
             when (o.tur) {
-                EkranOlayTuru.EKRAN_ACILDI, EkranOlayTuru.KILIT_ACILDI -> if (acik == null) acik = o.anMs
-                EkranOlayTuru.EKRAN_KAPANDI, EkranOlayTuru.KAPANIS -> acik?.let {
-                    sonuc.add(Oturum(it, o.anMs))
-                    acik = null
+                EkranOlayTuru.EKRAN_ACILDI, EkranOlayTuru.KILIT_ACILDI -> {
+                    if (acik == null) acik = o.anMs
+                    ekranOlayiGoruldu = true
+                }
+                EkranOlayTuru.EKRAN_KAPANDI, EkranOlayTuru.KAPANIS -> {
+                    val a = acik
+                    if (a != null) {
+                        sonuc.add(Oturum(a, o.anMs))
+                        acik = null
+                    } else if (!ekranOlayiGoruldu && kapsamBasMs != null && o.anMs > kapsamBasMs && o.anMs - kapsamBasMs <= AZAMI_OTURUM_MS) {
+                        // Gözlem ekran açıkken başladı.
+                        sonuc.add(Oturum(kapsamBasMs, o.anMs))
+                    }
+                    ekranOlayiGoruldu = true
                 }
                 // Kapanış olayı kaçtı: telefon son bilinen olaydan sonra kapandı.
                 EkranOlayTuru.ACILIS -> acik?.let {
@@ -292,7 +448,10 @@ object GunHesabi {
         fun ekle(b: Long, s: Long, paket: String?) {
             if (s <= b) return
             val bilgi = paket?.let { uygulamalar[it] }
-            sonuc.add(EkranDilimi(b, s, paket, bilgi?.ad ?: paket, paket?.let { bilgi?.tur ?: UygulamaTuru.DIGER }))
+            // Adı bilinmeyen paket (görünmüyor ya da kaldırılmış) ham paket adıyla gösterilmez.
+            sonuc.add(
+                EkranDilimi(b, s, paket, paket?.let { bilgi?.ad ?: UygulamaTurleri.BILINMEYEN_AD }, paket?.let { bilgi?.tur ?: UygulamaTurleri.tur(it, null) }),
+            )
         }
         for (o in oturumlar) {
             while (i < uygulamaOlaylari.size && uygulamaOlaylari[i].anMs < o.basMs) i++
@@ -426,7 +585,8 @@ object GunHesabi {
             val kirpik = b.kesisim(pencere) ?: continue
             for (parca in cikar(kirpik, uykular.map { Aralik(it.basMs, it.bitMs) })) {
                 if (parca.sureDk < ODAK_ESIGI_DK) continue
-                val a = if (adimVar) adimToplami(adim, parca) else null
+                // Arayı kısmen örten uzun okuma aralığı varsa aradaki adım bilinmez (hareketli denmez, sayı verilmez).
+                val a = if (adimVar && !adimBelirsizMi(adim, parca)) adimToplami(adim, parca) else null
                 val hareketli = a != null && a >= HAREKET_DAKIKA_ADIM * parca.sureDk
                 sonuc.add(OdakBlogu(parca.basMs, parca.bitMs, if (hareketli) OdakTuru.HAREKETLI else OdakTuru.SESSIZ, a))
             }
@@ -476,18 +636,46 @@ object GunHesabi {
         return sonuc
     }
 
-    /** Aralıklarla [a]'nın kesişimine düşen adım (eşit dağılım). */
+    /**
+     * [a]'ya **kesin** düşen adım: kısa okuma aralıklarında eşit dağılımla; kaba aralıkta ([ADIM_KABA_ARALIK_MS])
+     * yalnız aralık bütünüyle [a]'nın içindeyse (o zaman hepsi [a]'dadır). [a]'yı kısmen örten kaba aralığın payı
+     * bilinmez ve sayılmaz ([adimBelirsizMi]).
+     */
     internal fun adimToplami(araliklar: List<AdimDilimi>, a: Aralik): Int {
         var t = 0.0
-        for (d in araliklar) t += pay(d, a)
+        for (d in araliklar) t += kesinPay(d, a)
         return t.roundToInt()
     }
+
+    /** [a]'yı kısmen örten, adımı olan kaba okuma aralığı var mı ([a]'daki adım sayısı o zaman bilinmez). */
+    internal fun adimBelirsizMi(araliklar: List<AdimDilimi>, a: Aralik): Boolean =
+        araliklar.any { kaba(it) && !icinde(it, a) && Aralik(it.basMs, it.bitMs).kesisim(a) != null }
+
+    private fun kaba(d: AdimDilimi): Boolean = d.adim > 0 && d.bitMs - d.basMs > ADIM_KABA_ARALIK_MS
+
+    private fun icinde(d: AdimDilimi, a: Aralik): Boolean = d.basMs >= a.basMs && d.bitMs <= a.bitMs
+
+    private fun kesinPay(d: AdimDilimi, a: Aralik): Double =
+        if (!kaba(d)) pay(d, a) else if (icinde(d, a)) d.adim.toDouble() else 0.0
 
     private fun pay(d: AdimDilimi, a: Aralik): Double {
         if (d.adim == 0) return 0.0
         if (d.bitMs <= d.basMs) return if (a.icerir(d.bitMs)) d.adim.toDouble() else 0.0
         val kes = Aralik(d.basMs, d.bitMs).kesisim(a) ?: return 0.0
         return d.adim * kes.sureMs.toDouble() / (d.bitMs - d.basMs)
+    }
+
+    /**
+     * [a]'yı kısmen örten kaba aralığın [a]'ya düşen **tahmini** payı: adım, aralığın uyanık geçen süresine eşit
+     * dağıtılır ([uykular] dışarıda; gece yarısını aşan aralığın adımı uykuya yazılıp ertesi güne kaymasın). Uyku
+     * bilinmiyorsa ya da aralığın tamamı uykudaysa düz eşit dağılım.
+     */
+    private fun kabaPay(d: AdimDilimi, a: Aralik, uykular: List<Aralik>): Double {
+        val tum = Aralik(d.basMs, d.bitMs)
+        val kes = tum.kesisim(a) ?: return 0.0
+        fun uyanik(x: Aralik): Long = (x.sureMs - uykular.sumOf { it.kesisim(x)?.sureMs ?: 0L }).coerceAtLeast(0)
+        val payda = uyanik(tum)
+        return if (payda > 0) d.adim * uyanik(kes).toDouble() / payda else d.adim * kes.sureMs.toDouble() / tum.sureMs
     }
 
     /** Günün saat dilimleri (gece yarısından saat saat; yaz saati gününde 23/25 dilim). */
@@ -499,7 +687,7 @@ object GunHesabi {
             val b = bas.toInstant().toEpochMilli()
             val s = minOf(bas.plusHours(1).toInstant().toEpochMilli(), son)
             val a = Aralik(b, s)
-            sonuc.add(AdimDilimi(b, s, araliklar.sumOf { pay(it, a) }.roundToInt()))
+            sonuc.add(AdimDilimi(b, s, araliklar.sumOf { kesinPay(it, a) }.roundToInt()))
             bas = bas.plusHours(1)
         }
         return sonuc
@@ -526,90 +714,121 @@ object GunHesabi {
     // İşler
     // =============================================================================================================
 
-    private data class Bitis(val anMs: Long, val kesin: Boolean)
-
     /** Kimlik başına son geçerli bitiş (sonradan yeniden açılan ya da iptal edilen bitiş geçersiz). */
-    private fun gunlukBitisleri(olaylar: List<IsOlayi>): Map<String, Bitis?> {
+    internal fun gunlukBitisleri(olaylar: List<IsOlayi>): Map<String, Bitis?> {
         val m = HashMap<String, Bitis?>()
         for (o in olaylar.sortedBy { it.anMs }) when (o.tur) {
-            IsOlayTuru.BITTI -> m[o.kimlik] = Bitis(o.anMs, o.kesin)
+            IsOlayTuru.BITTI -> {
+                // Aynı ana iki kez yazılmış bitişte kesin olan geçerlidir (tahmini kopya kesini bozmaz).
+                val onceki = m[o.kimlik]
+                if (!(onceki != null && onceki.anMs == o.anMs && onceki.kesin)) m[o.kimlik] = Bitis(o.anMs, o.kesin)
+            }
+            IsOlayTuru.BITTI_ANSIZ -> m[o.kimlik] = Bitis(null, false)
             IsOlayTuru.YENIDEN_ACILDI, IsOlayTuru.IPTAL -> m[o.kimlik] = null
             IsOlayTuru.ERTELENDI -> {}
         }
         return m
     }
 
-    private fun aranan(a: AjandaVerisi): Map<String, AjandaIsi> {
-        val m = HashMap<String, AjandaIsi>()
-        for (i in a.tumu) m[i.kimlik] = i
-        for (i in a.gunun) m[i.kimlik] = i
-        return m
+    /**
+     * Bitişi günlükte olmayan tekrarsız kaydın tahmini bitiş anı: bitmiş olarak ilk görüldüğü andaki güncelleme anı
+     * ([AjandaVerisi.bitmisGorulen]); iz yoksa kaydın şimdiki güncelleme anı. Sonradan düzenlenen eski bitmiş kayıt
+     * böylece düzenlendiği güne taşınmaz. Hiçbiri bilinmiyorsa `null`.
+     */
+    private fun tahminiBitis(i: AjandaIsi, a: AjandaVerisi): Long? {
+        val simdiki = i.guncellemeMs.takeIf { it > 0 }
+        val gorulen = a.bitmisGorulen[i.kimlik]?.takeIf { it > 0 }
+        return if (gorulen != null && simdiki != null) minOf(gorulen, simdiki) else gorulen ?: simdiki
     }
 
-    private fun seriBasligi(a: AjandaVerisi, kimlik: String): AjandaIsi? {
-        val id = kimlik.substringBefore('@')
-        return a.tumu.firstOrNull { it.kayitId == id }
-    }
-
+    /**
+     * Günün biten işleri.
+     * - Bitişi günlükte olan iş, bitiş anının gününde (motor gördü: [BitenIs.gozlendi]).
+     * - Günlükte olmayan ya da günlükte ansız duran ([IsOlayTuru.BITTI_ANSIZ]) bitmiş **tekrar örneği** yalnız kendi
+     *   gününde, **ansız**: örnek serinin güncelleme anını taşır, o an bu örneğin bitişi değildir.
+     * - Günlükte olmayan bitmiş **tekrarsız kayıt** [tahminiBitis] gününde, tahmini anla.
+     */
     internal fun bitenIsler(a: AjandaVerisi, gun: Aralik, dilim: ZoneId): List<BitenIs> {
-        val bitisler = gunlukBitisleri(a.olaylar)
-        val isler = aranan(a)
+        val dz = a.dizini()
+        val gunun = HashMap<String, AjandaIsi>()
+        for (i in a.gunun) gunun[i.kimlik] = i
         val sonuc = LinkedHashMap<String, BitenIs>()
-        fun ekle(kimlik: String, i: AjandaIsi, b: Bitis) {
+        fun ekle(kimlik: String, i: AjandaIsi, anMs: Long?, kesin: Boolean, gozlendi: Boolean) {
             if (!i.planlanabilir) return
-            sonuc[kimlik] = BitenIs(kimlik, i.baslik, i.tur, b.anMs, b.kesin, GozlemToplayici.planAni(i.gun, i.saat, dilim), i.saat != null)
+            sonuc[kimlik] = BitenIs(kimlik, i.baslik, i.tur, anMs, kesin, GozlemToplayici.planAni(i.gun, i.saat, dilim), i.saat != null, gozlendi)
         }
-        for ((kimlik, b) in bitisler) {
-            if (b == null || !gun.icerir(b.anMs)) continue
-            val i = isler[kimlik] ?: seriBasligi(a, kimlik)?.takeIf { kimlik.contains('@') }?.let { s ->
+        for ((kimlik, b) in dz.bitisler) {
+            // Anı bilinmeyen bitiş (ansız) aşağıda, işin kendi gününde sayılır.
+            val an = b?.anMs ?: continue
+            if (!gun.icerir(an)) continue
+            val i = gunun[kimlik] ?: dz.tumu[kimlik] ?: dz.seri[kimlik.substringBefore('@')]?.takeIf { kimlik.contains('@') }?.let { s ->
                 val ornek = kimlik.substringAfter('@')
                 s.copy(ornekTarihi = ornek, gun = runCatching { LocalDate.parse(ornek) }.getOrNull(), durum = IsDurumu.TAMAM, tekrarli = false)
             } ?: continue
             if (i.durum != IsDurumu.TAMAM) continue
-            ekle(kimlik, i, b)
+            ekle(kimlik, i, an, b.kesin, true)
         }
-        // Günlükte hiç izi olmayan bitmiş işler: kaydın son değişimi (tahmini).
-        for (i in isler.values) {
-            if (i.tekrarli || i.durum != IsDurumu.TAMAM || i.kimlik in bitisler || i.kimlik in sonuc) continue
-            if (gun.icerir(i.guncellemeMs)) ekle(i.kimlik, i, Bitis(i.guncellemeMs, false))
+        // Bitiş anı günlükte olmayan bitmiş işler: ansız görülen bitiş (motor gördü, anı yok) ve hiç görülmeyenler.
+        val tarih = java.time.Instant.ofEpochMilli(gun.basMs).atZone(dilim).toLocalDate()
+        for (i in a.gunun) {
+            val gunluk = dz.bitisler[i.kimlik]
+            if (i.tekrarli || i.durum != IsDurumu.TAMAM || gunluk?.anMs != null || i.kimlik in sonuc) continue
+            if (i.ornekTarihi != null || gunluk != null) {
+                if (i.gun == tarih) ekle(i.kimlik, i, null, kesin = false, gozlendi = gunluk != null)
+            } else {
+                tahminiBitis(i, a)?.takeIf { gun.icerir(it) }?.let { ekle(i.kimlik, i, it, kesin = false, gozlendi = false) }
+            }
+        }
+        for (i in dz.gunluksuzBitmis) {
+            // Günün öğesi kaydın bu günkü halidir; yukarıda ele alındı.
+            if (i.kimlik in gunun || i.kimlik in sonuc) continue
+            tahminiBitis(i, a)?.takeIf { gun.icerir(it) }?.let { ekle(i.kimlik, i, it, kesin = false, gozlendi = false) }
         }
         return sonuc.values.sortedBy { it.anMs ?: Long.MAX_VALUE }
     }
 
     internal fun planGercek(a: AjandaVerisi, tarih: LocalDate, dilim: ZoneId, gun: Aralik): PlanGercek {
-        val bitisler = gunlukBitisleri(a.olaylar)
+        val dz = a.dizini()
+        val gununIsleri = HashMap<String, AjandaIsi>()
+        for (i in a.gunun) gununIsleri[i.kimlik] = i
         fun gunu(ms: Long?): LocalDate? = ms?.let { java.time.Instant.ofEpochMilli(it).atZone(dilim).toLocalDate() }
         // Taşınma: işi başka güne (ya da tarihsize) alan erteleme. Aynı gün içinde saati ileri almak taşınma değildir.
         fun tasinma(o: IsOlayi): Boolean = gunu(o.planMs) != gunu(o.yeniPlanMs)
-        val ertelemeOlaylari = a.olaylar.filter { it.tur == IsOlayTuru.ERTELENDI }.sortedBy { it.anMs }
-        val kimligeGore = ertelemeOlaylari.groupBy { it.kimlik }
         val satirlar = a.gunun.filter { it.planlanabilir && it.gun == tarih }.map { i ->
-            val b: Bitis? = if (i.durum == IsDurumu.TAMAM) (bitisler[i.kimlik] ?: Bitis(i.guncellemeMs, false)) else null
+            // Bitiş günlükte yoksa: tekrar örneğinin anı bilinmez; tekrarsız kaydın tahmini anı yalnız bu günün
+            // içindeyse verilir (günün dışındaki an çoğunlukla bitiş değil, sonraki bir düzenlemedir).
+            val gunluk = dz.bitisler[i.kimlik]
+            val bitisMs: Long? = when {
+                i.durum != IsDurumu.TAMAM -> null
+                gunluk != null -> gunluk.anMs
+                i.ornekTarihi != null -> null
+                else -> tahminiBitis(i, a)?.takeIf { gun.icerir(it) }
+            }
             val planMs = GozlemToplayici.planAni(i.gun, i.saat, dilim)
-            val fark = if (b != null && i.saat != null && planMs != null) ((b.anMs - planMs) / 60_000).toInt() else null
-            val olaylar = kimligeGore[i.kimlik].orEmpty()
+            val fark = if (bitisMs != null && i.saat != null && planMs != null) ((bitisMs - planMs) / 60_000).toInt() else null
+            val olaylar = dz.ertelemeler[i.kimlik].orEmpty()
             val tasinmalar = olaylar.filter(::tasinma)
             PlanSatiri(
-                i.kimlik, i.baslik, i.tur, i.durum, i.saat, b?.anMs, b?.kesin ?: false, fark,
+                i.kimlik, i.baslik, i.tur, i.durum, i.saat, bitisMs, bitisMs != null && gunluk?.kesin == true, fark,
                 ertelemeSayisi = tasinmalar.size,
                 tasindigiGunler = tasinmalar.mapNotNull { gunu(it.planMs) }.filter { it != tarih }.distinct().sorted(),
                 gunIciKaydirma = olaylar.count { !tasinma(it) && gunu(it.planMs) == tarih },
             )
         }.sortedWith(compareBy<PlanSatiri>({ it.planSaati == null }, { it.planSaati }, { it.baslik }))
-        val isler = aranan(a)
-        val buGundenTasinan = ertelemeOlaylari.filter { it.planMs != null && gun.icerir(it.planMs) && tasinma(it) }
+        fun bul(kimlik: String): AjandaIsi? = gununIsleri[kimlik] ?: dz.tumu[kimlik]
+        val buGundenTasinan = dz.ertelemeSirali.filter { it.planMs != null && gun.icerir(it.planMs) && tasinma(it) }
         val ertelemeler = buGundenTasinan
             .groupBy { it.kimlik }
             .map { (kimlik, l) ->
                 val son = l.maxBy { it.anMs }
-                Erteleme(kimlik, isler[kimlik]?.baslik ?: "Silinmiş bir iş", l.minBy { it.anMs }.planMs, son.yeniPlanMs, son.anMs)
+                Erteleme(kimlik, bul(kimlik)?.baslik ?: "Silinmiş bir iş", l.minBy { it.anMs }.planMs, son.yeniPlanMs, son.anMs)
             }
-            .filter { e -> isler[e.kimlik]?.let { it.gun != tarih } ?: true }
+            .filter { e -> bul(e.kimlik)?.let { it.gun != tarih } ?: true }
             .sortedBy { it.anMs }
         val farklar = satirlar.mapNotNull { it.farkDk }
         return PlanGercek(
             ertelemeSayisi = buGundenTasinan.size,
-            gunIciKaydirma = ertelemeOlaylari.count { it.planMs != null && gun.icerir(it.planMs) && !tasinma(it) },
+            gunIciKaydirma = dz.ertelemeSirali.count { it.planMs != null && gun.icerir(it.planMs) && !tasinma(it) },
             satirlar = satirlar,
             planli = satirlar.count { it.durum != IsDurumu.IPTAL },
             biten = satirlar.count { it.durum == IsDurumu.TAMAM },
@@ -650,7 +869,7 @@ object GunHesabi {
             return if (d.paket == null) {
                 AnCevabi(ms, AnTuru.KILIT_EKRANI, "Telefona göz attın", "Ekran açıktı, uygulama açılmadı · ${aralikMetni(d.basMs, d.bitMs)}", a)
             } else {
-                val bilgi = UygulamaBilgisi(d.paket, d.uygulamaAdi ?: d.paket, d.tur ?: UygulamaTuru.DIGER)
+                val bilgi = UygulamaBilgisi(d.paket, d.uygulamaAdi ?: UygulamaTurleri.BILINMEYEN_AD, d.tur ?: UygulamaTuru.DIGER)
                 AnCevabi(ms, AnTuru.TELEFON, "Telefondaydın", "${bilgi.ad} · ${bilgi.tur.ad} · ${aralikMetni(d.basMs, d.bitMs)}", a, uygulama = bilgi)
             }
         }
@@ -665,7 +884,8 @@ object GunHesabi {
         h.adimDilimleri.firstOrNull { ms >= it.basMs && ms < it.bitMs && it.adim >= 1500 }?.let { d ->
             return AnCevabi(ms, AnTuru.HAREKET, "Hareketteydin", "O saatte yaklaşık ${TurkceMetin.sayi(d.adim)} adım", Aralik(d.basMs, d.bitMs))
         }
-        if (h.kapsam[Kaynak.EKRAN]?.icerir(ms) == true) {
+        // "Ekran kapalıydı" yalnız ekranın gözlendiği dönemde denir (kapatılan, silinen dönemde bilinmez).
+        if (h.gozlendi(Kaynak.EKRAN, ms)) {
             return AnCevabi(ms, AnTuru.ARA, "Telefon kenardaydı", "Kısa bir ara; ekran kapalıydı", null)
         }
         return AnCevabi(ms, AnTuru.BILINMIYOR, "Bu an için veri yok", null, null)

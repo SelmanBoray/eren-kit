@@ -170,8 +170,9 @@ class GozlemToplayiciTest {
         assertEquals(IsOlayTuru.ERTELENDI, m["d"]?.tur)
         assertNull(m["d"]?.yeniPlanMs)
         assertEquals(IsOlayTuru.YENIDEN_ACILDI, m["e"]?.tur)
-        // Güncelleme anı son toplamadan eski: fark edildiği an, tahmini.
-        assertEquals(IsOlayi(an("2026-03-12T13:00"), IsOlayTuru.BITTI, "f", an("2026-03-12T09:00"), null, kesin = false), m["f"])
+        // Güncelleme anı son toplamadan eski (başka cihazda bitmiş, eşitlemeyle geç gelmiş): bitiş fark edildiği ana
+        // değil kaydın kendi son değişimine yazılır, tahmini.
+        assertEquals(IsOlayi(an("2026-03-11T08:00"), IsOlayTuru.BITTI, "f", an("2026-03-12T09:00"), null, kesin = false), m["f"])
         assertEquals(IsOlayTuru.IPTAL, m["g"]?.tur)
         assertEquals(7, olaylar().size)
         // Aynı hal yeniden okununca yeni olay yok.
@@ -215,5 +216,102 @@ class GozlemToplayiciTest {
         assertEquals(IsOlayTuru.BITTI, o.tur)
         assertEquals(an("2026-03-12T12:30"), o.anMs)
         assertFalse(kayit.iz().containsKey("v"))
+    }
+
+    @Test
+    fun tekrarOrnegininGecFarkEdilenBitisineAnUydurulmaz() {
+        val dun = GUN.minusDays(1)
+        ajanda.gunler[dun] = listOf(isi("v", gun = dun, saat = "09:00", ornek = dun.toString()))
+        ajanda.gunler[GUN] = listOf(isi("v", saat = "09:00", ornek = GUN.toString()))
+        ajanda.tum = listOf(isi("v", gun = GUN.minusDays(30), saat = "09:00", tekrarli = true))
+        t.topla()
+        // Telefon bir gün eşitlenmedi; öteki cihazda iki örnek de bitirildi. Örnekler serinin güncelleme anını taşır
+        // (11 Mart 21:00): hangi örneğin ne zaman bittiği bilinmez. Bitiş görüldü ama an uydurulmaz: "ansız bitti".
+        saat.simdi = zaman("2026-03-12T13:00")
+        val g = an("2026-03-11T21:00")
+        ajanda.gunler[dun] = listOf(isi("v", gun = dun, saat = "09:00", ornek = dun.toString(), durum = IsDurumu.TAMAM, guncelleme = g))
+        ajanda.gunler[GUN] = listOf(isi("v", saat = "09:00", ornek = GUN.toString(), durum = IsDurumu.TAMAM, guncelleme = g))
+        t.topla()
+        assertEquals(listOf(IsOlayTuru.BITTI_ANSIZ, IsOlayTuru.BITTI_ANSIZ), olaylar().map { it.tur })
+        assertEquals(setOf("v@2026-03-11", "v@2026-03-12"), olaylar().map { it.kimlik }.toSet())
+        assertTrue(olaylar().none { it.kesin })
+        assertEquals(IsDurumu.TAMAM, kayit.iz()["v@2026-03-12"]?.durum)
+        // Aynı hal yeniden okununca yeni olay yok.
+        saat.simdi = zaman("2026-03-12T14:00")
+        t.topla()
+        assertEquals(2, olaylar().size)
+    }
+
+    @Test
+    fun izdeOlmayanEskiBitmisKayitOlayUretmez() {
+        t.topla()
+        saat.simdi = zaman("2026-03-12T13:00")
+        ajanda.tum = listOf(
+            isi("p", durum = IsDurumu.TAMAM, guncelleme = an("2026-03-09T10:00")),
+            isi("q", durum = IsDurumu.TAMAM, guncelleme = an("2026-03-12T12:30")),
+        )
+        t.topla()
+        // p: eşitlemeyle gelen, eskiden bitmiş kayıt (bitişi görülmedi). q: son toplamadan beri oluşup bitti.
+        assertEquals(listOf("q"), olaylar().map { it.kimlik })
+        assertEquals(an("2026-03-09T10:00"), kayit.iz()["p"]?.bitmisMs)
+        // p sonradan düzenlenirse (durum aynı) bitmiş görüldüğü an değişmez.
+        saat.simdi = zaman("2026-03-12T14:00")
+        ajanda.tum = listOf(
+            isi("p", durum = IsDurumu.TAMAM, guncelleme = an("2026-03-12T13:30")),
+            isi("q", durum = IsDurumu.TAMAM, guncelleme = an("2026-03-12T12:30")),
+        )
+        t.topla()
+        assertEquals(listOf("q"), olaylar().map { it.kimlik })
+        assertEquals(an("2026-03-09T10:00"), kayit.iz()["p"]?.bitmisMs)
+        assertEquals(an("2026-03-12T13:30"), kayit.iz()["p"]?.guncellemeMs)
+        // r: motor ajandayı izlemeye başladıktan (12:00) sonra başka cihazda açılıp bitirilmiş, geç gelmiş kayıt.
+        // Bitişi izleme dönemindedir: kendi son değişimine yazılır (tahmini).
+        saat.simdi = zaman("2026-03-12T16:00")
+        ajanda.tum = ajanda.tum!! + isi("r", durum = IsDurumu.TAMAM, guncelleme = an("2026-03-12T12:20"))
+        t.topla()
+        assertEquals(IsOlayi(an("2026-03-12T12:20"), IsOlayTuru.BITTI, "r", an("2026-03-12T00:00"), null, kesin = false), olaylar().first { it.kimlik == "r" })
+    }
+
+    @Test
+    fun sarjUzunSureOrneklenmezseGozlemKesilir() {
+        sarj.hal = SarjHali(true, 80)
+        t.topla()
+        saat.simdi = zaman("2026-03-12T13:00")
+        t.topla()
+        // Üç gün hiç örnek alınmadı (telefon kapalıydı ya da uygulama durdurulmuştu): arada takılı mıydı bilinmez.
+        saat.simdi = zaman("2026-03-15T13:00")
+        sarj.hal = SarjHali(false, 60)
+        t.topla()
+        assertEquals(
+            listOf(Aralik(an("2026-03-12T12:00"), an("2026-03-12T13:00"))),
+            kayit.imlec(Kaynak.SARJ).kapsam,
+        )
+        saat.simdi = zaman("2026-03-15T14:00")
+        t.topla()
+        assertEquals(2, kayit.imlec(Kaynak.SARJ).kapsam.size)
+        assertEquals(an("2026-03-15T13:00"), kayit.imlec(Kaynak.SARJ).kapsam.last().basMs)
+    }
+
+    @Test
+    fun saklamaSuresindenUzunAraGozlenmisSayilmaz() {
+        kullanim.olaylar.addAll(oturum("2026-02-10T09:00", "2026-02-10T09:10", "ornek.sohbet"))
+        saat.simdi = zaman("2026-02-10T12:00")
+        t.topla()
+        // Kullanım izni otuz gün kapalı kaldı (sistem olayları yaklaşık on gün saklar).
+        kullanim.izinDurumu = IzinDurumu.YOK
+        saat.simdi = zaman("2026-02-20T12:00")
+        t.topla()
+        kullanim.izinDurumu = IzinDurumu.VAR
+        kullanim.olaylar.addAll(oturum("2026-03-11T09:00", "2026-03-11T09:10", "ornek.akis"))
+        saat.simdi = zaman("2026-03-12T12:00")
+        t.topla()
+        assertEquals(
+            listOf(
+                Aralik(an("2026-02-10T09:00"), an("2026-02-10T12:00")),
+                Aralik(an("2026-03-11T09:00"), an("2026-03-12T12:00")),
+            ),
+            kayit.imlec(Kaynak.EKRAN).kapsam,
+        )
+        assertEquals(an("2026-02-10T09:00"), kayit.imlec(Kaynak.EKRAN).ilkMs)
     }
 }

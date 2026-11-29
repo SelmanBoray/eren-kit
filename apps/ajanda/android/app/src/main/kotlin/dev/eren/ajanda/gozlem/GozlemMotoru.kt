@@ -4,6 +4,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.util.concurrent.atomic.AtomicLong
 
 /** Kulis'in ana ekranı için tek çağrıda gelen her şey ([GozlemMotoru.kulis]). */
 data class KulisOzeti(
@@ -20,8 +21,10 @@ data class KulisOzeti(
  * testte [OrnekGozlem] ya da sahte kaynaklarla doğrudan kurulur.
  *
  * Bütün yöntemler eşzamanlıdır (depo dosyası ve çekirdek okunur): ana iş parçacığından çağırma. İş parçacığı
- * güvenlidir. Saat tek kaynaktan, [saat]'ten gelir (Sahne'nin `SahneEtkinligi.Veri.saat`'iyle aynı biçim); gün sınırı
- * saatin dilimindedir (cihazın şimdiki dilimi; takvimle aynı kural).
+ * güvenlidir: depoyu değiştiren çağrılar ([topla], [sarjDegisti], [ajandaDegisti], [kaynagiAc], [kaynagiSil]) hangi
+ * iş parçacığından gelirse gelsin tek kilitte sırayla yürür (silme süren bir toplamanın ortasına düşmez); okuyan
+ * çağrılar onları beklemez. Saat tek kaynaktan, [saat]'ten gelir (Sahne'nin `SahneEtkinligi.Veri.saat`'iyle aynı
+ * biçim); gün sınırı saatin dilimindedir (cihazın şimdiki dilimi; takvimle aynı kural).
  *
  * Tipik akış: Kulis açılınca arka planda [topla] sonra [kulis]; halkaya dokunulunca [GunHalkasi.neYapiyordu];
  * izin kartı [kaynaklar]; ayar ekranı [kaynagiAc] ve [kaynagiSil].
@@ -34,6 +37,19 @@ class GozlemMotoru(
     private val kayit = GozlemKayitlari(depo)
     private val toplayici = GozlemToplayici(kayit, kaynaklar, saat)
 
+    /**
+     * Bir kaynak açılıp kapandıktan sonra çağrılır (Android kabuğu saatlik işi buna göre kurar ya da iptal eder).
+     * Çağıranın iş parçacığında koşar; atarsa yutulur.
+     */
+    @Volatile
+    var kaynakDegisince: (() -> Unit)? = null
+
+    /** Bir günün ham satırlardan baştan hesaplanma sayısı (önbelleğin işe yaradığını sınamak ve ölçmek için). */
+    internal val gunHesabiSayisi = AtomicLong()
+
+    /** Önbellekteki bir günün yalnız ajanda kısmının yenilenme sayısı. */
+    internal val ajandaYenilemeSayisi = AtomicLong()
+
     // ---- kaynaklar -----------------------------------------------------------------------------------------------
 
     /** Kaynakların açık/kapalı, izin ve veri durumu (izin kartı). */
@@ -44,33 +60,47 @@ class GozlemMotoru(
         KaynakDurumu(k, kayit.acikMi(k), kaynaklar.izin(k), ilk, im.sonMs)
     }
 
-    /** Kaynağı açar ya da kapatır. Kapalı kaynak toplanmaz ve hesaplara girmez; verisi silinene dek durur. */
+    /**
+     * Kaynağı açar ya da kapatır. Kapalı kaynak toplanmaz ve hesaplara girmez; verisi silinene dek durur. Kapalı
+     * kalan dönem sonradan "gözlendi" sayılmaz: yeniden açılınca gözlem o andan başlar (kapalıyken atılan adımlar,
+     * geçen ekran süresi geri gelmez; o günler bilinmez kalır).
+     */
     fun kaynagiAc(k: Kaynak, acik: Boolean) {
-        kayit.acikYaz(k, acik, simdiMs())
-        temizle()
+        toplayici.kaynagiAc(k, acik)
+        onbellegiBosalt()
+        try {
+            kaynakDegisince?.invoke()
+        } catch (e: Exception) {
+            // Kabuk işi kuramadıysa bir sonraki uygulama açılışı kurar.
+        }
     }
 
-    /** Kaynağın bütün verisini siler (ham işaretler, imleç, kaynağa ait tablolar). Silinen dönem geri doldurulmaz. */
+    /**
+     * Kaynağın bütün verisini siler (ham işaretler, imleç, kaynağa ait tablolar). Silinen dönem geri doldurulmaz.
+     * O sırada süren bir toplama varsa bitmesini bekler (toplama silinen veriyi geri yazamaz).
+     */
     fun kaynagiSil(k: Kaynak) {
-        depo.sil(k)
-        kayit.silindiYaz(k, simdiMs())
-        temizle()
+        toplayici.kaynagiSil(k)
+        onbellegiBosalt()
     }
 
     // ---- toplama -------------------------------------------------------------------------------------------------
 
-    fun topla(): ToplamaSonucu = toplayici.topla().also { temizle() }
+    fun topla(): ToplamaSonucu {
+        val (sonuc, etki) = toplayici.toplaEtkili()
+        etkile(etki)
+        return sonuc
+    }
 
     /** Şarj alıcısından (an kesin). */
     fun sarjDegisti(takili: Boolean, yuzde: Int?) {
-        toplayici.sarjDegisti(takili, yuzde)
-        temizle()
+        etkile(toplayici.sarjDegistiEtkili(takili, yuzde))
     }
 
     /** Çekirdek gözlemcisinden: ajanda izi hemen yenilenir (bitiş anı kesinleşir). */
     fun ajandaDegisti() {
         toplayici.ajandaDegisti()
-        temizle()
+        etkile(ToplamaEtkisi(ajanda = true))
     }
 
     // ---- günler --------------------------------------------------------------------------------------------------
@@ -84,7 +114,7 @@ class GozlemMotoru(
     fun neYapiyordu(an: ZonedDateTime): AnCevabi {
         val simdi = saat()
         val tarih = an.withZoneSameInstant(simdi.zone).toLocalDate()
-        return Toplu(simdi).gun(tarih).halka.neYapiyordu(an.toInstant().toEpochMilli())
+        return Toplu(simdi).sonuc(tarih).halka.neYapiyordu(an.toInstant().toEpochMilli())
     }
 
     /** [gun]'ün haftası (Pazartesi-Pazar), önceki haftayla ve haftanın adıyla. */
@@ -113,54 +143,89 @@ class GozlemMotoru(
     /** Verinin başladığı günden bugüne günlük özetler (en çok [GECMIS_GUN] gün). */
     fun gecmis(): List<GunOzeti> = Toplu(saat()).gecmis()
 
-    // ---- iç ------------------------------------------------------------------------------------------------------
-
-    private fun simdiMs() = saat().toInstant().toEpochMilli()
+    // ---- önbellek ------------------------------------------------------------------------------------------------
 
     /**
-     * Biten günlerin hesabı ve görünümü önbellekte durur; depo değişince ya da dilim değişince bayatlar. Hesap
-     * (sayılar) ile görünüm (anlatı dahil) ayrı tutulur: anlatı önceki günlerin sayılarını ister, görünümlerini değil.
+     * Biten günlerin hesabı önbellekte durur ve yalnız girdisi değişen gün düşer:
+     * - **Telefon kısmı** (ham satırlardan; pahalı): her değişim nereden sonrasını etkilediğini söyler
+     *   ([ToplamaEtkisi.telefonBas]); yalnız penceresi o ana uzanan günler düşer. Sıradan bir toplama (yeni satırlar
+     *   son toplamadan bu yana) yalnız bugünü ve dünü yeniden hesaplatır; eski günler yerinde kalır.
+     * - **Ajanda kısmı** (çekirdekten; ucuz): ajanda değişince ([ajandaNesli]) önbellekteki gün atılmaz, yalnız
+     *   ajandaya bağlı alanları yenilenir ([GunHesabi.ajandaYenile]).
+     * - Dilim, çalışan kaynaklar (ayar ya da izin) değişince, kaynak silinince ya da depo motorun dışından
+     *   değiştirilince hepsi boşalır.
+     *
+     * [nesil] her değişimde artar: değişim sırasında okunan veriyle yapılmış hesap önbelleğe yazılmaz.
      */
-    private val onbellek = HashMap<LocalDate, GunGorunumu>()
-    private val hesapOnbellegi = HashMap<LocalDate, GunHesabi.Sonuc>()
-    private var onbellekAnahtari: Pair<Long, ZoneId>? = null
+    private class GunKaydi(val sonuc: GunHesabi.Sonuc, val ajandaNesli: Long)
 
-    @Synchronized
-    private fun temizle() {
-        onbellek.clear()
-        hesapOnbellegi.clear()
-        onbellekAnahtari = null
-    }
+    private val onbellekKilidi = Any()
+    private val gunOnbellegi = HashMap<LocalDate, GunKaydi>()
+    private var onbellekAnahtari: Pair<ZoneId, Set<Kaynak>>? = null
+    private var nesil = 0L
+    private var ajandaNesli = 0L
+    private var bilinenSurum = depo.surum
 
-    @Synchronized
-    private fun anahtarDenetle(dilim: ZoneId) {
-        if (onbellekAnahtari != (depo.surum to dilim)) {
-            onbellek.clear()
-            hesapOnbellegi.clear()
-            onbellekAnahtari = depo.surum to dilim
+    /** İş olaylarının bütünü (her hesap geçişinde yüzlerce gün kovası yeniden okunmasın); ajanda değişince düşer. */
+    private var olayOnbellegi: List<IsOlayi>? = null
+
+    private fun gunSonu(tarih: LocalDate, dilim: ZoneId): Long = tarih.plusDays(1).atStartOfDay(dilim).toInstant().toEpochMilli()
+
+    private fun etkile(e: ToplamaEtkisi) {
+        synchronized(onbellekKilidi) {
+            nesil++
+            if (e.ajanda) {
+                ajandaNesli++
+                olayOnbellegi = null
+            }
+            val bas = e.telefonBas
+            val dilim = onbellekAnahtari?.first
+            if (bas != null) {
+                if (bas == Long.MIN_VALUE || dilim == null) gunOnbellegi.clear()
+                else gunOnbellegi.keys.removeAll { gunSonu(it, dilim) + ETKI_PAYI_MS > bas }
+            }
+            bilinenSurum = depo.surum
         }
     }
 
-    @Synchronized
-    private fun onbellekten(tarih: LocalDate, dilim: ZoneId): GunGorunumu? {
-        anahtarDenetle(dilim)
-        return onbellek[tarih]
+    private fun onbellegiBosalt() {
+        synchronized(onbellekKilidi) {
+            nesil++
+            ajandaNesli++
+            gunOnbellegi.clear()
+            olayOnbellegi = null
+            bilinenSurum = depo.surum
+        }
     }
 
-    @Synchronized
-    private fun onbellegeYaz(tarih: LocalDate, g: GunGorunumu) {
-        onbellek[tarih] = g
+    private fun olaylariOku(simdiMs: Long, okunanNesil: Long): List<IsOlayi> {
+        synchronized(onbellekKilidi) { olayOnbellegi }?.let { return it }
+        val l = depo.ilkAn(Defter.IS)?.let { kayit.isOlaylari(it, maxOf(it, simdiMs) + 2 * GozlemToplayici.GUN_MS) }.orEmpty()
+        synchronized(onbellekKilidi) { if (nesil == okunanNesil) olayOnbellegi = l }
+        return l
     }
 
-    @Synchronized
-    private fun hesapOnbellekten(tarih: LocalDate, dilim: ZoneId): GunHesabi.Sonuc? {
-        anahtarDenetle(dilim)
-        return hesapOnbellegi[tarih]
+    /** Hesap geçişinin başında. Döner: (nesil, ajanda nesli). */
+    private fun onbellegiAc(dilim: ZoneId, calisan: Set<Kaynak>, bugun: LocalDate): Pair<Long, Long> = synchronized(onbellekKilidi) {
+        val anahtar = dilim to calisan
+        if (onbellekAnahtari != anahtar || depo.surum != bilinenSurum) {
+            nesil++
+            gunOnbellegi.clear()
+            olayOnbellegi = null
+            onbellekAnahtari = anahtar
+            bilinenSurum = depo.surum
+        }
+        val enEski = bugun.minusDays(GECMIS_GUN + 60)
+        gunOnbellegi.keys.removeAll { it.isBefore(enEski) }
+        nesil to ajandaNesli
     }
 
-    @Synchronized
-    private fun hesapOnbellegeYaz(tarih: LocalDate, s: GunHesabi.Sonuc) {
-        hesapOnbellegi[tarih] = s
+    private fun onbellekten(tarih: LocalDate): GunKaydi? = synchronized(onbellekKilidi) { gunOnbellegi[tarih] }
+
+    private fun onbellegeYaz(tarih: LocalDate, k: GunKaydi, okunanNesil: Long) {
+        synchronized(onbellekKilidi) {
+            if (nesil == okunanNesil) gunOnbellegi[tarih] = k
+        }
     }
 
     /** Tek bir hesap geçişi: aynı saat, aynı kaynak durumu, ajandanın bütün kayıtları ve iş olayları bir kez okunur. */
@@ -169,61 +234,79 @@ class GozlemMotoru(
         val simdiMs: Long = simdi.toInstant().toEpochMilli()
         val bugun: LocalDate = simdi.toLocalDate()
         private val calisan = Kaynak.entries.filter { toplayici.calisiyor(it) }.toSet()
+
+        // Veri okunmadan önce alınır: okuma sırasında bir değişim olursa bu geçişin hesabı önbelleğe yazılmaz.
+        private val nesiller = onbellegiAc(dilim, calisan, bugun)
         private val durumlar by lazy { kaynaklar() }
         private val uygulamalar by lazy { kayit.uygulamalar() }
         private val tumIsler by lazy { kaynaklar.ajanda?.tumu().orEmpty() }
-        private val isOlaylari by lazy {
-            depo.ilkAn(Defter.IS)?.let { kayit.isOlaylari(it, maxOf(it, simdiMs) + 2 * GozlemToplayici.GUN_MS) }.orEmpty()
+        private val isOlaylari by lazy { olaylariOku(simdiMs, nesiller.first) }
+        private val bitmisGorulen by lazy { kayit.bitmisGorulenler() }
+        private val ajandaDizini by lazy { AjandaDizini(tumIsler, isOlaylari) }
+        private val imlecler = HashMap<Kaynak, GozlemKayitlari.Imlec>()
+        private val buGecis = HashMap<LocalDate, GunHesabi.Sonuc>()
+
+        private fun imlec(k: Kaynak): GozlemKayitlari.Imlec = imlecler.getOrPut(k) { kayit.imlec(k) }
+
+        /** Kaynağın satırları ve gözlendiği dönemler (kapatılan, silinen dönem dışarıda). */
+        private fun <T> veri(k: Kaynak, satirlar: List<T>): KaynakVerisi<T> {
+            val d = imlec(k).kapsam
+            return KaynakVerisi(satirlar, if (d.isEmpty()) null else Aralik(d.first().basMs, d.last().bitMs), d)
         }
 
-        private fun kapsam(k: Kaynak): Aralik? {
-            val im = kayit.imlec(k)
-            val ilk = im.ilkMs ?: return null
-            val son = im.sonMs ?: return null
-            return if (son > ilk) Aralik(ilk, son) else null
-        }
+        private fun ajandaVerisi(tarih: LocalDate): AjandaVerisi? = if (Kaynak.AJANDA in calisan) {
+            AjandaVerisi(kaynaklar.ajanda?.gun(tarih).orEmpty(), tumIsler, isOlaylari, bitmisGorulen).also { it.dizin = ajandaDizini }
+        } else null
 
-        private fun bitti(tarih: LocalDate): Boolean =
-            simdiMs >= tarih.plusDays(1).atStartOfDay(dilim).toInstant().toEpochMilli() + GunHesabi.SONRA_MS
+        private fun bitti(tarih: LocalDate): Boolean = simdiMs >= gunSonu(tarih, dilim) + GunHesabi.SONRA_MS
 
         fun gun(tarih: LocalDate): GunGorunumu {
-            val bitti = bitti(tarih)
-            if (bitti) onbellekten(tarih, dilim)?.let { return it }
             val s = sonuc(tarih)
             val baglam = AnlatiBaglami.gunlerden((1L..7L).map { sonuc(tarih.minusDays(it)).ozet })
-            val g = GunGorunumu(s.halka, s.ozet, s.plan, GunAnlatisi.kur(s.ozet, s.plan, s.halka, baglam), durumlar)
-            if (bitti) onbellegeYaz(tarih, g)
-            return g
+            return GunGorunumu(s.halka, s.ozet, s.plan, GunAnlatisi.kur(s.ozet, s.plan, s.halka, baglam), durumlar)
         }
 
-        /** Günün sayıları (anlatısız); biten gün önbellekte. */
+        /** Günün sayıları (anlatısız). Biten gün önbellekten; her gün bir geçişte en çok bir kez hesaplanır. */
         fun sonuc(tarih: LocalDate): GunHesabi.Sonuc {
+            buGecis[tarih]?.let { return it }
             val bitti = bitti(tarih)
-            if (bitti) hesapOnbellekten(tarih, dilim)?.let { return it }
-            val s = hesapla(tarih)
-            if (bitti) hesapOnbellegeYaz(tarih, s)
+            val onceki = if (bitti) onbellekten(tarih) else null
+            val s = when {
+                onceki == null -> hesapla(tarih)
+                onceki.ajandaNesli == nesiller.second || Kaynak.AJANDA !in calisan -> onceki.sonuc
+                else -> ajandaYenile(tarih, onceki.sonuc)
+            }
+            if (bitti && s !== onceki?.sonuc) onbellegeYaz(tarih, GunKaydi(s, nesiller.second), nesiller.first)
+            buGecis[tarih] = s
             return s
         }
 
         private fun hesapla(tarih: LocalDate): GunHesabi.Sonuc {
+            gunHesabiSayisi.incrementAndGet()
             val gunBasi = tarih.atStartOfDay(dilim).toInstant().toEpochMilli()
-            val gunSonu = tarih.plusDays(1).atStartOfDay(dilim).toInstant().toEpochMilli()
+            val gunSonu = gunSonu(tarih, dilim)
             val genisBas = gunBasi - GunHesabi.ONCE_MS
             val genisSon = gunSonu + GunHesabi.SONRA_MS
-            val uzunBas = gunBasi - 3 * GozlemToplayici.GUN_MS
+            val uzunBas = gunBasi - ADIM_PENCERE_GUN * GozlemToplayici.GUN_MS
+            // Adımda pencere ileriye de uzundur: günü kesen okuma aralığının öteki ucu günler sonra olabilir.
+            val uzunSon = gunSonu + ADIM_PENCERE_GUN * GozlemToplayici.GUN_MS
             val girdi = GunGirdisi(
                 tarih = tarih,
                 dilim = dilim,
                 simdiMs = simdiMs,
-                ekran = if (Kaynak.EKRAN in calisan) KaynakVerisi(kayit.ekran(genisBas, genisSon), kapsam(Kaynak.EKRAN)) else null,
+                ekran = if (Kaynak.EKRAN in calisan) veri(Kaynak.EKRAN, kayit.ekran(genisBas, genisSon)) else null,
                 uygulamalar = uygulamalar,
-                adim = if (Kaynak.ADIM in calisan) KaynakVerisi(kayit.adim(uzunBas, genisSon), kapsam(Kaynak.ADIM)) else null,
-                sarj = if (Kaynak.SARJ in calisan) KaynakVerisi(kayit.sarj(uzunBas, genisSon), kapsam(Kaynak.SARJ)) else null,
-                ajanda = if (Kaynak.AJANDA in calisan) {
-                    AjandaVerisi(kaynaklar.ajanda?.gun(tarih).orEmpty(), tumIsler, isOlaylari)
-                } else null,
+                adim = if (Kaynak.ADIM in calisan) veri(Kaynak.ADIM, kayit.adim(uzunBas, uzunSon)) else null,
+                sarj = if (Kaynak.SARJ in calisan) veri(Kaynak.SARJ, kayit.sarj(uzunBas, genisSon)) else null,
+                ajanda = ajandaVerisi(tarih),
             )
             return GunHesabi.hesapla(girdi)
+        }
+
+        /** Önbellekteki günün yalnız ajanda kısmı (ham satırlar okunmaz). */
+        private fun ajandaYenile(tarih: LocalDate, s: GunHesabi.Sonuc): GunHesabi.Sonuc {
+            ajandaYenilemeSayisi.incrementAndGet()
+            return GunHesabi.ajandaYenile(s, GunGirdisi(tarih, dilim, simdiMs, null, emptyMap(), null, null, ajandaVerisi(tarih)))
         }
 
         fun hafta(herhangi: LocalDate): HaftaGorunumu {
@@ -255,7 +338,7 @@ class GozlemMotoru(
         }
 
         /** Çalışan kaynakların en eski verisinin günü. */
-        fun ilkVeriGunu(): LocalDate? = calisan.mapNotNull { kayit.imlec(it).ilkMs }.minOrNull()
+        fun ilkVeriGunu(): LocalDate? = calisan.mapNotNull { imlec(it).ilkMs }.minOrNull()
             ?.let { Instant.ofEpochMilli(it).atZone(dilim).toLocalDate() }
 
         fun gecmis(): List<GunOzeti> {
@@ -280,5 +363,14 @@ class GozlemMotoru(
 
         /** Haftanın adı için kişisel taban (önceki haftalar; §10.8 "4 haftalık ortalama"). */
         const val ONCEKI_HAFTA = Hafta.TABAN_HAFTA
+
+        /** Adım ve şarj satırlarının günün öncesinden (adımda sonrasından da) okunan payı, gün. */
+        const val ADIM_PENCERE_GUN = 3L
+
+        /**
+         * Bir değişim, bitişi o andan bu kadar öncesine dek uzanan günleri etkiler: günün hesabı gün bitiminden
+         * [GunHesabi.SONRA_MS] sonrasına dek satır okur ve açık kalan oturum [GunHesabi.AZAMI_OTURUM_MS] uzayabilir.
+         */
+        const val ETKI_PAYI_MS = GunHesabi.SONRA_MS + GunHesabi.AZAMI_OTURUM_MS
     }
 }

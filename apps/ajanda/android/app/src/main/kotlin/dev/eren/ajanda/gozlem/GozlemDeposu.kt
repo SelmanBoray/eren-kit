@@ -40,6 +40,13 @@ interface GozlemDeposu {
     /** Tabloyu bütünüyle değiştirir (boş harita tabloyu siler). */
     fun tabloYaz(ad: String, icerik: Map<String, String>)
 
+    /**
+     * Tablo ya hiç yazılmamış ya da bütünüyle okunabiliyor mu. Yanlış: dosya var ama yarım ya da boş (yazım sırasında
+     * güç kesildi); [tablo] o zaman eksik döner ve içeriğine güvenilmez (ayarlarda "kapalı" bilgisi kaybolmuş
+     * olabilir).
+     */
+    fun tabloSaglamMi(ad: String): Boolean = true
+
     /** Kaynağın bütün defterlerini ve `"<kaynak.anahtar>-"` ile başlayan tablolarını siler. */
     fun sil(kaynak: Kaynak)
 
@@ -102,6 +109,11 @@ class DosyaGozlemDeposu(private val kok: File) : GozlemDeposu {
     @Volatile
     private var _surum = 0L
     override val surum: Long get() = _surum
+
+    private companion object {
+        /** İmleç tablolarının ad eki (`<kaynak>-imlec`). */
+        const val IMLEC_EKI = "-imlec"
+    }
 
     private fun defterDizini(d: Defter) = File(kok, d.anahtar)
     private fun tabloDizini() = File(kok, "tablolar")
@@ -204,16 +216,38 @@ class DosyaGozlemDeposu(private val kok: File) : GozlemDeposu {
         }
         dizin.mkdirs()
         val gecici = File(dizin, "$ad.tsv.yeni")
-        gecici.writeText(
-            icerik.entries.joinToString("") { "${TsvKacis.kac(it.key)}\t${TsvKacis.kac(it.value)}\n" },
-            Charsets.UTF_8,
-        )
+        val metin = icerik.entries.joinToString("") { "${TsvKacis.kac(it.key)}\t${TsvKacis.kac(it.value)}\n" }
+        // Veri diske inmeden yerine taşınırsa güç kesintisinde boş dosya kalabilir (ayar "kapalı"yı unutur): önce
+        // eşitle, sonra taşı. Eşitleme desteklenmiyorsa (bazı dosya sistemleri) yazım yine de geçerlidir. İmleçler
+        // her toplamada yazılır ve kaybı zararsızdır (boş imleç: kaynak yeni başlamış sayılır, kapatılan ve silinen
+        // dönemin sınırı ayarlarda durur); onlar eşitlenmez.
+        java.io.FileOutputStream(gecici).use { akis ->
+            akis.write(metin.toByteArray(Charsets.UTF_8))
+            akis.flush()
+            if (!ad.endsWith(IMLEC_EKI)) {
+                try {
+                    akis.fd.sync()
+                } catch (e: java.io.IOException) {
+                    // eşitlenemedi; taşıma yine atomik
+                }
+            }
+        }
         try {
             Files.move(gecici.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
         } catch (e: AtomicMoveNotSupportedException) {
             Files.move(gecici.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING)
         }
         _surum++
+    }
+
+    @Synchronized
+    override fun tabloSaglamMi(ad: String): Boolean {
+        val f = File(tabloDizini(), "$ad.tsv")
+        if (!f.isFile) return true
+        // Sağlam tablo en az bir satırdır (boş tablo silinir), satır sonuyla biter ve her satırında sekme vardır.
+        val metin = f.readText(Charsets.UTF_8)
+        if (metin.isEmpty() || !metin.endsWith("\n")) return false
+        return metin.lineSequence().filter { it.isNotEmpty() }.all { it.indexOf('\t') >= 0 }
     }
 
     @Synchronized

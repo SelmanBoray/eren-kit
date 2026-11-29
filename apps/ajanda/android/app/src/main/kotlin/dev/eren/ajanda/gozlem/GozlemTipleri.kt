@@ -113,6 +113,13 @@ enum class IsOlayTuru(val kod: String) {
 
     /** Bitmiş iş yeniden açıldı: önceki [BITTI] geçersizdir. */
     YENIDEN_ACILDI("y"),
+
+    /**
+     * İş bitti ama ne zaman bittiği bilinmiyor; [IsOlayi.anMs] yalnız fark edildiği andır, bitiş anı diye
+     * gösterilmez. Tekrar örneğinin geç fark edilen (başka cihazda yapılıp eşitlemeyle gelen) bitişi: örnek serinin
+     * güncelleme anını taşıdığından kendi bitiş anı çıkarılamaz. İş kendi gününde, ansız sayılır.
+     */
+    BITTI_ANSIZ("ba"),
     ;
 
     companion object {
@@ -124,7 +131,9 @@ enum class IsOlayTuru(val kod: String) {
  * Ajanda işinin olayı. Motor bunu çekirdekteki kayıtların iki halini karşılaştırarak çıkarır (çekirdek tamamlanma
  * anını ayrıca tutmaz).
  * @property kimlik `kayitId` ya da tekrarın örneğinde `kayitId@ornekTarihi` ([AjandaIsi.kimlik]).
- * @property kesin an kaydın kendi güncelleme anından geldi (yanlışsa fark edildiği an, en geç bir toplama aralığı sonra).
+ * @property kesin an kaydın kendi güncelleme anıdır ve değişim son toplamadan bu yana olmuştur. Yanlışsa an
+ *   tahminidir: değişim başka cihazda yapılıp geç geldiyse kaydın (daha eski) güncelleme anı, o da bilinmiyorsa
+ *   fark edildiği an.
  * @property planMs ertelemede eski, öteki olaylarda işin planlanan anı (saatsiz işte günün başı); yoksa `null`.
  * @property yeniPlanMs yalnız ertelemede: yeni planlanan an.
  */

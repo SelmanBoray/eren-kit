@@ -20,7 +20,8 @@ import java.util.concurrent.Executor
  * yazmaz; gözlem verisi çekirdeğe hiç girmez. Okuma hatası `null` döner (motor o toplamayı atlar).
  *
  * Köprüde tamamlanma anı yok: bitiş anı motorun kendi izinden ([GozlemToplayici]) ya da kaydın `guncellemeMs`'inden
- * gelir.
+ * gelir. Tekrarın örneği ([ogeden]) **serinin** `guncellemeMs`'ini taşır (örneğin kendi değişim anı köprüde yok):
+ * o an örneğin bitiş anı sayılamaz; motor bunu bilir ([GunHesabi.bitenIsler]).
  */
 class CekirdekAjandaOkuyucu(
     private val yuz: () -> CekirdekYuzu,
