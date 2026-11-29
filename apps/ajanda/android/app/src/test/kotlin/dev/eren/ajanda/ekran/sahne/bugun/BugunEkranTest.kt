@@ -2,7 +2,12 @@ package dev.eren.ajanda.ekran.sahne.bugun
 
 import android.app.Application
 import android.graphics.Bitmap
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.test.onNodeWithTag
+import dev.eren.ajanda.ekran.sahne.bilesen.BOS_GUN_KARTI
+import dev.eren.ajanda.ekran.sahne.bilesen.BitisSaatleri
+import dev.eren.ajanda.ekran.sahne.bilesen.LocalBitisSaatleri
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.toArgb
@@ -519,13 +524,48 @@ class BugunEkranTest {
         assertEquals("iptal edildi", n[SemanticsProperties.StateDescription])
     }
 
-    /** Takvim okunamazsa "Boş bir gün" yerine hata görünür; yeniden denenince gün gelir. */
+    /** Bugün boşken eski vektör levha değil, gravür kartı ve "Sahne bugün senin." sözü görünür. */
+    @Test
+    fun bugunBosken_gravurKartiVeSozGorunur() {
+        ac()
+        kural.onNodeWithText("Sahne bugün senin.").assertIsDisplayed()
+        kural.onNodeWithTag(BOS_GUN_KARTI).assertIsDisplayed()
+        assertTrue(kural.onAllNodes(hasText("Boş bir gün.")).fetchSemanticsNodes().isEmpty())
+    }
+
+    /** Saati bilinen biten işin hap'ında saat görünür; saati bilinmeyenin hap'ı saatsiz kalır. */
+    @Test
+    fun bitenHapindaBitisSaatiGorunur() {
+        c.ekle(
+            kayit("formu", "Formu imzala", an(GUN.toString(), "09:00"), durum = KayitDurumu.TAMAM),
+            kayit("vitamin", "Vitamin", an(GUN.toString(), "10:00"), durum = KayitDurumu.TAMAM),
+            kayit("market", "Market", an(GUN.toString(), "18:00")),
+        )
+        depo = sahteDepo(c).also { it.acilisOynadi = true; it.basla() }
+        val formu = depo.model.value.bitenler.first { it.kayitId == "formu" }
+        kural.setContent {
+            SahneTema(koyu = false, hareket = SahneHareket.Azaltilmis) {
+                CompositionLocalProvider(LocalBitisSaatleri provides BitisSaatleri(mapOf(formu.paylasimKimligi to "09:12"))) {
+                    BugunEkrani(depo, GUN, onKayit = {}, onAyarlar = {})
+                }
+            }
+        }
+        kural.waitForIdle()
+        kural.onNode(DIKEY_LISTE).performScrollToNode(hasContentDescription("Formu imzala", substring = true))
+        kural.onNodeWithText("09:12").assertIsDisplayed()
+        val saatli = kural.onNode(hasContentDescription("Formu imzala", substring = true).and(hasClickAction())).fetchSemanticsNode().config
+        assertEquals("tamamlandı, saat 09:12", saatli[SemanticsProperties.StateDescription])
+        val saatsiz = kural.onNode(hasContentDescription("Vitamin", substring = true).and(hasClickAction())).fetchSemanticsNode().config
+        assertEquals("tamamlandı", saatsiz[SemanticsProperties.StateDescription])
+    }
+
+    /** Takvim okunamazsa boş gün sözü yerine hata görünür; yeniden denenince gün gelir. */
     @Test
     fun takvimOkunamazsaBosGunDegilHataGorunur() {
         ornekGun()
         c.sahte.takvimHatasi = IllegalStateException("okunamadı")
         ac()
-        assertTrue(kural.onAllNodes(hasText("Boş bir gün.")).fetchSemanticsNodes().isEmpty())
+        assertTrue(kural.onAllNodes(hasText("Sahne bugün senin.")).fetchSemanticsNodes().isEmpty())
         kural.onNodeWithText("Bugünün işleri okunamadı.").assertIsDisplayed()
         c.sahte.takvimHatasi = null
         kural.onNodeWithText("Yeniden dene").performClick()

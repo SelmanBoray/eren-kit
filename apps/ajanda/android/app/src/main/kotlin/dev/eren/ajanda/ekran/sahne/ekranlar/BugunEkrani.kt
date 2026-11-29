@@ -62,6 +62,8 @@ import dev.eren.ajanda.ekran.DurumGostergesi
 import dev.eren.ajanda.ekran.HatirlatmaUyarilari
 import dev.eren.ajanda.ekran.sahne.bilesen.AraBaslik
 import dev.eren.ajanda.ekran.sahne.bilesen.BitenHapi
+import dev.eren.ajanda.ekran.sahne.bilesen.BosGunGravuru
+import dev.eren.ajanda.ekran.sahne.bilesen.bitisSaati
 import dev.eren.ajanda.ekran.sahne.bilesen.DurumSeridi
 import dev.eren.ajanda.ekran.sahne.bilesen.DurumTonu
 import dev.eren.ajanda.ekran.sahne.bilesen.GecisKarti
@@ -247,7 +249,7 @@ fun BugunEkrani(
                 if (model.gunOkunamadi) {
                     item(key = "okunamadi") { GunOkunamadi({ depo?.yenile() }, ogeHareketi()) }
                 } else if (parcalar.isEmpty()) {
-                    item(key = "bos") { BosGun(ogeHareketi()) }
+                    item(key = "bos") { BosGunGravuru(ogeHareketi()) }
                 } else {
                     item(key = "mozaik") {
                         BugunMozaik(parcalar, model.siradaki, hareketler, acilis.tuket(AcilisHareketi.Parca.MOZAIK), onKayit, ogeHareketi())
@@ -588,6 +590,7 @@ private fun Bitenler(
                     modifier = Modifier.giris(if (!ilk[0] && k.anahtar !in gorulen) Giris.YENI else Giris.YOK, i),
                     aciklama = k.aciklama,
                     iptal = k.iptal,
+                    saat = bitisSaati(k),
                     erisim = {
                         if (k.tamamlanabilir) {
                             customActions = listOf(CustomAccessibilityAction("Yeniden aç") { h.tamamla(k, false); true })
@@ -648,34 +651,5 @@ private fun GunOkunamadi(onYenidenDene: () -> Unit, modifier: Modifier = Modifie
     ) {
         Metin("Okuma düzelince bugünün işleri burada görünür.", stil = Sahne.yazi.levhaAlt, renk = renk.soluk, modifier = Modifier.weight(1f))
         HapDugme("Yeniden dene", onClick = onYenidenDene, onayDugmesi = true)
-    }
-}
-
-/**
- * Boş gün: karakalem, kesik çerçeveli geniş bir levha ("henüz boyanmamış gün"). Gün cümlesi zaten ne
- * yapılacağını söyler; bu yalnız sayfanın boş görünmemesi için.
- */
-@Composable
-private fun BosGun(modifier: Modifier = Modifier) {
-    val renk = Sahne.renk
-    Box(
-        modifier
-            .fillMaxWidth()
-            .heightIn(min = 186.dp)
-            .kesikCerceve(renk.soluk.copy(alpha = 0.6f), Sahne.olcu.levhaYaricapi.value),
-    ) {
-        Column(Modifier.align(Alignment.TopStart).fillMaxWidth(0.55f).padding(start = 18.dp, top = 18.dp)) {
-            Metin("Boş bir gün.", stil = Sahne.yazi.levhaGenis)
-            Metin("Eklediğin iş burada levha olur.", stil = Sahne.yazi.levhaAlt, renk = renk.soluk, modifier = Modifier.padding(top = 6.dp))
-        }
-        Box(
-            Modifier
-                .align(Alignment.CenterEnd)
-                .padding(end = 16.dp, top = 18.dp, bottom = 18.dp)
-                .heightIn(max = 150.dp)
-                .fillMaxWidth(0.42f),
-        ) {
-            LevhaFiguru(Simgeler.Yildiz, Sahne.levha(LevhaRengi.KUM), 0f, Modifier.fillMaxWidth())
-        }
     }
 }
