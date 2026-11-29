@@ -181,6 +181,10 @@ fun KalanKarti(
  * Biten hap'ı (SAHNE.md §3.4): renk dairesinde tik, üstü çizili ad. Dokununca ayrıntı açılır; "Yeniden aç"
  * özel eylem olarak ([erisim]) verilir. [iptal]: iş tamamlanmadı, iptal edildi (PC'den); dairede tik yerine
  * çarpı, TalkBack durumu "iptal edildi".
+ *
+ * [saat]: işin bittiği saat ("14:28"), adın yanına el yazısıyla (Kalam; KULIS.md §14.4). Yalnız güvenilir saat
+ * verilir ([bitisSaati]: Kulis'in gözlem motorunun bugün, kesin gördüğü bitiş); bilinmiyorsa `null` ve hap eskisi
+ * gibi saatsizdir. TalkBack durumu "tamamlandı, saat 14:28". Dar yerde ad kısalır, saat kalır.
  */
 @Composable
 fun BitenHapi(
@@ -191,6 +195,7 @@ fun BitenHapi(
     aciklama: String? = null,
     iptal: Boolean = false,
     erisim: (SemanticsPropertyReceiver.() -> Unit)? = null,
+    saat: String? = null,
 ) {
     val takim = Sahne.levha(renk)
     // Görünür hap 44 dp (§3.4); dokunma alanı en az 48 dp (§3.1): tıklama dış kutuda.
@@ -201,7 +206,11 @@ fun BitenHapi(
             .clickable(role = Role.Button, onClickLabel = "Aç", onClick = onAc)
             .semantics(mergeDescendants = true) {
                 contentDescription = aciklama ?: ad
-                stateDescription = if (iptal) "iptal edildi" else "tamamlandı"
+                stateDescription = when {
+                    iptal -> "iptal edildi"
+                    saat != null -> "tamamlandı, saat $saat"
+                    else -> "tamamlandı"
+                }
                 erisim?.invoke(this)
             },
         contentAlignment = Alignment.Center,
@@ -211,21 +220,32 @@ fun BitenHapi(
             .heightIn(min = 44.dp)
             .clip(Sahne.olcu.hap)
             .background(Sahne.renk.yuz)
-            .padding(start = 6.dp, end = 16.dp),
+            .padding(start = 6.dp, end = if (saat != null) 14.dp else 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box(Modifier.size(32.dp).clip(CircleShape).background(takim.zemin), contentAlignment = Alignment.Center) {
             Simge(if (iptal) Simgeler.Kapat else Simgeler.Tik, aciklama = null, modifier = Modifier.size(if (iptal) 16.dp else 18.dp), renk = takim.yazi)
         }
-        Metin(
-            ad,
-            stil = Sahne.yazi.etiket.copy(fontWeight = Agirlik.Orta550, textDecoration = TextDecoration.LineThrough),
-            renk = Sahne.renk.soluk, satirSiniri = 1,
-        )
+        val adStili = Sahne.yazi.etiket.copy(fontWeight = Agirlik.Orta550, textDecoration = TextDecoration.LineThrough)
+        if (saat == null) {
+            Metin(ad, stil = adStili, renk = Sahne.renk.soluk, satirSiniri = 1)
+        } else {
+            // Ad ve saat aynı taban çizgisinde: üstü çizili basılı adın yanına sonradan kalemle düşülmüş not.
+            Row(horizontalArrangement = Arrangement.spacedBy(BITIS_SAATI_ARASI)) {
+                Metin(ad, Modifier.weight(1f, fill = false).alignByBaseline(), stil = adStili, renk = Sahne.renk.soluk, satirSiniri = 1)
+                Metin(saat, Modifier.alignByBaseline(), stil = Sahne.kulisYazi.elNotuKucuk, renk = Sahne.renk.murekkep.copy(alpha = BITIS_SAATI_ALFA), satirSiniri = 1)
+            }
+        }
     }
     }
 }
+
+/** Biten hap'ında ad ile el yazısı saat arası. */
+private val BITIS_SAATI_ARASI = 7.dp
+
+/** El yazısı saatin mürekkebi: tam mürekkep soluk, üstü çizili adın yanında bağırıyordu (özellikle koyu temada). */
+private const val BITIS_SAATI_ALFA = 0.84f
 
 /**
  * Asistanın önerdiği (taslak) kaydın satırı: karakalem (SAHNE.md §3.3): boyasız, 2 dp kesikli çerçeveli; küçük
