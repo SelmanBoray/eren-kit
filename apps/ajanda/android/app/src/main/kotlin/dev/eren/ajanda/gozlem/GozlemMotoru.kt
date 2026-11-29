@@ -57,7 +57,60 @@ class GozlemMotoru(
         val im = kayit.imlec(k)
         val ilk = Defter.entries.filter { it.kaynak == k && it != Defter.IS }.mapNotNull { depo.ilkAn(it) }.minOrNull()
             ?: if (k == Kaynak.AJANDA) im.ilkMs else null
-        KaynakDurumu(k, kayit.acikMi(k), kaynaklar.izin(k), ilk, im.sonMs)
+        val acik = kayit.acikMi(k)
+        val izin = kaynaklar.izin(k)
+        val medya = if (k == Kaynak.MEDYA && acik && izin == IzinDurumu.VAR) medyaDurumu(im) else null
+        KaynakDurumu(k, acik, izin, ilk, im.sonMs, medya)
+    }
+
+    /** Dinleyicinin bağlantısı ve son günün uygulama başına dökümü (cihazda hangi meta verinin geldiğini okumak için). */
+    private fun medyaDurumu(im: GozlemKayitlari.Imlec): MedyaDurumu {
+        val simdiMs = saat().toInstant().toEpochMilli()
+        val bas = simdiMs - MEDYA_TESHIS_MS
+        val kapsam = im.kapsam
+        val veri = MedyaVerisi(
+            medyaPenceresi(kapsam, bas, simdiMs + 1),
+            kayit.medyaAdlari(bas, simdiMs + 1),
+            kayit.medyaUygulamalari(),
+        )
+        return MedyaDurumu(
+            bagli = kaynaklar.medya?.bagliBeri() != null,
+            sonGorulmeMs = kapsam.lastOrNull()?.bitMs,
+            adlarSaklaniyor = kayit.medyaAdlariAcik(),
+            uygulamalar = MedyaHesabi.teshis(MedyaHesabi.oturumlar(veri)),
+        )
+    }
+
+    /**
+     * `[basMs, bitMs)` penceresinin medya olayları ve yalnız o pencereye değen kapsam dönemleri. Dinleyicinin her
+     * bağlanışı bir dönemdir ve yüzlercesi birikir; bir günün hesabına hepsi verilmez (her dönem ayrı hesaplanır).
+     * Hiçbir dönemin içine düşmeyen satır (kapsamı kaybolmuş) hesaba girmez. Gözlemin başladığı an ([kapsam]'ın ilk
+     * döneminin başı) ayrıca taşınır: pencere ondan önceyse gün "bilinmiyor" değildir, kaynak o gün henüz yoktu.
+     */
+    private fun medyaPenceresi(kapsam: List<Aralik>, basMs: Long, bitMs: Long): KaynakVerisi<MedyaOlayi> {
+        val donemler = kapsam.filter { it.bitMs >= basMs && it.basMs <= bitMs }
+        val satirlar = kayit.medya(basMs, bitMs).filter { o -> donemler.any { o.anMs >= it.basMs && o.anMs <= it.bitMs } }
+        return KaynakVerisi(satirlar, donemler.lastOrNull(), donemler, ilkGozlemMs = kapsam.firstOrNull()?.basMs)
+    }
+
+    /** Video ve müzik adları saklanıyor mu (kaynak satırının ikinci anahtarı). */
+    fun medyaAdlariSaklaniyor(): Boolean = kayit.medyaAdlariAcik()
+
+    /**
+     * Ad saklamayı açar ya da kapatır. Kapalıyken yalnız süre ve uygulama saklanır; kapatmak önceden saklanmış
+     * adları silmez (silme ayrı eylemdir: [kaynagiSil]).
+     */
+    fun medyaAdlariniSakla(sakla: Boolean) {
+        toplayici.medyaAdlariniSakla(sakla)
+        etkile(ToplamaEtkisi())
+    }
+
+    /**
+     * Dinleyiciden: yeni medya olayları; [olaylar] boşsa yalnız "hâlâ bağlıyım" yoklaması ([MedyaIzleyici],
+     * [GozlemToplayici.medyaOlaylariEtkili]).
+     */
+    fun medyaOlaylari(olaylar: List<MedyaOlayi>, bagliBeriMs: Long) {
+        etkile(toplayici.medyaOlaylariEtkili(olaylar, bagliBeriMs))
     }
 
     /**
@@ -68,6 +121,8 @@ class GozlemMotoru(
     fun kaynagiAc(k: Kaynak, acik: Boolean) {
         toplayici.kaynagiAc(k, acik)
         onbellegiBosalt()
+        // Kapalıyken başlamış ve hâlâ çalan içerik, yeniden açılınca yeni bir "başladı" ile yazılsın.
+        if (k == Kaynak.MEDYA && acik) medyayiYenidenEsle()
         try {
             kaynakDegisince?.invoke()
         } catch (e: Exception) {
@@ -78,10 +133,22 @@ class GozlemMotoru(
     /**
      * Kaynağın bütün verisini siler (ham işaretler, imleç, kaynağa ait tablolar). Silinen dönem geri doldurulmaz.
      * O sırada süren bir toplama varsa bitmesini bekler (toplama silinen veriyi geri yazamaz).
+     *
+     * Çalan medyada o an süren oturumun "başladı"sı da silinir; dinleyiciden süren oturumları baştan göstermesi
+     * istenir ki silme anından sonrası, çalan içerik sürdükçe, "gözlendi ama bir şey çalmadı" görünmesin.
      */
     fun kaynagiSil(k: Kaynak) {
         toplayici.kaynagiSil(k)
         onbellegiBosalt()
+        if (k == Kaynak.MEDYA) medyayiYenidenEsle()
+    }
+
+    private fun medyayiYenidenEsle() {
+        try {
+            kaynaklar.medya?.yenidenEsle()
+        } catch (e: Exception) {
+            // Dinleyiciye ulaşılamadı: süren oturum, dinleyicinin sonraki olayına dek yazılmaz.
+        }
     }
 
     // ---- toplama -------------------------------------------------------------------------------------------------
@@ -152,10 +219,11 @@ class GozlemMotoru(
      *   son toplamadan bu yana) yalnız bugünü ve dünü yeniden hesaplatır; eski günler yerinde kalır.
      * - **Ajanda kısmı** (çekirdekten; ucuz): ajanda değişince ([ajandaNesli]) önbellekteki gün atılmaz, yalnız
      *   ajandaya bağlı alanları yenilenir ([GunHesabi.ajandaYenile]).
+     * - Medya adlarının ömrü dolunca ([ToplamaEtkisi.budanan]) yalnız adı silinen günler düşer.
      * - Dilim, çalışan kaynaklar (ayar ya da izin) değişince, kaynak silinince ya da depo motorun dışından
      *   değiştirilince hepsi boşalır.
      *
-     * [nesil] her değişimde artar: değişim sırasında okunan veriyle yapılmış hesap önbelleğe yazılmaz.
+     * [nesil] hesabı etkileyen her değişimde artar: değişim sırasında okunan veriyle yapılmış hesap önbelleğe yazılmaz.
      */
     private class GunKaydi(val sonuc: GunHesabi.Sonuc, val ajandaNesli: Long)
 
@@ -173,7 +241,9 @@ class GozlemMotoru(
 
     private fun etkile(e: ToplamaEtkisi) {
         synchronized(onbellekKilidi) {
-            nesil++
+            // Hiçbir şeyi değiştirmeyen çağrı (çalışmayan kaynağın olayı, seyreltilen medya yoklaması) nesli artırmaz:
+            // yoksa sık gelen boş çağrılar, o sırada süren her hesabın önbelleğe yazılmasını engellerdi.
+            if (e.telefonBas != null || e.ajanda || e.budanan != null) nesil++
             if (e.ajanda) {
                 ajandaNesli++
                 olayOnbellegi = null
@@ -183,6 +253,12 @@ class GozlemMotoru(
             if (bas != null) {
                 if (bas == Long.MIN_VALUE || dilim == null) gunOnbellegi.clear()
                 else gunOnbellegi.keys.removeAll { gunSonu(it, dilim) + ETKI_PAYI_MS > bas }
+            }
+            // Budanan aralıkla kesişen günler (ömrü dolan medya adları): o günlerin oturumları artık adsız.
+            val budanan = e.budanan
+            if (budanan != null) {
+                if (dilim == null) gunOnbellegi.clear()
+                else gunOnbellegi.keys.removeAll { gunSonu(it, dilim) > budanan.basMs && it.atStartOfDay(dilim).toInstant().toEpochMilli() < budanan.bitMs }
             }
             bilinenSurum = depo.surum
         }
@@ -239,6 +315,8 @@ class GozlemMotoru(
         private val nesiller = onbellegiAc(dilim, calisan, bugun)
         private val durumlar by lazy { kaynaklar() }
         private val uygulamalar by lazy { kayit.uygulamalar() }
+        private val medyaUygulamalari by lazy { kayit.medyaUygulamalari() }
+        private val medyaDonemleri by lazy { imlec(Kaynak.MEDYA).kapsam }
         private val tumIsler by lazy { kaynaklar.ajanda?.tumu().orEmpty() }
         private val isOlaylari by lazy { olaylariOku(simdiMs, nesiller.first) }
         private val bitmisGorulen by lazy { kayit.bitmisGorulenler() }
@@ -299,6 +377,9 @@ class GozlemMotoru(
                 adim = if (Kaynak.ADIM in calisan) veri(Kaynak.ADIM, kayit.adim(uzunBas, uzunSon)) else null,
                 sarj = if (Kaynak.SARJ in calisan) veri(Kaynak.SARJ, kayit.sarj(uzunBas, genisSon)) else null,
                 ajanda = ajandaVerisi(tarih),
+                medya = if (Kaynak.MEDYA in calisan) {
+                    MedyaVerisi(medyaPenceresi(medyaDonemleri, genisBas, genisSon), kayit.medyaAdlari(genisBas, genisSon), medyaUygulamalari)
+                } else null,
             )
             return GunHesabi.hesapla(girdi)
         }
@@ -363,6 +444,9 @@ class GozlemMotoru(
 
         /** Haftanın adı için kişisel taban (önceki haftalar; §10.8 "4 haftalık ortalama"). */
         const val ONCEKI_HAFTA = Hafta.TABAN_HAFTA
+
+        /** Kaynak satırındaki medya dökümünün baktığı süre (son bir gün). */
+        const val MEDYA_TESHIS_MS = GozlemToplayici.GUN_MS
 
         /** Adım ve şarj satırlarının günün öncesinden (adımda sonrasından da) okunan payı, gün. */
         const val ADIM_PENCERE_GUN = 3L

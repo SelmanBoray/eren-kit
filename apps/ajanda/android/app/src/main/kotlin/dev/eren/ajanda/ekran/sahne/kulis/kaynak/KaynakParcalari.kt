@@ -87,6 +87,8 @@ internal fun gravuru(k: Kaynak): Int = when (k) {
     Kaynak.EKRAN -> KulisGorselleri.KAYNAK_SAAT
     Kaynak.ADIM -> KulisGorselleri.KAYNAK_ADIM
     Kaynak.SARJ -> KulisGorselleri.KAYNAK_PIL
+    // Çalan medyanın kendi gravürü henüz yok: suflör gravürü (sahnenin altından dinleyen) kullanılır.
+    Kaynak.MEDYA -> KulisGorselleri.SUFLER
 }
 
 /**
@@ -105,6 +107,8 @@ internal fun KaynakKarti(
     onAnahtar: (Boolean) -> Unit,
     onDenetim: () -> Unit,
     onGeriAl: () -> Unit,
+    onAltAnahtar: (Boolean) -> Unit = {},
+    onIkinciDugme: () -> Unit = {},
 ) {
     val r = Sahne.kulisRenk
     val y = Sahne.kulisYazi
@@ -165,7 +169,8 @@ internal fun KaynakKarti(
                         .clip(KulisKose)
                         .graphicsLayer { alpha = murekkep },
                 ) {
-                    Gravur(gravuru(k), Modifier.fillMaxSize())
+                    // Suflör gravürü bir sahnedir; kare kutuda suflörün kendisi (sol alt) kalsın.
+                    Gravur(gravuru(k), Modifier.fillMaxSize(), alignment = if (k == Kaynak.MEDYA) Alignment.BottomStart else Alignment.Center)
                 }
                 Spacer(Modifier.width(ARALIK))
                 Column(Modifier.weight(1f)) {
@@ -184,6 +189,9 @@ internal fun KaynakKarti(
                     ) { d ->
                         if (d != null) Metin(d, Modifier.padding(top = 6.dp), stil = y.kucuk, renk = r.kursun)
                     }
+                    // İzin yolunun adımları ve son günün dökümü (çalan medya).
+                    satir.adimlar.forEach { a -> Metin(a, Modifier.padding(top = 6.dp), stil = y.kucuk, renk = r.murekkep) }
+                    satir.teshis?.let { Metin(it, Modifier.padding(top = 6.dp).testTag(kaynakTeshisEtiketi(k)), stil = y.kucuk, renk = r.kursun) }
                 }
                 when (satir.denetim) {
                     Denetim.ANAHTAR -> {
@@ -205,13 +213,56 @@ internal fun KaynakKarti(
                 // Çıkışta son düğme yerinde kalsın (solarken yazısı değişmesin).
                 var son by remember { mutableStateOf(satir.denetim) }
                 if (satir.denetim.dugmeli) son = satir.denetim
-                Box(Modifier.padding(start = 12.dp + ICERDEN, end = 12.dp, top = 6.dp, bottom = 12.dp)) {
+                // Hem dar ekran hem büyük yazı: düğme yazısı sığsın diye gravürün altından başlar.
+                val cokDar = LocalDensity.current.fontScale >= 1.3f && LocalConfiguration.current.screenWidthDp < 360
+                Column(Modifier.padding(start = if (cokDar) 12.dp else 12.dp + ICERDEN, end = 12.dp, top = 6.dp, bottom = if (satir.ikinciDugme != null) 4.dp else 12.dp)) {
                     KulisDugmesi(
                         yazi = son.dugmeYazisi,
                         onClick = { if (!mesgul) onDenetim() },
                         modifier = Modifier.testTag(kaynakDenetimiEtiketi(k)),
                         birincil = false,
                     )
+                    satir.ikinciDugme?.let { yazi ->
+                        Box(
+                            Modifier
+                                .padding(start = 0.dp, top = 2.dp)
+                                .heightIn(min = 48.dp)
+                                .clip(KulisKose)
+                                .clickable(role = Role.Button, onClick = onIkinciDugme)
+                                .padding(horizontal = 4.dp)
+                                .testTag(kaynakIkinciDugmeEtiketi(k)),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            Metin(yazi, stil = y.kucuk.copy(textDecoration = TextDecoration.Underline), renk = r.murekkep)
+                        }
+                    }
+                }
+            }
+            // İkinci anahtar (çalan medya: adları sakla): kendi satırı, bütün satır dokunulur.
+            AnimatedVisibility(
+                visible = satir.altAnahtar != null,
+                enter = fadeIn(h.solma()) + expandVertically(h.yumusak(360)),
+                exit = fadeOut(h.solma()) + shrinkVertically(h.yumusak(360)),
+            ) {
+                var sonAlt by remember { mutableStateOf(satir.altAnahtar) }
+                satir.altAnahtar?.let { sonAlt = it }
+                val a = sonAlt ?: return@AnimatedVisibility
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .toggleable(value = a.acik, enabled = !mesgul, role = Role.Switch, onValueChange = onAltAnahtar)
+                        .semantics { stateDescription = if (a.acik) KaynakMetni.ACIK else KaynakMetni.KAPALI_DURUM }
+                        .testTag(kaynakAltAnahtarEtiketi(k))
+                        .padding(start = 12.dp + ICERDEN, end = 12.dp, top = 8.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Metin(a.ad, stil = y.govde, renk = r.murekkep)
+                        Metin(a.aciklama, Modifier.padding(top = 2.dp), stil = y.kucuk, renk = r.kursun)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    KulisAnahtari(a.acik, Modifier.padding(top = 2.dp))
                 }
             }
             AnimatedVisibility(
@@ -320,7 +371,7 @@ private fun lerpRenk(a: Color, b: Color, t: Float): Color = androidx.compose.ui.
  * azaltta yerinde belirir. Silme sürerken düğmeler kilitli, dışarı dokunmak kapatmaz.
  */
 @Composable
-internal fun SilmeOnayi(mesgul: Boolean, onSil: () -> Unit, onVazgec: () -> Unit) {
+internal fun SilmeOnayi(mesgul: Boolean, onSil: () -> Unit, onVazgec: () -> Unit, medya: Boolean = false) {
     val r = Sahne.kulisRenk
     val y = Sahne.kulisYazi
     val h = Sahne.hareket
@@ -354,7 +405,7 @@ internal fun SilmeOnayi(mesgul: Boolean, onSil: () -> Unit, onVazgec: () -> Unit
                     Metin(KulisMetin.SIL_ONAYI.substringAfter("? ").trim(), stil = y.govde, renk = r.murekkep)
                     Metin(KaynakMetni.GERI_ALINMAZ, stil = y.govde, renk = r.murekkep)
                     Spacer(Modifier.size(8.dp))
-                    Metin(KaynakMetni.SILINECEKLER, stil = y.kucuk, renk = r.kursun)
+                    Metin(KaynakMetni.silinecekler(medya), stil = y.kucuk, renk = r.kursun)
                     Spacer(Modifier.size(20.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)) {
                         KulisDugmesi(KulisMetin.VAZGEC, { if (!mesgul) onVazgec() }, Modifier.testTag(VAZGEC_DUGMESI_ETIKETI), birincil = false)

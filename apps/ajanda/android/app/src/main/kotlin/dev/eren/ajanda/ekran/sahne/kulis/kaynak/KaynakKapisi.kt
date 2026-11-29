@@ -36,8 +36,9 @@ interface KaynakKapisi {
 
     /**
      * Kaynağın sistem ayarını açar: telefon kullanımında "Kullanım erişimi" sayfası
-     * (`Settings.ACTION_USAGE_ACCESS_SETTINGS`), adımda uygulamanın ayrıntı sayfası (izinler oradan verilir ve geri
-     * alınır). Açılamadıysa `false`.
+     * (`Settings.ACTION_USAGE_ACCESS_SETTINGS`), çalan medyada "Bildirim erişimi" sayfası
+     * (`Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS`), adımda uygulamanın ayrıntı sayfası (izinler oradan verilir ve
+     * geri alınır). Açılamadıysa `false`.
      */
     fun ayarlariAc(kaynak: Kaynak): Boolean
 
@@ -45,7 +46,22 @@ interface KaynakKapisi {
     suspend fun acKapat(kaynak: Kaynak, acik: Boolean)
 
     /**
-     * Kulis'in topladığı bütün geçmişi siler, geri dönüşsüz: motorun dört kaynağının verisi (`kaynagiSil`) ve
+     * Çalan medyanın ikinci anahtarı: video ve müzik adları saklansın mı (motorun `medyaAdlariniSakla`'sı). Kapatmak
+     * saklanmış adları silmez.
+     */
+    suspend fun medyaAdlariniSakla(sakla: Boolean) {}
+
+    /**
+     * Bu kurulumda Android'in "kısıtlı ayar" engeli çıkabilir mi (Android 13+ ve uygulama mağaza dışından kurulmuş):
+     * çalan medya satırı o zaman ikinci adımı da anlatır. Ucuz ve eşzamanlı olmalı.
+     */
+    fun kisitliAyarOlabilir(): Boolean = false
+
+    /** Uygulamanın sistemdeki bilgi sayfasını açar ("Kısıtlı ayarlara izin ver" oradaki üç nokta menüsündedir). */
+    fun uygulamaBilgisiniAc(): Boolean = false
+
+    /**
+     * Kulis'in topladığı bütün geçmişi siler, geri dönüşsüz: motorun bütün kaynaklarının verisi (`kaynagiSil`) ve
      * bölümlerin yerel tercihleri (`kulis_notlar`, `kulis_damgalar`, `ajanda_kulis`). Ajanda kayıtlarına dokunmaz.
      * Başarısızsa istisna atar.
      */

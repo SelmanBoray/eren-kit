@@ -90,6 +90,32 @@ data class OdakBlogu(val basMs: Long, val bitMs: Long, val tur: OdakTuru, val ad
     val sureDk: Int get() = ((bitMs - basMs) / 60_000).toInt()
 }
 
+/** Verinin geldiği cihaz (halkalar cihaza, renkler türe göredir; KULIS-KAYNAKLAR.md §6.1). */
+enum class Cihaz { TELEFON, PC, KONSOL }
+
+/**
+ * Çalan bir medya oturumu ([MedyaHesabi]): bir uygulamada aynı içeriğin çaldığı aralık (kısa duraklamalar içinde).
+ * Ekran süresine eklenmez; ekran kapalıyken de sürebilir ("dinleme").
+ * @property kaynakAdi uygulamanın adı (bilinmiyorsa [UygulamaTurleri.BILINMEYEN_AD]).
+ * @property baslik içeriğin adı; uygulama vermediyse ya da ad saklama kapalıyken toplandıysa `null`.
+ * @property sanatci sanatçı ya da kanal; yoksa `null`.
+ * @property tur uygulamanın türü (video, müzik, tarayıcı …).
+ * @property icerikSureMs içeriğin toplam uzunluğu; bilinmiyorsa `null`.
+ */
+data class MedyaOturumu(
+    val basMs: Long,
+    val bitMs: Long,
+    val cihaz: Cihaz,
+    val paket: String,
+    val kaynakAdi: String,
+    val baslik: String?,
+    val sanatci: String?,
+    val tur: UygulamaTuru,
+    val icerikSureMs: Long? = null,
+) {
+    val sureMs: Long get() = bitMs - basMs
+}
+
 data class UygulamaSuresi(val paket: String, val ad: String, val tur: UygulamaTuru, val dakika: Int)
 
 data class TurSuresi(val tur: UygulamaTuru, val dakika: Int)
@@ -123,6 +149,12 @@ data class AnCevabi(
  * @property kabaAdimlar saatlere dağıtılamayan adımlar: iki okuma arası [GunHesabi.ADIM_KABA_ARALIK_MS]'den uzun
  *   aralıkların günle kesişimi ve o kesişime düşen tahmini adım. Bu aralıkların içinde adımın hangi saatte atıldığı
  *   bilinmez; [adimDilimleri]'ne girmezler, günün toplamına ([GunOzeti.adim]) girerler.
+ * @property medya günün çalan medya oturumları (güne kırpılmış, zaman sırasıyla); [Kaynak.MEDYA] çalışmıyorsa boş.
+ *   Dinleyicinin bağlı olmadığı aralar [kapsamlar]'ın dışındadır: orada "hiçbir şey çalmadı" denmez.
+ * @property gozlemBasi kaynak başına gözlemin başladığı an: kaynağın **bütün** dönemlerinin ilkinin başı (bu günden
+ *   önce de sonra da olabilir; veri silindiyse silmeden sonraki ilk gözlem). Kaynak hiç gözlenmediyse yok. Bundan
+ *   önceki zaman için kaynağın söyleyeceği bir şey yoktur: orası kopukluk ("bilinmiyor") değildir, kaynak henüz yoktu
+ *   ([gozlenmeyenler]).
  */
 data class GunHalkasi(
     val tarih: LocalDate,
@@ -141,9 +173,36 @@ data class GunHalkasi(
     val kapsam: Map<Kaynak, Aralik>,
     val kapsamlar: Map<Kaynak, List<Aralik>> = emptyMap(),
     val kabaAdimlar: List<AdimDilimi> = emptyList(),
+    val medya: List<MedyaOturumu> = emptyList(),
+    val gozlemBasi: Map<Kaynak, Long> = emptyMap(),
 ) {
     /** [ms] anında [k] gözleniyor muydu ([kapsamlar]; yoksa [kapsam]). */
     fun gozlendi(k: Kaynak, ms: Long): Boolean = (kapsamlar[k] ?: listOfNotNull(kapsam[k])).any { it.icerir(ms) }
+
+    /**
+     * [k]'nin günün geçen kısmında (bugünde şimdiye dek) gözlenmesi beklenirken **gözlenmediği** aralıklar: kaynağın
+     * yaşadığı dönemin ([gozlemBasi]'ndan sonrası) içinde [kapsamlar]'ın tümleyeni, eskiden yeniye. Buralarda kaynağın
+     * gösterdiği şey "yok" değil, bilinmiyordur (çalan medyada: dinleyici bağlı değildi ya da kaynak bir süre kapalı
+     * kaldı). [enKisaMs]'den kısa aralık sayılmaz.
+     *
+     * Kaynağın ilk gözleminden **önceki** zaman bunlara girmez: kaynak bugün açıldıysa (ya da geçmişi bugün silindiyse)
+     * önceki günler ve bugünün o ana kadarki kısmı kopukluk değildir; o günlerde kaynağın hiçbir izi olmaz. Gözlemin
+     * başı verilmemişse (elle kurulmuş halka) günün bilinen ilk döneminin başı sayılır; hiç dönem yoksa boş döner.
+     */
+    fun gozlenmeyenler(k: Kaynak, enKisaMs: Long = 0): List<Aralik> {
+        val donemler = (kapsamlar[k] ?: listOfNotNull(kapsam[k])).sortedBy { it.basMs }
+        val ilk = gozlemBasi[k] ?: donemler.firstOrNull()?.basMs ?: return emptyList()
+        val son = minOf(bitMs, maxOf(basMs, simdiMs))
+        val sonuc = ArrayList<Aralik>()
+        var t = maxOf(basMs, ilk)
+        for (d in donemler) {
+            if (t >= son) break
+            if (d.basMs > t) sonuc.add(Aralik(t, minOf(d.basMs, son)))
+            t = maxOf(t, d.bitMs)
+        }
+        if (t < son) sonuc.add(Aralik(t, son))
+        return sonuc.filter { it.sureMs > 0 && it.sureMs >= enKisaMs }
+    }
 
     /** Günün uzunluğu (yaz saati gününde 23 ya da 25 saat). */
     val uzunlukMs: Long get() = bitMs - basMs
@@ -229,6 +288,11 @@ data class GunOzeti(
      * (iki okuma arasında adımın ne zaman atıldığı bilinmez). Adım bilinmiyorsa `null`; hepsi kesinse 0.
      */
     val adimBelirsiz: Int? = null,
+    /**
+     * Günde medya çalan toplam dakika (üst üste çalanlar bir kez; ekran kapalıyken çalan dahil). Ekran süresine
+     * eklenmez. [Kaynak.MEDYA] çalışmıyorsa ya da o gün hiç gözlenmediyse `null`.
+     */
+    val medyaDk: Int? = null,
 ) {
     /**
      * Günlere güvenle yazılabilen adım: [adim], belirsiz payı ([adimBelirsiz]) onda biri aşmıyorsa; aşıyorsa `null`

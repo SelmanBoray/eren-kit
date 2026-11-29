@@ -48,6 +48,14 @@ data class KaynakSatiri(
     val durum: String?,
     val geriAlinabilir: Boolean,
     val murekkepli: Boolean,
+    /** İzin yolunun adımları (çalan medya: bildirim erişimi ve gerekirse kısıtlı ayar); yoksa boş. */
+    val adimlar: List<String> = emptyList(),
+    /** İkinci (bağlantı görünümlü) düğmenin yazısı: "Uygulama bilgisini aç"; yoksa `null`. */
+    val ikinciDugme: String? = null,
+    /** Satırın altındaki ikinci anahtar (çalan medya: adları sakla); yalnız kaynak toplanıyorken. */
+    val altAnahtar: AltAnahtar? = null,
+    /** Son bir günde hangi uygulamadan ne geldiğinin dökümü (çalan medya); yoksa `null`. */
+    val teshis: String? = null,
 ) {
     /** TalkBack'in satır okuması (§12): ad, açıklama, durum; ajandada "her zaman açık". Anahtar durumu ayrıca söylenir. */
     val erisim: String
@@ -59,29 +67,42 @@ data class KaynakSatiri(
         ).joinToString(" ")
 }
 
+/** Kaynak satırının ikinci anahtarı. [aciklama] anahtarın altındaki `kucuk` satır. */
+@Immutable
+data class AltAnahtar(val ad: String, val acik: Boolean, val aciklama: String)
+
 /** Kaynaklar bölümünün saf hesabı: modelden satırlar, dönüşte neyin değiştiği. */
 object KaynakHesap {
-    /** §5.11 sırası. */
-    val SIRA = listOf(Kaynak.AJANDA, Kaynak.EKRAN, Kaynak.ADIM, Kaynak.SARJ)
+    /** §5.11 sırası; çalan medya telefon kaynaklarının sonunda (KULIS-KAYNAKLAR.md §7.7). */
+    val SIRA = listOf(Kaynak.AJANDA, Kaynak.EKRAN, Kaynak.ADIM, Kaynak.SARJ, Kaynak.MEDYA)
 
     fun hali(k: KulisKaynaklari, kaynak: Kaynak): KaynakHali = when (kaynak) {
         Kaynak.AJANDA -> KaynakHali.ACIK
         Kaynak.EKRAN -> k.kullanim
         Kaynak.ADIM -> k.adim
         Kaynak.SARJ -> k.sarj
+        Kaynak.MEDYA -> k.medya
     }
 
     /** Kaynağın depodaki ilk verisinin günü (yerel gün); veri yoksa `null`. */
     fun ilkGun(k: KulisKaynaklari, kaynak: Kaynak, dilim: ZoneId): LocalDate? =
         k.ham.firstOrNull { it.kaynak == kaynak }?.ilkVeriMs?.let { Instant.ofEpochMilli(it).atZone(dilim).toLocalDate() }
 
-    fun satirlar(k: KulisKaynaklari, adimReddedildi: Boolean, bugun: LocalDate, dilim: ZoneId): List<KaynakSatiri> =
-        SIRA.map { satir(k, it, adimReddedildi, bugun, dilim) }
+    /** Bu yapıda çalan medya kaynağı var mı (yoksa satırı çizilmez, silme dökümü onu saymaz). */
+    fun medyaVar(k: KulisKaynaklari): Boolean = k.medya != KaynakHali.CIHAZDA_YOK
 
-    fun satir(k: KulisKaynaklari, kaynak: Kaynak, adimReddedildi: Boolean, bugun: LocalDate, dilim: ZoneId): KaynakSatiri {
+    /**
+     * Satırlar, [SIRA] ile. Çalan medya bu yapıda yoksa satırı hiç çizilmez (öteki kaynakların "bu telefonda yok"
+     * satırı durur: adım sayacı olmayan telefon bunu bilmeli).
+     */
+    fun satirlar(k: KulisKaynaklari, adimReddedildi: Boolean, bugun: LocalDate, dilim: ZoneId, kisitliAyar: Boolean = false): List<KaynakSatiri> =
+        SIRA.filter { it != Kaynak.MEDYA || medyaVar(k) }.map { satir(k, it, adimReddedildi, bugun, dilim, kisitliAyar) }
+
+    fun satir(k: KulisKaynaklari, kaynak: Kaynak, adimReddedildi: Boolean, bugun: LocalDate, dilim: ZoneId, kisitliAyar: Boolean = false): KaynakSatiri {
         val hal = hali(k, kaynak)
         val beri = ilkGun(k, kaynak, dilim)?.let { KaynakMetni.nedenBeri(it, bugun) }
-        val izinli = kaynak == Kaynak.EKRAN || kaynak == Kaynak.ADIM
+        val izinli = kaynak == Kaynak.EKRAN || kaynak == Kaynak.ADIM || kaynak == Kaynak.MEDYA
+        if (kaynak == Kaynak.MEDYA) medyaSatiri(k, hal, beri, bugun, dilim, kisitliAyar)?.let { return it }
         fun s(denetim: Denetim, acik: Boolean, durum: String?, geriAl: Boolean = false) = KaynakSatiri(
             kaynak = kaynak,
             ad = KaynakMetni.ad(kaynak),
@@ -110,6 +131,49 @@ object KaynakHesap {
         }
     }
 
+    /**
+     * Çalan medyanın kendine özgü hâlleri (toplanıyor ya da izin yok); öteki hâllerde `null` (genel satır).
+     * - Toplanıyor: durum dinleyicinin bağlantısını söyler (bağlı değilse kapsam boşluğu, §4.1), altında "adları sakla"
+     *   anahtarı ve son bir günün dökümü.
+     * - İzin yok: iznin ne için kullanıldığı ve verme yolunun adımları; veri varken izin kapatılmışsa o söylenir.
+     */
+    private fun medyaSatiri(k: KulisKaynaklari, hal: KaynakHali, beri: String?, bugun: LocalDate, dilim: ZoneId, kisitliAyar: Boolean): KaynakSatiri? {
+        val ham = k.ham.firstOrNull { it.kaynak == Kaynak.MEDYA }
+        val m = ham?.medya
+        fun s(denetim: Denetim, acik: Boolean, durum: String?) = KaynakSatiri(
+            kaynak = Kaynak.MEDYA,
+            ad = KaynakMetni.ad(Kaynak.MEDYA),
+            aciklama = KaynakMetni.aciklama(Kaynak.MEDYA),
+            denetim = denetim,
+            acik = acik,
+            durum = durum,
+            geriAlinabilir = acik,
+            murekkepli = acik,
+        )
+        return when (hal) {
+            KaynakHali.ACIK -> {
+                val durum = when {
+                    m == null -> beri ?: KaynakMetni.HENUZ_YOK
+                    !m.bagli -> m.sonGorulmeMs?.let { KaynakMetni.dinleyiciKopuk(it, bugun, dilim) } ?: KaynakMetni.DINLEYICI_BEKLENIYOR
+                    else -> beri ?: KaynakMetni.MEDYA_HENUZ_YOK
+                }
+                val adlar = m?.adlarSaklaniyor ?: true
+                s(Denetim.ANAHTAR, true, durum).copy(
+                    altAnahtar = AltAnahtar(KaynakMetni.ADLARI_SAKLA, adlar, if (adlar) KaynakMetni.ADLAR_ACIK else KaynakMetni.ADLAR_KAPALI),
+                    teshis = m?.let { KaynakMetni.medyaTeshisi(it.uygulamalar, it.adlarSaklaniyor) },
+                )
+            }
+            KaynakHali.IZIN_YOK -> {
+                val durum = if (beri != null) KaynakMetni.bildirimErisimiKapandi(ham?.sonToplamaMs, bugun, dilim) else KaynakMetni.MEDYA_IZIN_GEREKLI
+                s(Denetim.AYARLARDAN_IZIN_VER, false, durum).copy(
+                    adimlar = listOfNotNull(KaynakMetni.MEDYA_ADIM_1, if (kisitliAyar) KaynakMetni.MEDYA_ADIM_KISITLI else null),
+                    ikinciDugme = if (kisitliAyar) KaynakMetni.UYGULAMA_BILGISINI_AC else null,
+                )
+            }
+            else -> null
+        }
+    }
+
     /** İki okuma arasında hâli değişen kaynaklar (dönüşte Kulis'i yenilemek için). */
     fun degisenler(eski: KulisKaynaklari, yeni: KulisKaynaklari): Set<Kaynak> =
         SIRA.filter { hali(eski, it) != hali(yeni, it) }.toSet()
@@ -123,6 +187,12 @@ object KaynakHesap {
         Kaynak.EKRAN -> k.copy(kullanim = hal)
         Kaynak.ADIM -> k.copy(adim = hal)
         Kaynak.SARJ -> k.copy(sarj = hal)
+        Kaynak.MEDYA -> k.copy(medya = hal)
         Kaynak.AJANDA -> k
     }
+
+    /** "Adları sakla" anahtarı hemen yer değiştirsin diye: medya durumunun ad saklaması değişmiş kopya. */
+    fun adlariDegistir(k: KulisKaynaklari, sakla: Boolean): KulisKaynaklari = k.copy(
+        ham = k.ham.map { d -> if (d.kaynak == Kaynak.MEDYA && d.medya != null) d.copy(medya = d.medya.copy(adlarSaklaniyor = sakla)) else d },
+    )
 }

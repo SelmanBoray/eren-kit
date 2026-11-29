@@ -2,11 +2,13 @@ package dev.eren.ajanda.ekran.sahne.kulis.kaynak
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -16,7 +18,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
-import dev.eren.ajanda.ekran.sahne.kulis.KaynakHali
 import dev.eren.ajanda.ekran.sahne.kulis.KulisKaynaklari
 import dev.eren.ajanda.ekran.sahne.kulis.TercihliAcilisDefteri
 import dev.eren.ajanda.ekran.sahne.kulis.notlar.GizliNotlar
@@ -24,6 +25,7 @@ import dev.eren.ajanda.ekran.sahne.kulis.rekor.TercihDamgaDefteri
 import dev.eren.ajanda.gozlem.Gozlem
 import dev.eren.ajanda.gozlem.Kaynak
 import dev.eren.ajanda.gozlem.KaynakDurumu
+import dev.eren.ajanda.gozlem.MedyaDinleyici
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -109,8 +111,24 @@ internal class AndroidKaynakKapisi(
             // Android 10+ çoğu telefonda paket verisiyle doğrudan uygulamanın kullanım erişimi anahtarına gider;
             // gitmezse genel liste.
             Kaynak.EKRAN -> listOf(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, paket), Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+            // Android 11+ doğrudan dinleyicinin kendi anahtarına gider; gitmezse bildirim erişimi listesi.
+            Kaynak.MEDYA -> listOfNotNull(
+                if (Build.VERSION.SDK_INT >= 30) {
+                    Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(
+                        Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+                        ComponentName(u, MedyaDinleyici::class.java).flattenToString(),
+                    )
+                } else {
+                    null
+                },
+                Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS),
+            )
             else -> listOf(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, paket))
         }
+        return ac(adaylar)
+    }
+
+    private fun ac(adaylar: List<Intent>): Boolean {
         for (niyet in adaylar) {
             if (context.etkinlik() == null) niyet.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             try {
@@ -122,6 +140,27 @@ internal class AndroidKaynakKapisi(
         }
         return false
     }
+
+    override suspend fun medyaAdlariniSakla(sakla: Boolean) {
+        withContext(motorIsi) { Gozlem.motor(u).medyaAdlariniSakla(sakla) }
+    }
+
+    /**
+     * Android 13+ mağaza dışından kurulan uygulamaya bildirim erişimini "kısıtlı ayar" diye kapatabilir. Kurulumun
+     * kaynağı kesin okunamaz (engelin kendisi sorulamaz); Play'den gelmeyen kurulumda adım anlatılır.
+     */
+    override fun kisitliAyarOlabilir(): Boolean {
+        if (Build.VERSION.SDK_INT < 33) return false
+        val kuran = try {
+            u.packageManager.getInstallSourceInfo(u.packageName).installingPackageName
+        } catch (e: Exception) {
+            null
+        }
+        return kuran != PLAY_PAKETI
+    }
+
+    override fun uygulamaBilgisiniAc(): Boolean =
+        ac(listOf(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", u.packageName, null))))
 
     override suspend fun acKapat(kaynak: Kaynak, acik: Boolean) {
         withContext(motorIsi) { Gozlem.motor(u).kaynagiAc(kaynak, acik) }
@@ -141,6 +180,8 @@ internal class AndroidKaynakKapisi(
         /** Bu bölümün tek yerel kaydı: çalışma anı izninin bir kez sorulduğu (geçmiş değil; silmede kalır). */
         const val DOSYA = "kulis_kaynak"
 
+        private const val PLAY_PAKETI = "com.android.vending"
+
         private fun soruldu(k: Kaynak) = "soruldu_${k.anahtar}"
 
         /**
@@ -159,12 +200,7 @@ internal class AndroidKaynakKapisi(
             }
         }
 
-        fun kaynaklardan(ham: List<KaynakDurumu>) = KulisKaynaklari(
-            kullanim = KaynakHali.durumdan(ham.firstOrNull { it.kaynak == Kaynak.EKRAN }),
-            adim = KaynakHali.durumdan(ham.firstOrNull { it.kaynak == Kaynak.ADIM }),
-            sarj = KaynakHali.durumdan(ham.firstOrNull { it.kaynak == Kaynak.SARJ }),
-            ham = ham,
-        )
+        fun kaynaklardan(ham: List<KaynakDurumu>) = KulisKaynaklari.durumlardan(ham)
     }
 }
 

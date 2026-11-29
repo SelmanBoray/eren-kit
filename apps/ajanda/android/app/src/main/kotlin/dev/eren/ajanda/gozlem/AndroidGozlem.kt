@@ -76,9 +76,12 @@ object Gozlem {
             adim = AndroidAdimOkuyucu(u),
             sarj = AndroidSarjOkuyucu(u),
             ajanda = CekirdekAjandaOkuyucu({ CekirdekYuzu.Gercek(CekirdekErisimi.al(u)) }, { ZoneId.systemDefault() }),
+            medya = AndroidMedyaOkuyucu(u),
         )
         return GozlemMotoru(DosyaGozlemDeposu(File(u.noBackupFilesDir, DIZIN)), kaynaklar, saat).also { m ->
             // Kaynak açılıp kapanınca saatlik iş yeniden değerlendirilir (hiçbiri çalışmıyorsa iş iptal edilir).
+            // (Medya kaynağı yeniden açılınca ya da silinince dinleyicinin süren oturumları baştan göstermesini motor
+            // kendisi ister: MedyaOkuyucu.yenidenEsle.)
             m.kaynakDegisince = { isiAyarla(u, m) }
         }
     }
@@ -143,11 +146,13 @@ object Gozlem {
     }
 
     /**
-     * İzin kartının düğmesi: ayar sayfasına giden niyet. Ekran kullanımı için "Kullanım erişimi" sayfası; adım için
-     * `null` (çalışma zamanı izni: [ADIM_IZNI] istenir); öteki kaynaklar izin istemez.
+     * İzin kartının düğmesi: ayar sayfasına giden niyet. Ekran kullanımı için "Kullanım erişimi" sayfası; çalan medya
+     * için "Bildirim erişimi" sayfası; adım için `null` (çalışma zamanı izni: [ADIM_IZNI] istenir); öteki kaynaklar
+     * izin istemez.
      */
     fun izinNiyeti(kaynak: Kaynak): Intent? = when (kaynak) {
         Kaynak.EKRAN -> Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
+        Kaynak.MEDYA -> Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
         else -> null
     }
 

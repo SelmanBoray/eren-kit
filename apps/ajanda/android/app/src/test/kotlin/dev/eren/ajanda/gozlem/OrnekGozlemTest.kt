@@ -24,7 +24,9 @@ class OrnekGozlemTest {
         assertTrue(k.rekorlar.isNotEmpty())
         assertNull(k.icgoruler.ogreniyor)
         assertTrue(k.icgoruler.metin, k.icgoruler.icgoruler.isNotEmpty())
-        assertTrue(k.kaynaklar.all { it.calisiyor })
+        // Çalan medya varsayılan örnekte yoktur (OrnekMedya.YOK): öteki dört kaynak çalışır.
+        assertTrue(k.kaynaklar.filter { it.kaynak != Kaynak.MEDYA }.all { it.calisiyor })
+        assertEquals(IzinDurumu.CIHAZDA_YOK, k.kaynaklar.first { it.kaynak == Kaynak.MEDYA }.izin)
         // Halkanın her dakikası cevaplanır.
         for (dk in 0 until 24 * 60 step 7) {
             val c = b.halka.neYapiyordu(b.halka.dakikadanAn(dk))

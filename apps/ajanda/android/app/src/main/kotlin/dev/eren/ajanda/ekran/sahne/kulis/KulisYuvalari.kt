@@ -95,6 +95,8 @@ class KulisUstBaglami(
  *   çıkar; [KulisEkrani] kapıyı verir ve kapının `kulisiYenile`'si Kulis'in tek yenileme yoluna bağlıdır. Bu yuva
  *   yokken "İzin ver" (halka notu, koçan) doğrudan telefon kullanımı iznini ister.
  * - [ustKatman]: tam ekran katmanlar ([KulisUstBaglami]).
+ * - [repertuvar] (KULIS-KAYNAKLAR.md §7.4): Kadro'dan sonra çizilir; günün izlenenleri ve dinlenenleri. Model
+ *   [KulisGunu.repertuvar]; boşken bölüm hiçbir şey çizmez (çalan medya kaynağı çalışmıyorken sayfa eskisiyle aynıdır).
  */
 @Immutable
 data class KulisYuvalari(
@@ -107,6 +109,7 @@ data class KulisYuvalari(
     val afisKarti: KulisYuvasi? = null,
     val kaynaklar: KulisYuvasi? = null,
     val ustKatman: (@Composable (KulisUstBaglami) -> Unit)? = null,
+    val repertuvar: KulisYuvasi? = null,
 )
 
 /** Bölüm başlığı (`kulisBolum`, mürekkep, TalkBack başlığı) ve altında 12 dp (§5.1). Bölümler bununla başlar. */

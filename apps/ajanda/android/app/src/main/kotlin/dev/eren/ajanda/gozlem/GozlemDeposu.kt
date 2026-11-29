@@ -12,6 +12,12 @@ enum class Defter(val anahtar: String, val kaynak: Kaynak) {
     ADIM("adim", Kaynak.ADIM),
     SARJ("sarj", Kaynak.SARJ),
     IS("is", Kaynak.AJANDA),
+
+    /** Medya oturum olayları: ne zaman, hangi uygulama (ad taşımaz). */
+    MEDYA("medya", Kaynak.MEDYA),
+
+    /** Medya oturumlarının adları (başlık, sanatçı, içerik uzunluğu); ömrü kısadır ([GozlemDeposu.buda]). */
+    MEDYA_AD("medya-ad", Kaynak.MEDYA),
 }
 
 /** Defterin bir satırı: an ve gövde (gövde satır sonu içermez). */
@@ -52,6 +58,9 @@ interface GozlemDeposu {
 
     /** [oncesiMs]'den eski ham satırları siler (gün kovası bütünüyle eskiyse). */
     fun buda(oncesiMs: Long)
+
+    /** Yalnız [defter]'in [oncesiMs]'den eski satırlarını siler (ömrü ötekilerden kısa defter için). */
+    fun buda(defter: Defter, oncesiMs: Long)
 
     /** Her yazımda artar; hesap önbellekleri bununla bayatlar. */
     val surum: Long
@@ -258,10 +267,15 @@ class DosyaGozlemDeposu(private val kok: File) : GozlemDeposu {
     }
 
     @Synchronized
-    override fun buda(oncesiMs: Long) {
+    override fun buda(oncesiMs: Long) = budaIc(Defter.entries, oncesiMs)
+
+    @Synchronized
+    override fun buda(defter: Defter, oncesiMs: Long) = budaIc(listOf(defter), oncesiMs)
+
+    private fun budaIc(defterler: List<Defter>, oncesiMs: Long) {
         val sinir = kovaGunu(oncesiMs)
         var silindi = false
-        for (d in Defter.entries) {
+        for (d in defterler) {
             defterDizini(d).listFiles()?.forEach { f ->
                 val gun = runCatching { LocalDate.parse(f.name.removeSuffix(".tsv")) }.getOrNull()
                 if (gun != null && gun.isBefore(sinir)) silindi = f.delete() || silindi
@@ -324,10 +338,16 @@ class BellekGozlemDeposu : GozlemDeposu {
     }
 
     @Synchronized
-    override fun buda(oncesiMs: Long) {
+    override fun buda(oncesiMs: Long) = budaIc(null, oncesiMs)
+
+    @Synchronized
+    override fun buda(defter: Defter, oncesiMs: Long) = budaIc(defter, oncesiMs)
+
+    private fun budaIc(yalniz: Defter?, oncesiMs: Long) {
         val sinir = kovaGunu(oncesiMs)
         var degisti = false
         for ((d, liste) in defterler) {
+            if (yalniz != null && d != yalniz) continue
             val silinecek = liste.filter { kovaGunu(it.anMs).isBefore(sinir) }
             if (silinecek.isNotEmpty()) {
                 liste.removeAll(silinecek.toSet())

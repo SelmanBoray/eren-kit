@@ -13,10 +13,16 @@ import kotlin.math.roundToInt
  * @property kapsamlar gözlem kesintiliyse (kaynak kapatılıp açıldı, silindi, uzun süre okunamadı) gözlenen
  *   dönemlerin hepsi; verilmişse [kapsam] yerine bu kullanılır. Dönemler arası boşluk gözlenmemiştir: oradan ekran
  *   süresi, telefonsuz ara, uyku ya da adım çıkarılmaz.
+ * @property ilkGozlemMs kaynağın gözlenmeye başladığı an (bütün dönemlerinin ilkinin başı; veri silindiyse silmeden
+ *   sonraki ilk gözlem). Yalnız [kapsamlar] kaynağın bütün dönemlerini taşımıyorsa verilir (çalan medyada motor güne
+ *   yalnız o günün penceresine değen dönemleri verir); verilmemişse verilen dönemlerin ilkinin başıdır.
  */
-data class KaynakVerisi<T>(val satirlar: List<T>, val kapsam: Aralik?, val kapsamlar: List<Aralik>? = null) {
+data class KaynakVerisi<T>(val satirlar: List<T>, val kapsam: Aralik?, val kapsamlar: List<Aralik>? = null, val ilkGozlemMs: Long? = null) {
     /** Gözlenen dönemler (boş olmayanlar), eskiden yeniye. */
     val donemler: List<Aralik> get() = (kapsamlar ?: listOfNotNull(kapsam)).filter { it.sureMs > 0 }.sortedBy { it.basMs }
+
+    /** Kaynağın gözlenmeye başladığı an ([GunHalkasi.gozlemBasi]); hiç gözlenmediyse `null`. */
+    val gozlemBasi: Long? get() = ilkGozlemMs ?: donemler.firstOrNull()?.basMs
 
     /**
      * Tek dönemde bütün satırlarla (eski davranış), kesintili gözlemde her dönem yalnız kendi satırlarıyla hesaplanır:
@@ -83,6 +89,8 @@ data class GunGirdisi(
     val adim: KaynakVerisi<AdimOrnegi>?,
     val sarj: KaynakVerisi<SarjOlayi>?,
     val ajanda: AjandaVerisi?,
+    /** Çalan medya; `null`: kaynak çalışmıyor. */
+    val medya: MedyaVerisi? = null,
 )
 
 /**
@@ -103,6 +111,8 @@ data class GunGirdisi(
  *   süreyle orantılı tahminle girer ve gün sınırını aşan kısmı [GunOzeti.adimBelirsiz]'dir.
  * - **Kapsam**: kaynağın gözlendiği dönemler ([KaynakVerisi.kapsamlar]). Kullanıcının kaynağı kapalı tuttuğu ya da
  *   sildiği dönem gözlenmemiştir: oradan sıfır ekran süresi, telefonsuz ara, uyku ya da adım çıkmaz (bilinmez).
+ * - **Medya**: oturumlar [MedyaHesabi]'ndan; ekran süresine **eklenmez** (ekran kapalıyken çalan dinlemedir).
+ *   Dinleyicinin bağlı olmadığı aralar kapsam dışıdır.
  * - **İşler**: bitiş anı motorun olay günlüğünden. Günlükte yoksa (motor bitişi görmedi): tekrarsız kayıtta bitmiş
  *   görüldüğü andaki güncelleme anı (tahmini; plan satırında yalnız planlanan günün içindeyse); tekrar örneğinde an
  *   bilinmez (örnek serinin güncelleme anını taşır), iş yalnız kendi gününde ansız sayılır. Kaydın şimdiki durumu
@@ -151,17 +161,30 @@ object GunHesabi {
         val kapsam = LinkedHashMap<Kaynak, Aralik>()
         val kapsamlar = LinkedHashMap<Kaynak, List<Aralik>>()
         val kapsamOrani = LinkedHashMap<Kaynak, Double>()
-        fun kapsamYaz(k: Kaynak, donemler: List<Aralik>) {
-            val kesler = donemler.mapNotNull { it.kesisim(gozlenen) }
+        val gozlemBasi = LinkedHashMap<Kaynak, Long>()
+        fun kapsamYaz(k: Kaynak, v: KaynakVerisi<*>) {
+            val kesler = v.donemler.mapNotNull { it.kesisim(gozlenen) }
             if (kesler.isNotEmpty()) {
                 kapsam[k] = kesler.maxBy { it.sureMs }
                 kapsamlar[k] = kesler
             }
             kapsamOrani[k] = kesler.sumOf { it.sureMs }.toDouble() / gozlenen.sureMs
+            v.gozlemBasi?.let { gozlemBasi[k] = it }
         }
-        g.ekran?.let { kapsamYaz(Kaynak.EKRAN, it.donemler) }
-        g.adim?.let { kapsamYaz(Kaynak.ADIM, it.donemler) }
-        g.sarj?.let { kapsamYaz(Kaynak.SARJ, it.donemler) }
+        g.ekran?.let { kapsamYaz(Kaynak.EKRAN, it) }
+        g.adim?.let { kapsamYaz(Kaynak.ADIM, it) }
+        g.sarj?.let { kapsamYaz(Kaynak.SARJ, it) }
+        g.medya?.let { kapsamYaz(Kaynak.MEDYA, it.olaylar) }
+
+        // ---- medya: oturumlar güne kırpılır; ekran hesabına karışmaz
+        val medyaVar = g.medya != null && kapsam.containsKey(Kaynak.MEDYA)
+        val medya = if (medyaVar) {
+            MedyaHesabi.oturumlar(g.medya!!).mapNotNull { o ->
+                val b = maxOf(o.basMs, gunBasi)
+                val s = minOf(o.bitMs, gunSonu)
+                if (s > b) o.copy(basMs = b, bitMs = s) else null
+            }
+        } else emptyList()
 
         // ---- adım ve şarj (uyku ve odak bunları kullanır)
         val adimAraliklari = g.adim?.let { v -> v.donemBasina({ it.anMs }) { satirlar, _ -> adimAraliklari(satirlar) } }.orEmpty()
@@ -234,6 +257,8 @@ object GunHesabi {
             kapsam = kapsam,
             kapsamlar = kapsamlar,
             kabaAdimlar = kabaAdimlar,
+            medya = medya,
+            gozlemBasi = gozlemBasi,
         )
 
         // ---- özet
@@ -291,6 +316,7 @@ object GunHesabi {
                 dakika(dilimler.sumOf { d -> Aralik(d.basMs, d.bitMs).kesisim(aksam)?.sureMs ?: 0L })
             } else null,
             adimBelirsiz = if (gunAdim != null) belirsizPay.roundToInt() else null,
+            medyaDk = if (medyaVar) dakika(MedyaHesabi.toplamMs(medya, gun)) else null,
         )
         return Sonuc(halka, ozet, null)
     }

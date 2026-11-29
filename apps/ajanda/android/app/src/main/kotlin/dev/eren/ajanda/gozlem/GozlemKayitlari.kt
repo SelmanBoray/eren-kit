@@ -9,12 +9,16 @@ import java.time.LocalTime
  * Tablolar:
  * - `gozlem-ayarlar`: kaynak başına açık/kapalı, son açılış ve son silinme anı (veri silinse de ayar kalır);
  *   motorun kendi ayarları (`buda.bekle`).
- * - `<kaynak>-imlec`: `ilk` (kapsamın başı), `son` (son toplamanın anı), `kapsam` (gözlenen dönemler,
+ * - `<kaynak>-imlec`: `ilk` (kapsamın başı), `son` (son toplamanın anı), `kapsam` (gözlenen dönemlerin en yenileri,
  *   `bas:bit,bas:bit`; yoksa eski biçim: tek dönem `ilk`–`son`).
+ * - `<kaynak>-donemler`: gözlenen dönemlerin eskileri (arşiv; satır başına bir dönem: `bas` -> `bit`). Yalnız dönem
+ *   sayısı [SICAK_DONEM]'i aşınca oluşur.
  * - `ekran-uygulamalar`: paket -> ad ve tür.
  * - `ajanda-iz`: işlerin son görülen hali (erteleme ve bitişi fark etmek için); altıncı sütun bitmiş görülme anı
  *   (yoksa eski biçim: beş sütun).
  * - `sarj-son`: son bilinen şarj hali.
+ * - `medya-uygulamalar`: medya çalan paket -> ad ve tür (`ekran-uygulamalar` telefon kullanımı kaynağınındır ve onunla
+ *   silinir; medya kaynağı kendi tablosunu tutar).
  */
 class GozlemKayitlari(val depo: GozlemDeposu) {
 
@@ -33,7 +37,11 @@ class GozlemKayitlari(val depo: GozlemDeposu) {
      */
     private fun ayarlarYazmaIcin(): LinkedHashMap<String, String> {
         val m = LinkedHashMap(depo.tablo(AYARLAR))
-        if (!depo.tabloSaglamMi(AYARLAR)) for (o in Kaynak.entries) m[o.anahtar] = "0"
+        if (!depo.tabloSaglamMi(AYARLAR)) {
+            for (o in Kaynak.entries) m[o.anahtar] = "0"
+            // Ad saklamayı kullanıcı kapatmış olabilir: bilinmiyorken kapalı sayılır (kullanıcı yeniden açar).
+            m[MEDYA_ADLAR] = "0"
+        }
         return m
     }
 
@@ -71,26 +79,69 @@ class GozlemKayitlari(val depo: GozlemDeposu) {
         depo.tabloYaz(AYARLAR, m)
     }
 
+    /**
+     * Video ve müzik adları saklansın mı (varsayılan evet). Kapalıyken `medya-ad` defterine hiçbir şey yazılmaz;
+     * kapatmak önceden yazılmış adları silmez. Ayar dosyası bozuksa kapalı sayılır ([acikMi] ile aynı gerekçe).
+     */
+    fun medyaAdlariAcik(): Boolean = depo.tabloSaglamMi(AYARLAR) && depo.tablo(AYARLAR)[MEDYA_ADLAR] != "0"
+
+    fun medyaAdlariYaz(acik: Boolean) = ayarYaz(MEDYA_ADLAR, if (acik) "1" else "0")
+
     // ---- imleçler ------------------------------------------------------------------------------------------------
 
+    /**
+     * Kaynağın imleci. Dönemler iki yerde durur ve burada birleşir: imleç tablosunda en yeni [SICAK_DONEM] dönem,
+     * `<kaynak>-donemler` tablosunda daha eskileri (arşiv). Arşiv varken imleç tablosu kaybolmuşsa (eşitlenmeden yazılır)
+     * dönemler arşivden okunur: eski günlerin kapsamı imleçle birlikte gitmez.
+     */
     fun imlec(k: Kaynak): Imlec {
         val m = depo.tablo("${k.anahtar}-imlec")
-        val donemler = m["kapsam"]?.split(',')?.mapNotNull { p ->
+        val sicak = m["kapsam"]?.split(',')?.mapNotNull { p ->
             val uc = p.split(':')
             val bas = uc.getOrNull(0)?.toLongOrNull() ?: return@mapNotNull null
             val bit = uc.getOrNull(1)?.toLongOrNull() ?: return@mapNotNull null
             if (bit >= bas) Aralik(bas, bit) else null
         }
-        return Imlec(m["ilk"]?.toLongOrNull(), m["son"]?.toLongOrNull(), donemler)
+        val arsiv = depo.tablo(arsivAdi(k)).mapNotNull { (b, s) ->
+            val bas = b.toLongOrNull() ?: return@mapNotNull null
+            val bit = s.toLongOrNull() ?: return@mapNotNull null
+            if (bit >= bas) Aralik(bas, bit) else null
+        }
+        if (arsiv.isEmpty()) return Imlec(m["ilk"]?.toLongOrNull(), m["son"]?.toLongOrNull(), sicak)
+        // Arşive yazılıp imleçten henüz düşmemiş dönem (iki yazım arasında süreç öldü) iki yerde de durur: bir kez sayılır.
+        val hepsi = ArrayList<Aralik>()
+        for (a in (arsiv + sicak.orEmpty()).sortedWith(compareBy({ it.basMs }, { it.bitMs }))) {
+            val o = hepsi.lastOrNull()
+            if (o != null && a.basMs <= o.bitMs) hepsi[hepsi.size - 1] = Aralik(o.basMs, maxOf(o.bitMs, a.bitMs)) else hepsi.add(a)
+        }
+        return Imlec(m["ilk"]?.toLongOrNull() ?: hepsi.first().basMs, m["son"]?.toLongOrNull() ?: hepsi.last().bitMs, hepsi)
     }
 
+    /**
+     * İmleci yazar. İmleç tablosu her toplamada (çalan medyada her yoklamada) baştan yazılır; küçük kalsın diye yalnız
+     * en yeni [SICAK_DONEM] dönemi taşır, eskileri arşiv tablosuna geçer. Arşiv yalnız içeriği değişince (yeni bir dönem
+     * başladığında ya da en eskisinin ömrü dolduğunda) yazılır; önce arşiv, sonra imleç: arada süreç ölürse dönem
+     * kaybolmaz.
+     */
     fun imlecYaz(k: Kaynak, imlec: Imlec) {
+        val donemler = imlec.donemler.orEmpty()
+        val arsiv = LinkedHashMap<String, String>()
+        for (d in donemler.dropLast(SICAK_DONEM)) arsiv[d.basMs.toString()] = d.bitMs.toString()
+        if (depo.tablo(arsivAdi(k)) != arsiv) depo.tabloYaz(arsivAdi(k), arsiv)
         val m = LinkedHashMap<String, String>()
         imlec.ilkMs?.let { m["ilk"] = it.toString() }
         imlec.sonMs?.let { m["son"] = it.toString() }
-        imlec.donemler?.takeIf { it.isNotEmpty() }?.let { l -> m["kapsam"] = l.joinToString(",") { "${it.basMs}:${it.bitMs}" } }
+        donemler.takeLast(SICAK_DONEM).takeIf { it.isNotEmpty() }?.let { l -> m["kapsam"] = l.joinToString(",") { "${it.basMs}:${it.bitMs}" } }
         depo.tabloYaz("${k.anahtar}-imlec", m)
     }
+
+    private fun arsivAdi(k: Kaynak) = "${k.anahtar}-donemler"
+
+    /**
+     * Kaynağın imlecinin en son yazıldığı an ([Imlec.sonMs]); dönemler ayrıştırılmadan (saat denetimi her yazımdan önce
+     * bütün kaynaklarınkine bakar). İmleç tablosu kaybolmuşsa arşivden ([imlec]).
+     */
+    fun sonAn(k: Kaynak): Long? = depo.tablo("${k.anahtar}-imlec")["son"]?.toLongOrNull() ?: imlec(k).sonMs
 
     /**
      * Kaynağın imleci: [ilkMs] verinin bilinen başı, [sonMs] son toplamanın anı, [donemler] kaynağın gerçekten
@@ -113,8 +164,10 @@ class GozlemKayitlari(val depo: GozlemDeposu) {
          *   dönemin sonundan büyükse (arada gözlenmeyen boşluk var) yeni dönem oradan başlar.
          * @param ilkAday hiç dönem yokken ilk dönemin başı.
          * @param saklamaMs bundan eski biten dönemler atılır.
+         * @param guvenilenMs dönemlerin yaşının ölçüldüğü saat. Saat ileri sıçramışsa [ms] değil, güvenilen saattir
+         *   ([GozlemToplayici]): yanlışlıkla yıllar ileri alınmış saat eski dönemleri "ömrü doldu" diye atamaz.
          */
-        fun ilerle(ms: Long, okunanBas: Long? = null, ilkAday: Long = ms, saklamaMs: Long = Long.MAX_VALUE): Imlec {
+        fun ilerle(ms: Long, okunanBas: Long? = null, ilkAday: Long = ms, saklamaMs: Long = Long.MAX_VALUE, guvenilenMs: Long = ms): Imlec {
             // Saat geri alındıysa gelecekte kalan dönemler düşer, taşan kırpılır.
             val l = ArrayList(ham.filter { it.basMs <= ms }.map { Aralik(it.basMs, minOf(it.bitMs, ms)) }.sortedBy { it.basMs })
             val son = l.lastOrNull()
@@ -129,14 +182,19 @@ class GozlemKayitlari(val depo: GozlemDeposu) {
                 val o = birlesik.lastOrNull()
                 if (o != null && a.basMs <= o.bitMs) birlesik[birlesik.size - 1] = Aralik(o.basMs, maxOf(o.bitMs, a.bitMs)) else birlesik.add(a)
             }
-            val sinir = if (saklamaMs == Long.MAX_VALUE) Long.MIN_VALUE else ms - saklamaMs
+            val sinir = if (saklamaMs == Long.MAX_VALUE) Long.MIN_VALUE else minOf(ms, guvenilenMs) - saklamaMs
             val kalan = birlesik.filterIndexed { i, a -> i == birlesik.size - 1 || a.bitMs >= sinir }.takeLast(AZAMI_DONEM)
             return Imlec(kalan.first().basMs, ms, kalan)
         }
 
         companion object {
-            /** Saklanan en çok dönem (her kapatıp açma bir dönem ekler). */
-            const val AZAMI_DONEM = 200
+            /**
+             * Saklanan en çok dönem. Olağan sınır süredir (`saklamaMs`: ham satırlar kadar); bu sayı yalnız güvenlik
+             * tavanıdır. Çalan medyada dinleyicinin her bağlanışı bir dönemdir (süreç ölümü, yeniden başlatma, güncelleme):
+             * tavan, 400 gün boyunca günde ortalama elli bağlantıyı taşır. Dar tutulursa eski günlerin kapsamı atılır
+             * ve o günlerin dinlemesi, satırları depoda dursa da, ekrandan düşer.
+             */
+            const val AZAMI_DONEM = 20_000
         }
     }
 
@@ -152,17 +210,70 @@ class GozlemKayitlari(val depo: GozlemDeposu) {
         EkranOlayi(s.anMs, tur, p.getOrNull(1)?.takeIf { it.isNotEmpty() })
     }
 
-    fun uygulamalar(): Map<String, UygulamaBilgisi> = depo.tablo(UYGULAMALAR).mapNotNull { (paket, deger) ->
+    fun uygulamalar(): Map<String, UygulamaBilgisi> = uygulamaTablosu(UYGULAMALAR)
+
+    fun uygulamaYaz(bilgiler: Collection<UygulamaBilgisi>) = uygulamaTablosuYaz(UYGULAMALAR, bilgiler)
+
+    private fun uygulamaTablosu(tablo: String): Map<String, UygulamaBilgisi> = depo.tablo(tablo).mapNotNull { (paket, deger) ->
         val p = deger.split('\t')
         if (p.size < 2) null else paket to UygulamaBilgisi(paket, TsvKacis.coz(p[0]), UygulamaTuru.koddan(p[1]))
     }.toMap()
 
-    fun uygulamaYaz(bilgiler: Collection<UygulamaBilgisi>) {
+    private fun uygulamaTablosuYaz(tablo: String, bilgiler: Collection<UygulamaBilgisi>) {
         if (bilgiler.isEmpty()) return
-        val m = LinkedHashMap(depo.tablo(UYGULAMALAR))
+        val m = LinkedHashMap(depo.tablo(tablo))
         for (b in bilgiler) m[b.paket] = "${TsvKacis.kac(b.ad)}\t${b.tur.kod}"
-        depo.tabloYaz(UYGULAMALAR, m)
+        depo.tabloYaz(tablo, m)
     }
+
+    // ---- medya ---------------------------------------------------------------------------------------------------
+
+    /**
+     * Olayları yazar: "başladı" ve "bitti" `medya` defterine (ad taşımaz); başlık, sanatçı ve içerik uzunluğu
+     * [adlar] doğruysa `medya-ad` defterine, yanlışsa **hiçbir yere**. Döner: yeni yazılan satır sayısı.
+     */
+    fun medyaYaz(olaylar: List<MedyaOlayi>, adlar: Boolean): Int {
+        val satirlar = olaylar.mapNotNull { o ->
+            when (o.tur) {
+                MedyaOlayTuru.BASLADI -> o.paket?.let { HamSatir(o.anMs, "${o.tur.kod}\t${TsvKacis.kac(o.oturum)}\t${TsvKacis.kac(it)}") }
+                MedyaOlayTuru.BITTI -> HamSatir(o.anMs, "${o.tur.kod}\t${TsvKacis.kac(o.oturum)}")
+                MedyaOlayTuru.AD -> null
+            }
+        }
+        var n = depo.ekle(Defter.MEDYA, satirlar)
+        if (adlar) {
+            val adSatirlari = olaylar.filter { it.tur != MedyaOlayTuru.BITTI && (it.baslik != null || it.sanatci != null || it.icerikSureMs != null) }.map { o ->
+                HamSatir(o.anMs, "${TsvKacis.kac(o.oturum)}\t${TsvKacis.kac(o.baslik.orEmpty())}\t${TsvKacis.kac(o.sanatci.orEmpty())}\t${o.icerikSureMs ?: "-"}")
+            }
+            n += depo.ekle(Defter.MEDYA_AD, adSatirlari)
+        }
+        return n
+    }
+
+    /** `medya` defterinin olayları ("başladı", "bitti"); adlar [medyaAdlari]'nda. */
+    fun medya(basMs: Long, bitMs: Long): List<MedyaOlayi> = depo.oku(Defter.MEDYA, basMs, bitMs).mapNotNull { s ->
+        val p = s.govde.split('\t')
+        val tur = p.getOrNull(0)?.let(MedyaOlayTuru::koddan) ?: return@mapNotNull null
+        val oturum = p.getOrNull(1)?.let(TsvKacis::coz)?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+        val paket = p.getOrNull(2)?.let(TsvKacis::coz)?.takeIf { it.isNotEmpty() }
+        if (tur == MedyaOlayTuru.BASLADI && paket == null) null else MedyaOlayi(s.anMs, tur, oturum, paket)
+    }
+
+    fun medyaAdlari(basMs: Long, bitMs: Long): List<MedyaAdi> = depo.oku(Defter.MEDYA_AD, basMs, bitMs).mapNotNull { s ->
+        val p = s.govde.split('\t')
+        val oturum = p.getOrNull(0)?.let(TsvKacis::coz)?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+        MedyaAdi(
+            s.anMs,
+            oturum,
+            p.getOrNull(1)?.let(TsvKacis::coz)?.takeIf { it.isNotEmpty() },
+            p.getOrNull(2)?.let(TsvKacis::coz)?.takeIf { it.isNotEmpty() },
+            p.getOrNull(3)?.toLongOrNull(),
+        )
+    }
+
+    fun medyaUygulamalari(): Map<String, UygulamaBilgisi> = uygulamaTablosu(MEDYA_UYGULAMALAR)
+
+    fun medyaUygulamaYaz(bilgiler: Collection<UygulamaBilgisi>) = uygulamaTablosuYaz(MEDYA_UYGULAMALAR, bilgiler)
 
     // ---- adım ----------------------------------------------------------------------------------------------------
 
@@ -260,5 +371,12 @@ class GozlemKayitlari(val depo: GozlemDeposu) {
         const val UYGULAMALAR = "ekran-uygulamalar"
         const val AJANDA_IZ = "ajanda-iz"
         const val SARJ_SON = "sarj-son"
+        const val MEDYA_UYGULAMALAR = "medya-uygulamalar"
+
+        /** İmleç tablosunda duran en yeni dönem sayısı; daha eskileri `<kaynak>-donemler` arşivindedir ([imlecYaz]). */
+        const val SICAK_DONEM = 16
+
+        /** `gozlem-ayarlar`'daki ad saklama anahtarı ("0": kapalı). */
+        const val MEDYA_ADLAR = "medya.adlar"
     }
 }

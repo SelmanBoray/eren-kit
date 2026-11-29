@@ -1,8 +1,10 @@
 package dev.eren.ajanda.ekran.sahne.kulis.halka
 
+import dev.eren.ajanda.gozlem.Aralik
 import dev.eren.ajanda.gozlem.GunGorunumu
 import dev.eren.ajanda.gozlem.IsDurumu
 import dev.eren.ajanda.gozlem.Kaynak
+import dev.eren.ajanda.gozlem.MedyaHesabi
 import dev.eren.ajanda.gozlem.UygulamaTuru
 
 /**
@@ -17,6 +19,8 @@ import dev.eren.ajanda.gozlem.UygulamaTuru
  * - İşler: biten işler ([dev.eren.ajanda.gozlem.GunHalkasi.bitenIsler]) ve plan çizelgesinin henüz bitmemiş saatli
  *   işleri (halkada mavi çentik). Saatsiz işin planı halkaya girmez.
  * - Uyku kırpılmaz (önceki geceden gelen uyku eksi dakikayla başlar; çizim kırpar, döküm gerçek saatini yazar).
+ * - Medya: motorun oturumları olduğu gibi (30 sn kuralını motor uygular); yalnız uygulama adı taşınır, içerik adı değil.
+ *   Kaynağın gözlenmediği aralıklar ayrıca taşınır ([medyaBosluklari]): orası sessiz değil, bilinmiyordur.
  * - Bugün (gün bitmemiş): `simdiDk` dolu.
  */
 object HalkaEsleyici {
@@ -71,6 +75,23 @@ object HalkaEsleyici {
             sarj = h.sarjDilimleri.map { HalkaAraligi(dk(it.basMs), dk(it.bitMs)) },
             isler = (biten + acikPlanlar).sortedBy { it.bitisDk ?: it.planDk ?: Double.MAX_VALUE },
             adimlar = h.adimDilimleri.map { HalkaAdimi(dk(it.basMs), dk(it.bitMs), it.adim) },
+            medya = h.medya.sortedBy { it.basMs }.map { HalkaMedyasi(dk(it.basMs), dk(it.bitMs), it.kaynakAdi) },
+            medyaBosluklari = medyaBosluklari(g).map { HalkaAraligi(dk(it.basMs), dk(it.bitMs)) },
         )
+    }
+
+    /**
+     * Çalan medyanın o gün bilinmediği aralıklar (motorun `gozlenmeyenler`'i): kaynağın yaşadığı dönemin içindeki
+     * kopukluklar, yani kaynak çalışıyorken dinleyicinin bağlı olmadığı ya da kaynağın bir süre kapalı kaldığı kısımlar.
+     * En kısa oturumdan kısa boşluk sayılmaz (gösterilecek bir oturumu saklayamaz).
+     *
+     * Kaynağın ilk gözleminden (ve "Kulis geçmişini sil"den) **önceki** zaman boşluk değildir: kaynak bugün açıldıysa
+     * önceki günlerin sayfaları kaynak eklenmeden önceki hâliyle görünür (halkada, lejantta, okumada, dökümde ve
+     * Repertuvar'da medyanın izi olmaz). Kaynak çalışmıyorsa (bu yapıda yok, kapalı, izinsiz) da boştur.
+     */
+    fun medyaBosluklari(g: GunGorunumu): List<Aralik> {
+        val kaynak = g.kaynaklar.firstOrNull { it.kaynak == Kaynak.MEDYA }
+        val calisiyor = kaynak?.calisiyor ?: g.halka.kapsam.containsKey(Kaynak.MEDYA)
+        return if (calisiyor) g.halka.gozlenmeyenler(Kaynak.MEDYA, MedyaHesabi.EN_KISA_MS) else emptyList()
     }
 }

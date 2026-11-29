@@ -565,6 +565,8 @@ private fun KulisGunSayfasi(
                 }
             }
         }
+        // Repertuvar: çalan medya yokken hiçbir şey çizmez (yer de kaplamaz).
+        yuvalar.repertuvar?.let { y -> BolumYeri { y(baglam) } }
         val ogrenme = sayfalar.ogrenme
         if (ogrenme != null) {
             BolumYeri { OgreniyorKarti(ogrenme) }
