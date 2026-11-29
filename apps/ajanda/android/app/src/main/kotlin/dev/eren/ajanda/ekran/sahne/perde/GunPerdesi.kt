@@ -48,12 +48,12 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -388,7 +388,12 @@ private fun BolumBasligi(yazi: String, r: PerdeRenkleri) {
     )
 }
 
-/** Programdaki kadro satırı: renk noktası, başlık ve noktalı çizgiyle saat (eski tiyatro programı gibi). */
+/**
+ * Programdaki kadro satırı: renk noktası, basılı ad ve hemen yanında elle düşülmüş saat (KULIS.md §14.4: noktalı
+ * çizgi yerine Kalam). Saat, programın kenarına kalemle not alınmış gibi adın bitişiğinde durur ve satırdan satıra
+ * biraz farklı eğilir (kayıt anahtarından sabit; her açılışta aynı). Rengi Kulis'in kuralıyla "gerçek"in mürekkebi:
+ * koyu zeminde tebeşire dönen mürekkep ([KulisRenkleri.Koyu]).
+ */
 @Composable
 private fun KadroSatiri(o: Oyuncu, r: PerdeRenkleri) {
     val nokta = Sahne.levha(o.renk).zemin
@@ -401,26 +406,24 @@ private fun KadroSatiri(o: Oyuncu, r: PerdeRenkleri) {
     ) {
         Box(Modifier.size(10.dp).clip(CircleShape).background(nokta))
         Spacer(Modifier.width(10.dp))
-        Box(
-            Modifier
-                .weight(1f)
-                .drawBehind {
-                    if (o.zaman == null) return@drawBehind
-                    val y = size.height - 6.dp.toPx()
-                    drawLine(
-                        r.soluk.copy(alpha = 0.45f), Offset(6.dp.toPx(), y), Offset(size.width - 4.dp.toPx(), y), strokeWidth = 1.5.dp.toPx(),
-                        cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(0.1f, 5.dp.toPx())),
-                    )
-                },
-        ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
+        Row(Modifier.weight(1f)) {
+            Metin(
+                o.baslik, Modifier.weight(1f, fill = false).alignBy(LastBaseline),
+                stil = Sahne.yazi.satirAd, renk = r.yazi, satirSiniri = 2,
+            )
+            o.zaman?.let {
+                val egim = remember(o.anahtar) { KADRO_EGIMI_EN_COK + (KADRO_EGIMI_EN_AZ - KADRO_EGIMI_EN_COK) * karisik(o.anahtar.hashCode(), 53) }
                 Metin(
-                    o.baslik, Modifier.weight(1f, fill = false).background(r.salon).padding(end = 8.dp),
-                    stil = Sahne.yazi.satirAd, renk = r.yazi, satirSiniri = 2,
+                    it,
+                    Modifier
+                        .alignBy(LastBaseline)
+                        .padding(start = 12.dp)
+                        .graphicsLayer {
+                            rotationZ = egim
+                            transformOrigin = TransformOrigin(0f, 1f)
+                        },
+                    stil = Sahne.kulisYazi.elNotuKucuk, renk = KulisRenkleri.Koyu.murekkep, satirSiniri = 1,
                 )
-                o.zaman?.let {
-                    Metin(it, Modifier.background(r.salon).padding(start = 8.dp), stil = Sahne.yazi.levhaAlt, renk = r.soluk, satirSiniri = 1)
-                }
             }
         }
     }
@@ -553,6 +556,9 @@ internal val SACAK = 34.dp
 /** Selamda öne eğilme açısı (derece; taban ekseninde, üst kenar izleyiciye gelir). */
 internal const val SELAM_ACISI = -38f
 internal const val EMANET_CIZIMI = 4
+/** Kadrodaki el yazısı saatin eğimi (derece): en yatığı ile en diki arası; satıra göre sabit. */
+internal const val KADRO_EGIMI_EN_COK = -4f
+internal const val KADRO_EGIMI_EN_AZ = -1f
 /** Kapanışta lambanın ayağının ekran yüksekliğindeki yeri. */
 internal const val LAMBA_YERI = 0.80f
 

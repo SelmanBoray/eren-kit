@@ -59,6 +59,10 @@ class PerdeEtkilesimTest {
         kural.onNodeWithText("Bugün 4 iş bitti.").assertIsDisplayed()
         kural.onNodeWithText("2 iş yarına emanet; acelesi yok.").assertIsDisplayed()
         kural.onNodeWithText("Kahve molası", substring = true, useUnmergedTree = true).assertExists()
+        // Kadroda saat adın yanında el yazısıyla durur; TalkBack satırı tek düğüm okur ("Kahve molası, 10:30").
+        kural.onNodeWithText("10:30", useUnmergedTree = true).assertExists()
+        val satir = kural.onNodeWithText("Kahve molası", substring = true).fetchSemanticsNode().config[SemanticsProperties.Text]
+        assertEquals(listOf("Kahve molası", "10:30"), satir.map { it.text })
         kural.onNodeWithText("Market alışverişi ve Su faturası").assertExists()
         kural.onNodeWithText("Kitap iadesi · 11:00 ve 1 iş daha").assertExists()
         val okunus = kural.onNode(sahne).fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single()

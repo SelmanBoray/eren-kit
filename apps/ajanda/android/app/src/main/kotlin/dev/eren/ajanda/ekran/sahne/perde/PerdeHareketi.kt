@@ -99,7 +99,7 @@ fun ziplama(p: Float): Float {
 
 private fun kup(x: Float) = x * x * x
 
-/** Belirlenimli 0..1 karışım (çiçek ve yıldız yerleri: aynı sıra her zaman aynı yere düşer). */
+/** Belirlenimli 0..1 karışım (çiçek yerleri, el yazısının eğimi: aynı sıra her zaman aynı yere düşer). */
 internal fun karisik(i: Int, tuz: Int): Float {
     var h = i * 374761393 + tuz * 668265263
     h = (h xor (h ushr 13)) * 1274126177
