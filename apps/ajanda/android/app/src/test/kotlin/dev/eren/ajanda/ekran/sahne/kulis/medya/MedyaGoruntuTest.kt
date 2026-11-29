@@ -43,7 +43,9 @@ import dev.eren.ajanda.ekran.sahne.kulis.KulisKaynaklari
 import dev.eren.ajanda.ekran.sahne.kulis.KulisMetin
 import dev.eren.ajanda.ekran.sahne.kulis.KulisSahnesi
 import dev.eren.ajanda.ekran.sahne.kulis.MotorKulisKaynagi
+import dev.eren.ajanda.ekran.sahne.kulis.RepertuvarBoslugu
 import dev.eren.ajanda.ekran.sahne.kulis.RepertuvarSatiri
+import dev.eren.ajanda.ekran.sahne.kulis.halka.HalkaMetni
 import dev.eren.ajanda.ekran.sahne.kulis.kagitDokusu
 import dev.eren.ajanda.ekran.sahne.kulis.kagitEtiketi
 import dev.eren.ajanda.ekran.sahne.kulis.kaynak.GECMISI_SIL_ETIKETI
@@ -60,6 +62,7 @@ import dev.eren.ajanda.ekran.sahne.kulis.kaynak.kaynakIkinciDugmeEtiketi
 import dev.eren.ajanda.ekran.sahne.kulis.kaynak.kaynakSatiriEtiketi
 import dev.eren.ajanda.ekran.sahne.kulis.repertuvar.REPERTUVAR_ETIKETI
 import dev.eren.ajanda.ekran.sahne.kulis.repertuvar.REPERTUVAR_HEPSI_ETIKETI
+import dev.eren.ajanda.ekran.sahne.kulis.repertuvar.REPERTUVAR_NOT_ETIKETI
 import dev.eren.ajanda.ekran.sahne.kulis.repertuvar.Repertuvar
 import dev.eren.ajanda.ekran.sahne.kulis.repertuvar.RepertuvarMetni
 import dev.eren.ajanda.ekran.sahne.kulis.repertuvar.repertuvarSatiriEtiketi
@@ -261,17 +264,36 @@ class MedyaGoruntuTest {
     private var hepsi by mutableStateOf(false)
     private val dokunulan = mutableListOf<RepertuvarSatiri>()
 
-    private fun repertuvar(satirlar: List<RepertuvarSatiri> = m.REPERTUVAR, koyu: Boolean = false) {
+    private fun repertuvar(satirlar: List<RepertuvarSatiri> = m.REPERTUVAR, koyu: Boolean = false, not: String? = null) {
         kural.setContent {
             SahneTema(koyu = koyu, hareket = SahneHareket.Azaltilmis) {
                 Box(Modifier.fillMaxSize().kagitDokusu()) {
                     Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp)) {
-                        Repertuvar(satirlar, hepsi, onHepsi = { hepsi = it }, onSatir = { dokunulan += it })
+                        Repertuvar(satirlar, hepsi, onHepsi = { hepsi = it }, onSatir = { dokunulan += it }, not = not)
                     }
                 }
             }
         }
         kural.waitForIdle()
+    }
+
+    /** Günün bir kısmında dinleyici bağlı değildi: listenin altında "bilinmiyor" notu. */
+    @Test
+    fun repertuvarBoslukNotu() {
+        val not = RepertuvarMetni.boslukNotu(listOf(RepertuvarBoslugu(0, 8 * 60), RepertuvarBoslugu(14 * 60, 17 * 60)), satirVar = true)
+        repertuvar(m.REPERTUVAR.take(3), not = not)
+        kural.onNodeWithTag(REPERTUVAR_NOT_ETIKETI).assert(hasText("00:00–08:00 ve 14:00–17:00 arası bilinmiyor. Liste eksik olabilir."))
+        yakala("repertuvar_bosluk_notu")
+    }
+
+    /** Dinleyici o gün hiç bağlı değildi: bölüm satırsız, yalnız notla görünür (koyu, büyük yazı). */
+    @Config(qualifiers = "+night", fontScale = 1.5f)
+    @Test
+    fun repertuvarYalnizNot() {
+        repertuvar(emptyList(), koyu = true, not = RepertuvarMetni.boslukNotu(listOf(RepertuvarBoslugu(0, 1440, butunGun = true)), satirVar = false))
+        kural.onNodeWithText(RepertuvarMetni.BUTUN_GUN_BILINMIYOR).assertExists()
+        kural.onAllNodesWithTag(repertuvarSatiriEtiketi(0)).assertCountEquals(0)
+        yakala("repertuvar_yalniz_not_koyu_buyuk")
     }
 
     @Test
@@ -393,6 +415,38 @@ class MedyaGoruntuTest {
         sayfa(simdi = OrnekGozlem.VARSAYILAN_SIMDI.withHour(20).withMinute(0), koyu = true)
         kaydir(hasTestTag(HALKA), 0.12f)
         yakala("sayfa_halka_koyu")
+    }
+
+    /**
+     * Dinleyici 18:40'tan beri bağlı değil (saat 21:30): halkada o aralık noktalı (bilinmiyor), lejantta "medya
+     * bilinmiyor", okumada "Çalan medya bilinmiyor"; Repertuvar listenin eksik olabileceğini söyler.
+     */
+    @Test
+    fun sayfadaHalkaKapsamBoslugu() {
+        sayfa(OrnekMedya.KOPUK)
+        kaydir(hasTestTag(HALKA), 0.12f)
+        kural.onNode(hasText(HalkaMetni.MEDYA_BILINMIYOR, substring = true) and bugunde, useUnmergedTree = true).assertExists()
+        kural.onNode(hasText("medya bilinmiyor") and bugunde, useUnmergedTree = true).assertExists()
+        kural.onNode(hasText("çalan medya") and bugunde, useUnmergedTree = true).assertExists()
+        yakala("sayfa_halka_bosluk")
+        kural.onNode(hasTestTag(REPERTUVAR_NOT_ETIKETI) and bugunde, useUnmergedTree = true)
+            .assert(hasText("18:40–21:30 arası bilinmiyor. Liste eksik olabilir."))
+    }
+
+    @Config(qualifiers = "+night")
+    @Test
+    fun sayfadaHalkaKapsamBosluguKoyu() {
+        sayfa(OrnekMedya.KOPUK, koyu = true)
+        kaydir(hasTestTag(HALKA), 0.12f)
+        yakala("sayfa_halka_bosluk_koyu")
+    }
+
+    /** Dinleyici bağlıyken ve gün baştan beri gözlenmişken boşluk işareti, lejant öğesi ve not yoktur. */
+    @Test
+    fun bagliGundeBoslukIsaretiYok() {
+        sayfa()
+        kural.onAllNodes(hasText("medya bilinmiyor") and bugunde, useUnmergedTree = true).assertCountEquals(0)
+        kural.onAllNodes(hasTestTag(REPERTUVAR_NOT_ETIKETI) and bugunde, useUnmergedTree = true).assertCountEquals(0)
     }
 
     /** Repertuvar Kadro'dan sonra, Suflörün notlarından önce (§7.8 sayfa sırası). */

@@ -174,6 +174,24 @@ data class GunHalkasi(
     /** [ms] anında [k] gözleniyor muydu ([kapsamlar]; yoksa [kapsam]). */
     fun gozlendi(k: Kaynak, ms: Long): Boolean = (kapsamlar[k] ?: listOfNotNull(kapsam[k])).any { it.icerir(ms) }
 
+    /**
+     * [k]'nin günün geçen kısmında (bugünde şimdiye dek) **gözlenmediği** aralıklar: [kapsamlar]'ın tümleyeni, eskiden
+     * yeniye. Buralarda kaynağın gösterdiği şey "yok" değil, bilinmiyordur (çalan medyada: dinleyici bağlı değildi,
+     * kaynak kapalıydı ya da gözlem henüz başlamamıştı). [enKisaMs]'den kısa aralık sayılmaz.
+     */
+    fun gozlenmeyenler(k: Kaynak, enKisaMs: Long = 0): List<Aralik> {
+        val son = minOf(bitMs, maxOf(basMs, simdiMs))
+        val sonuc = ArrayList<Aralik>()
+        var t = basMs
+        for (d in (kapsamlar[k] ?: listOfNotNull(kapsam[k])).sortedBy { it.basMs }) {
+            if (t >= son) break
+            if (d.basMs > t) sonuc.add(Aralik(t, minOf(d.basMs, son)))
+            t = maxOf(t, d.bitMs)
+        }
+        if (t < son) sonuc.add(Aralik(t, son))
+        return sonuc.filter { it.sureMs > 0 && it.sureMs >= enKisaMs }
+    }
+
     /** Günün uzunluğu (yaz saati gününde 23 ya da 25 saat). */
     val uzunlukMs: Long get() = bitMs - basMs
 

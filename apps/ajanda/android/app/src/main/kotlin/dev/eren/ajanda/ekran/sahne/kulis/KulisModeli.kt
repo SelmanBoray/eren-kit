@@ -178,7 +178,20 @@ data class KulisGunu(
      * saklama kapalıysa ya da hiç oturum yoksa boş (bölüm görünmez).
      */
     val repertuvar: List<RepertuvarSatiri> = emptyList(),
+    /**
+     * Çalan medyanın bu gün bilinmediği aralıklar (dinleyici bağlı değildi, kaynak kapalıydı ya da gözlem henüz
+     * başlamamıştı), zaman sırasıyla. Doluysa Repertuvar eksik olabilir ve bunu söyler; [repertuvar] boş olsa da bölüm
+     * "bilinmiyor" notuyla görünür ("hiçbir şey çalmadı" sanılmasın). Repertuvar'ın görünmediği hâllerde boş.
+     */
+    val repertuvarBosluklari: List<RepertuvarBoslugu> = emptyList(),
 )
+
+/**
+ * Repertuvar'ın bilinmeyen bir aralığı; [basDk] ve [bitDk] duvar saati dakikası (gece yarısından; gün sonu 1440).
+ * [butunGun]: günün geçen kısmının tamamı bilinmiyor.
+ */
+@Immutable
+data class RepertuvarBoslugu(val basDk: Int, val bitDk: Int, val butunGun: Boolean = false)
 
 /**
  * Repertuvar satırı: gün içinde aynı içeriğin bütün çalınışları tek satırda.

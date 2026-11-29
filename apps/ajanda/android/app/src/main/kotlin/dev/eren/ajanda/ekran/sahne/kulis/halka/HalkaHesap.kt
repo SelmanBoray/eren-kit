@@ -25,6 +25,13 @@ object HalkaOlcu {
     /** Dinleme çizgisinin kesik deseni: çizgi ve ara (yay boyunca, dp). */
     const val MEDYA_CIZGI = 4f
     const val MEDYA_ARA = 2f
+
+    /**
+     * Çalan medyanın bilinmediği aralık (dinleyici bağlı değildi): aynı yarıçapta seyrek noktalar. Nokta çapı çizgi
+     * kalınlığıdır; bu, iki noktanın merkezleri arasındaki yay uzunluğudur (dp). Dinleme çizgisinden (sık, koyu kesikler)
+     * ve boşluktan (hiçbir şey: gözlendi, çalmadı) biçimiyle ayrılır; renk tek başına anlam taşımaz.
+     */
+    const val MEDYA_NOKTA_ADIM = 6f
     const val EKRAN_R = 114f
     const val EKRAN_K = 22f
     /** Sürüklenirken altındaki dilim iki yana bu kadar kalınlaşır. */

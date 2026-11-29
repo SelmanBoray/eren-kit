@@ -33,6 +33,9 @@ enum class LejantIsareti(val ad: String) {
 
     /** Dinleme çizgisi; yalnız günde çalan medya varsa lejanta girer (KULIS-KAYNAKLAR.md §7.1). */
     MEDYA("çalan medya"),
+
+    /** Çalan medyanın bilinmediği aralık (seyrek noktalar); yalnız günde böyle bir aralık varsa lejanta girer. */
+    MEDYA_YOK("medya bilinmiyor"),
 }
 
 /**
@@ -41,7 +44,12 @@ enum class LejantIsareti(val ad: String) {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun HalkaLejanti(modifier: Modifier = Modifier, renk: HalkaRenkleri = halkaRenkleri(), medya: Boolean = false) {
+fun HalkaLejanti(
+    modifier: Modifier = Modifier,
+    renk: HalkaRenkleri = halkaRenkleri(),
+    medya: Boolean = false,
+    medyaBoslugu: Boolean = false,
+) {
     val stil = Sahne.kulisYazi.kucuk
     Column(
         modifier
@@ -64,7 +72,7 @@ fun HalkaLejanti(modifier: Modifier = Modifier, renk: HalkaRenkleri = halkaRenkl
             }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            LejantIsareti.entries.filter { medya || it != LejantIsareti.MEDYA }.forEach { i ->
+            LejantIsareti.entries.filter { (medya || it != LejantIsareti.MEDYA) && (medyaBoslugu || it != LejantIsareti.MEDYA_YOK) }.forEach { i ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Canvas(Modifier.size(width = 14.dp, height = 12.dp)) { isaretCiz(i, renk) }
                     Metin(i.ad, stil = stil, renk = renk.kursun)
@@ -85,6 +93,10 @@ private fun DrawScope.isaretCiz(i: LejantIsareti, renk: HalkaRenkleri) {
         LejantIsareti.MEDYA -> drawLine(
             renk.murekkep.copy(alpha = 0.5f), Offset(0f, c.y), Offset(size.width, c.y), 2.dp.toPx(),
             pathEffect = PathEffect.dashPathEffect(floatArrayOf(HalkaOlcu.MEDYA_CIZGI.dp.toPx(), HalkaOlcu.MEDYA_ARA.dp.toPx())),
+        )
+        LejantIsareti.MEDYA_YOK -> drawLine(
+            renk.kursun.copy(alpha = 0.7f), Offset(1.dp.toPx(), c.y), Offset(size.width, c.y), 2.dp.toPx(), cap = StrokeCap.Round,
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(0.01f, HalkaOlcu.MEDYA_NOKTA_ADIM.dp.toPx())),
         )
         LejantIsareti.ADIM -> drawLine(
             renk.murekkep.copy(alpha = 0.7f), Offset(c.x, 2.dp.toPx()), Offset(c.x, size.height - 2.dp.toPx()),

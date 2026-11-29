@@ -31,6 +31,7 @@ internal class HalkaSahnesi(val gun: HalkaGunu) {
     val uykular: List<Pair<Float, Float>> = gun.uykular.mapNotNull { HalkaHesap.kirpikAci(it.basDk, it.bitDk, L) }
     val sarjlar: List<Pair<Float, Float>> = gun.sarj.mapNotNull { HalkaHesap.kirpikAci(it.basDk, it.bitDk, L) }
     val medya: List<Pair<Float, Float>> = gun.medya.mapNotNull { HalkaHesap.kirpikAci(it.basDk, it.bitDk, L) }
+    val medyaBosluklari: List<Pair<Float, Float>> = gun.medyaBosluklari.mapNotNull { HalkaHesap.kirpikAci(it.basDk, it.bitDk, L) }
     val planlar: List<Float> = gun.isler.mapNotNull { i -> i.planDk?.takeIf { it in 0.0..L.toDouble() }?.let { HalkaHesap.aci(it, L) } }
     val sapmalar: List<Pair<Float, Float>> = gun.isler.mapNotNull { i ->
         val p = i.planDk ?: return@mapNotNull null
@@ -117,6 +118,21 @@ internal fun DrawScope.halkaCiz(s: HalkaSahnesi, h: HalkaCizimHali, renk: HalkaR
         s.medya.forEach { (bas, bit) ->
             val (a0, a1) = kirp(bas, bit, acikAci) ?: return@forEach
             if (a1 > a0) drawArc(medyaRenk, a0 - 90f, a1 - a0, useCenter = false, topLeft = Offset(c.x - r, c.y - r), size = Size(2 * r, 2 * r), style = kalem)
+        }
+    }
+
+    // Çalan medyanın bilinmediği aralıklar (dinleyici bağlı değildi): aynı yarıçapta seyrek kurşun noktalar. Hiçbir
+    // şey çizilmeyen yer "gözlendi, bir şey çalmadı"dır; noktalı yer "bilinmiyor".
+    if (s.medyaBosluklari.isNotEmpty()) {
+        val r = HalkaOlcu.MEDYA_R * b
+        val kalem = Stroke(
+            width = HalkaOlcu.MEDYA_K * b,
+            cap = StrokeCap.Round,
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(0.01f, HalkaOlcu.MEDYA_NOKTA_ADIM * b)),
+        )
+        s.medyaBosluklari.forEach { (bas, bit) ->
+            val (a0, a1) = kirp(bas, bit, acikAci) ?: return@forEach
+            if (a1 > a0) drawArc(renk.kursun.copy(alpha = 0.7f), a0 - 90f, a1 - a0, useCenter = false, topLeft = Offset(c.x - r, c.y - r), size = Size(2 * r, 2 * r), style = kalem)
         }
     }
 

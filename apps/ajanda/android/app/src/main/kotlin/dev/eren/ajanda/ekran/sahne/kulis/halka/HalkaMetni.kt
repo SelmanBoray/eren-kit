@@ -19,7 +19,12 @@ data class HalkaOkuma(val saat: String, val satir: String, val ek: String?, val 
 @Immutable
 data class DokumSatiri(val dk: Int?, val saat: String, val metin: String, val erisim: String, val tur: DokumTuru)
 
-enum class DokumTuru { UYKU, EKRAN, SARJ, ADIM, IS, PLAN, MEDYA }
+enum class DokumTuru {
+    UYKU, EKRAN, SARJ, ADIM, IS, PLAN, MEDYA,
+
+    /** Çalan medyanın gözlenmediği aralık (bilinmiyor). */
+    MEDYA_YOK,
+}
 
 /** Halka metinleri (saf). Türkçe ek ve sayılar motorun [TurkceMetin]'inden. */
 object HalkaMetni {
@@ -40,6 +45,15 @@ object HalkaMetni {
      * başlamamıştı. "Ekran kapalı" değildir; bilinmiyor.
      */
     const val KAYIT_YOK = "Bu saat için ekran kaydı yok"
+
+    /**
+     * Çalan medyanın gözlenmediği anın ek satırı (kaynak çalışıyorken): dinleyici o saatte bağlı değildi, kaynak kapalıydı
+     * ya da gözlem henüz başlamamıştı. "Bir şey çalmıyordu" değildir; bilinmiyor.
+     */
+    const val MEDYA_BILINMIYOR = "Çalan medya bilinmiyor"
+
+    /** Gün dökümünde aynı şeyin aralık satırı. */
+    const val MEDYA_BILINMIYOR_ARALIK = "Çalan medya bu aralıkta bilinmiyor"
 
     /** Adım satırı Gün dökümüne bu sayıdan çok adımlı saatler için girer (yürüyüş ölçüsü). */
     const val DOKUM_ADIM_ESIGI = 1_000
@@ -104,9 +118,12 @@ object HalkaMetni {
         // Çalan medya ekran satırını değiştirmez, yanına yazılır (ekran kapalıyken çalan da böyle okunur). İçeriğin adı
         // buraya girmez; yalnız uygulama.
         val calan = g.medya.firstOrNull { m >= it.basDk && m < it.bitDk }
+        // Çalan medyanın gözlenmediği an: "bir şey çalmıyordu" değil, bilinmiyor (ekranın KAYIT_YOK'u gibi).
+        val medyaBilinmiyor = calan == null && g.medyaBosluklari.any { it.icerir(m) }
         val ek = listOfNotNull(
             if (sarjda) (if (simdi) "Şarjda" else "Şarjdaydı") else null,
             calan?.let { if (simdi) "${it.uygulama} çalıyor" else "${it.uygulama} çalıyordu" },
+            if (medyaBilinmiyor) MEDYA_BILINMIYOR else null,
         ).joinToString(" · ").ifEmpty { null }
 
         // Satır iki biçimde kurulur: cümle başı ve küçük harfle (erişim metninde virgülden sonra).
@@ -164,7 +181,7 @@ object HalkaMetni {
         val erisim = buildString {
             append(saatMetni).append(", ").append(kucuk)
             grupEki?.let { append(", ").append(it) }
-            ek?.let { append(", ").append(kucukBasla(it).replace(" · ", ", ")) }
+            ek?.let { append(", ").append(kucukBasla(it).replace(" · ", ", ").replace(MEDYA_BILINMIYOR, kucukBasla(MEDYA_BILINMIYOR))) }
         }
         return HalkaOkuma(saatMetni, buyuk, ek, is_ != null, erisim)
     }
@@ -222,6 +239,10 @@ object HalkaMetni {
             val sure = c.bitDk - c.basDk
             satirlar += c.basDk to DokumSatiri(dk(c.basDk), aralik(c.basDk, c.bitDk), "Çalan medya: ${c.uygulama}, ${kisaSure(sure)}",
                 "${aralikErisim(c.basDk, c.bitDk)}, çalan medya: ${c.uygulama}, ${uzunSure(sure)}", DokumTuru.MEDYA)
+        }
+        g.medyaBosluklari.forEach { b ->
+            satirlar += b.basDk to DokumSatiri(dk(b.basDk), aralik(b.basDk, b.bitDk), MEDYA_BILINMIYOR_ARALIK,
+                "${aralikErisim(b.basDk, b.bitDk)}, ${kucukBasla(MEDYA_BILINMIYOR_ARALIK)}", DokumTuru.MEDYA_YOK)
         }
         g.adimlar.filter { it.adim >= DOKUM_ADIM_ESIGI }.forEach { a ->
             val n = TurkceMetin.sayi(a.adim)

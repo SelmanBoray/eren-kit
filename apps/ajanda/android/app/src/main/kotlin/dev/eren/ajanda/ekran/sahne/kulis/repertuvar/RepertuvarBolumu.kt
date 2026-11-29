@@ -30,6 +30,7 @@ import dev.eren.ajanda.ekran.sahne.kulis.KulisBolumu
 import dev.eren.ajanda.ekran.sahne.kulis.KulisKose
 import dev.eren.ajanda.ekran.sahne.kulis.KulisMetin
 import dev.eren.ajanda.ekran.sahne.kulis.KulisYuvaBaglami
+import dev.eren.ajanda.ekran.sahne.kulis.RepertuvarBoslugu
 import dev.eren.ajanda.ekran.sahne.kulis.RepertuvarSatiri
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
@@ -42,18 +43,23 @@ import dev.eren.ajanda.gozlem.TurkceMetin
  * süre; aynı içerik gün içinde yinelendiyse tek satır ve "3 kez". Uygulama ad vermiyorsa satır uygulamanın adıyla
  * görünür. Satıra dokununca halka o içeriğin ilk çaldığı ana döner.
  *
- * Gösterecek bir şey yoksa (çalan medya kaynağı çalışmıyor, ad saklama kapalı ya da o gün hiçbir şey çalmamış) bölüm
- * hiçbir şey çizmez. İçerik adları yalnız buradadır: hikâyeye, nota, rekora, afişe taşınmaz.
+ * Gösterecek bir şey yoksa (çalan medya kaynağı çalışmıyor, ad saklama kapalı ya da o gün baştan sona gözlenmiş ve
+ * hiçbir şey çalmamış) bölüm hiçbir şey çizmez. İçerik adları yalnız buradadır: hikâyeye, nota, rekora, afişe taşınmaz.
+ *
+ * Günün bir kısmında çalan medya gözlenmediyse (dinleyici bağlı değildi; [dev.eren.ajanda.ekran.sahne.kulis.KulisGunu.repertuvarBosluklari])
+ * bölümün altında bunu söyleyen bir not durur: liste o aralıkta çalanı içermez, "çalmadı" da demez. Hiç satır yokken de
+ * bölüm bu notla görünür.
  */
 @Composable
 fun RepertuvarBolumu(baglam: KulisYuvaBaglami) {
     val satirlar = baglam.gun.repertuvar
-    if (satirlar.isEmpty()) return
+    val not = RepertuvarMetni.boslukNotu(baglam.gun.repertuvarBosluklari, satirlar.isNotEmpty())
+    if (satirlar.isEmpty() && not == null) return
     var hepsi by rememberSaveable(baglam.gun.tarih.toEpochDay()) { mutableStateOf(false) }
-    Repertuvar(satirlar, hepsi, onHepsi = { hepsi = it }, onSatir = { baglam.anaAtla(it.ilkDk) })
+    Repertuvar(satirlar, hepsi, onHepsi = { hepsi = it }, onSatir = { baglam.anaAtla(it.ilkDk) }, not = not)
 }
 
-/** Bölümün çizimi (testler satırları doğrudan verir). */
+/** Bölümün çizimi (testler satırları doğrudan verir). [not]: bilinmeyen aralıkların notu ([RepertuvarMetni.boslukNotu]). */
 @Composable
 internal fun Repertuvar(
     satirlar: List<RepertuvarSatiri>,
@@ -61,6 +67,7 @@ internal fun Repertuvar(
     onHepsi: (Boolean) -> Unit,
     onSatir: (RepertuvarSatiri) -> Unit,
     modifier: Modifier = Modifier,
+    not: String? = null,
 ) {
     val r = Sahne.kulisRenk
     val y = Sahne.kulisYazi
@@ -107,6 +114,14 @@ internal fun Repertuvar(
                 )
             }
         }
+        not?.let {
+            Metin(
+                it,
+                Modifier.padding(top = if (satirlar.isEmpty()) 0.dp else 8.dp).testTag(REPERTUVAR_NOT_ETIKETI),
+                stil = y.kucuk,
+                renk = r.kursun,
+            )
+        }
     }
 }
 
@@ -119,6 +134,30 @@ object RepertuvarMetni {
     const val ADSIZ = "içeriğin adı gelmedi"
 
     fun hepsiniGoster(n: Int): String = "Hepsini göster ($n)"
+
+    /** Günün geçen kısmının tamamında çalan medya gözlenmedi. */
+    const val BUTUN_GUN_BILINMIYOR = "Bu günün çalanları bilinmiyor."
+
+    /** Liste varken notun ikinci cümlesi: listede olmayan, çalmamış olmayabilir. */
+    const val LISTE_EKSIK = "Liste eksik olabilir."
+
+    /**
+     * Çalan medyanın gözlenmediği aralıkların notu; aralık yoksa `null`. "14:00–17:00 arası bilinmiyor.",
+     * "00:00–08:00 ve 14:00–17:00 arası bilinmiyor.", üçten çoksa "Günün 4 aralığı bilinmiyor (toplam 5 sa 10 dk)."
+     * [satirVar] doğruysa ardından "Liste eksik olabilir."
+     */
+    fun boslukNotu(bosluklar: List<RepertuvarBoslugu>, satirVar: Boolean): String? {
+        if (bosluklar.isEmpty()) return null
+        fun saat(dk: Int) = "%02d:%02d".format(java.util.Locale.ROOT, dk / 60, dk % 60)
+        fun aralik(b: RepertuvarBoslugu) = "${saat(b.basDk)}–${saat(b.bitDk)}"
+        val govde = when {
+            bosluklar.any { it.butunGun } -> return BUTUN_GUN_BILINMIYOR
+            bosluklar.size == 1 -> "${aralik(bosluklar[0])} arası bilinmiyor."
+            bosluklar.size == 2 -> "${aralik(bosluklar[0])} ve ${aralik(bosluklar[1])} arası bilinmiyor."
+            else -> "Günün ${bosluklar.size} aralığı bilinmiyor (toplam ${TurkceMetin.kisaSure(bosluklar.sumOf { it.bitDk - it.basDk }.coerceAtLeast(1))})."
+        }
+        return if (satirVar) "$govde $LISTE_EKSIK" else govde
+    }
 
     /** Satırın adı: içeriğin adı; yoksa uygulamanın adı ("{uygulama}, 40 dk"). */
     fun ad(s: RepertuvarSatiri): String = s.baslik ?: s.uygulama
@@ -145,5 +184,6 @@ const val EN_COK = 5
 
 const val REPERTUVAR_ETIKETI = "kulis_repertuvar"
 const val REPERTUVAR_HEPSI_ETIKETI = "kulis_repertuvar_hepsi"
+const val REPERTUVAR_NOT_ETIKETI = "kulis_repertuvar_not"
 
 fun repertuvarSatiriEtiketi(sira: Int) = "kulis_repertuvar_satir_$sira"

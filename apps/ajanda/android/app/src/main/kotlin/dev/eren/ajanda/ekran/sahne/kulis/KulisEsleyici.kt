@@ -1,5 +1,6 @@
 package dev.eren.ajanda.ekran.sahne.kulis
 
+import dev.eren.ajanda.ekran.sahne.kulis.halka.HalkaEsleyici
 import dev.eren.ajanda.gozlem.GunGorunumu
 import dev.eren.ajanda.gozlem.GunOzeti
 import dev.eren.ajanda.gozlem.HaftaGorunumu
@@ -158,7 +159,25 @@ object KulisEsleyici {
             ilkDokunusDk = o.ilkElAlmaDk,
             sonEkranDk = o.sonKullanimDk,
             repertuvar = if (repertuvarGorunur(kaynaklar)) repertuvar(g) else emptyList(),
+            repertuvarBosluklari = if (repertuvarGorunur(kaynaklar)) repertuvarBosluklari(g) else emptyList(),
         )
+    }
+
+    /**
+     * Günün, çalan medyanın bilinmediği aralıkları (halkadakilerle aynı: [HalkaEsleyici.medyaBosluklari]). Repertuvar
+     * bunları notunda söyler: listede olmayan, çalmamış olmayabilir.
+     */
+    fun repertuvarBosluklari(g: GunGorunumu): List<RepertuvarBoslugu> {
+        val h = g.halka
+        val gecenSon = minOf(h.bitMs, maxOf(h.basMs, h.simdiMs))
+        return HalkaEsleyici.medyaBosluklari(g).map { a ->
+            RepertuvarBoslugu(
+                basDk = gunBasindan(a.basMs, g).coerceIn(0, 1440),
+                // Gün sonunda biten aralık ertesi günün 00:00'ı değil, bu günün 24:00'ıdır.
+                bitDk = if (a.bitMs >= h.bitMs) 1440 else gunBasindan(a.bitMs, g).coerceIn(0, 1440),
+                butunGun = a.basMs <= h.basMs && a.bitMs >= gecenSon,
+            )
+        }
     }
 
     /**
