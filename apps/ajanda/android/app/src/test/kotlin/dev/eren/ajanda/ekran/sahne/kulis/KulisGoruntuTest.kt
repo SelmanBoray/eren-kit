@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performSemanticsAction
@@ -24,6 +26,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import dev.eren.ajanda.ekran.sahne.SahneKosucusu
 import dev.eren.ajanda.ekran.sahne.TELEFON
 import dev.eren.ajanda.ekran.sahne.TestEtkinligi
+import dev.eren.ajanda.ekran.sahne.kulis.halka.HALKA
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import dev.eren.ajanda.ekran.sahne.tema.SahneHareket
@@ -42,7 +45,7 @@ import java.time.LocalDate
 /**
  * Kulis iskeletinin cihazsız görüntüleri (uydurma örnek veri, saat Perşembe 21:30): dolu (açık, koyu, aşağı
  * kaydırılmış, dün), izin yok, öğreniyor, boş gün (az veri), büyük yazı, yükleniyor, izin hatası, girişin ortası,
- * hareketi azalt; bir de malzeme takımı (kart, yırtık kenar, koçan, damga, izin notu).
+ * hareketi azalt; gün halkası yerinde (dolu açık/koyu, geçmiş gün, izin yok, boş gün, büyük yazı, azalt, ilk açılış ipucu); bir de malzeme takımı (kart, yırtık kenar, koçan, damga, izin notu).
  *
  * Kaydet:  gradlew recordRoborazziDebug --tests "*kulis.KulisGoruntuTest*"
  */
@@ -68,11 +71,12 @@ class KulisGoruntuTest {
         gun: LocalDate? = null,
         sonra: Long = 1_000,
         yuvalar: KulisYuvalari = YER_TUTUCULAR,
+        ipucu: Boolean = false,
     ) {
         kural.mainClock.autoAdvance = false
         kural.setContent {
             SahneTema(koyu = koyu, hareket = hareket) {
-                KulisSahnesi(hal, bugun, onKapat = {}, gun = gun, yuvalar = yuvalar, girisHareketi = giris)
+                KulisSahnesi(hal, bugun, onKapat = {}, gun = gun, yuvalar = yuvalar, girisHareketi = giris, ipucu = ipucu)
             }
         }
         ilerle(sonra)
@@ -90,7 +94,18 @@ class KulisGoruntuTest {
         ilerle(1_200)
     }
 
-    private fun kare(ad: String) = kural.onRoot().captureRoboImage("src/test/screenshots/kulis/kulis_$ad.png")
+    /** Günün kâğıdını halka görünecek biçimde kaydırır. */
+    private fun halkayaKaydir(tarih: LocalDate, ms: Long = 1_200) {
+        // performScrollTo saati durmuş kuralda kaydırma animasyonunu bekleyip takılır; ScrollBy ile ortala.
+        // boundsInRoot görünmeyeni kırpar; konum ve boy kırpılmamış.
+        val halka = kural.onNode(hasTestTag(HALKA) and hasAnyAncestor(hasTestTag(kagitEtiketi(tarih)))).fetchSemanticsNode()
+        val ekran = kural.onRoot().fetchSemanticsNode().size.height
+        val fark = halka.positionInRoot.y + halka.size.height / 2f - ekran / 2f + 30 * kural.density.density
+        kural.onNodeWithTag(kagitEtiketi(tarih)).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, fark) }
+        ilerle(ms)
+    }
+
+    private fun kare(ad: String) =kural.onRoot().captureRoboImage("src/test/screenshots/kulis/kulis_$ad.png")
 
     @Test fun doluAcik() { kur(hal(OrnekSenaryo.DOLU)); kare("dolu_acik") }
 
@@ -141,7 +156,14 @@ class KulisGoruntuTest {
 
     @Test fun bosGun() { kur(hal(OrnekSenaryo.BOS_GUN)); kare("bos_gun") }
 
-    @Test fun yeniKurulum() { kur(hal(OrnekSenaryo.YENI)); kare("yeni_kurulum") }
+    /** İlk açılış: halkanın okuma alanında ipucu (§5.4, ilk üç oturum). */
+    @Test
+    fun yeniKurulum() {
+        kur(hal(OrnekSenaryo.YENI), ipucu = true)
+        kare("yeni_kurulum")
+        halkayaKaydir(bugun)
+        kare("yeni_kurulum_halka")
+    }
 
     @Config(fontScale = 1.5f)
     @Test
@@ -179,6 +201,38 @@ class KulisGoruntuTest {
     fun azalt() {
         kur(hal(OrnekSenaryo.DOLU), hareket = SahneHareket.Azaltilmis, giris = true, sonra = 0)
         kare("azalt")
+    }
+
+    // ---- gün halkası yerinde (§5.4) --------------------------------------------------------------------------
+
+    @Test fun halkaDolu() { kur(hal(OrnekSenaryo.DOLU)); halkayaKaydir(bugun); kare("halka_dolu") }
+
+    @Config(qualifiers = "+night")
+    @Test fun halkaDoluKoyu() { kur(hal(OrnekSenaryo.DOLU), koyu = true); halkayaKaydir(bugun); kare("halka_dolu_koyu") }
+
+    /** Geçmiş gün: tutamak son veri noktasında, "şimdi" ucu yok. */
+    @Test
+    fun halkaGecmisGun() {
+        val d = bugun.minusDays(2)
+        kur(hal(OrnekSenaryo.DOLU), gun = d)
+        halkayaKaydir(d)
+        kare("halka_gecmis_gun")
+    }
+
+    /** İzin yok: ekran izi boş oluk, not halkanın alt yarısında (tek not). */
+    @Test fun halkaIzinYok() { kur(hal(OrnekSenaryo.IZIN_YOK)); halkayaKaydir(bugun); kare("halka_izin_yok") }
+
+    @Test fun halkaBosGun() { kur(hal(OrnekSenaryo.BOS_GUN)); halkayaKaydir(bugun); kare("halka_bos_gun") }
+
+    @Config(fontScale = 1.5f)
+    @Test fun halkaBuyukYazi() { kur(hal(OrnekSenaryo.DOLU)); halkayaKaydir(bugun); kare("halka_buyuk_yazi") }
+
+    /** Hareketi azalt: giriş istense de halka ilk karede tam. */
+    @Test
+    fun halkaAzalt() {
+        kur(hal(OrnekSenaryo.DOLU), hareket = SahneHareket.Azaltilmis, giris = true, sonra = 0)
+        halkayaKaydir(bugun, ms = 300)
+        kare("halka_azalt")
     }
 
     /** Malzeme takımı: kâğıt kart, yırtık kenar, koçan kenarı, damga, izin notu, öğreniyor kartı. */
@@ -237,13 +291,18 @@ private fun yerTutucu(ad: String, yukseklik: Int): KulisYuvasi = {
     }
 }
 
-private val YER_TUTUCULAR = KulisYuvalari(
-    halka = yerTutucu("Gün halkası", 348),
-    kocanlar = yerTutucu("Koçanlar", 218),
-    planVeGercek = yerTutucu(KulisMetin.PLAN_VE_GERCEK, 160),
-    kadro = yerTutucu(KulisMetin.KADRO, 200),
-    suflorunNotlari = yerTutucu(KulisMetin.SUFLORUN_NOTLARI, 160),
-    rekorlar = yerTutucu(KulisMetin.REKORLAR_VE_SERILER, 112),
-    afisKarti = yerTutucu(KulisMetin.HAFTANIN_AFISI, 168),
-    kaynaklar = yerTutucu(KulisMetin.KULISIN_KAYNAKLARI, 300),
-)
+/**
+ * Uygulamanın yuvaları ([varsayilanKulisYuvalari]: gerçek halka ve eklenmiş bölümler); henüz yazılmamış bölümlerin
+ * yerinde yer tutucu. Bir bölüm eklenince kendiliğinden görüntüye girer (referanslar yeniden kaydedilir).
+ */
+private val YER_TUTUCULAR = varsayilanKulisYuvalari().let { v ->
+    v.copy(
+        kocanlar = v.kocanlar ?: yerTutucu("Koçanlar", 218),
+        planVeGercek = v.planVeGercek ?: yerTutucu(KulisMetin.PLAN_VE_GERCEK, 160),
+        kadro = v.kadro ?: yerTutucu(KulisMetin.KADRO, 200),
+        suflorunNotlari = v.suflorunNotlari ?: yerTutucu(KulisMetin.SUFLORUN_NOTLARI, 160),
+        rekorlar = v.rekorlar ?: yerTutucu(KulisMetin.REKORLAR_VE_SERILER, 112),
+        afisKarti = v.afisKarti ?: yerTutucu(KulisMetin.HAFTANIN_AFISI, 168),
+        kaynaklar = v.kaynaklar ?: yerTutucu(KulisMetin.KULISIN_KAYNAKLARI, 300),
+    )
+}

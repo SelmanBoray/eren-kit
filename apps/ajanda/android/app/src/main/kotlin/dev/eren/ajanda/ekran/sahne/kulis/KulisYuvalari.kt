@@ -70,16 +70,17 @@ class KulisUstBaglami(
 )
 
 /**
- * Henüz yazılmamış bölümlerin yuvaları, iskeletteki sırasıyla (§5.1). Her biri `null` iken o bölüm yoktur. Bağlamak
- * için yalnız kendi dosyanı yaz ve yuvaya ver:
+ * Bölümlerin yuvaları, iskeletteki sırasıyla (§5.1). Her biri `null` iken o bölüm yoktur. Bağlamak için yalnız kendi
+ * dosyanı yaz ve uygulamanın yuvalarına ([varsayilanKulisYuvalari]) tek satır ekle:
  *
  * ```
- * KulisEkrani(kaynak, bugun, onKapat = ..., yuvalar = KulisYuvalari(halka = { b -> GunHalkasi(b) }))
+ * kocanlar = { dev.eren.ajanda.ekran.sahne.kulis.kocan.KocanlarBolumu(it) },
  * ```
  *
- * - [halka] (§5.4): okuma alanı, halka, lejant, "Gün dökümünü oku". Halkanın üstündeki yatay sürükleme halkaya
- *   aittir: `pointerInput` olayı tüketmezse pager kayar (§7.2). İzin yokken iskelet halkanın alt yarısına izin notunu
- *   kendisi bindirir; halka ekran izini boş oluk çizer. Hikâyeden gelen istek [KulisYuvaBaglami.atlama]'dadır.
+ * - [halka] (§5.4): okuma alanı, halka, lejant, "Gün dökümünü oku" ([GunHalkasiYuvasi]). Halkanın üstündeki yatay
+ *   sürükleme halkaya aittir: `pointerInput` olayı tüketmezse pager kayar (§7.2). İzin yokken notu halkanın alt
+ *   yarısına halka kendisi bindirir (halka yuvası yoksa iskelet yerine notu koyar). Hikâyeden gelen istek
+ *   [KulisYuvaBaglami.atlama]'dadır.
  * - [kocanlar] (§5.5): 2 × 2 koçan ([KocanKenari] hazır). Sayılar [KulisGunu.kocanlar]'da.
  * - [planVeGercek] (§5.6): satıra dokununca [KulisYuvaBaglami.anaAtla]. Model [KulisGunu.plan].
  * - [kadro] (§5.7): izin yokken iskelet bu yuvayı çağırmaz, yerine izin notunu koyar. Model [KulisGunu.kadro].

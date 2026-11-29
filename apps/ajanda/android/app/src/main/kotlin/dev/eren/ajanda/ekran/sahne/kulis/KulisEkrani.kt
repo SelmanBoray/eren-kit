@@ -1,7 +1,6 @@
 package dev.eren.ajanda.ekran.sahne.kulis
 
 import android.app.Activity
-import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.Animatable
@@ -12,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -44,10 +44,12 @@ import kotlin.coroutines.CoroutineContext
  *
  * - [bugun]: verisi gelmeden çizilen kapak ve tarih için (Sahne'nin günü).
  * - [gun]: açılacak gün (`null`: bugün; verisi olmayan gün bugüne düşer).
- * - [yuvalar]: henüz yazılmamış bölümler ([KulisYuvalari]).
+ * - [yuvalar]: bölümler; varsayılan uygulamanınkiler ([varsayilanKulisYuvalari]).
  * - [onIzinIste]: izin kaynaklı hatada "Ayarları aç" (bağlanınca kullanım erişimi ayarları); `null`: düğme yok.
- * - [girisHareketi]: §8.2'nin yazılış ve süpürmesi oynasın mı; `null`: oturumda ilk açılışsa (10 dk) oynar.
+ * - [girisHareketi]: §8.2'nin yazılış ve süpürmesi oynasın mı; `null`: oturumun ilk açılışıysa (10 dk) oynar.
  *   "Hareketi azalt"ta hiç oynamaz.
+ * - [ipucu]: halkanın okuma alanında ipucu; `null`: ilk üç oturumda ([KulisAcilisi.ipucu]).
+ * - [acilisDefteri]: açılışları sayan defter (uygulamada kalıcı).
  */
 @Composable
 fun KulisEkrani(
@@ -56,9 +58,11 @@ fun KulisEkrani(
     onKapat: () -> Unit,
     modifier: Modifier = Modifier,
     gun: LocalDate? = null,
-    yuvalar: KulisYuvalari = KulisYuvalari(),
+    yuvalar: KulisYuvalari = varsayilanKulisYuvalari(),
     onIzinIste: (() -> Unit)? = null,
     girisHareketi: Boolean? = null,
+    ipucu: Boolean? = null,
+    acilisDefteri: KulisAcilisDefteri = rememberKulisAcilisDefteri(),
     arkaPlan: CoroutineContext = Dispatchers.Default,
 ) {
     var deneme by remember { mutableIntStateOf(0) }
@@ -78,6 +82,8 @@ fun KulisEkrani(
         onYenidenDene = { deneme++ },
         onIzinIste = onIzinIste,
         girisHareketi = girisHareketi,
+        ipucu = ipucu,
+        acilisDefteri = acilisDefteri,
     )
 }
 
@@ -96,14 +102,19 @@ fun KulisSahnesi(
     onKapat: () -> Unit,
     modifier: Modifier = Modifier,
     gun: LocalDate? = null,
-    yuvalar: KulisYuvalari = KulisYuvalari(),
+    yuvalar: KulisYuvalari = varsayilanKulisYuvalari(),
     onYenidenDene: () -> Unit = {},
     onIzinIste: (() -> Unit)? = null,
     girisHareketi: Boolean? = null,
+    ipucu: Boolean? = null,
+    acilisDefteri: KulisAcilisDefteri = rememberKulisAcilisDefteri(),
 ) {
     val r = Sahne.kulisRenk
     val hareket = Sahne.hareket
-    val girisOynasin = remember { girisHareketi ?: KulisOturumu.girisOynasinMi() } && hareket.uzamsal
+    // Açılış bir kez sayılır (ikisi de verilmişse hiç: önizleme ve testler deftere yazmaz).
+    val acilis = remember { if (girisHareketi != null && ipucu != null) null else acilisDefteri.acildi() }
+    val girisOynasin = (girisHareketi ?: acilis?.girisOynasin ?: true) && hareket.uzamsal
+    val ipucuGoster = ipucu ?: acilis?.ipucu ?: false
     val saat = remember { Animatable(if (girisOynasin) 0f else GIRIS_SONU_MS.toFloat()) }
     val hazir = hal is KulisHali.Hazir
     LaunchedEffect(hazir) {
@@ -146,15 +157,17 @@ fun KulisSahnesi(
                 is KulisHali.Hata -> TekSayfa(gun ?: bugun, bugun, onKapat, saat = { saat.value }, onKagitta = { kagitta = it }) {
                     HataIcerigi(hal.tur, onYenidenDene, onIzinIste)
                 }
-                is KulisHali.Hazir -> KulisSayfalariGorunumu(
-                    sayfalar = hal.sayfalar,
-                    baslangic = gun,
-                    yuvalar = yuvalar,
-                    onKapat = onKapat,
-                    girisOynasin = girisOynasin,
-                    saat = { saat.value },
-                    onKagitta = { kagitta = it },
-                )
+                is KulisHali.Hazir -> CompositionLocalProvider(LocalKulisIpucu provides ipucuGoster) {
+                    KulisSayfalariGorunumu(
+                        sayfalar = hal.sayfalar,
+                        baslangic = gun,
+                        yuvalar = yuvalar,
+                        onKapat = onKapat,
+                        girisOynasin = girisOynasin,
+                        saat = { saat.value },
+                        onKagitta = { kagitta = it },
+                    )
+                }
             }
         }
     }
@@ -162,25 +175,6 @@ fun KulisSahnesi(
 
 /** Kulis'in giriş saatinin sonu (ms): tutamak 1320'de, koçanlar ve notlar ardından; bütün giriş bundan kısa. */
 const val GIRIS_SONU_MS = 3_000
-
-/**
- * Oturum belleği (§8.2): 10 dakika içinde ikinci açılışta yazılış ve süpürme atlanır. Süreç ömrünce; testler
- * [KulisEkrani]'ye `girisHareketi` verir.
- */
-internal object KulisOturumu {
-    private const val ARA_MS = 10 * 60_000L
-    private var son: Long? = null
-
-    fun girisOynasinMi(simdi: Long = SystemClock.elapsedRealtime()): Boolean {
-        val onceki = son
-        son = simdi
-        return onceki == null || simdi - onceki > ARA_MS
-    }
-
-    fun sifirla() {
-        son = null
-    }
-}
 
 /** Durum çubuğu simgeleri: kapak üstündeyken açık (beyaz), kâğıda geçince temaya göre (§5.1). */
 @Composable

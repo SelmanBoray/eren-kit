@@ -348,4 +348,27 @@ class KulisHalkaEtkilesimTest {
         assertEquals(1f, k.durum.ekranSupurme.value, 0f)
         kural.onNodeWithTag(HALKA_IZIN_NOTU).assertDoesNotExist()
     }
+
+    /** §8.2: girişte izler 420. ms'den sonra 900 ms'de süpürülür, tutamak ardından belirir; azaltılmışta süpürme yok. */
+    @Test
+    fun giristeSupurme() {
+        kural.mainClock.autoAdvance = false
+        lateinit var durum: KulisHalkaDurumu
+        kural.setContent {
+            SahneTema(koyu = false, hareket = SahneHareket.Tam) {
+                durum = rememberKulisHalkaDurumu()
+                KulisHalkasi(HalkaOrnekleri.dolu(), durum = durum, supur = true)
+            }
+        }
+        fun kareler(n: Int) = repeat(n) { kural.mainClock.advanceTimeByFrame() }
+        kareler(10) // ~160 ms
+        assertEquals(0f, durum.supurme.value, 0f)
+        assertEquals(0f, durum.tutamakGorunur.value, 0f)
+        kareler(40) // ~800 ms: süpürmenin ortası
+        val orta = durum.supurme.value
+        assertTrue("süpürme $orta", orta > 0.1f && orta < 0.9f)
+        kareler(60) // ~1760 ms
+        assertEquals(1f, durum.supurme.value, 0f)
+        assertEquals(1f, durum.tutamakGorunur.value, 0.01f)
+    }
 }

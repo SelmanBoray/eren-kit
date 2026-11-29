@@ -357,16 +357,10 @@ private fun KulisGunSayfasi(
         if (afis?.ustte == true) yuvalar.afisKarti?.let { y -> BolumYeri { y(baglam) } }
         with(izleyici) {
             BolumYeri(Modifier.yer(SayfaIzleyici.HALKA)) {
-                // İzin yokken not halkanın alt yarısına biner (§6); halka yoksa yalnız not.
-                Box {
-                    yuvalar.halka?.invoke(baglam)
-                    if (izinYok) {
-                        IzinNotu(
-                            onIzinVer = baglam.kaynaklaraGit,
-                            modifier = if (yuvalar.halka != null) Modifier.align(Alignment.BottomCenter).padding(horizontal = 12.dp) else Modifier,
-                        )
-                    }
-                }
+                // İzin yokken not halkanın alt yarısına biner (§6): halka bunu kendisi yapar (izin gelince notu
+                // düşürebilsin diye, §8.3). Halka yuvası yoksa yerinde yalnız not.
+                val halka = yuvalar.halka
+                if (halka != null) halka(baglam) else if (izinYok) IzinNotu(onIzinVer = baglam.kaynaklaraGit)
             }
         }
         yuvalar.kocanlar?.let { y -> BolumYeri { y(baglam) } }

@@ -84,7 +84,6 @@ class KulisEtkilesimTest {
     /** `Hedef.Kulis` Sahne'den açılır; "Kapat" ve geri tuşu Bugün'e döndürür. */
     @Test
     fun hedefSahnedenAcilipKapanir() {
-        KulisOturumu.sifirla()
         lateinit var gezgin: Gezgin
         kural.setContent {
             SahneTema(koyu = false, hareket = SahneHareket.Tam) {
