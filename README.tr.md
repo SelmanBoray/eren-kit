@@ -23,8 +23,8 @@
 
 Claude Code oturum bitince sizi unutur, her işi sürekli büyüyen tek bir bağlamın içinde yapar ve
 Windows CLI'da ekranınızı göremez. **eren-kit üçünü de kendi makinenizde çözer:** Claude'un
-oturumlar boyunca arayıp güncellediği yerel bir beyin, ana modeli işi dar kapsamlı alt agent'lara
-dağıtan bir planlayıcıya dönüştüren bir kural ve ona Windows masaüstünde göz ve el veren bir MCP
+oturumlar boyunca arayıp güncellediği yerel bir beyin, ana modeli her özelliği büyüklüğü sınırlı
+tek bir alt agent'a veren bir planlayıcıya dönüştüren bir kural ve ona Windows masaüstünde göz ve el veren bir MCP
 sunucusu. Kurulum tek bir PowerShell betiğiyle yapılır; `-DryRun` her değişikliği önceden gösterir,
 `-Uninstall` hepsini geri alır.
 
@@ -41,7 +41,7 @@ sunucusu. Kurulum tek bir PowerShell betiğiyle yapılır; `-DryRun` her değiş
 | Her oturum sıfırdan başlar: kim olduğunuz, ne geliştirdiğiniz, geçen hafta neye karar verdiğiniz. | **[Bellek & Beyin](#bellek--beyin-beyin)** sizin ve işleriniz hakkındaki bilgi ağacını tek bir yerel SQLite dosyasında tutar. Claude ona altı MCP aracıyla ulaşır; böylece *"Şu anki projelerim hakkında neler biliyorsun?"* sorusunun yanıtı kendi notlarınızdan gelir. |
 | Uzun bir oturum yavaşlar ve pahalılaşır; yenisini açınca da konunun ipi kopar. | **[Devir](#devir-devir)** oturum bitince kısa bir not yazar, sonraki oturum başlarken de son notları listeler. `/devir` istek üzerine zengin bir not yazar. |
 | Agent'lar büyük tasarım belgelerini 275-280 satırlık parçalarla tekrar tekrar okur. | **[Belge kapısı](#belge-kapısı-kapi)**, 16 KB ve üzeri bir Markdown dosyasının ilk okumasına başlık haritasıyla (satır aralıkları ve boyutlar) yanıt verir; agent da yalnızca gereken bölümü okur. |
-| Ana model her şeyi kendisi okur, yazar ve test eder; bağlamı dosya dökümleriyle dolar. | **[Opus Orkestra](#opus-orkestra)** onu bir planlayıcıya dönüştürür: dar kapsamlı alt agent'lar paralel çalışır, taze bağlamlı bir gözden geçirici sonucu denetler, ana model doğrular. Varsayılan çekirdek kural, tam kural kitabının yaklaşık 35 KB'ı yerine oturum başına yaklaşık 4 KB bağlam ekler. |
+| Ana model her şeyi kendisi okur, yazar ve test eder; bağlamı dosya dökümleriyle dolar. | **[Opus Orkestra](#opus-orkestra)** onu bir planlayıcıya dönüştürür: özellik başına büyüklüğü sınırlı bir alt agent, bağımsız olanlar paralel çalışır, taze bağlamlı bir gözden geçirici sonucu denetler, ana model doğrular. Varsayılan çekirdek kural, tam kural kitabının yaklaşık 35 KB'ı yerine oturum başına yaklaşık 4 KB bağlam ekler. |
 | Windows CLI'da computer use yoktur. | **[computer-use-windows](#computer-use-windows)** ekran, UI Automation, fare ve klavye için 12 MCP aracı ekler. Piksellere bakmadan önce arayüzü metin olarak okur; varsayılan bir ekran görüntüsü yaklaşık 1,2 bin token tutar. |
 
 Kutuda ayrıca, açıkça deneysel olarak işaretlenmiş bir [telefon uygulaması](#telefon-uygulaması-deneysel)
@@ -58,7 +58,7 @@ var: PC'deki ana Claude Code oturumunuzla telefondan konuşmak için.
 | [**Bellek & Beyin**](#bellek--beyin-beyin) (`packages/bellek`) | Sizin ve işleriniz hakkında kalıcı, hiyerarşik bir bilgi ağacı; Claude'a `beyin` MCP sunucusu olarak sunulur, yerel bir web arayüzü vardır | MCP · CLI · Web arayüzü | Çalışıyor (alfa) |
 | [**Devir**](#devir-devir) (`packages/bellek`) | Bir sonraki oturumun kaldığı yerden devam edebilmesi için devir notları yazar; pahalı uzun bağlamlar için uyarır | Hook · Skill | Çalışıyor (alfa) |
 | [**Belge kapısı**](#belge-kapısı-kapi) (`packages/bellek`) | Önce harita kapısı: büyük bir Markdown dosyasının (16 KB+) ilk okuması başlık haritasıyla reddedilir; agent'lar yalnızca gereken bölümü okur | Hook | Çalışıyor (alfa) |
-| [**Opus Orkestra**](#opus-orkestra) (`packages/opus-orkestra`) | Çalışma kuralı: ana model kodu kendisi yazmaz, işi çok sayıda dar kapsamlı alt agent'a böler ve sonucu doğrular | Skill · Hook | Çalışıyor; kurallar Türkçe |
+| [**Opus Orkestra**](#opus-orkestra) (`packages/opus-orkestra`) | Çalışma kuralı: ana model kodu kendisi yazmaz, her özelliği büyüklüğü sınırlı bir alt agent'a verir ve sonucu doğrular | Skill · Hook | Çalışıyor; kurallar Türkçe |
 | [**computer-use-windows**](#computer-use-windows) (`packages/computer-use-windows`) | Windows'ta terminal agent'ları için ekran, UI Automation, fare ve klavye; koruma önlemleriyle | MCP | Çalışıyor (0.1.0) |
 | [**Telefon uygulaması**](#telefon-uygulaması-deneysel) (`apps/phone`) | Telefonunuzdan PC'nizdeki ana Claude oturumuyla konuşun | Uygulama | **Deneysel**, kullanıma hazır değil |
 
@@ -487,9 +487,10 @@ proje belgelerini 275-280 satırlık parçalar halinde tekrar tekrar okuma eğil
 
 ### Opus Orkestra
 
-Kodlama oturumları için bir çalışma kuralı: ana model kodu kendisi yazmaz. İşi çok sayıda dar
-kapsamlı alt agent'a böler (basit, sınırları net işler için Sonnet; karmaşık işler için Opus), her
-birinin sınırlarını belirler ve sonucu doğrular.
+Kodlama oturumları için bir çalışma kuralı: ana model kodu kendisi yazmaz. Her özelliği ya da
+düzeltmeyi uçtan uca yapan tek bir alt agent'a verir (basit, sınırları net işler için Sonnet;
+karmaşık işler için Opus), her agent'ın büyüklüğünü sınırlar, sınırlarını belirler ve sonucu
+doğrular.
 
 - **Neden:** ana modelin bağlamı plan ve sizin niyetiniz üzerinde kalır; bağımsız işler paralel
   yürür; taze bağlamlı bir gözden geçirici, yazarın varsayımlarına çıpalanmaz.

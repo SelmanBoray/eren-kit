@@ -24,7 +24,7 @@ English · [Türkçe](README.tr.md)
 Claude Code forgets you when a session ends, does every job inside one ever-growing context, and
 in the Windows CLI it cannot see your screen. **eren-kit fixes all three, on your own machine:** a
 local brain that Claude searches and updates across sessions, a rule that turns the lead model into
-a planner that hands work to narrow sub-agents, and an MCP server that gives it eyes and hands on
+a planner that hands each feature to one size-capped sub-agent, and an MCP server that gives it eyes and hands on
 the Windows desktop. One PowerShell script installs it; `-DryRun` shows every change first and
 `-Uninstall` takes it back out.
 
@@ -41,7 +41,7 @@ the Windows desktop. One PowerShell script installs it; `-DryRun` shows every ch
 | Every session starts from zero: who you are, what you are building, what you decided last week. | **[Memory & Brain](#memory--brain-beyin)** keeps a knowledge tree about you and your work in one local SQLite file. Claude reaches it through six MCP tools, so *"What do you know about my current projects?"* gets an answer from your own notes. |
 | A long session gets slow and expensive, and starting a fresh one loses the thread. | **[Handoff](#handoff-devir)** writes a short note when a session ends and lists recent notes when the next one starts. `/devir` writes a rich note on request. |
 | Agents page through big design docs 275-280 lines at a time, again and again. | **[Doc gate](#doc-gate-kapi)** answers the first read of a Markdown file of 16 KB or more with a heading map (line ranges and sizes), so the agent reads only the section it needs. |
-| The lead model reads, writes and tests everything itself, and its context fills up with file dumps. | **[Opus Orkestra](#opus-orkestra)** makes it a planner: narrow sub-agents work in parallel, a reviewer with fresh context checks the result, and the lead verifies. Its default core rule adds about 4 KB of context per session instead of about 35 KB for the full rule book. |
+| The lead model reads, writes and tests everything itself, and its context fills up with file dumps. | **[Opus Orkestra](#opus-orkestra)** makes it a planner: one size-capped sub-agent per feature, independent ones in parallel, a reviewer with fresh context checks the result, and the lead verifies. Its default core rule adds about 4 KB of context per session instead of about 35 KB for the full rule book. |
 | In the Windows CLI there is no computer use. | **[computer-use-windows](#computer-use-windows)** adds 12 MCP tools for screen, UI Automation, mouse and keyboard. It reads the UI as text before it looks at pixels; a default screenshot costs about 1.2k tokens. |
 
 Also in the box, and clearly labelled experimental: a [phone app](#phone-app-experimental) for
@@ -58,7 +58,7 @@ talking to your main Claude Code session on the PC.
 | [**Memory & Brain**](#memory--brain-beyin) (`packages/bellek`) | Persistent, hierarchical knowledge tree about you and your work, exposed to Claude as the `beyin` MCP server, with a local web UI | MCP · CLI · Web UI | Working (alpha) |
 | [**Handoff**](#handoff-devir) (`packages/bellek`) | Writes handoff notes so the next session can pick up where the last one stopped; warns about expensive long contexts | Hooks · Skill | Working (alpha) |
 | [**Doc gate**](#doc-gate-kapi) (`packages/bellek`) | Map-first gate: the first read of a big Markdown file (16 KB+) is refused with a heading map, so agents read only the section they need | Hook | Working (alpha) |
-| [**Opus Orkestra**](#opus-orkestra) (`packages/opus-orkestra`) | Working rule: the lead model does not write code itself, it splits work across many narrow sub-agents and verifies the result | Skill · Hook | Working; rules in Turkish |
+| [**Opus Orkestra**](#opus-orkestra) (`packages/opus-orkestra`) | Working rule: the lead model does not write code itself, it gives each feature to one size-capped sub-agent and verifies the result | Skill · Hook | Working; rules in Turkish |
 | [**computer-use-windows**](#computer-use-windows) (`packages/computer-use-windows`) | Screen, UI Automation, mouse and keyboard for terminal agents on Windows, with guard rails | MCP | Working (0.1.0) |
 | [**Phone app**](#phone-app-experimental) (`apps/phone`) | Talk to the main Claude session on your PC from your phone | App | **Experimental**, not ready for use |
 
@@ -484,9 +484,9 @@ the map first.
 
 ### Opus Orkestra
 
-A working rule for coding sessions: the lead model does not write code itself. It splits the job
-across many narrow sub-agents (Sonnet for simple, well-bounded work, Opus for complex work), sets
-each one's limits, and verifies the result.
+A working rule for coding sessions: the lead model does not write code itself. It gives each
+feature or fix to one sub-agent that does it end to end (Sonnet for simple, well-bounded work, Opus
+for complex work), caps each agent's size, sets its limits, and verifies the result.
 
 - **Why:** the lead's context stays on the plan and your intent; independent work runs in
   parallel; a reviewer with fresh context is not anchored on the author's assumptions.

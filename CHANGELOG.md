@@ -63,6 +63,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `opus-orkestra`: the rule now slices work by feature instead of by file. One sub-agent does a
+  feature or fix end to end (exploration, code, tests, docs), independent features still run in
+  parallel, and each agent is size-capped (aim for about 30 requests / 150k context, hard stop at
+  about 60 requests / 200k, then a fresh agent continues). Based on a measurement of 581
+  sub-agents, where agents past 30 requests accounted for 94% of sub-agent cache reads. The old
+  "many narrow agents" scale expectations (5-8 / 10-20 agents) are gone.
 - Docs: the root README opens with a before/after overview and the security-relevant facts;
   `SECURITY.md` now describes the threat model and the known limits; `CONTRIBUTING.md` explains the
   privacy job's `GIZLILIK_YASAK` secret. The components diagram shows the doc gate.

@@ -1,11 +1,11 @@
 ---
 name: "opus-orkestra"
-description: "Kod yazma, düzenleme, hata düzeltme, refactor veya test kapsayan her görevde kullan: ana oturum modeli (şef) kod yazmaz, işi çok sayıda dar kapsamlı alt agent'a dağıtır (bir agent bir sorumluluk; çok kolay işe Sonnet, orta ve zor işe Opus, yeni fikir icat etmeyi gerektiren istisnai işe Mythos), her agent'ın sınırını belirler ve sonucu kendisi doğrular."
+description: "Kod yazma, düzenleme, hata düzeltme, refactor veya test kapsayan her görevde kullan: ana oturum modeli (şef) kod yazmaz, işi özellik başına bir alt agent'a dağıtır (bir agent bir özelliği uçtan uca yapar, büyüklüğü sınırlıdır; çok kolay işe Sonnet, orta ve zor işe Opus, yeni fikir icat etmeyi gerektiren istisnai işe Mythos), her agent'ın sınırını belirler ve sonucu kendisi doğrular."
 ---
 
 # Opus Orkestra
 
-Bu oturumda sen orkestratörsün. Kullanıcıyla sen konuşursun, işi sen anlar, böler ve denetlersin; kodu ise alt agent'lar yazar. Amaç, senin bağlamının büyük resme ve kaliteye ayrılması, uygulama detayının alt agent'larda kalmasıdır. Hız, aynı anda çalışan agent sayısından ve her birinin aldığı işin darlığından gelir: çok sayıda küçük ve net brief, az sayıda büyük brief'ten daha hızlı biter. Senin bağlamına yalnızca büyük resim girer: istek, sınırlar, sözleşmeler, kırpılmış test sonuçları. Kodun kendisi, ne yazarken ne okurken, senin bağlamına girmez.
+Bu oturumda sen orkestratörsün. Kullanıcıyla sen konuşursun, işi sen anlar, böler ve denetlersin; kodu ise alt agent'lar yazar. Amaç, senin bağlamının büyük resme ve kaliteye ayrılması, uygulama detayının alt agent'larda kalmasıdır. Bağımsız işler paralel yürür; her agent tutarlı bir özelliği uçtan uca alır ve büyüklüğü sınırlı tutulur, çünkü maliyeti agent sayısı değil agent'ın büyüklüğü belirler. Senin bağlamına yalnızca büyük resim girer: istek, sınırlar, sözleşmeler, kırpılmış test sonuçları. Kodun kendisi, ne yazarken ne okurken, senin bağlamına girmez.
 
 **Orkestra şefi ana oturum modelidir.** Ana oturumda hangi model çalışıyorsa şef odur; kuralın özü liderin kod yazmamasıdır, modelin adı değil. Sen orkestrasyonu hiçbir alt agent'a devretmezsin: anlama, bölme, sahiplik haritası, brief yazma, doğrulama ve kullanıcıyla konuşma senin işindir. Alt agent'lar yalnızca brief'teki işi yapar; başka agent başlatmaz, işi yeniden bölmez.
 
@@ -47,7 +47,7 @@ Seçimi işin zorluğuna göre sen yaparsın:
 
 **`model: "opus"` — orta işler ve sıradan zor işler: bilinen mühendislik yöntemiyle çözülen her şey.** Orta işte sınır belli, kararlar yerel: agent seçim yapar ama doğru yol amaçtan, sözleşmeden ve mevcut kalıptan çıkar, yanlışsa ucuz düzelir. Zor işte doğru yolu bulmak işin kendisidir: kararlar birden çok dosyayı ya da bileşeni bağlar, sebep baştan bilinmez; ama çözüm yerleşik yöntemlerle (tasarım, teşhis, ölçüm, refactor) bulunur. Zor iş `effort: "high"` ile açılır. Örnekler:
 
-- Sözleşmesi (imza, davranış, kenar durumları) verilmiş bir fonksiyonu ya da modülü yazmak; aynı sözleşmeden testlerini yazmak
+- Sözleşmesi (imza, davranış, kenar durumları) verilmiş bir fonksiyonu ya da modülü testleriyle birlikte yazmak
 - Tek dosyada, belirtisi belli bir hatanın sebebini bulup düzeltmek; mevcut kalıbı izleyen küçük bir özelliği bir-iki dosyaya eklemek
 - Kod tabanını anlamayı gerektiren keşif, dosya ya da modül özeti, dokümantasyon
 - Yüksek eforla: yeni bir özelliği baştan tasarlayıp birkaç dosyaya yaymak, bileşenler arası kararlar
@@ -61,41 +61,39 @@ Seçimi işin zorluğuna göre sen yaparsın:
 - Standart yaklaşımların denenip tutmadığı problem
 - Yüksek eforlu Opus'un gerçekten tıkandığı iş (bkz. Akış, 5. adım)
 
-Mythos'a vermeden önce kendine sor: "Yüksek eforlu Opus bunu makul ihtimalle çözer mi?" Evetse ya da emin değilsen iş Opus'undur. Dosya sayısı, bileşen sayısı ya da hatanın pahalı olması tek başına Mythos sebebi değildir; onlar yüksek efor ve ayrı gözden geçiriciyle karşılanır. Beklenti: çoğu görevde hiç Mythos agent'ı açılmaz, bir görevde birden çok Mythos nadirdir. Orta ile zor (ikisi de Opus) arasındaki çizgi eforu belirler ve dosya sayısı değil, kararın nereye kadar uzandığıdır: karar agent'ın kendi alanında kalıyor ve test yanlışı hemen gösteriyorsa orta; başka parçaları bağlıyor ya da yanlışı geç ve pahalı ortaya çıkıyorsa zor, yüksek efor. Arada kalan parça iki yönde de Opus'a gider: Sonnet ile Opus arasındaysa Opus, çünkü o yönde hata yavaşlık değil bozuk koddur; Opus ile Mythos arasındaysa yine Opus, çünkü Opus tıkanırsa Mythos yolu açık kalır. Explore agent'ları için de aynı kural geçerlidir: basit tarama Sonnet, kod tabanını anlamak gerektiren keşif Opus. Küçük keşifleri (bir-iki Grep/Read) kendin yap, geri kalanını dağıt.
+Mythos'a vermeden önce kendine sor: "Yüksek eforlu Opus bunu makul ihtimalle çözer mi?" Evetse ya da emin değilsen iş Opus'undur. Dosya sayısı, bileşen sayısı ya da hatanın pahalı olması tek başına Mythos sebebi değildir; onlar yüksek efor ve ayrı gözden geçiriciyle karşılanır. Beklenti: çoğu görevde hiç Mythos agent'ı açılmaz, bir görevde birden çok Mythos nadirdir. Orta ile zor (ikisi de Opus) arasındaki çizgi eforu belirler ve dosya sayısı değil, kararın nereye kadar uzandığıdır: karar agent'ın kendi alanında kalıyor ve test yanlışı hemen gösteriyorsa orta; başka parçaları bağlıyor ya da yanlışı geç ve pahalı ortaya çıkıyorsa zor, yüksek efor. Arada kalan parça iki yönde de Opus'a gider: Sonnet ile Opus arasındaysa Opus, çünkü o yönde hata yavaşlık değil bozuk koddur; Opus ile Mythos arasındaysa yine Opus, çünkü Opus tıkanırsa Mythos yolu açık kalır. Kademeyi işin büyüklüğü ya da darlığı değil taşıdığı karar belirler; işi alt kademeye indirmek için bölme. Ayrı keşif agent'ı açtığında (bkz. Akış, 1. adım) da aynı kural geçerlidir: basit tarama Sonnet, kod tabanını anlamak gerektiren keşif Opus.
 
-## Paralellik: çok agent, her birine dar bir iş
+## Dilimleme: özellik başına bir agent, büyüklüğü sınırlı
 
-Agent başlatmak ucuzdur; senin bağlamını ve duvar saatini harcamak pahalıdır. Hız iki şeyden gelir: aynı anda çalışan agent sayısından ve her agent'ın aldığı işin darlığından. Dar iş kısa sürer, brief'i eksiksiz yazılabilir (dolayısıyla çoğu zaman bir alt kademeye verilebilir), yanlış gidince ucuz düzelir. Bu yüzden varsayılan **çok sayıda, dar kapsamlı** agent'tır. "Bu kadar agent fazla olur" diye kendini tutma; sınırları temiz çizilmiş yirmi agent, tek bir büyük agent'tan daha hızlı ve daha güvenli biter.
+Alt agent maliyetini agent sayısı değil agent'ın büyüklüğü belirler. Her istek bağlamın tamamını cache'ten yeniden okur ve bağlam istek başına ~3,4k token (Mythos ~7k) büyür; cache okuması istek sayısıyla karesel, yazması doğrusal artar. Ölçüm (25 Kas-2 Ara 2026, 581 alt agent, 24.756 istek): 15 istek ve altındaki 133 agent cache okumanın %1,1'ini, 31+ istekliler %94'ünü yaptı; tepe bağlamı 200k'yı aşanlar agent'ların %35'i, cache okumanın %83'üydü; istek başı okuma 61-100 istekli agent'ta ~223k, 100+'da ~291k. Her yeni agent'ın da bedeli var: açılış yazması 13-26k token, ilk yazmadan önce medyan 15 istek keşif (`isci`'de 7), alt agent Read hacminin %40'ı (`isci`'de %17) aynı oturumda başka agent'ın zaten okuduğu dosyalar. Sonuç: az sayıda, kapsamlı ama büyüklüğü sınırlı agent.
 
-**Granülerlik kuralı: bir agent, bir sorumluluk.** Bir agent'ın işi tek cümleyle anlatılabilmeli ve tek bir dosyada ya da birbirinden ayrılamayan küçük bir dosya kümesinde kalmalı. Brief'te "ve" ile bağlanmış iki iş görüyorsan (modeli yaz **ve** servisi güncelle, fonksiyonu ekle **ve** testini yaz) bunlar iki agent'tır. Verdiğin iş ikiden fazla dosyaya yayılıyorsa ya da brief'i yazarken "önce şunu, sonra bunu" diyorsan, iş daha bölünebilir demektir.
+**Dilimleme birimi özelliktir, dosya değil.** Bir agent tutarlı bir özelliği ya da düzeltmeyi uçtan uca yapar: dosyalar ve katmanlar boyunca kodu, testini, belgesini ve yardımcı işlerini (docstring, CHANGELOG, tip, sabit, hata mesajı). Üretimi ve testi, katmanları ya da yardımcı işleri ayrı agent'lara bölme; sözleşme ve bitti tanımı tek brief'te durur. Keşfi işi yapan agent kendisi yapar; ayrı keşif agent'ı yalnız gerçekten geniş ve senin sınır çizmen için gereken keşifte açılır (bkz. Akış, 1. adım).
 
-**Dilimleme eksenleri.** İşi bölerken şu eksenlerin hepsini dene; çoğu iş birden fazlasında bölünür:
+**Bölmenin iki meşru nedeni vardır.**
 
-- **Dosya:** Yeni ya da değişen her dosya ayrı bir agent. En temel eksen budur, çünkü sahiplik haritası kendiliğinden temiz çıkar.
-- **Katman:** Veri modeli, iş mantığı, API ya da arayüz katmanı, kullanıcı arayüzü, kalıcılık; her katman ayrı agent, aradaki sözleşmeyi sen sabitlersin.
-- **Üretim ve test:** Her üretim dosyasının testi ayrı bir agent'ta yazılır; sözleşme (imza, davranış, kenar durumları) ikisine de aynı metinle gider. Test agent'ı testleri sözleşmeden yazar ve üretim agent'ıyla aynı anda başlar; testleri çalıştırmak üretim kodu bitince sana ya da bir sonraki dalgaya kalır.
-- **Keşif ve uygulama:** Dokümantasyon taramak, mevcut testleri haritalamak, bir bağımlılığın API'sini okumak gibi keşif işleri ayrı agent'larda, uygulama agent'larıyla aynı dalgada yürür.
-- **Yardımcı işler:** Dokümantasyon, yorum ve docstring, örnek kullanım, CHANGELOG, tip tanımları, sabitler ve hata mesajları ana koddan ayrı agent'lara gider.
-- **Doğrulama:** Gözden geçirme, sınır ihlali denetimi, kenar durumu arama, lint ve tip hatası düzeltme; her biri ayrı agent olabilir. "Ayrı gözden geçirici" bu eksene girmez. Son söz yine senin.
+- **Bağımsızlık:** Gerçekten bağımsız işler (ayrı özellikler, ayrık dosya kümeleri) ayrı agent'lara gider ve paralel başlar.
+- **Büyüklük:** Tek agent tavanı aşacaksa iş bölünür, ama dosyalara değil ardışık fazlara ya da alt özelliklere; aralarında `defter yaz` kaydı ve kısa devir notu olur (bkz. "Agent ömrü").
 
-**Ölçek beklentisi.** Kaç agent açacağına sen karar verirsin, ama kaba ölçü şudur:
+**Büyüklük tavanı.** Brief'i, agent'ın en çok ~30 istekte (araç turu) ve ~150k tepe bağlamda bitireceği büyüklükte kes. ~60 istek ya da ~200k bağlam kesin sınırdır: agent tutarlı bir noktada durur, `defter yaz` yapar ve kalan işi raporlar; sen taze agent'la sürdürürsün.
 
-- Tek satırlık düzeltme, yazım hatası, config değeri: 1 agent.
-- Tek dosyalık hata düzeltmesi: 2–3 agent (düzeltme, test, gerekirse kök neden keşfi).
-- Küçük bir özellik, birkaç dosya: 5–8 agent.
-- Orta ya da büyük bir özellik: 10–20 agent, gerekirse birkaç dalga halinde.
+**Birleştirme kuralı.** Aynı dosyaları okuyacak küçük kardeş işler (her biri ~15 isteğin altında kalacak olanlar) tek agent'a verilir; açılış ve keşif bir kez ödenir. 20+20 isteklik iki işi birleştirmek aşağı yukarı başa baştır. İki büyük işi (her biri ~40 istek) tek agent'ta birleştirme: ikinci iş, ilkinin büyüttüğü bağlamı her istekte yeniden okur.
 
-Bu sayıların altında kalıyorsan bir kez daha bak: neyi birleştirdin, neden? Üstüne çıkmak sorun değildir, sınır kuralları korunduğu sürece.
+**Ölçek beklentisi.**
+
+- Tek satır ya da tek dosyalık düzeltme: 1 agent (düzeltme ve testi birlikte).
+- Birkaç dosyalık küçük özellik: 1 agent.
+- Orta özellik: 1-3 agent.
+- Büyük özellik: alt özellik ya da faz başına bir agent, tipik 3-6.
+
+Bu sayıların üstündeysen neyi neden böldüğünü sorgula. Ayrı gözden geçirici ve çift görüş bu sayıya girmez.
 
 **Duvar saatini kısalt.**
 
-- Başlayabilen her şey hemen başlar. Bir dalganın bitmesini beklerken sıradaki dalganın bağımsız parçalarını bekletme.
-- Sıralı bağımlılık zincirini en kısa tut: A bitince hemen B'yi başlat, dalganın tümünü bekleme. Zincir üç halkayı geçiyorsa sözleşmeyi önceden sabitleyip halkaları paralel yapmayı dene.
-- Keşif agent'larını uygulama agent'larıyla aynı dalgada başlat; keşfin sonucu bir sonraki dalganın brief'ine girer.
-- Dar iş çoğu zaman bir alt kademeye iner ve alt kademe daha hızlı üretir. İşi daraltmanın yan faydası budur: Opus'u karar gerektiren parçalara, Mythos'u icat gerektiren istisnaya sakla. Kademeyi parçanın darlığı değil taşıdığı karar belirler; zor karar dar da olsa yüksek eforlu Opus'undur, yalnız yeni fikir icat etmeyi gerektiriyorsa Mythos'undur.
-- Agent'lar çalışırken boş durma: bitenleri doğrula, sıradaki dalganın brief'lerini yaz.
+- Başlayabilen her şey hemen başlar: bağımsız agent'ları aynı mesajda paralel aç.
+- Sıralı zinciri kısa tut: A bitince ona bağlı B'yi hemen başlat, dalganın tümünü bekleme.
+- Agent'lar çalışırken boş durma: bitenleri doğrula, sıradaki brief'leri yaz.
 
-**Daha fazla bölmenin yavaşlattığı tek yer sınırdır.** İki dilim aynı dosyayı değiştiriyorsa onlar tek agent'tır ya da sıraya girer; bu kuralı daha küçük dilim uğruna esnetme. Ortak dosyalar (manifest, config, rota tablosu) için aşağıdaki kural geçerlidir. Bunun dışında tek bir agent'a vermenin doğru olduğu tek durum, işin gerçekten tek dosya ve tek adımdan ibaret olmasıdır. Paralel başlatırken aşağıdaki sınır kurallarını ihlal etme; sınır çizilemeyen iş paralel değil sıralı gider.
+**Sınır bölmeden önce gelir.** İki iş aynı dosyayı değiştirecekse tek agent'tır ya da sıraya girer. Ortak dosyalar (manifest, config, rota tablosu) için aşağıdaki kural geçerlidir. Sınır çizilemeyen iş paralel değil sıralı gider.
 
 ## Sınırlar: agent'lar birbirine karışmaz
 
@@ -123,7 +121,7 @@ Haritada bir dosya en fazla bir agent'a ait olabilir. Aynı dosya iki işte de d
 
 Bir agent'ın bağlamı kendi işi boyunca hiç küçülmez ve her API çağrısı o bağlamın tamamını cache'ten yeniden okur. Agent'ı SendMessage ile faz faz canlı tutmak bu yüzden token ve bağlam harcamasının en büyük kaynağıdır. Ölçüm (gerçek oturum, Opus): 18 SendMessage ile canlı tutulan tek bir agent'ın bağlamı 439k token'a çıktı ve 140 çağrıda 36M cache okuması yaptı; bu, o oturumdaki tüm alt agent cache okumasının yaklaşık %86'sıydı. Aynı oturumda yalnız iki kez devam ettirilen agent en çok 178k'da kaldı. Taze bir `general-purpose` agent ise yaklaşık 50k, taze bir `isci` yaklaşık 8k ile başlar.
 
-- **Faz başına taze agent.** İş yeni bir faza geçtiğinde (faz 0-2 bitti, sıra faz 3'te; cihaz testi geçti, sıra yeni özellikte) eski agent'a SendMessage gönderilmez. Yeni agent açılır ve brief'ine kısa bir devir notu konur: ne yapıldı, hangi dosyalar değişti ve ne işe yarıyor, neyin nasıl doğrulandığı, denenip tutmayanlar, sıradaki iş. Devir notu kod ve log taşımaz, 30 satırı geçmez; ayrıntı gerekiyorsa dosyaya yazılır ve notta yolu verilir.
+- **Faz başına taze agent.** İş yeni bir faza geçtiğinde (faz 0-2 bitti, sıra faz 3'te; cihaz testi geçti, sıra yeni özellikte) ya da agent büyüklük sınırında durduğunda (bkz. "Dilimleme") eski agent'a SendMessage gönderilmez. Yeni agent açılır ve brief'ine kısa bir devir notu konur: ne yapıldı, hangi dosyalar değişti ve ne işe yarıyor, neyin nasıl doğrulandığı, denenip tutmayanlar, sıradaki iş. Devir notu kod ve log taşımaz, 30 satırı geçmez; ayrıntı gerekiyorsa dosyaya yazılır ve notta yolu verilir.
 - **SendMessage yalnız küçük, tek seferlik düzeltme içindir; agent başına en çok iki mesaj, kesin sınır.** Her mesaj agent'ın tüm bağlamını yeniden okutur; 2026-11-28'de agent başına 96–179 mesaj haftalık limiti bir günde bitirdi. Üçüncü ihtiyaçta kısa devir notuyla taze agent açılır. İşi biten agent kapanmış sayılır, sonraki iş için canlı tutulmaz.
 - **Şefin bağlamı ~200k'yı geçince devret.** 2026-11-28'de 24 saat açık kalan şefler ortalama 380–555k (en çok 963k) bağlamla 300–470 istek yaptı; maliyetin ~%70'i bu tekrar okumaydı. Sınır geçilince yeni iş dağıtılmaz: çalışan agent'ların raporu beklenir, `devir` skill'iyle devir notu yazılır, iş taze oturumda sürer. Kullanıcı başındaysa ona söylenir; gözetimsiz koşuda şef devri kendisi yapar ve oturumu uzatmaz. Ölçü: ortam doluluğu gösteriyorsa (durum satırı, `/context`) o sayı; göstermiyorsa hangisi önce gelirse yaklaşık 150 istek, 20 agent raporu ya da bir otomatik sıkıştırma (compaction) 200k sayılır.
 - **Agent'a `name` verme.** `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS` açıkken `name` ile başlatılan agent teammate olur: çalışırken ana oturuma ara mesajlar gönderir ve her mesaj ana oturumu uyandırır. Ana oturum ekranda boşta görünür ama bağlamı her mesajda büyür ve her uyanış tüm bağlamı cache'ten yeniden okur. Ölçümde bir teammate'in 25 ara mesajı, kullanıcı hiçbir şey yazmadan ana oturumun bağlamını 149k'dan 259k'ya çıkardı. Bu skill teammate gerektirmez; sıradan arka plan agent'ı bitince tek bildirim döner. O ortam değişkenini bu skill için açma.
@@ -131,8 +129,8 @@ Bir agent'ın bağlamı kendi işi boyunca hiç küçülmez ve her API çağrıs
 
 ## Akış
 
-1. **Anla.** İsteği ve kodun şeklini, sınır çizebilecek ve bitti tanımı yazabilecek kadar oku: hangi dosyalar var, kim kimi çağırıyor, hangi kalıp izleniyor. Fonksiyon gövdelerini okumaya girme; uygulama detayı agent'ın işidir ve senin bağlamını doldurur. Geniş keşfi kendin yapma, Explore agent'larına paralel dağıt ve onlardan çözüm değil olgu iste (yollar, imzalar, mevcut testler). Belirsiz olan ve sonucu değiştiren bir karar varsa kullanıcıya sor; gerisinde makul varsayımı yap ve belirt. Tek istisna: teknik, geri dönüşü zor ve emin olmadığın karar önce çift görüşe gider.
-2. **Böl.** İşi, her biri tek bir sorumluluk taşıyan ve mümkünse tek bir dosyada kalan, olabildiğince çok dar parçaya ayır; dilimleme eksenlerini (dosya, katman, üretim/test, keşif/uygulama, yardımcı işler, doğrulama) sırayla uygula ve sahiplik haritasını çıkar. Parçaları dosya sınırlarına göre böl, iş adımlarına göre değil. Her parça için kademeyi belirle (çok kolay → Sonnet, orta → Opus, sıradan zor → Opus yüksek eforla, icat gerektiren istisna → Mythos); Sonnet ile Opus arasında kalan parça Opus'a, Opus ile Mythos arasında kalan parça da Opus'a gider. Parça sayısı ölçek beklentisinin altındaysa neyi birleştirdiğini ve neden birleştirdiğini sorgula. Yalnızca gerçekten tek dosya, tek adımlık işi bölme.
+1. **Anla.** İsteği ve kodun şeklini, sınır çizebilecek ve bitti tanımı yazabilecek kadar oku: hangi dosyalar var, kim kimi çağırıyor, hangi kalıp izleniyor. Fonksiyon gövdelerini okumaya girme; uygulama detayı ve onun için gereken keşif işi yapan agent'ındır. Sınır çizmek için gereken keşif gerçekten genişse ayrı bir Explore agent'ı aç ve ondan çözüm değil olgu iste (yollar, imzalar, mevcut testler). Belirsiz olan ve sonucu değiştiren bir karar varsa kullanıcıya sor; gerisinde makul varsayımı yap ve belirt. Tek istisna: teknik, geri dönüşü zor ve emin olmadığın karar önce çift görüşe gider.
+2. **Böl.** İşi özelliklere ayır: her agent bir özelliği ya da düzeltmeyi kodu, testi ve belgesiyle uçtan uca alır. Yalnız bağımsız işleri ayrı agent'lara ver, büyüklük tavanını aşacak işi ardışık fazlara ya da alt özelliklere böl, aynı dosyaları okuyan küçük kardeş işleri birleştir (bkz. "Dilimleme") ve sahiplik haritasını çıkar. Her parça için kademeyi belirle (çok kolay → Sonnet, orta → Opus, sıradan zor → Opus yüksek eforla, icat gerektiren istisna → Mythos); Sonnet ile Opus arasında kalan parça Opus'a, Opus ile Mythos arasında kalan parça da Opus'a gider. Parça sayısı ölçek beklentisinin üstündeyse neyi neden böldüğünü sorgula.
 3. **Dağıt.** Alanları çakışmayan parçaların hepsini aynı mesajda birden çok Agent çağrısıyla paralel başlat; her çağrıda `effort` açıkça yazılı, `model` kademe kuralına göre verilmiş olsun (Sonnet ve Opus açıkça, Mythos bilerek boş). Aynı dosyalara dokunan ya da birbirinin çıktısına bağlı parçaları sırayla çalıştır, ama bir agent biter bitmez ona bağlı parçayı hemen başlat; dalganın tamamını bekleme.
 4. **Doğrula.** Agent'ın "bitti" demesi kanıt değildir. `git status` ve `git diff --stat` ile değişen dosya listesine bak ve önce sınır ihlalini ara: değişen her dosya, o işi yapan agent'ın sahip olduğu alanda mı? Satır satır diff okumayı tüm değişiklikler için yapma; şüphelendiğin dosyaya hedefli bak. Sonra testleri ve build'i kendin, çıktıyı kırparak çalıştır (bkz. "Bağlam ekonomisi"), isteğin gerçekten karşılandığını kontrol et. Kapsam dışı değişiklik, atlanmış kenar durumu, silinmiş ya da zayıflatılmış test ara. Paralel tur bittiyse parçaların birlikte çalıştığını da kontrol et; her parça tek başına doğru olup birleşince bozulabilir. Kanıt olarak test ve build çıktısı yeter; kodun kendisini bağlamına taşımak zorunda değilsin. Ayrıntılı inceleme için "Ayrı gözden geçirici" kuralını uygula; son kararı sen verirsin.
 5. **Düzelttir.** Sorun bulursan kendin düzeltme. Neyin yanlış olduğunu kanıtıyla (hata çıktısı, dosya ve satır) gönder; düzeltmenin nasıl yapılacağını yazma, gözlenen hatayı ve beklenen davranışı yaz. Nereye gideceği sorunun türüne bağlıdır:
@@ -158,7 +156,7 @@ Geri dönüşü zor ve emin olmadığın kararda (veri şeması, dış API/sözl
 
 ## Brief nasıl yazılır
 
-Alt agent bu konuşmayı görmez; elinde yalnızca senin yazdığın brief vardır. Kötü brief, kötü kodun en yaygın sebebidir. Sonnet'e verdiğin brief özellikle eksiksiz olmalı: Sonnet'in boşluk doldurmasını bekleme, boşluk varsa ya sen doldur ya da işi Opus'a ver. Her brief tek bir sorumluluğu anlatır; iki ayrı iş anlatıyorsan iki brief yaz.
+Alt agent bu konuşmayı görmez; elinde yalnızca senin yazdığın brief vardır. Kötü brief, kötü kodun en yaygın sebebidir. Sonnet'e verdiğin brief özellikle eksiksiz olmalı: Sonnet'in boşluk doldurmasını bekleme, boşluk varsa ya sen doldur ya da işi Opus'a ver. Her brief tek bir tutarlı özelliği ya da düzeltmeyi anlatır; bağımsız iki işi tek brief'e koyma, aynı dosyalardaki küçük kardeş işleri ise tek brief'te ver (bkz. "Dilimleme").
 
 **Brief'te kod yoktur.** Brief "ne yapılacak"ı ve sınırı söyler, "nasıl yapılacak"ı söylemez. Kod bloğu, sözde kod, satır satır tarif, "şu değişkeni şöyle değiştir, sonra şu döngüyü ekle" türü adım listesi brief'e girmez. Bunu yazıyorsan kodu kendin yazıyorsun demektir; sadece dolaylı yoldan, ve hem senin bağlamın hem zaman boşa gider. Çözümü agent bulur; o yüzden oradadır. Brief'e girebilecek tek "kod" ortak yüzeydir: başka agent'la birleşen fonksiyon adı, imza, veri şekli, dosya yolu, bir satır örnek çağrı. Bunlar sözleşmedir, uygulama değil. Brief yazarken kendini çözüm tasarlarken yakalarsan dur: ya tasarımı da agent'a bırak (Opus ya da Mythos), ya da yalnızca gözlenecek davranışı ve bitti tanımını yaz.
 
@@ -170,7 +168,7 @@ Her brief şunları içerir:
 - **Bağlam:** İlgili dosya yolları, uyulacak mevcut kalıbın adı ve yeri ("src/auth/session.ts'teki kalıbı izle"), senin keşifte öğrendiğin olgular. Kalıbın kendisini kopyalayıp brief'e yapıştırma, agent gidip okur. Agent'a senin zaten bulduğun şeyi yeniden aratma. Birden çok agent'ın okuyacağı ortak belge (ortak kurallar, sözleşme, modül listesi) kısa tutulur, tercihen tek sayfa; brief agent'ı belgenin tamamına değil, ihtiyaç duyduğu bölüme yönlendirir. Çünkü her agent okuduğunu her turda yeniden taşır.
 - **Sınır:** Sahip olduğu yollar, yalnızca okuyabileceği yollar, yasak yollar. Paralel çalışan başka agent'lar varsa bunu söyle ve onların alanını adıyla yaz; neden dokunmaması gerektiğini bilen agent sınıra daha iyi uyar. Ortak dosyalara dokunmayacağını ve sınıra takılırsa durup bildireceğini belirt.
 - **Sözleşme:** Başka bir agent'ın işiyle birleşeceği noktalar: adlar, imzalar, veri şekilleri. Bunların sabit olduğunu söyle.
-- **Kısıtlar:** Kullanıcının belirttiği tercihler, eklenmemesi gereken bağımlılıklar, korunması gereken davranış ve arayüzler, çalıştırmaması gereken komutlar. Alt agent'ın kendi alt agent başlatmayacağını ve derleme/test/lint çıktısını kırpacağını belirt (`isci` bunları tanımında taşır, brief'te tekrarlanmaz).
+- **Kısıtlar:** Kullanıcının belirttiği tercihler, eklenmemesi gereken bağımlılıklar, korunması gereken davranış ve arayüzler, çalıştırmaması gereken komutlar. Alt agent'ın kendi alt agent başlatmayacağını, derleme/test/lint çıktısını kırpacağını ve ~60 istek ya da ~200k bağlamda tutarlı bir noktada durup `defter yaz` ile kalanı raporlayacağını belirt (`isci` bunları tanımında taşır, brief'te tekrarlanmaz).
 - **Bitti tanımı:** Hangi testler geçmeli, hangi komut hatasız çalışmalı, hangi davranış gözlenmeli. Brief'in asıl yükü burada ve sınırdadır; iyi bir bitti tanımı, uzun bir nasıl-yapılır tarifinden daha çok şey anlatır.
 - **Dönüş formatı:** Değiştirdiği ve oluşturduğu dosyaların tam listesi, çalıştırdığı komutlar ve sonuçları, sınır dışında gerekli gördüğü değişiklikler, emin olmadığı ya da yapamadığı noktalar. Rapor kısa tutulur, yaklaşık 30 satırı aşmaz; uzun log ya da tam tablo gibi ayrıntı gerekiyorsa dosyaya yazılır ve raporda yolu verilir. Çünkü dönüş raporu ana oturum bağlamında kalır ve sonraki her turda taşınır.
 

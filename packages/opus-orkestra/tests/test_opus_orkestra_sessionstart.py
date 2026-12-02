@@ -1005,3 +1005,47 @@ class TestIsciAgent(unittest.TestCase):
             skill = f.read()
         self.assertIn('Kod yazan işler için `subagent_type: "isci"` kullan', skill)
         self.assertNotIn('Kod yazan işler için `subagent_type: "general-purpose"`', skill)
+
+
+class TestDilimlemeKurali(unittest.TestCase):
+    """Dilimleme birimi özelliktir, dosya değil; agent büyüklüğü tavanlıdır (~30/~150k hedef,
+    ~60/~200k kesin sınır). Çekirdek, SKILL.md ve isci.md aynı kuralı söyler; eski "çok sayıda dar
+    agent" ilkesi geri gelmez."""
+
+    ESKI = ("ideally one file", "many narrow", "Delegate narrow work", "çok sayıda", "dar kapsamlı",
+            "tek bir dar iş", "bir agent, bir sorumluluk", "her dosya ayrı", "5–8 agent",
+            "10–20 agent", "Bu sayıların altında kalıyorsan", "Agent başlatmak ucuzdur")
+
+    def oku(self, *yol):
+        with open(os.path.join(HERE, "..", *yol), encoding="utf-8") as f:
+            return f.read()
+
+    def eski_yok(self, metin, ad):
+        for ifade in self.ESKI:
+            self.assertNotIn(ifade.lower(), metin.lower(), ad)
+
+    def test_cekirdek_ozellik_ve_tavan(self):
+        ctx = ctx_of(run(["--skill", REAL_SKILL, "--parca", "1"], mod=None))
+        self.assertIn("Slice by feature, not file", ctx)
+        self.assertIn("~30 requests", ctx)
+        self.assertIn("~60 requests / ~200k", ctx)
+        self.assertIn("never files", ctx)
+        self.eski_yok(ctx, "CEKIRDEK")
+
+    def test_skill_ozellik_ve_tavan(self):
+        skill = self.oku("skill", "SKILL.md")
+        self.assertIn("## Dilimleme: özellik başına bir agent", skill)
+        self.assertNotIn("## Paralellik", skill)
+        for ifade in ("~30 istek", "~150k", "~60 istek", "~200k", "Bu sayıların üstündeysen",
+                      "tipik 3-6", "Birleştirme kuralı"):
+            self.assertIn(ifade, skill)
+        self.eski_yok(skill, "SKILL.md")
+
+    def test_isci_ozellik_ve_tavan(self):
+        isci = self.oku("agents", "isci.md")
+        self.assertIn("uçtan uca", isci)
+        self.assertIn("~60 istek ya da ~200k bağlam", isci)
+        self.eski_yok(isci, "isci.md")
+
+    def test_readme_eski_ilke_yok(self):
+        self.eski_yok(self.oku("README.md"), "README.md")
