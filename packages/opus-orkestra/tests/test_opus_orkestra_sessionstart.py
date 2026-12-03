@@ -17,7 +17,7 @@ REAL_SKILL = os.path.join(HERE, "..", "skill", "SKILL.md")
 LIMIT = 9500
 HARD = 10000
 TIMEOUT = 30
-LABEL_RE = re.compile(r"^# ZORUNLU CALISMA KURALI: OPUS ORKESTRA \(par[cç]a (\d+)/(\d+)\)$")
+LABEL_RE = re.compile(r"^# MANDATORY WORKING RULE: OPUS ORKESTRA \(part (\d+)/(\d+)\)$")
 HEAD_RE = re.compile(r"^## .*$", re.M)
 FM = "---\nname: opus-orkestra\ndescription: GIZLIFRONTMATTER\n---\n"
 
@@ -113,7 +113,7 @@ class TestSmall(Base):
         self.assertIn("/skill1.md", c)  # gosterilen yol --skill ile verilen dosya
         self.assertIn("Read", c)
         self.assertTrue(c.endswith(body))
-        self.assertNotIn("UYARI", c)
+        self.assertNotIn("WARNING", c)
 
     def test_output_is_json_utf8_exit0(self):
         p = self.part(self.skill(FM + "## A\nx\n"), 1)
@@ -159,7 +159,7 @@ class TestBoundary(Base):
         self.assertNoLoss(ctxs, ["## A", "## B"])
         for c in ctxs:
             self.assertLessEqual(len(c), LIMIT)
-            self.assertNotIn("UYARI", c)
+            self.assertNotIn("WARNING", c)
         self.assertEqual(LABEL_RE.match(ctxs[0].split("\n")[0]).group(2), "2")
         self.assertEqual(LABEL_RE.match(ctxs[1].split("\n")[0]).group(1), "2")
 
@@ -169,7 +169,7 @@ class TestBoundary(Base):
         ctxs = self.parts(FM + body)
         self.assertEqual(len(ctxs), 1)
         self.assertEqual(len(ctxs[0]), LIMIT)
-        self.assertNotIn("UYARI", ctxs[0])
+        self.assertNotIn("WARNING", ctxs[0])
 
     def test_greedy_order_preserved(self):
         # birinci-uygun (first-fit) 2000'i 1. parcaya koyardi; acgozlu koymaz.
@@ -269,7 +269,7 @@ class TestParcaArg(Base):
     def test_default_is_part_one(self):
         d = self.part(self.path)
         self.assertEqual(d.stdout, self.part(self.path, 1).stdout)
-        self.assertRegex(ctx_of(d), r"\(par[cç]a 1/1\)")
+        self.assertRegex(ctx_of(d), r"\(part 1/1\)")
 
     def test_invalid_values_mean_one(self):
         ref = self.part(self.path, 1).stdout
@@ -293,12 +293,12 @@ class TestOverflow(Base):
         first = ctxs[0]
         lines = first.split("\n")
         self.assertIsNotNone(LABEL_RE.match(lines[0]))
-        widx = [i for i, l in enumerate(lines) if l.startswith("UYARI:")]
+        widx = [i for i, l in enumerate(lines) if l.startswith("WARNING:")]
         self.assertEqual(len(widx), 1, first[:600])
         w = lines[widx[0]]
         self.assertIn("DEV BASLIK ADI", w)
         self.assertNotIn("Kucuk Bir", w)
-        self.assertIn("Read ile oku", w)
+        self.assertIn("Read the whole file", w)
         # uyari govdeden once
         first_head = HEAD_RE.search(first)
         self.assertLess(first.index(w), first_head.start())
@@ -307,7 +307,7 @@ class TestOverflow(Base):
             self.assertLess(len(c), HARD)
         # uyari yalniz 1. parcada; sigmayan blok govdede yok; digerleri duruyor
         for c in ctxs[1:]:
-            self.assertNotIn("UYARI", c)
+            self.assertNotIn("WARNING", c)
         found = []
         for c in ctxs:
             found += HEAD_RE.findall(c)
@@ -320,7 +320,7 @@ class TestOverflow(Base):
         ctxs = self.parts(FM + body)
         self.assertEqual(len(ctxs), 4)
         first = ctxs[0]
-        warn = [l for l in first.split("\n") if l.startswith("UYARI:")]
+        warn = [l for l in first.split("\n") if l.startswith("WARNING:")]
         self.assertEqual(len(warn), 1)
         self.assertIn("P5_ADI", warn[0])
         for kept in names[:4]:
@@ -346,9 +346,9 @@ class TestOverflow(Base):
         joined = "\n".join(ctxs)
         warn0 = warn_line(ctxs[0]) or ""
         for n in names:
-            self.assertTrue(n in joined or re.search(r"b[öo]l[üu]m daha", warn0), n)
+            self.assertTrue(n in joined or re.search(r"more sections", warn0), n)
         kept = HEAD_RE.findall(joined)
-        warn = [l for l in ctxs[0].split("\n") if l.startswith("UYARI:")]
+        warn = [l for l in ctxs[0].split("\n") if l.startswith("WARNING:")]
         for n in names:
             if "## " + n not in kept:
                 self.assertEqual(len(warn), 1)
@@ -361,8 +361,8 @@ class TestWarningExact(Base):
     def test_warning_literal_text(self):
         body = block("Kucuk", 500) + last("DEV BASLIK ADI", 12000, "d")
         first = self.parts(FM + body)[0]
-        want = ("UYARI: kuralların bir kısmı hook sınırına sığmadı (DEV BASLIK ADI). "
-                "İşe başlamadan dosyanın tamamını Read ile oku.")
+        want = ("WARNING: some of the rules did not fit the hook limit (DEV BASLIK ADI). "
+                "Read the whole file before starting.")
         self.assertTrue(any(l.startswith(want) for l in first.splitlines()), first[:900])
 
 
@@ -433,11 +433,11 @@ class TestSoleGiantBlock(Extra):
     def check(self, text, title=None):
         path = self.skill(text)
         c = ctx_of(self.part(path, 1))
-        self.assertRegex(c.split("\n")[0], r"^# ZORUNLU CALISMA KURALI: OPUS ORKESTRA \(par[cç]a 1/1\)$")
-        self.assertIn("UYARI:", c)
+        self.assertRegex(c.split("\n")[0], r"^# MANDATORY WORKING RULE: OPUS ORKESTRA \(part 1/1\)$")
+        self.assertIn("WARNING:", c)
         self.assertLessEqual(len(c), LIMIT)
         if title:
-            warn = [l for l in c.split("\n") if l.startswith("UYARI:")]
+            warn = [l for l in c.split("\n") if l.startswith("WARNING:")]
             self.assertEqual(len(warn), 1)
             self.assertIn(title, warn[0])
         self.assertEmptyParts(path)
@@ -457,9 +457,9 @@ class TestBadEncoding(Extra):
         path = self.skill_bytes(data)
         p = self.part(path, 1)
         c = ctx_of(p)
-        self.assertRegex(c, r"(?i)okunamad")
+        self.assertRegex(c, r"(?i)could not be read")
         self.assertIn("Read", c)
-        self.assertRegex(c, r"(?i)kullan[ıi]c[ıi]")
+        self.assertRegex(c, r"(?i)user")
         self.assertEmptyParts(path)
 
     def test_cp1254(self):
@@ -496,9 +496,9 @@ class TestFixedParagraph(Extra):
     def test_paragraph_mentions_count_and_order(self):
         c = self.parts(FM + "## A\nx\n")[0]
         para = c.split("\n\n")[1]
-        self.assertRegex(para, r"(?i)par[cç]a")
-        self.assertRegex(para, r"(?i)s[ıi]ra")
-        self.assertRegex(para, r"(?i)kar[ıi][sş]")
+        self.assertRegex(para, r"(?i)part")
+        self.assertRegex(para, r"(?i)order")
+        self.assertRegex(para, r"(?i)out of order")
         self.assertRegex(para, r"\d")  # parca sayisi
 
 
@@ -512,7 +512,7 @@ def sysmsg_of(proc):
 
 
 def warn_line(ctx):
-    w = [l for l in ctx.split("\n") if l.startswith("UYARI:")]
+    w = [l for l in ctx.split("\n") if l.startswith("WARNING:")]
     return w[0] if w else None
 
 
@@ -523,12 +523,12 @@ class TestLossBranches(Extra):
 
     def test_loss_sets_eksik(self):
         c, s = self.first(FM + block("Kucuk", 500) + last("DEV", 12000, "d"))
-        self.assertIn("UYARI:", c)
+        self.assertIn("WARNING:", c)
         self.assertIn("eksik", s)
 
     def test_no_loss_no_eksik(self):
         c, s = self.first(FM + "## A\nx\n## B\ny\n")
-        self.assertNotIn("UYARI:", c)
+        self.assertNotIn("WARNING:", c)
         self.assertNotIn("eksik", s)
 
     def test_only_truly_unfitting_blocks_dropped(self):
@@ -551,8 +551,8 @@ class TestLossBranches(Extra):
         self.assertLessEqual(len(c), LIMIT)
         w = warn_line(c)
         self.assertIsNotNone(w)
-        self.assertRegex(w, r"b[öo]l[üu]m daha")
-        self.assertRegex(w, r"ve \d+ b[öo]l[üu]m daha")
+        self.assertRegex(w, r"more sections")
+        self.assertRegex(w, r"and \d+ more sections")
         # hicbir baslik 60 karakterden uzun gecmez
         for t in titles:
             self.assertNotIn(t[:61], w)
@@ -650,7 +650,7 @@ class TestInvariants(Extra):
             for bi, h in lost:
                 if h is not None:
                     self.assertNotIn(h, heads_in_bodies, desc + " kirpilmis blok govdede")
-                    self.assertTrue(h[:50] in w or re.search(r"b[öo]l[üu]m daha", w),
+                    self.assertTrue(h[:50] in w or re.search(r"more sections", w),
                                     desc + " baslik UYARI'da yok: " + h[:20])
         else:
             self.assertIsNone(w, desc)
@@ -697,7 +697,7 @@ class TestRealSkill(Base):
         self.assertGreaterEqual(len(ctxs), 1)
         total = len(ctxs)
         for i, c in enumerate(ctxs, 1):
-            self.assertNotIn("UYARI", c, "kurallar sigmadi: SKILL.md hook sinirini asti")
+            self.assertNotIn("WARNING", c, "kurallar sigmadi: SKILL.md hook sinirini asti")
             self.assertLessEqual(len(c), LIMIT, "parca %d" % i)
             self.assertLess(len(c), HARD)
             self.assertEqual(LABEL_RE.match(c.split("\n")[0]).groups(), (str(i), str(total)))
@@ -802,7 +802,7 @@ class TestSkillResolution(Base):
 class TestLabelExact(Base):
     def test_label_literal_has_cedilla(self):
         c = self.parts(FM + "## A\nx\n")[0]
-        self.assertEqual(c.split("\n")[0], "# ZORUNLU CALISMA KURALI: OPUS ORKESTRA (parça 1/1)")
+        self.assertEqual(c.split("\n")[0], "# MANDATORY WORKING RULE: OPUS ORKESTRA (part 1/1)")
 
 
 if __name__ == "__main__":
@@ -810,7 +810,7 @@ if __name__ == "__main__":
 
 
 class CekirdekMod(unittest.TestCase):
-    """Varsayılan mod: yalnız kısa çekirdek kural enjekte edilir (her oturumda ~33 KB yerine ~3 KB)."""
+    """Varsayılan mod: yalnız kısa çekirdek kural enjekte edilir (her oturumda ~33 KB yerine ~4 KB)."""
 
     def test_varsayilan_cekirdek_tek_parca_ve_kisa(self):
         p1 = run(["--skill", REAL_SKILL, "--parca", "1"], mod=None)
@@ -819,7 +819,7 @@ class CekirdekMod(unittest.TestCase):
         self.assertIn("core rule", ctx)
         self.assertIn("defter oku", ctx)
         self.assertRegex(ctx, r"`defter` command here: `.+defter/defter\.py`")
-        self.assertLess(len(ctx), 4000)
+        self.assertLess(len(ctx), 4300)  # cekirdek tavani: ~4,1 bin kr cikti + pay
         self.assertIn("çekirdek", json.loads(p1.stdout.decode("utf-8"))["systemMessage"])
         for n in ("2", "3", "4"):
             p = run(["--skill", REAL_SKILL, "--parca", n], mod=None)
@@ -883,21 +883,21 @@ class TestBayatKurulum(Base):
         for p in procs:
             if p.stdout.strip():
                 self.assertNotIn("bayat", sysmsg_of(p))
-                self.assertNotIn("bayat", ctx_of(p))
+                self.assertNotIn("stale", ctx_of(p))
 
     def test_farkli_cekirdek_guncel_yolu_gosterir_ve_uyarir(self):
         home = self.fake_home(self.STALE)
         procs = self.all_parts(None, home)
         c, s = ctx_of(procs[0]), sysmsg_of(procs[0])
         self.assertIn(self.PKG, c)  # model guncel (depo) kopyaya yonlenir
-        self.assertNotIn(self.TILDE + " dosyasını oku", c)
-        self.assertIn("bayat", c)
+        self.assertNotIn(self.TILDE + "; do not", c)
+        self.assertIn("stale", c)
         self.assertIn("Skill", c)  # Skill araciyla bayat kopyayi yuklememesi soylenir
         self.assertLessEqual(len(c), LIMIT)
         self.assertIn("bayat", s)
         self.assertIn(self.TILDE, s)
         self.assertRegex(s, r"install\.(ps1|sh)")
-        self.assertNotIn("—", c[c.index("bayat") - 60:] + s)  # hook'un ekledigi metinde uzun tire yok
+        self.assertNotIn("—", c[c.index("stale") - 60:] + s)  # hook'un ekledigi metinde uzun tire yok
         for p in procs[1:]:  # uyari bir kez: 2-4 bos
             self.assertEqual(p.stdout.strip(), b"")
 
@@ -916,7 +916,7 @@ class TestBayatKurulum(Base):
             if p.stdout.strip():
                 self.assertNotIn("bayat", sysmsg_of(p))
         for c in ctxs:
-            self.assertNotIn("UYARI", c)  # sinir sozlesmesi bozulmaz
+            self.assertNotIn("WARNING", c)  # sinir sozlesmesi bozulmaz
             self.assertLessEqual(len(c), LIMIT)
 
     def test_yalniz_satir_sonu_ve_bom_farki_sayilmaz(self):

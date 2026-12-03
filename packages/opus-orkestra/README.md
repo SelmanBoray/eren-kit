@@ -5,7 +5,7 @@ A working rule for Claude Code: the lead model never writes code itself, it give
 ## Why
 
 - **The lead's context stays on the big picture.** Reading files, writing code and running tests happen in sub-agents, so the main conversation keeps the plan, the decisions and the user's intent.
-- **One agent per feature, size-capped.** An agent does a whole feature or fix (code, tests, docs) rather than one file; independent features run in parallel. Cost tracks agent size, not agent count (cache reads grow roughly with the square of an agent's requests), so each agent aims at ~30 requests and ~150k context and stops at ~60 / ~200k; bigger work is split into sequential phases.
+- **One agent per feature, size-capped.** An agent does a whole feature or fix (code, tests, docs) rather than one file. Parallel is the default with no cap on concurrent agents: every agent that can start now is dispatched in one message, and work runs sequentially only for a real dependency (one agent needs another's output, or no boundary or worktree can separate two that touch the same file). Cost tracks agent size, not agent count (cache reads grow roughly with the square of an agent's requests), so each agent aims at ~30 requests and ~150k context and stops at ~60 / ~200k; bigger work is split into sub-features (parallel when independent) or dependent phases (sequential).
 - **Model choice per task, in three tiers.** Very easy, mechanical work goes to Sonnet; medium work and ordinary hard work (design, diagnosis, refactor, cross-component changes) go to Opus, hard work at high effort; Mythos is the exception, only for work that is very hard and needs new, inventive ideas (ties between Opus and Mythos resolve to Opus; the reviewer is always Opus; the dual-opinion pair is Opus + Fable). The Agent tool has no `mythos` value, so the lead reaches Mythos by leaving `model` unset on purpose: the sub-agent then inherits the lead's model. This needs a lead session that runs Mythos; otherwise the top tier is Opus.
 - **Open-ended briefs for Mythos and Opus.** They get the goal, the facts, file ownership and a done-definition, never the method. Sonnet briefs are complete and one-way.
 - **A reviewer with fresh context.** A separate agent reviews the result without having seen how it was produced, so it is not anchored on the author's assumptions.
@@ -16,7 +16,7 @@ The full rules (limits between agents, flow, brief writing, communication with t
 ## Context economy (core mode, ledger)
 
 By default the hook no longer injects the whole rule book into every session. It injects a short
-**core rule** ([`skill/CEKIRDEK.md`](skill/CEKIRDEK.md), ~3.6 KB instead of ~33 KB, about 90% less
+**core rule** ([`skill/CEKIRDEK.md`](skill/CEKIRDEK.md), ~4 KB instead of ~33 KB, about 90% less
 fixed context per session). The full rules are read section by section when a code task actually
 starts. Set `OPUS_ORKESTRA_MOD=tam` (or pass `--mod tam`) to get the old full injection back.
 

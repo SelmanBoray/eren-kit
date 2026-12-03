@@ -13,6 +13,8 @@ _PAKET_KOK = Path(__file__).resolve().parents[3]
 
 
 DEVIR_KOK_UYARI: str | None = None  # son devir_kok cagrisi varsayilana dustuyse nedeni
+# Ayni uyarinin modele (SessionStart baglami) giden Ingilizce bicimi; log/stderr Turkce kalir.
+DEVIR_KOK_UYARI_MODEL: str | None = None
 
 
 _KOK_ONBELLEK_ADI = "devir_kok.json"
@@ -108,8 +110,9 @@ def devir_kok(env=None, onbellek: Path | None = None) -> Path:
     onbellek: verilirse (hook durum klasoru) cozulen yol orada saklanir; ayar dosyasinin
     mtime/boyutu ve BELLEK_CONFIG degismedikce sonraki surecler bellek.config'i yuklemez.
     """
-    global DEVIR_KOK_UYARI
+    global DEVIR_KOK_UYARI, DEVIR_KOK_UYARI_MODEL
     DEVIR_KOK_UYARI = None
+    DEVIR_KOK_UYARI_MODEL = None
     env = os.environ if env is None else env
     ozel = env.get("BELLEK_DEVIR_DIR")
     if ozel:
@@ -136,6 +139,8 @@ def devir_kok(env=None, onbellek: Path | None = None) -> Path:
     except Exception as e:  # noqa: BLE001 - hook fail-open: varsayilan klasor + gorunur uyari
         DEVIR_KOK_UYARI = (f"devir klasoru ayardan cozulemedi ({type(e).__name__}: {e}); "
                            f"varsayilan kullaniliyor: {varsayilan}")
+        DEVIR_KOK_UYARI_MODEL = (f"handoff folder could not be resolved from config "
+                                 f"({type(e).__name__}: {e}); using default: {varsayilan}")
         try:  # konsol kodlamasından bağımsız: açıkça UTF-8 bayt
             ileti = f"bellek devir: {DEVIR_KOK_UYARI}\n"
             tampon = getattr(sys.stderr, "buffer", None)
@@ -448,13 +453,14 @@ def dizin_metni(kok: Path, simdi: datetime, oturum: str | None = None,
         # önce zengin notlar, sonra otomatikler; her grup en yeniden eskiye
         aday.sort(key=lambda x: (x[1]["tur"] == "otomatik", -x[0].timestamp()))
 
-        baslik = (f"Son devir notları (klasör: {Path(kok)}; "
-                  "devam edilecek iş varsa ilgili notu oku):")
+        # Dizin modelin bağlamına girer: sabit metin token tasarrufu için İngilizce.
+        baslik = (f"Recent handoff notes (folder: {Path(kok)}; "
+                  "if there is work to resume, read the relevant note):")
         satirlar = []
         for t, n in aday:
             oto_mu = n["tur"] == "otomatik"
-            etiket = "[oto]" if oto_mu else "[devir]"
-            konu = _tek_satir(n["konu"], 100) or "adsız"
+            etiket = "[auto]" if oto_mu else "[handoff]"
+            konu = _tek_satir(n["konu"], 100) or "untitled"
             if t.tzinfo is not None:
                 try:
                     gosterim = t.astimezone()
@@ -468,7 +474,7 @@ def dizin_metni(kok: Path, simdi: datetime, oturum: str | None = None,
                             f"{durum} · {ad}")
 
         def ek(dis: int) -> str:
-            return f"… ve {dis} not daha dışarıda"
+            return f"… and {dis} more notes left out"
 
         toplam = len(satirlar)
         for k in range(toplam, -1, -1):

@@ -216,25 +216,28 @@ def handle_session_start(payload: dict, now: datetime,
                          env: Mapping[str, str]) -> dict | None:
     oturum = str(payload.get("session_id") or "bilinmiyor")
     kaynak = payload.get("source")
-    metin = f"Oturum kimliği: {oturum}."
+    # additionalContext modelin bağlamına girer: sabit metin token tasarrufu için
+    # İngilizce (Türkçe çok daha fazla token tutar); kullanıcıya görünenler Türkçe.
+    metin = f"Session ID: {oturum}."
     if kaynak in ("startup", "clear", "compact"):
         prune_states(env)
         from bellek.devir import notlar
         kok = _devir_kok(notlar, env)
         notlar.oto_notlari_buda(kok, now)
         if notlar.DEVIR_KOK_UYARI:
-            # Kırpmada kaybolmasın diye dizinden önce; ayrıca hook.log'a.
+            # Kırpmada kaybolmasın diye dizinden önce; ayrıca hook.log'a (Türkçe).
             log_error(notlar.DEVIR_KOK_UYARI, env)
-            metin += f" Uyarı (Bellek ayarı): {notlar.DEVIR_KOK_UYARI}."
+            uyari = getattr(notlar, "DEVIR_KOK_UYARI_MODEL", None) or notlar.DEVIR_KOK_UYARI
+            metin += f" Warning (Bellek config): {uyari}."
         dizin = notlar.dizin_metni(kok, now, oturum, DIZIN_SINIR)
         if dizin:
-            metin += (" Devir: kullanıcı önceki bir işe devam etmek isterse "
-                      "aşağıdaki dizinden ilgili notu oku; oturumu bırakmadan "
-                      "önce kullanıcı isterse /devir ile zengin not yaz."
+            metin += (" Handoff: if the user wants to resume earlier work, read "
+                      "the relevant note from the index below; before leaving "
+                      "the session, write a rich note with /devir if the user asks."
                       f"\n\n{dizin}")
         else:
-            metin += (" Devir: oturumu bırakmadan önce kullanıcı isterse /devir "
-                      "ile zengin not yazılabilir.")
+            metin += (" Handoff: before leaving the session, a rich note can be "
+                      "written with /devir if the user asks.")
     # resume/fork ve diğerleri: bağlam zaten taşındı, yalnız kimlik.
     if len(metin) > SESSION_START_SINIR:
         metin = metin[: SESSION_START_SINIR - 1].rstrip() + "…"

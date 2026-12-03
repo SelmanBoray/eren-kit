@@ -1,26 +1,26 @@
 ---
 name: "devir"
-description: "Oturum devri: /devir, devir notu yaz, oturumu devret, yeni oturuma geçeceğim, kaldığımız yeri kaydet dendiğinde zengin devir notu yazar; yeni oturumda önceki işe devam edilirken de notu okutur."
+description: "Session handoff: when the user says \"/devir\", \"devir notu yaz\", \"oturumu devret\", \"yeni oturuma geçeceğim\" or \"kaldığımız yeri kaydet\", writes a rich handoff note; in a new session, also reads the note when continuing earlier work."
 ---
 
 # Devir
 
-## Not klasörü
-Devir notlarının kökü `BELLEK_DEVIR_DIR` ortam değişkeninden gelir; tanımlı değilse `bellek.toml` içindeki `vault` klasörünün altındaki `devir` klasörüdür. Klasörü öğrenmek için (Git Bash): `echo "$BELLEK_DEVIR_DIR"`; boşsa `bellek yollar` çıktısındaki `vault` + `/devir`. Yeni oturumun bağlamındaki devir dizini de aynı klasördeki notları listeler; oradaki yolları örnek al. Otomatik notlar `oto/` alt klasöründedir, zengin notlar doğrudan kökte durur.
+## Note folder
+The root of handoff notes comes from the `BELLEK_DEVIR_DIR` env var; if unset, it is the `devir` folder under the `vault` folder in `bellek.toml`. To find it (Git Bash): `echo "$BELLEK_DEVIR_DIR"`; if empty, `vault` from `bellek yollar` output + `/devir`. The handoff index in a new session's context lists notes from the same folder; follow the paths there. Automatic notes live in the `oto/` subfolder, rich notes directly in the root.
 
-## Not yazma
-Saati tahmin etme; önce komutla al (Git Bash): `date +%Y-%m-%dT%H:%M:%S%:z` (tarih alanı) ve `date +%Y-%m-%d-%H%M` (dosya adı).
-Yol: `<devir klasörü>/YYYY-MM-DD-HHMM-<slug>.md` (slug küçük harf ASCII, tire). Aynı oturum için zengin not zaten varsa yenisini açma, onu güncelle.
+## Writing a note
+Don't guess the time; get it by command first (Git Bash): `date +%Y-%m-%dT%H:%M:%S%:z` (tarih field) and `date +%Y-%m-%d-%H%M` (file name).
+Path: `<devir folder>/YYYY-MM-DD-HHMM-<slug>.md` (slug lowercase ASCII, hyphens). If a rich note already exists for the same session, update it instead of opening a new one.
 
-Biçim (sözleşme, dizin okuyucu ayrıştırır; değerlerde satır sonu yok):
+Format (contract, parsed by the index reader; no line breaks in values). Write the note content in Turkish.
 
 ```
 ---
 tur: devir
-oturum: <bağlamdaki "Oturum kimliği" değeri, yoksa ->
-konu: <kısa başlık>
-proje: <ana çalışma klasörü ya da ->
-tarih: <ISO 8601, saat dilimi ZORUNLU, ör. 2026-11-08T19:30:00+03:00>
+oturum: <"Session ID" value from context, else ->
+konu: <short title>
+proje: <main working folder or ->
+tarih: <ISO 8601, time zone REQUIRED, e.g. 2026-11-08T19:30:00+03:00>
 durum: devam | bitti | beklemede
 ---
 ## Neredeyiz
@@ -29,14 +29,14 @@ durum: devam | bitti | beklemede
 ## İlgili dosyalar ve komutlar
 ```
 
-Kurallar:
-- Kişisel/özel işse ön bilgiye `private: true` eklenebilir (not yeni oturumların dizininde görünmez).
-- Toplam en çok ~2500 karakter. Konuşma özeti değil, bağlamsız bir oturumun devam edebileceği durum: dosya yolları, komutlar, son test sonucu, bekleyen kararlar.
-- Sır, parola, API anahtarı, kişisel veri yazma.
+Rules:
+- For personal/private work, `private: true` may be added to the frontmatter (the note won't appear in new sessions' index).
+- At most ~2500 characters total. Not a conversation summary but the state a context-free session can continue from: file paths, commands, last test result, pending decisions.
+- Never write secrets, passwords, API keys or personal data.
 
-Yazdıktan sonra kullanıcıya yalnız iki satır:
+After writing, tell the user only two lines:
 `Not: <yol>`
 `Artık bu oturumu kapatabilirsin; yeni oturumda '<konu>'ya devam de, dizin otomatik gelir.`
 
-## Devam etme
-Yeni oturumda kullanıcı önceki işe devam etmek isterse bağlamdaki devir dizininden ilgili notu oku. İş bitince notun `durum` değerini `bitti` yap.
+## Continuing
+In a new session, if the user wants to continue earlier work, read the relevant note from the handoff index in context. When the work is done, set the note's `durum` to `bitti`.
