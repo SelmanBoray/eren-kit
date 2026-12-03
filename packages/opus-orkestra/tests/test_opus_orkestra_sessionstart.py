@@ -1043,8 +1043,9 @@ class TestDilimlemeKurali(unittest.TestCase):
 
     def test_isci_ozellik_ve_tavan(self):
         isci = self.oku("agents", "isci.md")
-        self.assertIn("uçtan uca", isci)
-        self.assertIn("~60 istek ya da ~200k bağlam", isci)
+        self.assertIn("end to end", isci)
+        self.assertIn("~60 requests or ~200k context", isci)
+        self.assertIn("report in English", isci)
         self.eski_yok(isci, "isci.md")
 
     def test_readme_eski_ilke_yok(self):

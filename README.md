@@ -58,7 +58,7 @@ talking to your main Claude Code session on the PC.
 | [**Memory & Brain**](#memory--brain-beyin) (`packages/bellek`) | Persistent, hierarchical knowledge tree about you and your work, exposed to Claude as the `beyin` MCP server, with a local web UI | MCP · CLI · Web UI | Working (alpha) |
 | [**Handoff**](#handoff-devir) (`packages/bellek`) | Writes handoff notes so the next session can pick up where the last one stopped; warns about expensive long contexts | Hooks · Skill | Working (alpha) |
 | [**Doc gate**](#doc-gate-kapi) (`packages/bellek`) | Map-first gate: the first read of a big Markdown file (16 KB+) is refused with a heading map, so agents read only the section they need | Hook | Working (alpha) |
-| [**Opus Orkestra**](#opus-orkestra) (`packages/opus-orkestra`) | Working rule: the lead model does not write code itself, it gives each feature to one size-capped sub-agent and verifies the result | Skill · Hook | Working; rules in Turkish |
+| [**Opus Orkestra**](#opus-orkestra) (`packages/opus-orkestra`) | Working rule: the lead model does not write code itself, it gives each feature to one size-capped sub-agent and verifies the result | Skill · Hook | Working; rules in English |
 | [**computer-use-windows**](#computer-use-windows) (`packages/computer-use-windows`) | Screen, UI Automation, mouse and keyboard for terminal agents on Windows, with guard rails | MCP | Working (0.1.0) |
 | [**Phone app**](#phone-app-experimental) (`apps/phone`) | Talk to the main Claude session on your PC from your phone | App | **Experimental**, not ready for use |
 
@@ -82,7 +82,7 @@ talking to your main Claude Code session on the PC.
 
 > [!NOTE]
 > eren-kit is **alpha** software. It grew out of one person's daily Windows setup and has been
-> tested there, not across many machines. Parts of the documentation and the Opus Orkestra rules
+> tested there, not across many machines. Parts of the documentation
 > are still in Turkish. Expect rough edges, and run the installer with `-DryRun` first.
 
 ## 🚀 Quick start
@@ -502,8 +502,8 @@ for complex work), caps each agent's size, sets its limits, and verifies the res
   repository's git configuration (external diff, textconv, filters, fsmonitor, hooks).
 - **Off switch:** ask the model to switch it off for a session, or remove it with
   `.\install.ps1 -Uninstall -Components orkestra`.
-- **Language:** the rule text is currently Turkish. An English version is on the
-  [roadmap](#-roadmap).
+- **Language:** the rule text (skill, core rule, hook output, `isci` agent) is in English;
+  user-facing hook messages are Turkish.
 
 Details: [packages/opus-orkestra/README.md](packages/opus-orkestra/README.md) and the rules in
 [packages/opus-orkestra/skill/SKILL.md](packages/opus-orkestra/skill/SKILL.md).
@@ -741,7 +741,7 @@ eren-kit/
 │   │   ├── eval/                  #   retrieval evaluation set
 │   │   └── bellek.example.toml    #   config template
 │   ├── opus-orkestra/             # orchestration rule
-│   │   ├── skill/                 #   SKILL.md (full rules) and CEKIRDEK.md (core rule), Turkish
+│   │   ├── skill/                 #   SKILL.md (full rules) and CEKIRDEK.md (core rule), English
 │   │   ├── hooks/                 #   SessionStart hook
 │   │   └── defter/                #   context ledger
 │   └── computer-use-windows/      # Windows computer-use MCP server (Python 3.11+)
@@ -759,7 +759,7 @@ since).
 
 Honest list of what is missing, in no particular order:
 
-- [ ] **English Opus Orkestra rules** (currently Turkish only).
+- [x] **English Opus Orkestra rules**.
 - [ ] **A usable phone app:** the app and its paired PC service exist, but the protocol and
       security model are still changing.
 - [x] **macOS support** (`install.sh`, LaunchAgent, built-in computer use) and the brain web UI on
