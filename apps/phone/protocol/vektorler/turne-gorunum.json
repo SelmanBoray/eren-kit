@@ -1,0 +1,4091 @@
+{
+ "surum": 1,
+ "aciklama": "Görünüm gövdeleri → alıcının bölüm bölüm denetimi (hoşgörülü) ve üreticinin katı şemasının kararı. 'tam_ornek' olanlar ekran işi için gerçekçi sayfalardır.",
+ "semalar": [
+  "kulis-gun-1",
+  "kulis-hafta-1",
+  "kulis-genel-1",
+  "ezber-1"
+ ],
+ "ornekler": [
+  {
+   "ad": "kulis-gun-1 dolu gün (tam örnek)",
+   "sema": "kulis-gun-1",
+   "tam_ornek": true,
+   "govde": {
+    "tarih": "2026-12-03",
+    "dilim": "Europe/Istanbul",
+    "tamamlandi": false,
+    "bos": false,
+    "baslik": "Sabah sakin, öğleye doğru uzun bir odak.",
+    "paragraflar": [
+     "Güne 06.50'de başladın; ilk saat telefon çoğunlukla sessizdi.",
+     "09.00 ile 11.40 arasında PC'de kesintisiz çalıştın; bu haftanın en uzun odağı."
+    ],
+    "kenar_notu": "iyi bir başlangıç",
+    "halka": {
+     "bas_ms": 1796245200000,
+     "bit_ms": 1796331600000,
+     "simdi_ms": 1796288400000,
+     "izler": [
+      {
+       "cihaz": "telefon",
+       "dilimler": [
+        [
+         430,
+         445,
+         "sosyal"
+        ],
+        [
+         612,
+         640,
+         "izle"
+        ]
+       ]
+      },
+      {
+       "cihaz": "pc",
+       "dilimler": [
+        [
+         540,
+         700,
+         "calisma"
+        ]
+       ]
+      }
+     ],
+     "el_almalar": [
+      430,
+      612,
+      705
+     ],
+     "isler": [
+      {
+       "dk": 615,
+       "baslik": "Faturayı öde",
+       "kesin": true
+      },
+      {
+       "dk": 700,
+       "baslik": "Rapor taslağı",
+       "kesin": false
+      }
+     ],
+     "uykular": [
+      {
+       "bas_dk": 0,
+       "bit_dk": 410,
+       "guven": "orta"
+      }
+     ],
+     "odaklar": [
+      [
+       540,
+       700
+      ]
+     ],
+     "sarj": [
+      [
+       0,
+       400
+      ]
+     ],
+     "adim_saatleri": [
+      [
+       7,
+       320
+      ],
+      [
+       9,
+       900
+      ],
+      [
+       11,
+       1500
+      ]
+     ],
+     "kapsam": [
+      {
+       "kaynak": "telefon",
+       "araliklar": [
+        [
+         0,
+         720
+        ]
+       ]
+      },
+      {
+       "kaynak": "pc",
+       "araliklar": [
+        [
+         480,
+         720
+        ]
+       ]
+      }
+     ]
+    },
+    "kocanlar": [
+     {
+      "anahtar": "ekran",
+      "etiket": "Ekran",
+      "deger": "43 dk",
+      "yaklasik": false
+     },
+     {
+      "anahtar": "adim",
+      "etiket": "Adım",
+      "deger": "2 720",
+      "alt": "dün bu saatte 2 100",
+      "yaklasik": false
+     },
+     {
+      "anahtar": "uyku",
+      "etiket": "Uyku",
+      "deger": "6 sa 50 dk",
+      "yaklasik": true
+     }
+    ],
+    "plan": {
+     "satirlar": [
+      {
+       "baslik": "Faturayı öde",
+       "tur": "is",
+       "durum": "bitti",
+       "plan_saat": "10:00",
+       "bitis_saat": "10:15",
+       "fark_dk": 15,
+       "erteleme": 0
+      },
+      {
+       "baslik": "Yürüyüş",
+       "tur": "aliskanlik",
+       "durum": "kaldi",
+       "plan_saat": "18:00",
+       "erteleme": 1
+      }
+     ],
+     "ozet": "İki plandan biri bitti, biri akşama kaldı."
+    },
+    "kadro": [
+     {
+      "ad": "YouTube",
+      "cihaz": "telefon",
+      "kategori": "izle",
+      "dk": 28
+     },
+     {
+      "ad": "Visual Studio Code",
+      "cihaz": "pc",
+      "kategori": "calisma",
+      "dk": 160
+     }
+    ],
+    "repertuvar": [
+     {
+      "ad": "Bir belgesel kanalı",
+      "kategori": "izle",
+      "dk": 28
+     }
+    ]
+   },
+   "beklenen": {
+    "bilinen": true,
+    "okunur": true,
+    "bolumler": {
+     "paragraflar": "gecerli",
+     "kenar_notu": "gecerli",
+     "halka": "gecerli",
+     "kocanlar": "gecerli",
+     "plan": "gecerli",
+     "kadro": "gecerli",
+     "repertuvar": "gecerli"
+    }
+   },
+   "kati_gecerli": true
+  },
+  {
+   "ad": "kulis-gun-1 boş gün (tam örnek)",
+   "sema": "kulis-gun-1",
+   "tam_ornek": true,
+   "govde": {
+    "tarih": "2026-12-02",
+    "dilim": "Europe/Istanbul",
+    "tamamlandi": true,
+    "bos": true,
+    "baslik": "Bu gün için veri yok.",
+    "paragraflar": [],
+    "halka": {
+     "bas_ms": 1796158800000,
+     "bit_ms": 1796245200000,
+     "simdi_ms": null,
+     "izler": [],
+     "el_almalar": [],
+     "isler": [],
+     "uykular": [],
+     "odaklar": [],
+     "sarj": [],
+     "adim_saatleri": [],
+     "kapsam": []
+    },
+    "kocanlar": [],
+    "plan": null,
+    "kadro": [],
+    "repertuvar": []
+   },
+   "beklenen": {
+    "bilinen": true,
+    "okunur": true,
+    "bolumler": {
+     "paragraflar": "gecerli",
+     "kenar_notu": "yok",
+     "halka": "gecerli",
+     "kocanlar": "gecerli",
+     "plan": "gecerli",
+     "kadro": "gecerli",
+     "repertuvar": "gecerli"
+    }
+   },
+   "kati_gecerli": true
+  },
+  {
+   "ad": "kulis-gun-1 biten gün (tam örnek)",
+   "sema": "kulis-gun-1",
+   "tam_ornek": true,
+   "govde": {
+    "tarih": "2026-12-01",
+    "dilim": "Europe/Istanbul",
+    "tamamlandi": true,
+    "bos": false,
+    "baslik": "Uzun bir gün: üç iş bitti, akşam erken uyudun.",
+    "paragraflar": [
+     "Güne 06.50'de başladın; ilk saat telefon çoğunlukla sessizdi.",
+     "09.00 ile 11.40 arasında PC'de kesintisiz çalıştın; bu haftanın en uzun odağı."
+    ],
+    "halka": {
+     "bas_ms": 1796072400000,
+     "bit_ms": 1796158800000,
+     "simdi_ms": null,
+     "izler": [
+      {
+       "cihaz": "telefon",
+       "dilimler": [
+        [
+         430,
+         445,
+         "sosyal"
+        ],
+        [
+         612,
+         640,
+         "izle"
+        ]
+       ]
+      },
+      {
+       "cihaz": "pc",
+       "dilimler": [
+        [
+         540,
+         700,
+         "calisma"
+        ]
+       ]
+      }
+     ],
+     "el_almalar": [
+      430,
+      612,
+      705
+     ],
+     "isler": [
+      {
+       "dk": 615,
+       "baslik": "Faturayı öde",
+       "kesin": true
+      },
+      {
+       "dk": 700,
+       "baslik": "Rapor taslağı",
+       "kesin": false
+      }
+     ],
+     "uykular": [
+      {
+       "bas_dk": 0,
+       "bit_dk": 410,
+       "guven": "orta"
+      }
+     ],
+     "odaklar": [
+      [
+       540,
+       700
+      ]
+     ],
+     "sarj": [
+      [
+       0,
+       400
+      ]
+     ],
+     "adim_saatleri": [
+      [
+       7,
+       320
+      ],
+      [
+       9,
+       900
+      ],
+      [
+       11,
+       1500
+      ]
+     ],
+     "kapsam": [
+      {
+       "kaynak": "telefon",
+       "araliklar": [
+        [
+         0,
+         720
+        ]
+       ]
+      },
+      {
+       "kaynak": "pc",
+       "araliklar": [
+        [
+         480,
+         720
+        ]
+       ]
+      }
+     ]
+    },
+    "kocanlar": [
+     {
+      "anahtar": "ekran",
+      "etiket": "Ekran",
+      "deger": "43 dk",
+      "yaklasik": false
+     },
+     {
+      "anahtar": "adim",
+      "etiket": "Adım",
+      "deger": "2 720",
+      "alt": "dün bu saatte 2 100",
+      "yaklasik": false
+     },
+     {
+      "anahtar": "uyku",
+      "etiket": "Uyku",
+      "deger": "6 sa 50 dk",
+      "yaklasik": true
+     }
+    ],
+    "plan": {
+     "satirlar": [
+      {
+       "baslik": "Faturayı öde",
+       "tur": "is",
+       "durum": "bitti",
+       "plan_saat": "10:00",
+       "bitis_saat": "10:15",
+       "fark_dk": 15,
+       "erteleme": 0
+      },
+      {
+       "baslik": "Yürüyüş",
+       "tur": "aliskanlik",
+       "durum": "kaldi",
+       "plan_saat": "18:00",
+       "erteleme": 1
+      }
+     ],
+     "ozet": "İki plandan biri bitti, biri akşama kaldı."
+    },
+    "kadro": [
+     {
+      "ad": "YouTube",
+      "cihaz": "telefon",
+      "kategori": "izle",
+      "dk": 28
+     },
+     {
+      "ad": "Visual Studio Code",
+      "cihaz": "pc",
+      "kategori": "calisma",
+      "dk": 160
+     }
+    ],
+    "repertuvar": [
+     {
+      "ad": "Bir belgesel kanalı",
+      "kategori": "izle",
+      "dk": 28
+     }
+    ]
+   },
+   "beklenen": {
+    "bilinen": true,
+    "okunur": true,
+    "bolumler": {
+     "paragraflar": "gecerli",
+     "kenar_notu": "yok",
+     "halka": "gecerli",
+     "kocanlar": "gecerli",
+     "plan": "gecerli",
+     "kadro": "gecerli",
+     "repertuvar": "gecerli"
+    }
+   },
+   "kati_gecerli": true
+  },
+  {
+   "ad": "kulis-hafta-1 (tam örnek)",
+   "sema": "kulis-hafta-1",
+   "tam_ornek": true,
+   "govde": {
+    "baslangic": "2026-11-30",
+    "bitis": "2026-12-06",
+    "ad": {
+     "baslik": "Odaklı bir hafta",
+     "alt": "PC'de geçen süre geçen haftadan %20 fazla"
+    },
+    "gunler": [
+     {
+      "tarih": "2026-11-30",
+      "bos": false,
+      "ekran_dk": 160,
+      "biten_is": 2,
+      "adim": 5200,
+      "uyku_dk": 430
+     },
+     {
+      "tarih": "2026-12-01",
+      "bos": false,
+      "ekran_dk": 180,
+      "biten_is": 3,
+      "adim": 5500,
+      "uyku_dk": 430
+     },
+     {
+      "tarih": "2026-12-02",
+      "bos": true
+     },
+     {
+      "tarih": "2026-12-03",
+      "bos": false,
+      "ekran_dk": 43,
+      "adim": 2720
+     },
+     {
+      "tarih": "2026-12-04",
+      "bos": true
+     },
+     {
+      "tarih": "2026-12-05",
+      "bos": true
+     },
+     {
+      "tarih": "2026-12-06",
+      "bos": true
+     }
+    ],
+    "sayilar": [
+     {
+      "anahtar": "ekran",
+      "etiket": "Ekran",
+      "deger": "6 sa 23 dk",
+      "onceki": "7 sa 10 dk"
+     },
+     {
+      "anahtar": "is",
+      "etiket": "Biten iş",
+      "deger": "5"
+     }
+    ],
+    "en_verimli_gun": "2026-12-01",
+    "en_hareketli_gun": null
+   },
+   "beklenen": {
+    "bilinen": true,
+    "okunur": true,
+    "bolumler": {
+     "ad": "gecerli",
+     "gunler": "gecerli",
+     "sayilar": "gecerli",
+     "en_verimli_gun": "gecerli",
+     "en_hareketli_gun": "gecerli"
+    }
+   },
+   "kati_gecerli": true
+  },
+  {
+   "ad": "kulis-genel-1 (tam örnek)",
+   "sema": "kulis-genel-1",
+   "tam_ornek": true,
+   "govde": {
+    "kategoriler": [
+     {
+      "kod": "sosyal",
+      "ad": "Sosyal"
+     },
+     {
+      "kod": "izle",
+      "ad": "İzle"
+     },
+     {
+      "kod": "oku",
+      "ad": "Oku"
+     },
+     {
+      "kod": "calisma",
+      "ad": "Çalışma"
+     }
+    ],
+    "rekorlar": [
+     {
+      "metin": "Bu ayın en uzun odağı: 2 sa 40 dk.",
+      "tarih": "2026-12-03",
+      "yeni": true
+     }
+    ],
+    "seriler": [
+     {
+      "etiket": "Her gün 5 000 adım",
+      "guncel": 3,
+      "en_uzun": 11,
+      "bugun": false
+     }
+    ],
+    "notlar": {
+     "ogreniyor": {
+      "eldeki_gun": 9,
+      "gereken_gun": 14
+     },
+     "metin": "Suflör senin günlerini tanımaya devam ediyor.",
+     "liste": [
+      {
+       "baslik": "Sabahlar sakin",
+       "metin": "Hafta içi ilk saat telefona az dokunuyorsun.",
+       "dayanak": "son 9 günün 7'si"
+      }
+     ]
+    },
+    "kaynaklar": [
+     {
+      "kaynak": "kullanim",
+      "ad": "Ekran kullanımı",
+      "grup": "telefon",
+      "hal": "calisiyor",
+      "son_veri_ms": 1796287800000
+     },
+     {
+      "kaynak": "pc",
+      "ad": "PC",
+      "grup": "pc",
+      "hal": "ulasilamiyor",
+      "son_veri_ms": 1796281200000
+     },
+     {
+      "kaynak": "steam",
+      "ad": "Steam",
+      "grup": "hesap",
+      "hal": "giris_gerekli"
+     }
+    ]
+   },
+   "beklenen": {
+    "bilinen": true,
+    "okunur": true,
+    "bolumler": {
+     "kategoriler": "gecerli",
+     "rekorlar": "gecerli",
+     "seriler": "gecerli",
+     "notlar": "gecerli",
+     "kaynaklar": "gecerli"
+    }
+   },
+   "kati_gecerli": true
+  },
+  {
+   "ad": "ezber-1 öğreniyor (tam örnek)",
+   "sema": "ezber-1",
+   "tam_ornek": true,
+   "govde": {
+    "hesap_ms": null,
+    "ogreniyor": {
+     "eldeki_gun": 4,
+     "gereken_gun": 14
+    },
+    "gruplar": [],
+    "maddeler": [],
+    "eskiler": [],
+    "eren_notlari": []
+   },
+   "beklenen": {
+    "bilinen": true,
+    "okunur": true,
+    "bolumler": {
+     "hesap_ms": "gecerli",
+     "ogreniyor": "gecerli",
+     "gruplar": "gecerli",
+     "maddeler": "gecerli",
+     "eskiler": "gecerli",
+     "eren_notlari": "gecerli"
+    }
+   },
+   "kati_gecerli": true
+  },
+  {
+   "ad": "ezber-1 dolu (tam örnek)",
+   "sema": "ezber-1",
+   "tam_ornek": true,
+   "govde": {
+    "hesap_ms": 1796284800000,
+    "gruplar": [
+     {
+      "kod": "yerler",
+      "ad": "Yerler"
+     },
+     {
+      "kod": "aliskanliklar",
+      "ad": "Alışkanlıklar"
+     }
+    ],
+    "maddeler": [
+     {
+      "anahtar": "yer:spor-salonu",
+      "tur": "yer.ziyaret",
+      "grup": "yerler",
+      "cumle": "Salı ve perşembe akşamları spor salonuna gidiyorsun.",
+      "dayanak_metni": "son 30 günde 6 kez",
+      "hal": "taze",
+      "isaret": "yok",
+      "ilk_gun": "2026-11-02",
+      "son_gecis_gun": "2026-12-02",
+      "cetele": [
+       true,
+       false,
+       true,
+       true
+      ]
+     },
+     {
+      "anahtar": "aliskanlik:okuma",
+      "tur": "aliskanlik",
+      "grup": "aliskanliklar",
+      "cumle": "Yatmadan önce yarım saat okuyorsun.",
+      "dayanak_metni": "son 30 günde 6 kez",
+      "hal": "taze",
+      "isaret": "dogru",
+      "ilk_gun": "2026-11-02",
+      "son_gecis_gun": "2026-12-02",
+      "cetele": [
+       true,
+       false,
+       true,
+       true
+      ],
+      "alt_satir": "en çok çarşamba"
+     }
+    ],
+    "eskiler": [
+     {
+      "anahtar": "yer:kutuphane",
+      "tur": "yer.ziyaret",
+      "grup": "yerler",
+      "cumle": "Cumartesileri kütüphaneye gidiyordun.",
+      "dayanak_metni": "son 30 günde 6 kez",
+      "hal": "eski",
+      "isaret": "yok",
+      "ilk_gun": "2026-11-02",
+      "son_gecis_gun": "2026-12-02",
+      "cetele": [
+       true,
+       false,
+       true,
+       true
+      ]
+     }
+    ],
+    "eren_notlari": [
+     {
+      "metin": "Bu hafta okuma saatin biraz kaydı; belki ekranı erken kapatmak işe yarar.",
+      "tarih": "2026-12-02",
+      "tur": "oneri"
+     }
+    ]
+   },
+   "beklenen": {
+    "bilinen": true,
+    "okunur": true,
+    "bolumler": {
+     "hesap_ms": "gecerli",
+     "ogreniyor": "yok",
+     "gruplar": "gecerli",
+     "maddeler": "gecerli",
+     "eskiler": "gecerli",
+     "eren_notlari": "gecerli"
+    }
+   },
+   "kati_gecerli": true
+  },
+  {
+   "ad": "halka 26 saati aşıyor",
+   "sema": "kulis-gun-1",
+   "tam_ornek": false,
+   "govde": {
+    "tarih": "2026-12-03",
+    "dilim": "Europe/Istanbul",
+    "tamamlandi": false,
+    "bos": false,
+    "baslik": "Sabah sakin, öğleye doğru uzun bir odak.",
+    "paragraflar": [
+     "Güne 06.50'de başladın; ilk saat telefon çoğunlukla sessizdi.",
+     "09.00 ile 11.40 arasında PC'de kesintisiz çalıştın; bu haftanın en uzun odağı."
+    ],
+    "kenar_notu": "iyi bir başlangıç",
+    "halka": {
+     "bas_ms": 1796245200000,
+     "bit_ms": 1796338800001,
+     "simdi_ms": 1796288400000,
+     "izler": [
+      {
+       "cihaz": "telefon",
+       "dilimler": [
+        [
+         430,
+         445,
+         "sosyal"
+        ],
+        [
+         612,
+         640,
+         "izle"
+        ]
+       ]
+      },
+      {
+       "cihaz": "pc",
+       "dilimler": [
+        [
+         540,
+         700,
+         "calisma"
+        ]
+       ]
+      }
+     ],
+     "el_almalar": [
+      430,
+      612,
+      705
+     ],
+     "isler": [
+      {
+       "dk": 615,
+       "baslik": "Faturayı öde",
+       "kesin": true
+      },
+      {
+       "dk": 700,
+       "baslik": "Rapor taslağı",
+       "kesin": false
+      }
+     ],
+     "uykular": [
+      {
+       "bas_dk": 0,
+       "bit_dk": 410,
+       "guven": "orta"
+      }
+     ],
+     "odaklar": [
+      [
+       540,
+       700
+      ]
+     ],
+     "sarj": [
+      [
+       0,
+       400
+      ]
+     ],
+     "adim_saatleri": [
+      [
+       7,
+       320
+      ],
+      [
+       9,
+       900
+      ],
+      [
+       11,
+       1500
+      ]
+     ],
+     "kapsam": [
+      {
+       "kaynak": "telefon",
+       "araliklar": [
+        [
+         0,
+         720
+        ]
+       ]
+      },
+      {
+       "kaynak": "pc",
+       "araliklar": [
+        [
+         480,
+         720
+        ]
+       ]
+      }
+     ]
+    },
+    "kocanlar": [
+     {
+      "anahtar": "ekran",
+      "etiket": "Ekran",
+      "deger": "43 dk",
+      "yaklasik": false
+     },
+     {
+      "anahtar": "adim",
+      "etiket": "Adım",
+      "deger": "2 720",
+      "alt": "dün bu saatte 2 100",
+      "yaklasik": false
+     },
+     {
+      "anahtar": "uyku",
+      "etiket": "Uyku",
+      "deger": "6 sa 50 dk",
+      "yaklasik": true
+     }
+    ],
+    "plan": {
+     "satirlar": [
+      {
+       "baslik": "Faturayı öde",
+       "tur": "is",
+       "durum": "bitti",
+       "plan_saat": "10:00",
+       "bitis_saat": "10:15",
+       "fark_dk": 15,
+       "erteleme": 0
+      },
+      {
+       "baslik": "Yürüyüş",
+       "tur": "aliskanlik",
+       "durum": "kaldi",
+       "plan_saat": "18:00",
+       "erteleme": 1
+      }
+     ],
+     "ozet": "İki plandan biri bitti, biri akşama kaldı."
+    },
+    "kadro": [
+     {
+      "ad": "YouTube",
+      "cihaz": "telefon",
+      "kategori": "izle",
+      "dk": 28
+     },
+     {
+      "ad": "Visual Studio Code",
+      "cihaz": "pc",
+      "kategori": "calisma",
+      "dk": 160
+     }
+    ],
+    "repertuvar": [
+     {
+      "ad": "Bir belgesel kanalı",
+      "kategori": "izle",
+      "dk": 28
+     }
+    ]
+   },
+   "beklenen": {
+    "bilinen": true,
+    "okunur": true,
+    "bolumler": {
+     "paragraflar": "gecerli",
+     "kenar_notu": "gecerli",
+     "halka": "bozuk",
+     "kocanlar": "gecerli",
+     "plan": "gecerli",
+     "kadro": "gecerli",
+     "repertuvar": "gecerli"
+    }
+   },
+   "kati_gecerli": false
+  },
+  {
+   "ad": "halka dilimi ters (bas_dk ≥ bit_dk)",
+   "sema": "kulis-gun-1",
+   "tam_ornek": false,
+   "govde": {
+    "tarih": "2026-12-03",
+    "dilim": "Europe/Istanbul",
+    "tamamlandi": false,
+    "bos": false,
+    "baslik": "Sabah sakin, öğleye doğru uzun bir odak.",
+    "paragraflar": [
+     "Güne 06.50'de başladın; ilk saat telefon çoğunlukla sessizdi.",
+     "09.00 ile 11.40 arasında PC'de kesintisiz çalıştın; bu haftanın en uzun odağı."
+    ],
+    "kenar_notu": "iyi bir başlangıç",
+    "halka": {
+     "bas_ms": 1796245200000,
+     "bit_ms": 1796331600000,
+     "simdi_ms": 1796288400000,
+     "izler": [
+      {
+       "cihaz": "telefon",
+       "dilimler": [
+        [
+         430,
+         445,
+         "sosyal"
+        ],
+        [
+         612,
+         640,
+         "izle"
+        ]
+       ]
+      },
+      {
+       "cihaz": "pc",
+       "dilimler": [
+        [
+         540,
+         700,
+         "calisma"
+        ]
+       ]
+      }
+     ],
+     "el_almalar": [
+      430,
+      612,
+      705
+     ],
+     "isler": [
+      {
+       "dk": 615,
+       "baslik": "Faturayı öde",
+       "kesin": true
+      },
+      {
+       "dk": 700,
+       "baslik": "Rapor taslağı",
+       "kesin": false
+      }
+     ],
+     "uykular": [
+      {
+       "bas_dk": 0,
+       "bit_dk": 410,
+       "guven": "orta"
+      }
+     ],
+     "odaklar": [
+      [
+       700,
+       540
+      ]
+     ],
+     "sarj": [
+      [
+       0,
+       400
+      ]
+     ],
+     "adim_saatleri": [
+      [
+       7,
+       320
+      ],
+      [
+       9,
+       900
+      ],
+      [
+       11,
+       1500
+      ]
+     ],
+     "kapsam": [
+      {
+       "kaynak": "telefon",
+       "araliklar": [
+        [
+         0,
+         720
+        ]
+       ]
+      },
+      {
+       "kaynak": "pc",
+       "araliklar": [
+        [
+         480,
+         720
+        ]
+       ]
+      }
+     ]
+    },
+    "kocanlar": [
+     {
+      "anahtar": "ekran",
+      "etiket": "Ekran",
+      "deger": "43 dk",
+      "yaklasik": false
+     },
+     {
+      "anahtar": "adim",
+      "etiket": "Adım",
+      "deger": "2 720",
+      "alt": "dün bu saatte 2 100",
+      "yaklasik": false
+     },
+     {
+      "anahtar": "uyku",
+      "etiket": "Uyku",
+      "deger": "6 sa 50 dk",
+      "yaklasik": true
+     }
+    ],
+    "plan": {
+     "satirlar": [
+      {
+       "baslik": "Faturayı öde",
+       "tur": "is",
+       "durum": "bitti",
+       "plan_saat": "10:00",
+       "bitis_saat": "10:15",
+       "fark_dk": 15,
+       "erteleme": 0
+      },
+      {
+       "baslik": "Yürüyüş",
+       "tur": "aliskanlik",
+       "durum": "kaldi",
+       "plan_saat": "18:00",
+       "erteleme": 1
+      }
+     ],
+     "ozet": "İki plandan biri bitti, biri akşama kaldı."
+    },
+    "kadro": [
+     {
+      "ad": "YouTube",
+      "cihaz": "telefon",
+      "kategori": "izle",
+      "dk": 28
+     },
+     {
+      "ad": "Visual Studio Code",
+      "cihaz": "pc",
+      "kategori": "calisma",
+      "dk": 160
+     }
+    ],
+    "repertuvar": [
+     {
+      "ad": "Bir belgesel kanalı",
+      "kategori": "izle",
+      "dk": 28
+     }
+    ]
+   },
+   "beklenen": {
+    "bilinen": true,
+    "okunur": true,
+    "bolumler": {
+     "paragraflar": "gecerli",
+     "kenar_notu": "gecerli",
+     "halka": "bozuk",
+     "kocanlar": "gecerli",
+     "plan": "gecerli",
+     "kadro": "gecerli",
+     "repertuvar": "gecerli"
+    }
+   },
+   "kati_gecerli": false
+  },
+  {
+   "ad": "halka dakikası 1 560'ı aşıyor",
+   "sema": "kulis-gun-1",
+   "tam_ornek": false,
+   "govde": {
+    "tarih": "2026-12-03",
+    "dilim": "Europe/Istanbul",
+    "tamamlandi": false,
+    "bos": false,
+    "baslik": "Sabah sakin, öğleye doğru uzun bir odak.",
+    "paragraflar": [
+     "Güne 06.50'de başladın; ilk saat telefon çoğunlukla sessizdi.",
+     "09.00 ile 11.40 arasında PC'de kesintisiz çalıştın; bu haftanın en uzun odağı."
+    ],
+    "kenar_notu": "iyi bir başlangıç",
+    "halka": {
+     "bas_ms": 1796245200000,
+     "bit_ms": 1796331600000,
+     "simdi_ms": 1796288400000,
+     "izler": [
+      {
+       "cihaz": "telefon",
+       "dilimler": [
+        [
+         430,
+         445,
+         "sosyal"
+        ],
+        [
+         612,
+         640,
+         "izle"
+        ]
+       ]
+      },
+      {
+       "cihaz": "pc",
+       "dilimler": [
+        [
+         540,
+         700,
+         "calisma"
+        ]
+       ]
+      }
+     ],
+     "el_almalar": [
+      1561
+     ],
+     "isler": [
+      {
+       "dk": 615,
+       "baslik": "Faturayı öde",
+       "kesin": true
+      },
+      {
+       "dk": 700,
+       "baslik": "Rapor taslağı",
+       "kesin": false
+      }
+     ],
+     "uykular": [
+      {
+       "bas_dk": 0,
+       "bit_dk": 410,
+       "guven": "orta"
+      }
+     ],
+     "odaklar": [
+      [
+       540,
+       700
+      ]
+     ],
+     "sarj": [
+      [
+       0,
+       400
+      ]
+     ],
+     "adim_saatleri": [
+      [
+       7,
+       320
+      ],
+      [
+       9,
+       900
+      ],
+      [
+       11,
+       1500
+      ]
+     ],
+     "kapsam": [
+      {
+       "kaynak": "telefon",
+       "araliklar": [
+        [
+         0,
+         720
+        ]
+       ]
+      },
+      {
+       "kaynak": "pc",
+       "araliklar": [
+        [
+         480,
+         720
+        ]
+       ]
+      }
+     ]
+    },
+    "kocanlar": [
+     {
+      "anahtar": "ekran",
+      "etiket": "Ekran",
+      "deger": "43 dk",
+      "yaklasik": false
+     },
+     {
+      "anahtar": "adim",
+      "etiket": "Adım",
+      "deger": "2 720",
+      "alt": "dün bu saatte 2 100",
+      "yaklasik": false
+     },
+     {
+      "anahtar": "uyku",
+      "etiket": "Uyku",
+      "deger": "6 sa 50 dk",
+      "yaklasik": true
+     }
+    ],
+    "plan": {
+     "satirlar": [
+      {
+       "baslik": "Faturayı öde",
+       "tur": "is",
+       "durum": "bitti",
+       "plan_saat": "10:00",
+       "bitis_saat": "10:15",
+       "fark_dk": 15,
+       "erteleme": 0
+      },
+      {
+       "baslik": "Yürüyüş",
+       "tur": "aliskanlik",
+       "durum": "kaldi",
+       "plan_saat": "18:00",
+       "erteleme": 1
+      }
+     ],
+     "ozet": "İki plandan biri bitti, biri akşama kaldı."
+    },
+    "kadro": [
+     {
+      "ad": "YouTube",
+      "cihaz": "telefon",
+      "kategori": "izle",
+      "dk": 28
+     },
+     {
+      "ad": "Visual Studio Code",
+      "cihaz": "pc",
+      "kategori": "calisma",
+      "dk": 160
+     }
+    ],
+    "repertuvar": [
+     {
+      "ad": "Bir belgesel kanalı",
+      "kategori": "izle",
+      "dk": 28
+     }
+    ]
+   },
+   "beklenen": {
+    "bilinen": true,
+    "okunur": true,
+    "bolumler": {
+     "paragraflar": "gecerli",
+     "kenar_notu": "gecerli",
+     "halka": "bozuk",
+     "kocanlar": "gecerli",
+     "plan": "gecerli",
+     "kadro": "gecerli",
+     "repertuvar": "gecerli"
+    }
+   },
+   "kati_gecerli": false
+  },
+  {
+   "ad": "halkada uygulama adı (alıcı yok sayar, üretici reddeder)",
+   "sema": "kulis-gun-1",
+   "tam_ornek": false,
+   "govde": {
+    "tarih": "2026-12-03",
+    "dilim": "Europe/Istanbul",
+    "tamamlandi": false,
+    "bos": false,
+    "baslik": "Sabah sakin, öğleye doğru uzun bir odak.",
+    "paragraflar": [
+     "Güne 06.50'de başladın; ilk saat telefon çoğunlukla sessizdi.",
+     "09.00 ile 11.40 arasında PC'de kesintisiz çalıştın; bu haftanın en uzun odağı."
+    ],
+    "kenar_notu": "iyi bir başlangıç",
+    "halka": {
+     "bas_ms": 1796245200000,
+     "bit_ms": 1796331600000,
+     "simdi_ms": 1796288400000,
+     "izler": [
+      {
+       "cihaz": "telefon",
+       "dilimler": [
+        [
+         430,
+         445,
+         "sosyal"
+        ]
+       ],
+       "uygulama": "com.ornek.sosyal"
+      }
+     ],
+     "el_almalar": [
+      430,
+      612,
+      705
+     ],
+     "isler": [
+      {
+       "dk": 615,
+       "baslik": "Faturayı öde",
+       "kesin": true
+      },
+      {
+       "dk": 700,
+       "baslik": "Rapor taslağı",
+       "kesin": false
+      }
+     ],
+     "uykular": [
+      {
+       "bas_dk": 0,
+       "bit_dk": 410,
+       "guven": "orta"
+      }
+     ],
+     "odaklar": [
+      [
+       540,
+       700
+      ]
+     ],
+     "sarj": [
+      [
+       0,
+       400
+      ]
+     ],
+     "adim_saatleri": [
+      [
+       7,
+       320
+      ],
+      [
+       9,
+       900
+      ],
+      [
+       11,
+       1500
+      ]
+     ],
+     "kapsam": [
+      {
+       "kaynak": "telefon",
+       "araliklar": [
+        [
+         0,
+         720
+        ]
+       ]
+      },
+      {
+       "kaynak": "pc",
+       "araliklar": [
+        [
+         480,
+         720
+        ]
+       ]
+      }
+     ]
+    },
+    "kocanlar": [
+     {
+      "anahtar": "ekran",
+      "etiket": "Ekran",
+      "deger": "43 dk",
+      "yaklasik": false
+     },
+     {
+      "anahtar": "adim",
+      "etiket": "Adım",
+      "deger": "2 720",
+      "alt": "dün bu saatte 2 100",
+      "yaklasik": false
+     },
+     {
+      "anahtar": "uyku",
+      "etiket": "Uyku",
+      "deger": "6 sa 50 dk",
+      "yaklasik": true
+     }
+    ],
+    "plan": {
+     "satirlar": [
+      {
+       "baslik": "Faturayı öde",
+       "tur": "is",
+       "durum": "bitti",
+       "plan_saat": "10:00",
+       "bitis_saat": "10:15",
+       "fark_dk": 15,
+       "erteleme": 0
+      },
+      {
+       "baslik": "Yürüyüş",
+       "tur": "aliskanlik",
+       "durum": "kaldi",
+       "plan_saat": "18:00",
+       "erteleme": 1
+      }
+     ],
+     "ozet": "İki plandan biri bitti, biri akşama kaldı."
+    },
+    "kadro": [
+     {
+      "ad": "YouTube",
+      "cihaz": "telefon",
+      "kategori": "izle",
+      "dk": 28
+     },
+     {
+      "ad": "Visual Studio Code",
+      "cihaz": "pc",
+      "kategori": "calisma",
+      "dk": 160
+     }
+    ],
+    "repertuvar": [
+     {
+      "ad": "Bir belgesel kanalı",
+      "kategori": "izle",
+      "dk": 28
+     }
+    ]
+   },
+   "beklenen": {
+    "bilinen": true,
+    "okunur": true,
+    "bolumler": {
+     "paragraflar": "gecerli",
+     "kenar_notu": "gecerli",
+     "halka": "gecerli",
+     "kocanlar": "gecerli",
+     "plan": "gecerli",
+     "kadro": "gecerli",
+     "repertuvar": "gecerli"
+    }
+   },
+   "kati_gecerli": false
+  },
+  {
+   "ad": "kocanlar 7",
+   "sema": "kulis-gun-1",
+   "tam_ornek": false,
+   "govde": {
+    "tarih": "2026-12-03",
+    "dilim": "Europe/Istanbul",
+    "tamamlandi": false,
+    "bos": false,
+    "baslik": "Sabah sakin, öğleye doğru uzun bir odak.",
+    "paragraflar": [
+     "Güne 06.50'de başladın; ilk saat telefon çoğunlukla sessizdi.",
+     "09.00 ile 11.40 arasında PC'de kesintisiz çalıştın; bu haftanın en uzun odağı."
+    ],
+    "kenar_notu": "iyi bir başlangıç",
+    "halka": {
+     "bas_ms": 1796245200000,
+     "bit_ms": 1796331600000,
+     "simdi_ms": 1796288400000,
+     "izler": [
+      {
+       "cihaz": "telefon",
+       "dilimler": [
+        [
+         430,
+         445,
+         "sosyal"
+        ],
+        [
+         612,
+         640,
+         "izle"
+        ]
+       ]
+      },
+      {
+       "cihaz": "pc",
+       "dilimler": [
+        [
+         540,
+         700,
+         "calisma"
+        ]
+       ]
+      }
+     ],
+     "el_almalar": [
+      430,
+      612,
+      705
+     ],
+     "isler": [
+      {
+       "dk": 615,
+       "baslik": "Faturayı öde",
+       "kesin": true
+      },
+      {
+       "dk": 700,
+       "baslik": "Rapor taslağı",
+       "kesin": false
+      }
+     ],
+     "uykular": [
+      {
+       "bas_dk": 0,
+       "bit_dk": 410,
+       "guven": "orta"
+      }
+     ],
+     "odaklar": [
+      [
+       540,
+       700
+      ]
+     ],
+     "sarj": [
+      [
+       0,
+       400
+      ]
+     ],
+     "adim_saatleri": [
+      [
+       7,
+       320
+      ],
+      [
+       9,
+       900
+      ],
+      [
+       11,
+       1500
+      ]
+     ],
+     "kapsam": [
+      {
+       "kaynak": "telefon",
+       "araliklar": [
+        [
+         0,
+         720
+        ]
+       ]
+      },
+      {
+       "kaynak": "pc",
+       "araliklar": [
+        [
+         480,
+         720
+        ]
+       ]
+      }
+     ]
+    },
+    "kocanlar": [
+     {
+      "anahtar": "k",
+      "etiket": "K0",
+      "deger": "1",
+      "yaklasik": false
+     },
+     {
+      "anahtar": "k",
+      "etiket": "K1",
+      "deger": "1",
+      "yaklasik": false
+     },
+     {
+      "anahtar": "k",
+      "etiket": "K2",
+      "deger": "1",
+      "yaklasik": false
+     },
+     {
+      "anahtar": "k",
+      "etiket": "K3",
+      "deger": "1",
+      "yaklasik": false
+     },
+     {
+      "anahtar": "k",
+      "etiket": "K4",
+      "deger": "1",
+      "yaklasik": false
+     },
+     {
+      "anahtar": "k",
+      "etiket": "K5",
+      "deger": "1",
+      "yaklasik": false
+     },
+     {
+      "anahtar": "k",
+      "etiket": "K6",
+      "deger": "1",
+      "yaklasik": false
+     }
+    ],
+    "plan": {
+     "satirlar": [
+      {
+       "baslik": "Faturayı öde",
+       "tur": "is",
+       "durum": "bitti",
+       "plan_saat": "10:00",
+       "bitis_saat": "10:15",
+       "fark_dk": 15,
+       "erteleme": 0
+      },
+      {
+       "baslik": "Yürüyüş",
+       "tur": "aliskanlik",
+       "durum": "kaldi",
+       "plan_saat": "18:00",
+       "erteleme": 1
+      }
+     ],
+     "ozet": "İki plandan biri bitti, biri akşama kaldı."
+    },
+    "kadro": [
+     {
+      "ad": "YouTube",
+      "cihaz": "telefon",
+      "kategori": "izle",
+      "dk": 28
+     },
+     {
+      "ad": "Visual Studio Code",
+      "cihaz": "pc",
+      "kategori": "calisma",
+      "dk": 160
+     }
+    ],
+    "repertuvar": [
+     {
+      "ad": "Bir belgesel kanalı",
+      "kategori": "izle",
+      "dk": 28
+     }
+    ]
+   },
+   "beklenen": {
+    "bilinen": true,
+    "okunur": true,
+    "bolumler": {
+     "paragraflar": "gecerli",
+     "kenar_notu": "gecerli",
+     "halka": "gecerli",
+     "kocanlar": "bozuk",
+     "plan": "gecerli",
+     "kadro": "gecerli",
+     "repertuvar": "gecerli"
+    }
+   },
+   "kati_gecerli": false
+  },
+  {
+   "ad": "plan durumu tanınmıyor",
+   "sema": "kulis-gun-1",
+   "tam_ornek": false,
+   "govde": {
+    "tarih": "2026-12-03",
+    "dilim": "Europe/Istanbul",
+    "tamamlandi": false,
+    "bos": false,
+    "baslik": "Sabah sakin, öğleye doğru uzun bir odak.",
+    "paragraflar": [
+     "Güne 06.50'de başladın; ilk saat telefon çoğunlukla sessizdi.",
+     "09.00 ile 11.40 arasında PC'de kesintisiz çalıştın; bu haftanın en uzun odağı."
+    ],
+    "kenar_notu": "iyi bir başlangıç",
+    "halka": {
+     "bas_ms": 1796245200000,
+     "bit_ms": 1796331600000,
+     "simdi_ms": 1796288400000,
+     "izler": [
+      {
+       "cihaz": "telefon",
+       "dilimler": [
+        [
+         430,
+         445,
+         "sosyal"
+        ],
+        [
+         612,
+         640,
+         "izle"
+        ]
+       ]
+      },
+      {
+       "cihaz": "pc",
+       "dilimler": [
+        [
+         540,
+         700,
+         "calisma"
+        ]
+       ]
+      }
+     ],
+     "el_almalar": [
+      430,
+      612,
+      705
+     ],
+     "isler": [
+      {
+       "dk": 615,
+       "baslik": "Faturayı öde",
+       "kesin": true
+      },
+      {
+       "dk": 700,
+       "baslik": "Rapor taslağı",
+       "kesin": false
+      }
+     ],
+     "uykular": [
+      {
+       "bas_dk": 0,
+       "bit_dk": 410,
+       "guven": "orta"
+      }
+     ],
+     "odaklar": [
+      [
+       540,
+       700
+      ]
+     ],
+     "sarj": [
+      [
+       0,
+       400
+      ]
+     ],
+     "adim_saatleri": [
+      [
+       7,
+       320
+      ],
+      [
+       9,
+       900
+      ],
+      [
+       11,
+       1500
+      ]
+     ],
+     "kapsam": [
+      {
+       "kaynak": "telefon",
+       "araliklar": [
+        [
+         0,
+         720
+        ]
+       ]
+      },
+      {
+       "kaynak": "pc",
+       "araliklar": [
+        [
+         480,
+         720
+        ]
+       ]
+      }
+     ]
+    },
+    "kocanlar": [
+     {
+      "anahtar": "ekran",
+      "etiket": "Ekran",
+      "deger": "43 dk",
+      "yaklasik": false
+     },
+     {
+      "anahtar": "adim",
+      "etiket": "Adım",
+      "deger": "2 720",
+      "alt": "dün bu saatte 2 100",
+      "yaklasik": false
+     },
+     {
+      "anahtar": "uyku",
+      "etiket": "Uyku",
+      "deger": "6 sa 50 dk",
+      "yaklasik": true
+     }
+    ],
+    "plan": {
+     "satirlar": [
+      {
+       "baslik": "X",
+       "tur": "is",
+       "durum": "bilinmiyor",
+       "erteleme": 0
+      }
+     ],
+     "ozet": ""
+    },
+    "kadro": [
+     {
+      "ad": "YouTube",
+      "cihaz": "telefon",
+      "kategori": "izle",
+      "dk": 28
+     },
+     {
+      "ad": "Visual Studio Code",
+      "cihaz": "pc",
+      "kategori": "calisma",
+      "dk": 160
+     }
+    ],
+    "repertuvar": [
+     {
+      "ad": "Bir belgesel kanalı",
+      "kategori": "izle",
+      "dk": 28
+     }
+    ]
+   },
+   "beklenen": {
+    "bilinen": true,
+    "okunur": true,
+    "bolumler": {
+     "paragraflar": "gecerli",
+     "kenar_notu": "gecerli",
+     "halka": "gecerli",
+     "kocanlar": "gecerli",
+     "plan": "bozuk",
+     "kadro": "gecerli",
+     "repertuvar": "gecerli"
+    }
+   },
+   "kati_gecerli": false
+  },
+  {
+   "ad": "paragrafta denetim karakteri",
+   "sema": "kulis-gun-1",
+   "tam_ornek": false,
+   "govde": {
+    "tarih": "2026-12-03",
+    "dilim": "Europe/Istanbul",
+    "tamamlandi": false,
+    "bos": false,
+    "baslik": "Sabah sakin, öğleye doğru uzun bir odak.",
+    "paragraflar": [
+     "bir\nsatır"
+    ],
+    "kenar_notu": "iyi bir başlangıç",
+    "halka": {
+     "bas_ms": 1796245200000,
+     "bit_ms": 1796331600000,
+     "simdi_ms": 1796288400000,
+     "izler": [
+      {
+       "cihaz": "telefon",
+       "dilimler": [
+        [
+         430,
+         445,
+         "sosyal"
+        ],
+        [
+         612,
+         640,
+         "izle"
+        ]
+       ]
+      },
+      {
+       "cihaz": "pc",
+       "dilimler": [
+        [
+         540,
+         700,
+         "calisma"
+        ]
+       ]
+      }
+     ],
+     "el_almalar": [
+      430,
+      612,
+      705
+     ],
+     "isler": [
+      {
+       "dk": 615,
+       "baslik": "Faturayı öde",
+       "kesin": true
+      },
+      {
+       "dk": 700,
+       "baslik": "Rapor taslağı",
+       "kesin": false
+      }
+     ],
+     "uykular": [
+      {
+       "bas_dk": 0,
+       "bit_dk": 410,
+       "guven": "orta"
+      }
+     ],
+     "odaklar": [
+      [
+       540,
+       700
+      ]
+     ],
+     "sarj": [
+      [
+       0,
+       400
+      ]
+     ],
+     "adim_saatleri": [
+      [
+       7,
+       320
+      ],
+      [
+       9,
+       900
+      ],
+      [
+       11,
+       1500
+      ]
+     ],
+     "kapsam": [
+      {
+       "kaynak": "telefon",
+       "araliklar": [
+        [
+         0,
+         720
+        ]
+       ]
+      },
+      {
+       "kaynak": "pc",
+       "araliklar": [
+        [
+         480,
+         720
+        ]
+       ]
+      }
+     ]
+    },
+    "kocanlar": [
+     {
+      "anahtar": "ekran",
+      "etiket": "Ekran",
+      "deger": "43 dk",
+      "yaklasik": false
+     },
+     {
+      "anahtar": "adim",
+      "etiket": "Adım",
+      "deger": "2 720",
+      "alt": "dün bu saatte 2 100",
+      "yaklasik": false
+     },
+     {
+      "anahtar": "uyku",
+      "etiket": "Uyku",
+      "deger": "6 sa 50 dk",
+      "yaklasik": true
+     }
+    ],
+    "plan": {
+     "satirlar": [
+      {
+       "baslik": "Faturayı öde",
+       "tur": "is",
+       "durum": "bitti",
+       "plan_saat": "10:00",
+       "bitis_saat": "10:15",
+       "fark_dk": 15,
+       "erteleme": 0
+      },
+      {
+       "baslik": "Yürüyüş",
+       "tur": "aliskanlik",
+       "durum": "kaldi",
+       "plan_saat": "18:00",
+       "erteleme": 1
+      }
+     ],
+     "ozet": "İki plandan biri bitti, biri akşama kaldı."
+    },
+    "kadro": [
+     {
+      "ad": "YouTube",
+      "cihaz": "telefon",
+      "kategori": "izle",
+      "dk": 28
+     },
+     {
+      "ad": "Visual Studio Code",
+      "cihaz": "pc",
+      "kategori": "calisma",
+      "dk": 160
+     }
+    ],
+    "repertuvar": [
+     {
+      "ad": "Bir belgesel kanalı",
+      "kategori": "izle",
+      "dk": 28
+     }
+    ]
+   },
+   "beklenen": {
+    "bilinen": true,
+    "okunur": true,
+    "bolumler": {
+     "paragraflar": "bozuk",
+     "kenar_notu": "gecerli",
+     "halka": "gecerli",
+     "kocanlar": "gecerli",
+     "plan": "gecerli",
+     "kadro": "gecerli",
+     "repertuvar": "gecerli"
+    }
+   },
+   "kati_gecerli": false
+  },
+  {
+   "ad": "kadro cihazı tanınmıyor",
+   "sema": "kulis-gun-1",
+   "tam_ornek": false,
+   "govde": {
+    "tarih": "2026-12-03",
+    "dilim": "Europe/Istanbul",
+    "tamamlandi": false,
+    "bos": false,
+    "baslik": "Sabah sakin, öğleye doğru uzun bir odak.",
+    "paragraflar": [
+     "Güne 06.50'de başladın; ilk saat telefon çoğunlukla sessizdi.",
+     "09.00 ile 11.40 arasında PC'de kesintisiz çalıştın; bu haftanın en uzun odağı."
+    ],
+    "kenar_notu": "iyi bir başlangıç",
+    "halka": {
+     "bas_ms": 1796245200000,
+     "bit_ms": 1796331600000,
+     "simdi_ms": 1796288400000,
+     "izler": [
+      {
+       "cihaz": "telefon",
+       "dilimler": [
+        [
+         430,
+         445,
+         "sosyal"
+        ],
+        [
+         612,
+         640,
+         "izle"
+        ]
+       ]
+      },
+      {
+       "cihaz": "pc",
+       "dilimler": [
+        [
+         540,
+         700,
+         "calisma"
+        ]
+       ]
+      }
+     ],
+     "el_almalar": [
+      430,
+      612,
+      705
+     ],
+     "isler": [
+      {
+       "dk": 615,
+       "baslik": "Faturayı öde",
+       "kesin": true
+      },
+      {
+       "dk": 700,
+       "baslik": "Rapor taslağı",
+       "kesin": false
+      }
+     ],
+     "uykular": [
+      {
+       "bas_dk": 0,
+       "bit_dk": 410,
+       "guven": "orta"
+      }
+     ],
+     "odaklar": [
+      [
+       540,
+       700
+      ]
+     ],
+     "sarj": [
+      [
+       0,
+       400
+      ]
+     ],
+     "adim_saatleri": [
+      [
+       7,
+       320
+      ],
+      [
+       9,
+       900
+      ],
+      [
+       11,
+       1500
+      ]
+     ],
+     "kapsam": [
+      {
+       "kaynak": "telefon",
+       "araliklar": [
+        [
+         0,
+         720
+        ]
+       ]
+      },
+      {
+       "kaynak": "pc",
+       "araliklar": [
+        [
+         480,
+         720
+        ]
+       ]
+      }
+     ]
+    },
+    "kocanlar": [
+     {
+      "anahtar": "ekran",
+      "etiket": "Ekran",
+      "deger": "43 dk",
+      "yaklasik": false
+     },
+     {
+      "anahtar": "adim",
+      "etiket": "Adım",
+      "deger": "2 720",
+      "alt": "dün bu saatte 2 100",
+      "yaklasik": false
+     },
+     {
+      "anahtar": "uyku",
+      "etiket": "Uyku",
+      "deger": "6 sa 50 dk",
+      "yaklasik": true
+     }
+    ],
+    "plan": {
+     "satirlar": [
+      {
+       "baslik": "Faturayı öde",
+       "tur": "is",
+       "durum": "bitti",
+       "plan_saat": "10:00",
+       "bitis_saat": "10:15",
+       "fark_dk": 15,
+       "erteleme": 0
+      },
+      {
+       "baslik": "Yürüyüş",
+       "tur": "aliskanlik",
+       "durum": "kaldi",
+       "plan_saat": "18:00",
+       "erteleme": 1
+      }
+     ],
+     "ozet": "İki plandan biri bitti, biri akşama kaldı."
+    },
+    "kadro": [
+     {
+      "ad": "Saat",
+      "cihaz": "saat",
+      "kategori": "diger",
+      "dk": 3
+     }
+    ],
+    "repertuvar": [
+     {
+      "ad": "Bir belgesel kanalı",
+      "kategori": "izle",
+      "dk": 28
+     }
+    ]
+   },
+   "beklenen": {
+    "bilinen": true,
+    "okunur": true,
+    "bolumler": {
+     "paragraflar": "gecerli",
+     "kenar_notu": "gecerli",
+     "halka": "gecerli",
+     "kocanlar": "gecerli",
+     "plan": "gecerli",
+     "kadro": "bozuk",
+     "repertuvar": "gecerli"
+    }
+   },
+   "kati_gecerli": false
+  },
+  {
+   "ad": "kenar_notu ve plan yok (isteğe bağlı)",
+   "sema": "kulis-gun-1",
+   "tam_ornek": false,
+   "govde": {
+    "tarih": "2026-12-03",
+    "dilim": "Europe/Istanbul",
+    "tamamlandi": false,
+    "bos": false,
+    "baslik": "Sabah sakin, öğleye doğru uzun bir odak.",
+    "paragraflar": [
+     "Güne 06.50'de başladın; ilk saat telefon çoğunlukla sessizdi.",
+     "09.00 ile 11.40 arasında PC'de kesintisiz çalıştın; bu haftanın en uzun odağı."
+    ],
+    "halka": {
+     "bas_ms": 1796245200000,
+     "bit_ms": 1796331600000,
+     "simdi_ms": 1796288400000,
+     "izler": [
+      {
+       "cihaz": "telefon",
+       "dilimler": [
+        [
+         430,
+         445,
+         "sosyal"
+        ],
+        [
+         612,
+         640,
+         "izle"
+        ]
+       ]
+      },
+      {
+       "cihaz": "pc",
+       "dilimler": [
+        [
+         540,
+         700,
+         "calisma"
+        ]
+       ]
+      }
+     ],
+     "el_almalar": [
+      430,
+      612,
+      705
+     ],
+     "isler": [
+      {
+       "dk": 615,
+       "baslik": "Faturayı öde",
+       "kesin": true
+      },
+      {
+       "dk": 700,
+       "baslik": "Rapor taslağı",
+       "kesin": false
+      }
+     ],
+     "uykular": [
+      {
+       "bas_dk": 0,
+       "bit_dk": 410,
+       "guven": "orta"
+      }
+     ],
+     "odaklar": [
+      [
+       540,
+       700
+      ]
+     ],
+     "sarj": [
+      [
+       0,
+       400
+      ]
+     ],
+     "adim_saatleri": [
+      [
+       7,
+       320
+      ],
+      [
+       9,
+       900
+      ],
+      [
+       11,
+       1500
+      ]
+     ],
+     "kapsam": [
+      {
+       "kaynak": "telefon",
+       "araliklar": [
+        [
+         0,
+         720
+        ]
+       ]
+      },
+      {
+       "kaynak": "pc",
+       "araliklar": [
+        [
+         480,
+         720
+        ]
+       ]
+      }
+     ]
+    },
+    "kocanlar": [
+     {
+      "anahtar": "ekran",
+      "etiket": "Ekran",
+      "deger": "43 dk",
+      "yaklasik": false
+     },
+     {
+      "anahtar": "adim",
+      "etiket": "Adım",
+      "deger": "2 720",
+      "alt": "dün bu saatte 2 100",
+      "yaklasik": false
+     },
+     {
+      "anahtar": "uyku",
+      "etiket": "Uyku",
+      "deger": "6 sa 50 dk",
+      "yaklasik": true
+     }
+    ],
+    "kadro": [
+     {
+      "ad": "YouTube",
+      "cihaz": "telefon",
+      "kategori": "izle",
+      "dk": 28
+     },
+     {
+      "ad": "Visual Studio Code",
+      "cihaz": "pc",
+      "kategori": "calisma",
+      "dk": 160
+     }
+    ],
+    "repertuvar": [
+     {
+      "ad": "Bir belgesel kanalı",
+      "kategori": "izle",
+      "dk": 28
+     }
+    ]
+   },
+   "beklenen": {
+    "bilinen": true,
+    "okunur": true,
+    "bolumler": {
+     "paragraflar": "gecerli",
+     "kenar_notu": "yok",
+     "halka": "gecerli",
+     "kocanlar": "gecerli",
+     "plan": "yok",
+     "kadro": "gecerli",
+     "repertuvar": "gecerli"
+    }
+   },
+   "kati_gecerli": true
+  },
+  {
+   "ad": "repertuvar eksik (zorunlu)",
+   "sema": "kulis-gun-1",
+   "tam_ornek": false,
+   "govde": {
+    "tarih": "2026-12-03",
+    "dilim": "Europe/Istanbul",
+    "tamamlandi": false,
+    "bos": false,
+    "baslik": "Sabah sakin, öğleye doğru uzun bir odak.",
+    "paragraflar": [
+     "Güne 06.50'de başladın; ilk saat telefon çoğunlukla sessizdi.",
+     "09.00 ile 11.40 arasında PC'de kesintisiz çalıştın; bu haftanın en uzun odağı."
+    ],
+    "kenar_notu": "iyi bir başlangıç",
+    "halka": {
+     "bas_ms": 1796245200000,
+     "bit_ms": 1796331600000,
+     "simdi_ms": 1796288400000,
+     "izler": [
+      {
+       "cihaz": "telefon",
+       "dilimler": [
+        [
+         430,
+         445,
+         "sosyal"
+        ],
+        [
+         612,
+         640,
+         "izle"
+        ]
+       ]
+      },
+      {
+       "cihaz": "pc",
+       "dilimler": [
+        [
+         540,
+         700,
+         "calisma"
+        ]
+       ]
+      }
+     ],
+     "el_almalar": [
+      430,
+      612,
+      705
+     ],
+     "isler": [
+      {
+       "dk": 615,
+       "baslik": "Faturayı öde",
+       "kesin": true
+      },
+      {
+       "dk": 700,
+       "baslik": "Rapor taslağı",
+       "kesin": false
+      }
+     ],
+     "uykular": [
+      {
+       "bas_dk": 0,
+       "bit_dk": 410,
+       "guven": "orta"
+      }
+     ],
+     "odaklar": [
+      [
+       540,
+       700
+      ]
+     ],
+     "sarj": [
+      [
+       0,
+       400
+      ]
+     ],
+     "adim_saatleri": [
+      [
+       7,
+       320
+      ],
+      [
+       9,
+       900
+      ],
+      [
+       11,
+       1500
+      ]
+     ],
+     "kapsam": [
+      {
+       "kaynak": "telefon",
+       "araliklar": [
+        [
+         0,
+         720
+        ]
+       ]
+      },
+      {
+       "kaynak": "pc",
+       "araliklar": [
+        [
+         480,
+         720
+        ]
+       ]
+      }
+     ]
+    },
+    "kocanlar": [
+     {
+      "anahtar": "ekran",
+      "etiket": "Ekran",
+      "deger": "43 dk",
+      "yaklasik": false
+     },
+     {
+      "anahtar": "adim",
+      "etiket": "Adım",
+      "deger": "2 720",
+      "alt": "dün bu saatte 2 100",
+      "yaklasik": false
+     },
+     {
+      "anahtar": "uyku",
+      "etiket": "Uyku",
+      "deger": "6 sa 50 dk",
+      "yaklasik": true
+     }
+    ],
+    "plan": {
+     "satirlar": [
+      {
+       "baslik": "Faturayı öde",
+       "tur": "is",
+       "durum": "bitti",
+       "plan_saat": "10:00",
+       "bitis_saat": "10:15",
+       "fark_dk": 15,
+       "erteleme": 0
+      },
+      {
+       "baslik": "Yürüyüş",
+       "tur": "aliskanlik",
+       "durum": "kaldi",
+       "plan_saat": "18:00",
+       "erteleme": 1
+      }
+     ],
+     "ozet": "İki plandan biri bitti, biri akşama kaldı."
+    },
+    "kadro": [
+     {
+      "ad": "YouTube",
+      "cihaz": "telefon",
+      "kategori": "izle",
+      "dk": 28
+     },
+     {
+      "ad": "Visual Studio Code",
+      "cihaz": "pc",
+      "kategori": "calisma",
+      "dk": 160
+     }
+    ]
+   },
+   "beklenen": {
+    "bilinen": true,
+    "okunur": true,
+    "bolumler": {
+     "paragraflar": "gecerli",
+     "kenar_notu": "gecerli",
+     "halka": "gecerli",
+     "kocanlar": "gecerli",
+     "plan": "gecerli",
+     "kadro": "gecerli",
+     "repertuvar": "bozuk"
+    }
+   },
+   "kati_gecerli": false
+  },
+  {
+   "ad": "tarih takvimde yok: sayfa okunamaz",
+   "sema": "kulis-gun-1",
+   "tam_ornek": false,
+   "govde": {
+    "tarih": "2026-02-30",
+    "dilim": "Europe/Istanbul",
+    "tamamlandi": false,
+    "bos": false,
+    "baslik": "Sabah sakin, öğleye doğru uzun bir odak.",
+    "paragraflar": [
+     "Güne 06.50'de başladın; ilk saat telefon çoğunlukla sessizdi.",
+     "09.00 ile 11.40 arasında PC'de kesintisiz çalıştın; bu haftanın en uzun odağı."
+    ],
+    "kenar_notu": "iyi bir başlangıç",
+    "halka": {
+     "bas_ms": 1796245200000,
+     "bit_ms": 1796331600000,
+     "simdi_ms": 1796288400000,
+     "izler": [
+      {
+       "cihaz": "telefon",
+       "dilimler": [
+        [
+         430,
+         445,
+         "sosyal"
+        ],
+        [
+         612,
+         640,
+         "izle"
+        ]
+       ]
+      },
+      {
+       "cihaz": "pc",
+       "dilimler": [
+        [
+         540,
+         700,
+         "calisma"
+        ]
+       ]
+      }
+     ],
+     "el_almalar": [
+      430,
+      612,
+      705
+     ],
+     "isler": [
+      {
+       "dk": 615,
+       "baslik": "Faturayı öde",
+       "kesin": true
+      },
+      {
+       "dk": 700,
+       "baslik": "Rapor taslağı",
+       "kesin": false
+      }
+     ],
+     "uykular": [
+      {
+       "bas_dk": 0,
+       "bit_dk": 410,
+       "guven": "orta"
+      }
+     ],
+     "odaklar": [
+      [
+       540,
+       700
+      ]
+     ],
+     "sarj": [
+      [
+       0,
+       400
+      ]
+     ],
+     "adim_saatleri": [
+      [
+       7,
+       320
+      ],
+      [
+       9,
+       900
+      ],
+      [
+       11,
+       1500
+      ]
+     ],
+     "kapsam": [
+      {
+       "kaynak": "telefon",
+       "araliklar": [
+        [
+         0,
+         720
+        ]
+       ]
+      },
+      {
+       "kaynak": "pc",
+       "araliklar": [
+        [
+         480,
+         720
+        ]
+       ]
+      }
+     ]
+    },
+    "kocanlar": [
+     {
+      "anahtar": "ekran",
+      "etiket": "Ekran",
+      "deger": "43 dk",
+      "yaklasik": false
+     },
+     {
+      "anahtar": "adim",
+      "etiket": "Adım",
+      "deger": "2 720",
+      "alt": "dün bu saatte 2 100",
+      "yaklasik": false
+     },
+     {
+      "anahtar": "uyku",
+      "etiket": "Uyku",
+      "deger": "6 sa 50 dk",
+      "yaklasik": true
+     }
+    ],
+    "plan": {
+     "satirlar": [
+      {
+       "baslik": "Faturayı öde",
+       "tur": "is",
+       "durum": "bitti",
+       "plan_saat": "10:00",
+       "bitis_saat": "10:15",
+       "fark_dk": 15,
+       "erteleme": 0
+      },
+      {
+       "baslik": "Yürüyüş",
+       "tur": "aliskanlik",
+       "durum": "kaldi",
+       "plan_saat": "18:00",
+       "erteleme": 1
+      }
+     ],
+     "ozet": "İki plandan biri bitti, biri akşama kaldı."
+    },
+    "kadro": [
+     {
+      "ad": "YouTube",
+      "cihaz": "telefon",
+      "kategori": "izle",
+      "dk": 28
+     },
+     {
+      "ad": "Visual Studio Code",
+      "cihaz": "pc",
+      "kategori": "calisma",
+      "dk": 160
+     }
+    ],
+    "repertuvar": [
+     {
+      "ad": "Bir belgesel kanalı",
+      "kategori": "izle",
+      "dk": 28
+     }
+    ]
+   },
+   "beklenen": {
+    "bilinen": true,
+    "okunur": false,
+    "bolumler": {
+     "paragraflar": "gecerli",
+     "kenar_notu": "gecerli",
+     "halka": "gecerli",
+     "kocanlar": "gecerli",
+     "plan": "gecerli",
+     "kadro": "gecerli",
+     "repertuvar": "gecerli"
+    }
+   },
+   "kati_gecerli": false
+  },
+  {
+   "ad": "baslik eksik: sayfa okunamaz",
+   "sema": "kulis-gun-1",
+   "tam_ornek": false,
+   "govde": {
+    "tarih": "2026-12-03",
+    "dilim": "Europe/Istanbul",
+    "tamamlandi": false,
+    "bos": false,
+    "paragraflar": [
+     "Güne 06.50'de başladın; ilk saat telefon çoğunlukla sessizdi.",
+     "09.00 ile 11.40 arasında PC'de kesintisiz çalıştın; bu haftanın en uzun odağı."
+    ],
+    "kenar_notu": "iyi bir başlangıç",
+    "halka": {
+     "bas_ms": 1796245200000,
+     "bit_ms": 1796331600000,
+     "simdi_ms": 1796288400000,
+     "izler": [
+      {
+       "cihaz": "telefon",
+       "dilimler": [
+        [
+         430,
+         445,
+         "sosyal"
+        ],
+        [
+         612,
+         640,
+         "izle"
+        ]
+       ]
+      },
+      {
+       "cihaz": "pc",
+       "dilimler": [
+        [
+         540,
+         700,
+         "calisma"
+        ]
+       ]
+      }
+     ],
+     "el_almalar": [
+      430,
+      612,
+      705
+     ],
+     "isler": [
+      {
+       "dk": 615,
+       "baslik": "Faturayı öde",
+       "kesin": true
+      },
+      {
+       "dk": 700,
+       "baslik": "Rapor taslağı",
+       "kesin": false
+      }
+     ],
+     "uykular": [
+      {
+       "bas_dk": 0,
+       "bit_dk": 410,
+       "guven": "orta"
+      }
+     ],
+     "odaklar": [
+      [
+       540,
+       700
+      ]
+     ],
+     "sarj": [
+      [
+       0,
+       400
+      ]
+     ],
+     "adim_saatleri": [
+      [
+       7,
+       320
+      ],
+      [
+       9,
+       900
+      ],
+      [
+       11,
+       1500
+      ]
+     ],
+     "kapsam": [
+      {
+       "kaynak": "telefon",
+       "araliklar": [
+        [
+         0,
+         720
+        ]
+       ]
+      },
+      {
+       "kaynak": "pc",
+       "araliklar": [
+        [
+         480,
+         720
+        ]
+       ]
+      }
+     ]
+    },
+    "kocanlar": [
+     {
+      "anahtar": "ekran",
+      "etiket": "Ekran",
+      "deger": "43 dk",
+      "yaklasik": false
+     },
+     {
+      "anahtar": "adim",
+      "etiket": "Adım",
+      "deger": "2 720",
+      "alt": "dün bu saatte 2 100",
+      "yaklasik": false
+     },
+     {
+      "anahtar": "uyku",
+      "etiket": "Uyku",
+      "deger": "6 sa 50 dk",
+      "yaklasik": true
+     }
+    ],
+    "plan": {
+     "satirlar": [
+      {
+       "baslik": "Faturayı öde",
+       "tur": "is",
+       "durum": "bitti",
+       "plan_saat": "10:00",
+       "bitis_saat": "10:15",
+       "fark_dk": 15,
+       "erteleme": 0
+      },
+      {
+       "baslik": "Yürüyüş",
+       "tur": "aliskanlik",
+       "durum": "kaldi",
+       "plan_saat": "18:00",
+       "erteleme": 1
+      }
+     ],
+     "ozet": "İki plandan biri bitti, biri akşama kaldı."
+    },
+    "kadro": [
+     {
+      "ad": "YouTube",
+      "cihaz": "telefon",
+      "kategori": "izle",
+      "dk": 28
+     },
+     {
+      "ad": "Visual Studio Code",
+      "cihaz": "pc",
+      "kategori": "calisma",
+      "dk": 160
+     }
+    ],
+    "repertuvar": [
+     {
+      "ad": "Bir belgesel kanalı",
+      "kategori": "izle",
+      "dk": 28
+     }
+    ]
+   },
+   "beklenen": {
+    "bilinen": true,
+    "okunur": false,
+    "bolumler": {
+     "paragraflar": "gecerli",
+     "kenar_notu": "gecerli",
+     "halka": "gecerli",
+     "kocanlar": "gecerli",
+     "plan": "gecerli",
+     "kadro": "gecerli",
+     "repertuvar": "gecerli"
+    }
+   },
+   "kati_gecerli": false
+  },
+  {
+   "ad": "bilinmeyen üst alan (alıcı yok sayar, üretici reddeder)",
+   "sema": "kulis-gun-1",
+   "tam_ornek": false,
+   "govde": {
+    "tarih": "2026-12-03",
+    "dilim": "Europe/Istanbul",
+    "tamamlandi": false,
+    "bos": false,
+    "baslik": "Sabah sakin, öğleye doğru uzun bir odak.",
+    "paragraflar": [
+     "Güne 06.50'de başladın; ilk saat telefon çoğunlukla sessizdi.",
+     "09.00 ile 11.40 arasında PC'de kesintisiz çalıştın; bu haftanın en uzun odağı."
+    ],
+    "kenar_notu": "iyi bir başlangıç",
+    "halka": {
+     "bas_ms": 1796245200000,
+     "bit_ms": 1796331600000,
+     "simdi_ms": 1796288400000,
+     "izler": [
+      {
+       "cihaz": "telefon",
+       "dilimler": [
+        [
+         430,
+         445,
+         "sosyal"
+        ],
+        [
+         612,
+         640,
+         "izle"
+        ]
+       ]
+      },
+      {
+       "cihaz": "pc",
+       "dilimler": [
+        [
+         540,
+         700,
+         "calisma"
+        ]
+       ]
+      }
+     ],
+     "el_almalar": [
+      430,
+      612,
+      705
+     ],
+     "isler": [
+      {
+       "dk": 615,
+       "baslik": "Faturayı öde",
+       "kesin": true
+      },
+      {
+       "dk": 700,
+       "baslik": "Rapor taslağı",
+       "kesin": false
+      }
+     ],
+     "uykular": [
+      {
+       "bas_dk": 0,
+       "bit_dk": 410,
+       "guven": "orta"
+      }
+     ],
+     "odaklar": [
+      [
+       540,
+       700
+      ]
+     ],
+     "sarj": [
+      [
+       0,
+       400
+      ]
+     ],
+     "adim_saatleri": [
+      [
+       7,
+       320
+      ],
+      [
+       9,
+       900
+      ],
+      [
+       11,
+       1500
+      ]
+     ],
+     "kapsam": [
+      {
+       "kaynak": "telefon",
+       "araliklar": [
+        [
+         0,
+         720
+        ]
+       ]
+      },
+      {
+       "kaynak": "pc",
+       "araliklar": [
+        [
+         480,
+         720
+        ]
+       ]
+      }
+     ]
+    },
+    "kocanlar": [
+     {
+      "anahtar": "ekran",
+      "etiket": "Ekran",
+      "deger": "43 dk",
+      "yaklasik": false
+     },
+     {
+      "anahtar": "adim",
+      "etiket": "Adım",
+      "deger": "2 720",
+      "alt": "dün bu saatte 2 100",
+      "yaklasik": false
+     },
+     {
+      "anahtar": "uyku",
+      "etiket": "Uyku",
+      "deger": "6 sa 50 dk",
+      "yaklasik": true
+     }
+    ],
+    "plan": {
+     "satirlar": [
+      {
+       "baslik": "Faturayı öde",
+       "tur": "is",
+       "durum": "bitti",
+       "plan_saat": "10:00",
+       "bitis_saat": "10:15",
+       "fark_dk": 15,
+       "erteleme": 0
+      },
+      {
+       "baslik": "Yürüyüş",
+       "tur": "aliskanlik",
+       "durum": "kaldi",
+       "plan_saat": "18:00",
+       "erteleme": 1
+      }
+     ],
+     "ozet": "İki plandan biri bitti, biri akşama kaldı."
+    },
+    "kadro": [
+     {
+      "ad": "YouTube",
+      "cihaz": "telefon",
+      "kategori": "izle",
+      "dk": 28
+     },
+     {
+      "ad": "Visual Studio Code",
+      "cihaz": "pc",
+      "kategori": "calisma",
+      "dk": 160
+     }
+    ],
+    "repertuvar": [
+     {
+      "ad": "Bir belgesel kanalı",
+      "kategori": "izle",
+      "dk": 28
+     }
+    ],
+    "hava": "güneşli"
+   },
+   "beklenen": {
+    "bilinen": true,
+    "okunur": true,
+    "bolumler": {
+     "paragraflar": "gecerli",
+     "kenar_notu": "gecerli",
+     "halka": "gecerli",
+     "kocanlar": "gecerli",
+     "plan": "gecerli",
+     "kadro": "gecerli",
+     "repertuvar": "gecerli"
+    }
+   },
+   "kati_gecerli": false
+  },
+  {
+   "ad": "koçanda bilinmeyen alan",
+   "sema": "kulis-gun-1",
+   "tam_ornek": false,
+   "govde": {
+    "tarih": "2026-12-03",
+    "dilim": "Europe/Istanbul",
+    "tamamlandi": false,
+    "bos": false,
+    "baslik": "Sabah sakin, öğleye doğru uzun bir odak.",
+    "paragraflar": [
+     "Güne 06.50'de başladın; ilk saat telefon çoğunlukla sessizdi.",
+     "09.00 ile 11.40 arasında PC'de kesintisiz çalıştın; bu haftanın en uzun odağı."
+    ],
+    "kenar_notu": "iyi bir başlangıç",
+    "halka": {
+     "bas_ms": 1796245200000,
+     "bit_ms": 1796331600000,
+     "simdi_ms": 1796288400000,
+     "izler": [
+      {
+       "cihaz": "telefon",
+       "dilimler": [
+        [
+         430,
+         445,
+         "sosyal"
+        ],
+        [
+         612,
+         640,
+         "izle"
+        ]
+       ]
+      },
+      {
+       "cihaz": "pc",
+       "dilimler": [
+        [
+         540,
+         700,
+         "calisma"
+        ]
+       ]
+      }
+     ],
+     "el_almalar": [
+      430,
+      612,
+      705
+     ],
+     "isler": [
+      {
+       "dk": 615,
+       "baslik": "Faturayı öde",
+       "kesin": true
+      },
+      {
+       "dk": 700,
+       "baslik": "Rapor taslağı",
+       "kesin": false
+      }
+     ],
+     "uykular": [
+      {
+       "bas_dk": 0,
+       "bit_dk": 410,
+       "guven": "orta"
+      }
+     ],
+     "odaklar": [
+      [
+       540,
+       700
+      ]
+     ],
+     "sarj": [
+      [
+       0,
+       400
+      ]
+     ],
+     "adim_saatleri": [
+      [
+       7,
+       320
+      ],
+      [
+       9,
+       900
+      ],
+      [
+       11,
+       1500
+      ]
+     ],
+     "kapsam": [
+      {
+       "kaynak": "telefon",
+       "araliklar": [
+        [
+         0,
+         720
+        ]
+       ]
+      },
+      {
+       "kaynak": "pc",
+       "araliklar": [
+        [
+         480,
+         720
+        ]
+       ]
+      }
+     ]
+    },
+    "kocanlar": [
+     {
+      "anahtar": "ekran",
+      "etiket": "Ekran",
+      "deger": "43 dk",
+      "yaklasik": false,
+      "renk": "mavi"
+     }
+    ],
+    "plan": {
+     "satirlar": [
+      {
+       "baslik": "Faturayı öde",
+       "tur": "is",
+       "durum": "bitti",
+       "plan_saat": "10:00",
+       "bitis_saat": "10:15",
+       "fark_dk": 15,
+       "erteleme": 0
+      },
+      {
+       "baslik": "Yürüyüş",
+       "tur": "aliskanlik",
+       "durum": "kaldi",
+       "plan_saat": "18:00",
+       "erteleme": 1
+      }
+     ],
+     "ozet": "İki plandan biri bitti, biri akşama kaldı."
+    },
+    "kadro": [
+     {
+      "ad": "YouTube",
+      "cihaz": "telefon",
+      "kategori": "izle",
+      "dk": 28
+     },
+     {
+      "ad": "Visual Studio Code",
+      "cihaz": "pc",
+      "kategori": "calisma",
+      "dk": 160
+     }
+    ],
+    "repertuvar": [
+     {
+      "ad": "Bir belgesel kanalı",
+      "kategori": "izle",
+      "dk": 28
+     }
+    ]
+   },
+   "beklenen": {
+    "bilinen": true,
+    "okunur": true,
+    "bolumler": {
+     "paragraflar": "gecerli",
+     "kenar_notu": "gecerli",
+     "halka": "gecerli",
+     "kocanlar": "gecerli",
+     "plan": "gecerli",
+     "kadro": "gecerli",
+     "repertuvar": "gecerli"
+    }
+   },
+   "kati_gecerli": false
+  },
+  {
+   "ad": "hafta gunler 6",
+   "sema": "kulis-hafta-1",
+   "tam_ornek": false,
+   "govde": {
+    "baslangic": "2026-11-30",
+    "bitis": "2026-12-06",
+    "ad": {
+     "baslik": "Odaklı bir hafta",
+     "alt": "PC'de geçen süre geçen haftadan %20 fazla"
+    },
+    "gunler": [
+     {
+      "tarih": "2026-11-30",
+      "bos": false,
+      "ekran_dk": 160,
+      "biten_is": 2,
+      "adim": 5200,
+      "uyku_dk": 430
+     },
+     {
+      "tarih": "2026-12-01",
+      "bos": false,
+      "ekran_dk": 180,
+      "biten_is": 3,
+      "adim": 5500,
+      "uyku_dk": 430
+     },
+     {
+      "tarih": "2026-12-02",
+      "bos": true
+     },
+     {
+      "tarih": "2026-12-03",
+      "bos": false,
+      "ekran_dk": 43,
+      "adim": 2720
+     },
+     {
+      "tarih": "2026-12-04",
+      "bos": true
+     },
+     {
+      "tarih": "2026-12-05",
+      "bos": true
+     }
+    ],
+    "sayilar": [
+     {
+      "anahtar": "ekran",
+      "etiket": "Ekran",
+      "deger": "6 sa 23 dk",
+      "onceki": "7 sa 10 dk"
+     },
+     {
+      "anahtar": "is",
+      "etiket": "Biten iş",
+      "deger": "5"
+     }
+    ],
+    "en_verimli_gun": "2026-12-01",
+    "en_hareketli_gun": null
+   },
+   "beklenen": {
+    "bilinen": true,
+    "okunur": true,
+    "bolumler": {
+     "ad": "gecerli",
+     "gunler": "bozuk",
+     "sayilar": "gecerli",
+     "en_verimli_gun": "gecerli",
+     "en_hareketli_gun": "gecerli"
+    }
+   },
+   "kati_gecerli": false
+  },
+  {
+   "ad": "hafta isteğe bağlı günler yok",
+   "sema": "kulis-hafta-1",
+   "tam_ornek": false,
+   "govde": {
+    "baslangic": "2026-11-30",
+    "bitis": "2026-12-06",
+    "ad": {
+     "baslik": "Odaklı bir hafta",
+     "alt": "PC'de geçen süre geçen haftadan %20 fazla"
+    },
+    "gunler": [
+     {
+      "tarih": "2026-11-30",
+      "bos": false,
+      "ekran_dk": 160,
+      "biten_is": 2,
+      "adim": 5200,
+      "uyku_dk": 430
+     },
+     {
+      "tarih": "2026-12-01",
+      "bos": false,
+      "ekran_dk": 180,
+      "biten_is": 3,
+      "adim": 5500,
+      "uyku_dk": 430
+     },
+     {
+      "tarih": "2026-12-02",
+      "bos": true
+     },
+     {
+      "tarih": "2026-12-03",
+      "bos": false,
+      "ekran_dk": 43,
+      "adim": 2720
+     },
+     {
+      "tarih": "2026-12-04",
+      "bos": true
+     },
+     {
+      "tarih": "2026-12-05",
+      "bos": true
+     },
+     {
+      "tarih": "2026-12-06",
+      "bos": true
+     }
+    ],
+    "sayilar": [
+     {
+      "anahtar": "ekran",
+      "etiket": "Ekran",
+      "deger": "6 sa 23 dk",
+      "onceki": "7 sa 10 dk"
+     },
+     {
+      "anahtar": "is",
+      "etiket": "Biten iş",
+      "deger": "5"
+     }
+    ]
+   },
+   "beklenen": {
+    "bilinen": true,
+    "okunur": true,
+    "bolumler": {
+     "ad": "gecerli",
+     "gunler": "gecerli",
+     "sayilar": "gecerli",
+     "en_verimli_gun": "yok",
+     "en_hareketli_gun": "yok"
+    }
+   },
+   "kati_gecerli": true
+  },
+  {
+   "ad": "genel kaynak hâli bilinmiyor (açık küme)",
+   "sema": "kulis-genel-1",
+   "tam_ornek": false,
+   "govde": {
+    "kategoriler": [
+     {
+      "kod": "sosyal",
+      "ad": "Sosyal"
+     },
+     {
+      "kod": "izle",
+      "ad": "İzle"
+     },
+     {
+      "kod": "oku",
+      "ad": "Oku"
+     },
+     {
+      "kod": "calisma",
+      "ad": "Çalışma"
+     }
+    ],
+    "rekorlar": [
+     {
+      "metin": "Bu ayın en uzun odağı: 2 sa 40 dk.",
+      "tarih": "2026-12-03",
+      "yeni": true
+     }
+    ],
+    "seriler": [
+     {
+      "etiket": "Her gün 5 000 adım",
+      "guncel": 3,
+      "en_uzun": 11,
+      "bugun": false
+     }
+    ],
+    "notlar": {
+     "ogreniyor": {
+      "eldeki_gun": 9,
+      "gereken_gun": 14
+     },
+     "metin": "Suflör senin günlerini tanımaya devam ediyor.",
+     "liste": [
+      {
+       "baslik": "Sabahlar sakin",
+       "metin": "Hafta içi ilk saat telefona az dokunuyorsun.",
+       "dayanak": "son 9 günün 7'si"
+      }
+     ]
+    },
+    "kaynaklar": [
+     {
+      "kaynak": "yeni",
+      "ad": "Yeni kaynak",
+      "grup": "telefon",
+      "hal": "yeni_hal"
+     }
+    ]
+   },
+   "beklenen": {
+    "bilinen": true,
+    "okunur": true,
+    "bolumler": {
+     "kategoriler": "gecerli",
+     "rekorlar": "gecerli",
+     "seriler": "gecerli",
+     "notlar": "gecerli",
+     "kaynaklar": "gecerli"
+    }
+   },
+   "kati_gecerli": true
+  },
+  {
+   "ad": "genel kategori kodu büyük harf",
+   "sema": "kulis-genel-1",
+   "tam_ornek": false,
+   "govde": {
+    "kategoriler": [
+     {
+      "kod": "Sosyal",
+      "ad": "Sosyal"
+     }
+    ],
+    "rekorlar": [
+     {
+      "metin": "Bu ayın en uzun odağı: 2 sa 40 dk.",
+      "tarih": "2026-12-03",
+      "yeni": true
+     }
+    ],
+    "seriler": [
+     {
+      "etiket": "Her gün 5 000 adım",
+      "guncel": 3,
+      "en_uzun": 11,
+      "bugun": false
+     }
+    ],
+    "notlar": {
+     "ogreniyor": {
+      "eldeki_gun": 9,
+      "gereken_gun": 14
+     },
+     "metin": "Suflör senin günlerini tanımaya devam ediyor.",
+     "liste": [
+      {
+       "baslik": "Sabahlar sakin",
+       "metin": "Hafta içi ilk saat telefona az dokunuyorsun.",
+       "dayanak": "son 9 günün 7'si"
+      }
+     ]
+    },
+    "kaynaklar": [
+     {
+      "kaynak": "kullanim",
+      "ad": "Ekran kullanımı",
+      "grup": "telefon",
+      "hal": "calisiyor",
+      "son_veri_ms": 1796287800000
+     },
+     {
+      "kaynak": "pc",
+      "ad": "PC",
+      "grup": "pc",
+      "hal": "ulasilamiyor",
+      "son_veri_ms": 1796281200000
+     },
+     {
+      "kaynak": "steam",
+      "ad": "Steam",
+      "grup": "hesap",
+      "hal": "giris_gerekli"
+     }
+    ]
+   },
+   "beklenen": {
+    "bilinen": true,
+    "okunur": true,
+    "bolumler": {
+     "kategoriler": "bozuk",
+     "rekorlar": "gecerli",
+     "seriler": "gecerli",
+     "notlar": "gecerli",
+     "kaynaklar": "gecerli"
+    }
+   },
+   "kati_gecerli": false
+  },
+  {
+   "ad": "ezber madde türü büyük harf",
+   "sema": "ezber-1",
+   "tam_ornek": false,
+   "govde": {
+    "hesap_ms": 1796284800000,
+    "gruplar": [
+     {
+      "kod": "yerler",
+      "ad": "Yerler"
+     },
+     {
+      "kod": "aliskanliklar",
+      "ad": "Alışkanlıklar"
+     }
+    ],
+    "maddeler": [
+     {
+      "anahtar": "x",
+      "tur": "Yer",
+      "grup": "yerler",
+      "cumle": "Bir cümle.",
+      "dayanak_metni": "son 30 günde 6 kez",
+      "hal": "taze",
+      "isaret": "yok",
+      "ilk_gun": "2026-11-02",
+      "son_gecis_gun": "2026-12-02",
+      "cetele": [
+       true,
+       false,
+       true,
+       true
+      ]
+     }
+    ],
+    "eskiler": [
+     {
+      "anahtar": "yer:kutuphane",
+      "tur": "yer.ziyaret",
+      "grup": "yerler",
+      "cumle": "Cumartesileri kütüphaneye gidiyordun.",
+      "dayanak_metni": "son 30 günde 6 kez",
+      "hal": "eski",
+      "isaret": "yok",
+      "ilk_gun": "2026-11-02",
+      "son_gecis_gun": "2026-12-02",
+      "cetele": [
+       true,
+       false,
+       true,
+       true
+      ]
+     }
+    ],
+    "eren_notlari": [
+     {
+      "metin": "Bu hafta okuma saatin biraz kaydı; belki ekranı erken kapatmak işe yarar.",
+      "tarih": "2026-12-02",
+      "tur": "oneri"
+     }
+    ]
+   },
+   "beklenen": {
+    "bilinen": true,
+    "okunur": true,
+    "bolumler": {
+     "hesap_ms": "gecerli",
+     "ogreniyor": "yok",
+     "gruplar": "gecerli",
+     "maddeler": "bozuk",
+     "eskiler": "gecerli",
+     "eren_notlari": "gecerli"
+    }
+   },
+   "kati_gecerli": false
+  },
+  {
+   "ad": "ezber not türü tanınmıyor",
+   "sema": "ezber-1",
+   "tam_ornek": false,
+   "govde": {
+    "hesap_ms": 1796284800000,
+    "gruplar": [
+     {
+      "kod": "yerler",
+      "ad": "Yerler"
+     },
+     {
+      "kod": "aliskanliklar",
+      "ad": "Alışkanlıklar"
+     }
+    ],
+    "maddeler": [
+     {
+      "anahtar": "yer:spor-salonu",
+      "tur": "yer.ziyaret",
+      "grup": "yerler",
+      "cumle": "Salı ve perşembe akşamları spor salonuna gidiyorsun.",
+      "dayanak_metni": "son 30 günde 6 kez",
+      "hal": "taze",
+      "isaret": "yok",
+      "ilk_gun": "2026-11-02",
+      "son_gecis_gun": "2026-12-02",
+      "cetele": [
+       true,
+       false,
+       true,
+       true
+      ]
+     },
+     {
+      "anahtar": "aliskanlik:okuma",
+      "tur": "aliskanlik",
+      "grup": "aliskanliklar",
+      "cumle": "Yatmadan önce yarım saat okuyorsun.",
+      "dayanak_metni": "son 30 günde 6 kez",
+      "hal": "taze",
+      "isaret": "dogru",
+      "ilk_gun": "2026-11-02",
+      "son_gecis_gun": "2026-12-02",
+      "cetele": [
+       true,
+       false,
+       true,
+       true
+      ],
+      "alt_satir": "en çok çarşamba"
+     }
+    ],
+    "eskiler": [
+     {
+      "anahtar": "yer:kutuphane",
+      "tur": "yer.ziyaret",
+      "grup": "yerler",
+      "cumle": "Cumartesileri kütüphaneye gidiyordun.",
+      "dayanak_metni": "son 30 günde 6 kez",
+      "hal": "eski",
+      "isaret": "yok",
+      "ilk_gun": "2026-11-02",
+      "son_gecis_gun": "2026-12-02",
+      "cetele": [
+       true,
+       false,
+       true,
+       true
+      ]
+     }
+    ],
+    "eren_notlari": [
+     {
+      "metin": "?",
+      "tarih": "2026-12-02",
+      "tur": "soru"
+     }
+    ]
+   },
+   "beklenen": {
+    "bilinen": true,
+    "okunur": true,
+    "bolumler": {
+     "hesap_ms": "gecerli",
+     "ogreniyor": "yok",
+     "gruplar": "gecerli",
+     "maddeler": "gecerli",
+     "eskiler": "gecerli",
+     "eren_notlari": "bozuk"
+    }
+   },
+   "kati_gecerli": false
+  },
+  {
+   "ad": "bilinmeyen şema",
+   "sema": "kulis-gun-2",
+   "tam_ornek": false,
+   "govde": {
+    "tarih": "2026-12-03",
+    "dilim": "Europe/Istanbul",
+    "tamamlandi": false,
+    "bos": false,
+    "baslik": "Sabah sakin, öğleye doğru uzun bir odak.",
+    "paragraflar": [
+     "Güne 06.50'de başladın; ilk saat telefon çoğunlukla sessizdi.",
+     "09.00 ile 11.40 arasında PC'de kesintisiz çalıştın; bu haftanın en uzun odağı."
+    ],
+    "kenar_notu": "iyi bir başlangıç",
+    "halka": {
+     "bas_ms": 1796245200000,
+     "bit_ms": 1796331600000,
+     "simdi_ms": 1796288400000,
+     "izler": [
+      {
+       "cihaz": "telefon",
+       "dilimler": [
+        [
+         430,
+         445,
+         "sosyal"
+        ],
+        [
+         612,
+         640,
+         "izle"
+        ]
+       ]
+      },
+      {
+       "cihaz": "pc",
+       "dilimler": [
+        [
+         540,
+         700,
+         "calisma"
+        ]
+       ]
+      }
+     ],
+     "el_almalar": [
+      430,
+      612,
+      705
+     ],
+     "isler": [
+      {
+       "dk": 615,
+       "baslik": "Faturayı öde",
+       "kesin": true
+      },
+      {
+       "dk": 700,
+       "baslik": "Rapor taslağı",
+       "kesin": false
+      }
+     ],
+     "uykular": [
+      {
+       "bas_dk": 0,
+       "bit_dk": 410,
+       "guven": "orta"
+      }
+     ],
+     "odaklar": [
+      [
+       540,
+       700
+      ]
+     ],
+     "sarj": [
+      [
+       0,
+       400
+      ]
+     ],
+     "adim_saatleri": [
+      [
+       7,
+       320
+      ],
+      [
+       9,
+       900
+      ],
+      [
+       11,
+       1500
+      ]
+     ],
+     "kapsam": [
+      {
+       "kaynak": "telefon",
+       "araliklar": [
+        [
+         0,
+         720
+        ]
+       ]
+      },
+      {
+       "kaynak": "pc",
+       "araliklar": [
+        [
+         480,
+         720
+        ]
+       ]
+      }
+     ]
+    },
+    "kocanlar": [
+     {
+      "anahtar": "ekran",
+      "etiket": "Ekran",
+      "deger": "43 dk",
+      "yaklasik": false
+     },
+     {
+      "anahtar": "adim",
+      "etiket": "Adım",
+      "deger": "2 720",
+      "alt": "dün bu saatte 2 100",
+      "yaklasik": false
+     },
+     {
+      "anahtar": "uyku",
+      "etiket": "Uyku",
+      "deger": "6 sa 50 dk",
+      "yaklasik": true
+     }
+    ],
+    "plan": {
+     "satirlar": [
+      {
+       "baslik": "Faturayı öde",
+       "tur": "is",
+       "durum": "bitti",
+       "plan_saat": "10:00",
+       "bitis_saat": "10:15",
+       "fark_dk": 15,
+       "erteleme": 0
+      },
+      {
+       "baslik": "Yürüyüş",
+       "tur": "aliskanlik",
+       "durum": "kaldi",
+       "plan_saat": "18:00",
+       "erteleme": 1
+      }
+     ],
+     "ozet": "İki plandan biri bitti, biri akşama kaldı."
+    },
+    "kadro": [
+     {
+      "ad": "YouTube",
+      "cihaz": "telefon",
+      "kategori": "izle",
+      "dk": 28
+     },
+     {
+      "ad": "Visual Studio Code",
+      "cihaz": "pc",
+      "kategori": "calisma",
+      "dk": 160
+     }
+    ],
+    "repertuvar": [
+     {
+      "ad": "Bir belgesel kanalı",
+      "kategori": "izle",
+      "dk": 28
+     }
+    ]
+   },
+   "beklenen": {
+    "bilinen": false
+   },
+   "kati_gecerli": false
+  }
+ ]
+}
