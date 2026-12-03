@@ -117,7 +117,13 @@ class SaatSicramasiTest {
 
     /** Hiçbir defterin geçmiş satırı ve hiçbir kaynağın gözlem dönemi düşmedi. */
     private fun hicbirSeySilinmedi(once: Gecmis) {
-        for (d in Defter.entries) assertEquals("${d.anahtar} defterinin geçmişi silindi", once.satirlar[d], depo.oku(d, 0, gecmisSonu))
+        for (d in Defter.entries) {
+            val simdi = depo.oku(d, 0, gecmisSonu)
+            // Günlük bildirim sayıları güvenilen saatle biten gün için eklenebilir (sıçramadan sonra geçen gerçek gün);
+            // hiçbiri silinmez.
+            if (d == Defter.BILDIRIM_GUN) assertTrue("${d.anahtar} defterinin geçmişi silindi", simdi.containsAll(once.satirlar.getValue(d)))
+            else assertEquals("${d.anahtar} defterinin geçmişi silindi", once.satirlar[d], simdi)
+        }
         for (k in once.donemler.keys) {
             val simdi = kayit.imlec(k).kapsam
             val eski = once.donemler.getValue(k)

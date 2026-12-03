@@ -38,7 +38,11 @@ data class BildirimAni(
     val kategori: String? = null,
     val kisayol: String? = null,
     val konusmaAdi: String? = null,
-)
+) {
+    /** Hata ya da günlük satırına düşerse ham kısayolu (numara taşıyabilir) ve adı göstermez. */
+    override fun toString(): String =
+        "BildirimAni(anMs=$anMs, paket=$paket, kategori=$kategori, kisayol=${if (kisayol == null) "-" else "…"}, konusmaAdi=${if (konusmaAdi == null) "-" else "…"})"
+}
 
 /** `bildirim` defterinin satırı: sayılan bir bildirim. [konusma] `k_…` kimliği ya da `null`. */
 data class BildirimKaydi(val anMs: Long, val paket: String, val kategori: String?, val konusma: String?)
@@ -157,9 +161,24 @@ object KonusmaKimligi {
         return ON + ozet.take(8).joinToString("") { "%02x".format(it) }
     }
 
-    /** Adın saklanan biçimi: tek satır, boşluklar teklenmiş, en çok [AD_EN_UZUN]; boşsa `null`. */
+    /**
+     * Adın saklanan biçimi: tek satır, boşluklar teklenmiş, en çok [AD_EN_UZUN]; boşsa `null`. Ad başkasının seçtiği
+     * metindir (grubun adını her üye değiştirebilir) ve Ezber'in cümlesine girer: her tür boşluk ve satır ayırıcı tek
+     * boşluğa, denetim ve biçim karakterleri (yön denetimi, sıfır genişlikli boşluk) atılır; yalnız birleştiriciler
+     * (U+200C, U+200D: emoji dizileri, bazı yazılar) kalır.
+     */
     fun ad(ham: String?): String? {
-        val tek = ham?.replace(Regex("\\s+"), " ")?.trim().orEmpty()
+        val temiz = ham?.let { s ->
+            buildString(s.length) {
+                for (c in s) when {
+                    Character.isWhitespace(c) || Character.isSpaceChar(c) -> append(' ')
+                    c == '‌' || c == '‍' -> append(c)
+                    Character.getType(c).let { t -> t == Character.CONTROL.toInt() || t == Character.FORMAT.toInt() } -> {}
+                    else -> append(c)
+                }
+            }
+        }
+        val tek = temiz?.replace(Regex(" +"), " ")?.trim().orEmpty()
         if (tek.isEmpty()) return null
         if (tek.length <= AD_EN_UZUN) return tek
         var n = AD_EN_UZUN - 1
@@ -250,13 +269,16 @@ class BildirimDefteri(private val depo: GozlemDeposu) {
     fun ozetSonu(): LocalDate? = depo.tablo(OZET)["son"]?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
 
     /**
-     * Biten günlerin ham satırlarını günlük sayılara çevirir (en çok ham satırların ömrü kadar geriye). Yinelenirse
-     * aynı satırlar yeniden yazılmaz (defter tekilleştirir).
+     * Biten günlerin ham satırlarını günlük sayılara çevirir (son çevrilen günden, yoksa ilk ham satırdan; hiçbir gün
+     * atlanmaz: atlanan günün ham satırları sayıya dönmeden budanırdı). Yinelenirse aynı satırlar yeniden yazılmaz
+     * (defter tekilleştirir). [guvenilenMs] güvenilen saattir (`GozlemToplayici.guvenilenSaat`), telefonun saati
+     * değil: yıllar ileri alınmış saatle "biten günler" ileri taşınsaydı, saat düzelince gerçek günler çevrilmiş
+     * sayılır, sayıları okunmaz ve ham satırları sayıya dönmeden giderdi.
      */
-    fun ozetle(simdiMs: Long, dilim: ZoneId) {
+    fun ozetle(guvenilenMs: Long, dilim: ZoneId) {
         val ilk = depo.ilkAn(Defter.BILDIRIM) ?: return
-        val son = gunu(simdiMs - OZET_PAYI_MS, dilim).minusDays(1)
-        var g = maxOf(ozetSonu()?.plusDays(1) ?: gunu(ilk, dilim), gunu(ilk, dilim), son.minusDays(HAM_SAKLAMA_GUN + 1))
+        val son = gunu(guvenilenMs - OZET_PAYI_MS, dilim).minusDays(1)
+        var g = maxOf(ozetSonu()?.plusDays(1) ?: gunu(ilk, dilim), gunu(ilk, dilim))
         if (g.isAfter(son)) return
         val satirlar = ArrayList<HamSatir>()
         while (!g.isAfter(son)) {
@@ -273,16 +295,22 @@ class BildirimDefteri(private val depo: GozlemDeposu) {
     /**
      * Ömrü dolanları siler: ham satırlar [HAM_SAKLAMA_GUN], adlar son görülmeden [AD_SAKLAMA_GUN] gün sonra. Önce biten
      * günler sayıya çevrilir (kaynak kapalıyken de: ham satır sayısı kalmadan gitmesin). [guvenilenMs] `null`: saate
-     * güvenilmiyor, hiçbir şey silinmez.
+     * güvenilmiyor, hiçbir şey çevrilmez ve silinmez.
      */
-    fun bakim(simdiMs: Long, dilim: ZoneId, guvenilenMs: Long?) {
-        ozetle(simdiMs, dilim)
+    fun bakim(dilim: ZoneId, guvenilenMs: Long?) {
         if (guvenilenMs == null) return
+        ozetle(guvenilenMs, dilim)
         val sinir = minOf(guvenilenMs - HAM_SAKLAMA_GUN * GUN_MS, ozetSonu()?.let { gunBasi(it.plusDays(1), dilim) } ?: Long.MIN_VALUE)
         if (sinir != Long.MIN_VALUE) depo.buda(Defter.BILDIRIM, sinir)
+        // Gelecekte görünen son görülme (saat geri alınmış) güvenilen saate çekilir: ad 90 günden uzun kalmasın.
         val t = depo.tablo(KONUSMALAR)
-        val kalan = t.filter { (k, v) -> (coz(k, v)?.sonMs ?: 0L) >= guvenilenMs - AD_SAKLAMA_GUN * GUN_MS }
-        if (kalan.size != t.size) depo.tabloYaz(KONUSMALAR, kalan)
+        val kalan = LinkedHashMap<String, String>()
+        for ((k, v) in t) {
+            val a = coz(k, v) ?: continue
+            if (a.sonMs < guvenilenMs - AD_SAKLAMA_GUN * GUN_MS) continue
+            kalan[k] = if (a.sonMs > guvenilenMs) "${TsvKacis.kac(a.ad)}\t${TsvKacis.kac(a.paket)}\t$guvenilenMs" else v
+        }
+        if (kalan != t) depo.tabloYaz(KONUSMALAR, kalan)
     }
 
     /**

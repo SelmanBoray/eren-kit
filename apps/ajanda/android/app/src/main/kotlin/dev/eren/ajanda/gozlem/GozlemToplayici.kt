@@ -233,7 +233,7 @@ class GozlemToplayici(
         if (guvenilen != null && gun != sonBudamaGunu) {
             // Bildirim sayıları: biten günler sayıya çevrilir (kaynak kapalıyken de), sonra ham satırların ve konuşma
             // adlarının kısa ömrü (EZBER.md §3.2). Kulis'in gün hesabına girmez.
-            BildirimDefteri(kayit.depo).bakim(ms, saat().zone, guvenilen)
+            BildirimDefteri(kayit.depo).bakim(saat().zone, guvenilen)
             kayit.depo.buda(guvenilen - HAM_SAKLAMA_GUN * GUN_MS)
             // Video ve müzik adlarının ömrü kısadır: ad gider, oturumun süresi ve uygulaması kalır.
             val adSiniri = guvenilen - MEDYA_AD_SAKLAMA_GUN * GUN_MS
@@ -503,7 +503,8 @@ class GozlemToplayici(
             return 0
         }
         bildirimKapsami(ms, bagli, guvenilen, kayit.geriDoldurmaSiniri(Kaynak.BILDIRIM))
-        BildirimDefteri(kayit.depo).ozetle(ms, saat().zone)
+        // Güvenilen saatle: yanlış ileri saat "biten günleri" ileri taşımasın (BildirimDefteri.ozetle).
+        if (guvenilen != null) BildirimDefteri(kayit.depo).ozetle(guvenilen, saat().zone)
         return 0
     }
 
@@ -537,7 +538,8 @@ class GozlemToplayici(
         val ms = maxOf(simdi, gecerli.maxOfOrNull { it.anMs } ?: Long.MIN_VALUE)
         // Hiçbir şey yazılmadan önce (saat sıçraması; bkz. guvenilenSaat).
         val guvenilen = guvenilenSaat(ms)
-        BildirimDefteri(kayit.depo).yaz(gecerli, ms)
+        // Konuşma adının son görülmesi güvenilen saatle: yanlış ileri saat adın 90 günlük ömrünü uzatmasın.
+        BildirimDefteri(kayit.depo).yaz(gecerli, guvenilen ?: ms)
         bildirimKapsami(ms, bagliBeriMs, guvenilen, sinir)
         return ToplamaEtkisi()
     }

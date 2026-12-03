@@ -106,7 +106,94 @@ class BildirimTest {
         assertEquals(KonusmaKimligi.AD_EN_UZUN, KonusmaKimligi.ad("x".repeat(200))!!.length)
     }
 
+    /**
+     * Ad başkasının seçtiği metindir (grubun adını her üye değiştirebilir) ve Ezber'in cümlesinin içine girer: yön
+     * denetimi (cümleyi görünürde ters çevirir), satır ayırıcı ve öteki denetim karakterleri saklanmaz.
+     */
+    @Test
+    fun konusmaAdiYonVeDenetimKarakterleriniAtar() {
+        assertEquals("Örnek evil", KonusmaKimligi.ad("Örnek ‮evil"))
+        assertEquals("Örnek Grup", KonusmaKimligi.ad("Örnek Grup"))
+        assertEquals("Örnek Grup", KonusmaKimligi.ad("Örnek Grup"))
+        assertEquals("Örnek Grup", KonusmaKimligi.ad("⁦Örnek Grup⁩‏"))
+        assertEquals("ÖrnekGrup", KonusmaKimligi.ad("Örnek\u0000\u0007Grup"))
+        assertNull(KonusmaKimligi.ad("‮​"))
+        // Birleştiriciler kalır (emoji dizileri, bazı yazılar).
+        assertEquals("a‍b", KonusmaKimligi.ad("a‍b"))
+        // Kırpma vekil çiftini bölmez.
+        val uzun = KonusmaKimligi.ad("x".repeat(58) + "😀" + "y".repeat(10))!!
+        assertFalse(Character.isHighSurrogate(uzun[uzun.length - 2]))
+    }
+
+    /** Bellekteki an, bir hata ya da günlük satırına düşerse ham kısayolu (numara taşıyabilir) ve adı göstermez. */
+    @Test
+    fun aninDizesiKisayoluVeAdiTasimaz() {
+        val s = mesaj().toString()
+        assertFalse(s, "900000000001" in s)
+        assertFalse(s, "Örnek Grup" in s)
+        assertTrue(s, "ornek.mesaj" in s)
+    }
+
     // ---- varsayılan kapalı, izin ---------------------------------------------------------------------------------------
+
+    /**
+     * Kaynak kapalıyken (izin verilmiş, dinleyici bağlı, bildirim geliyor, saatlik iş koşuyor) diskteki gözlem deposu,
+     * bildirim okuyucusu hiç olmayan yapınınkiyle bayt bayt aynıdır.
+     */
+    @Test
+    fun kapaliykenDepoBaytBaytAyni() {
+        val k1 = java.nio.file.Files.createTempDirectory("bildirim-yok").toFile()
+        val k2 = java.nio.file.Files.createTempDirectory("bildirim-kapali").toFile()
+        try {
+            val s1 = SabitSaat(saat.simdi)
+            val m1 = GozlemMotoru(DosyaGozlemDeposu(k1), GozlemKaynaklari(sarj = sarj), s1)
+            val s2 = SabitSaat(saat.simdi)
+            val b = SahteBildirim(bagli = s2.simdi.toInstant().toEpochMilli())
+            val m2 = GozlemMotoru(DosyaGozlemDeposu(k2), GozlemKaynaklari(sarj = sarj, bildirim = b), s2)
+            for (g in 0..3) {
+                for ((m, s) in listOf(m1 to s1, m2 to s2)) {
+                    s.simdi = zaman("2026-01-05T10:00").plusDays(g.toLong())
+                    sarj.hal = SarjHali(g % 2 == 0, 40 + g)
+                    m.topla()
+                }
+                val t = s2.simdi.toInstant().toEpochMilli()
+                b.bagli = t - 3_600_000
+                m2.bildirimler(emptyList(), b.bagli!!)
+                m2.bildirimler(listOf(mesaj(t)), b.bagli!!)
+                m2.kaynaklar()
+                m2.bildirimGunleri()
+                EzberGozlem.girdi(m2)
+            }
+            fun agac(k: java.io.File) = k.walkTopDown().filter { it.isFile }.associate { it.relativeTo(k).path to it.readBytes().toList() }
+            val a1 = agac(k1)
+            val a2 = agac(k2)
+            assertEquals(a1.keys, a2.keys)
+            for (p in a1.keys) assertEquals(p, a1[p], a2[p])
+        } finally {
+            k1.deleteRecursively()
+            k2.deleteRecursively()
+        }
+    }
+
+    /**
+     * Bu kaynaktan önceki bir kurulumun ayarları: öteki kaynakların açıklığı aynen okunur (kayıt yoksa açık, "0"
+     * kapalı), bildirim kaydı olmadığı için kapalıdır; açılınca açıldığı an sınır olur.
+     */
+    @Test
+    fun eskiKurulumdanYukseltmedeKapaliOtekilerAyni() {
+        depo.tabloYaz(GozlemKayitlari.AYARLAR, mapOf("medya" to "0", "ekran" to "1", "sarj.acildi" to "5"))
+        val k = GozlemKayitlari(depo)
+        assertFalse(k.acikMi(Kaynak.BILDIRIM))
+        assertFalse(k.acikMi(Kaynak.MEDYA))
+        assertTrue(k.acikMi(Kaynak.EKRAN))
+        assertTrue(k.acikMi(Kaynak.ADIM))
+        assertTrue(k.acikMi(Kaynak.SARJ))
+        assertFalse(durum().acik)
+        ac()
+        assertTrue(durum().acik)
+        assertEquals(ms, k.geriDoldurmaSiniri(Kaynak.BILDIRIM))
+        assertEquals("öteki ayarlar yerinde", "0", depo.tablo(GozlemKayitlari.AYARLAR)["medya"])
+    }
 
     @Test
     fun varsayilanKapaliVeHicbirSeyYazilmaz() {
@@ -252,6 +339,61 @@ class BildirimTest {
         assertTrue(BildirimDefteri(depo).ham(0, Long.MAX_VALUE).none { it.konusma == k })
         assertTrue(motor.bildirimGunleri().flatMap { it.sayilar }.none { it.konusma == k })
         assertEquals("öteki uygulamanın sayısı kalır", 1, motor.bildirimGunleri().flatMap { it.sayilar }.sumOf { it.sayi })
+    }
+
+    /**
+     * Saat yıllar ileri alınır, o sırada bildirim gelir ve saatlik iş koşar, sonra saat düzelir. Günlük sayıya çevirme
+     * yanlış saatle "biten günleri" ileri taşımamalı: yoksa düzeldikten sonra gerçek günler "çevrildi" sayılır, sayıları
+     * bir daha okunmaz (kapsamlı günde sıfır görünür) ve ham satırları 30 günde sayıya dönmeden gider. Konuşma adının
+     * son görülmesi de yanlış saatle yazılmamalı: yoksa ad 90 gün yerine yıllarca kalır.
+     */
+    @Test
+    fun saatSicrayincaGunlukSayilarVeAdOmruBozulmaz() {
+        saat.simdi = zaman("2026-01-05T09:00")
+        ac()
+        for (g in 0..3) {
+            saat.simdi = zaman("2026-01-05T09:30").plusDays(g.toLong())
+            bagla(ms - 30 * 60_000)
+            motor.bildirimler(listOf(mesaj()), okuyucu.bagli!!)
+            saat.simdi = saat.simdi.plusMinutes(30)
+            motor.topla()
+        }
+        val once = motor.bildirimGunleri(30).associate { it.tarih to it.sayilar }
+        assertEquals(4, once.values.count { it.isNotEmpty() })
+        // Sıçrama: bildirim ve iki saatlik iş yanlış saatle.
+        saat.simdi = zaman("2026-01-08T11:30").plusYears(3)
+        motor.bildirimler(listOf(mesaj()), okuyucu.bagli!!)
+        motor.topla()
+        saat.simdi = saat.simdi.plusDays(1)
+        motor.topla()
+        // Saat düzelir; yeni süreç.
+        saat.simdi = zaman("2026-01-09T11:00")
+        okuyucu.bagli = an("2026-01-09T10:30")
+        val yeni = GozlemMotoru(depo, GozlemKaynaklari(sarj = sarj, bildirim = okuyucu), saat)
+        yeni.topla()
+        val sonra = yeni.bildirimGunleri(30).associate { it.tarih to it.sayilar }
+        for ((t, l) in once) assertEquals("$t günü", l, sonra[t])
+        val adlar = BildirimDefteri(depo).adlar().values
+        assertTrue("ad yanlış saatle tazelendi: $adlar", adlar.all { it.sonMs <= ms })
+    }
+
+    /**
+     * "Ezberi sil" (EZBER.md §2.5) ham kaynak verisine dokunmaz: Ezber sayfasının onay metni de "Kulis'in gözlemleri
+     * silinmez" der. Bildirim satırları, günlük sayılar ve konuşma adları yerinde kalır.
+     */
+    @Test
+    fun ezberiSilBildirimVerisineDokunmaz() {
+        ac()
+        bagla()
+        motor.bildirimler(listOf(mesaj()), ms)
+        val ezber = dev.eren.ajanda.ezber.EzberMotoru(
+            BellekGozlemDeposu(), { EzberGozlem.girdi(motor) }, { emptyMap() }, saat, EzberGozlem.HamVeri { motor },
+        )
+        val once = depodakiMetin()
+        ezber.ezberiSil()
+        assertEquals(once, depodakiMetin())
+        assertEquals(1, BildirimDefteri(depo).ham(0, Long.MAX_VALUE).size)
+        assertEquals(1, motor.bildirimKonusmaAdlari().size)
     }
 
     @Test
