@@ -279,8 +279,9 @@ export interface SiteOkumaOzeti {
 
 /**
  * Bütün profilleri imleçlerinden okur. Yeni görülen profil anahtarın açıldığı andan (`baslangic_ms`) okunur;
- * geçmişe dönük toplama yoktur. Okunamayan profilin imleci yerinde kalır (sonraki okumada yeniden). Kaybolan
- * profilin imleci düşer. Hiç atmaz: port atmaz, kurallar saf.
+ * geçmişe dönük toplama yoktur. Okunamayan profilin imleci yerinde kalır (sonraki okumada yeniden). Listede
+ * görünmeyen profilin imleci de kalır (anahtar kapanınca imleç dosyasıyla birlikte silinir). Hiç atmaz: port
+ * atmaz, kurallar saf.
  */
 export async function siteleriOku(g: {
   readonly gecmis: GecmisPortu;
@@ -360,6 +361,10 @@ export async function siteleriOku(g: {
     // Değişme anı yalnız sonuna dek okunduysa yazılır: yarım kalan profil sonraki okumada sürer.
     yeni[p.anahtar] = tamam ? { ...imlec, degisme_ms: p.degisme_ms, boyut: p.boyut } : { ...imlec, degisme_ms: 0, boyut: 0 };
   }
+  // Listede görünmeyen profilin imleci kalır: klasör bir an okunamadıysa (liste boş ya da hatalı) imleç düşseydi
+  // profil yeniden görününce açılış anından baştan okunur, aynı ziyaretler ikinci kez yazılırdı. Silinip aynı adla
+  // yeniden kurulan profil kimlik denetimiyle (`bastan`) zamana göre sürer.
+  for (const [ad, im] of Object.entries(g.durum.profiller)) if (!(ad in yeni)) yeni[ad] = im;
   for (const k of kayitlar) {
     if (k.tip === "pc_ziyaret") ozet.ziyaret += 1;
     else ozet.arama += 1;

@@ -3,7 +3,7 @@
 // misafir profili. Profil dosyasına yazılmadığı ve sayfa başlığının okunmadığı burada sabitlenir.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -85,20 +85,20 @@ writeFileSync(join(L, "BraveSoftware", "Brave-Browser", "User Data", "Default", 
 // Firefox: WAL kipinde, açık bağlantının diske boşaltmadığı yazmalarla (tarayıcı açıkken).
 const FF = join(R, "Mozilla", "Firefox", "Profiles", "abcd1234.default-release");
 mkdirSync(FF, { recursive: true });
-{
-  const db = new DatabaseSync(join(FF, "places.sqlite"));
-  acikBaglantilar.push(db);
-  db.exec(`PRAGMA journal_mode = WAL; PRAGMA wal_autocheckpoint = 0;
-    CREATE TABLE moz_places(id INTEGER PRIMARY KEY, url LONGVARCHAR, title LONGVARCHAR, rev_host LONGVARCHAR);
-    CREATE TABLE moz_historyvisits(id INTEGER PRIMARY KEY, from_visit INTEGER, place_id INTEGER, visit_date INTEGER, visit_type INTEGER, session INTEGER, source INTEGER DEFAULT 0 NOT NULL);`);
-  const ekle = (id: number, url: string, an: number, tur: number, kaynak = 0): void => {
-    db.prepare("INSERT INTO moz_places(id, url, title) VALUES (?, ?, ?)").run(id, url, BASLIK);
-    db.prepare("INSERT INTO moz_historyvisits(id, place_id, visit_date, visit_type, source) VALUES (?, ?, ?, ?, ?)").run(id, id, BigInt(an) * 1000n, tur, kaynak);
-  };
-  ekle(1, "https://duckduckgo.com/?q=firefox+aramasi", T0 + DK, 2);
-  ekle(2, "https://eslenmis.com/", T0 + 2 * DK, 1, 1);
-  ekle(3, "https://gomulu.com/", T0 + 3 * DK, 4);
-}
+const ffDb = new DatabaseSync(join(FF, "places.sqlite"));
+acikBaglantilar.push(ffDb);
+ffDb.exec(`PRAGMA journal_mode = WAL; PRAGMA wal_autocheckpoint = 0;
+  CREATE TABLE moz_places(id INTEGER PRIMARY KEY, url LONGVARCHAR, title LONGVARCHAR, rev_host LONGVARCHAR);
+  CREATE TABLE moz_historyvisits(id INTEGER PRIMARY KEY, from_visit INTEGER, place_id INTEGER, visit_date INTEGER, visit_type INTEGER, session INTEGER, source INTEGER DEFAULT 0 NOT NULL);`);
+/** Firefox ziyareti; `kaynak` `moz_historyvisits.source` (0 kendiliğinden, 1 sponsorlu, 4 eşitlendi). */
+const ffEkle = (id: number, url: string, an: number, tur: number, kaynak = 0): void => {
+  ffDb.prepare("INSERT INTO moz_places(id, url, title) VALUES (?, ?, ?)").run(id, url, BASLIK);
+  ffDb.prepare("INSERT INTO moz_historyvisits(id, place_id, visit_date, visit_type, source) VALUES (?, ?, ?, ?, ?)").run(id, id, BigInt(an) * 1000n, tur, kaynak);
+};
+ffEkle(1, "https://duckduckgo.com/?q=firefox+aramasi", T0 + DK, 2);
+ffEkle(2, "https://sponsorlu.com/", T0 + 2 * DK, 1, 1);
+ffEkle(3, "https://gomulu.com/", T0 + 3 * DK, 4);
+ffEkle(4, "https://eslenmis.com/", T0 + 4 * DK, 1, 4);
 
 const ortam = { LOCALAPPDATA: L, APPDATA: R };
 
@@ -157,14 +157,19 @@ describe("kulis gerçek geçmiş portu (sahte profillerle)", () => {
     assert.deepEqual(op.durum === "tamam" && op.satirlar.length, 1);
   });
 
-  it("Firefox: tarayıcı açıkken (diske boşaltılmamış WAL) okunur; eşitlenen ziyaret işaretlenir; dosyalar değişmez", async () => {
+  it("Firefox: tarayıcı açıkken (diske boşaltılmamış WAL) okunur; eşitlenen (4) ve sponsorlu (1) ziyaret işaretlenir; dosyalar değişmez", async () => {
     const listeOnce = readdirSync(FF).sort();
     const once = ozet(join(FF, "places.sqlite"));
     await gecmis.profiller();
     const o = await gecmis.oku("firefox/abcd1234.default-release", 0, T0, 100);
     assert.equal(o.durum, "tamam");
     if (o.durum !== "tamam") return;
-    assert.deepEqual(o.satirlar.map((s) => [s.id, s.an_ms - T0, s.gecis, s.disaridan]), [[1, DK, 2, false], [2, 2 * DK, 1, true], [3, 3 * DK, 4, false]]);
+    assert.deepEqual(o.satirlar.map((s) => [s.id, s.an_ms - T0, s.gecis, s.disaridan]), [
+      [1, DK, 2, false],
+      [2, 2 * DK, 1, true],
+      [3, 3 * DK, 4, false],
+      [4, 4 * DK, 1, true],
+    ]);
     assert.equal(JSON.stringify(o).includes(BASLIK), false);
     assert.deepEqual(readdirSync(FF).sort(), listeOnce);
     assert.deepEqual(ozet(join(FF, "places.sqlite")), once);
@@ -195,5 +200,54 @@ describe("kulis gerçek geçmiş portu (sahte profillerle)", () => {
     assert.deepEqual(await gecmis.oku("chrome/Profile 9", 0, 0, 10), { durum: "yok" });
     assert.deepEqual(await gecmisKur({ ortam: {}, kopyaKoku }).profiller(), []);
     assert.deepEqual(await gecmisKur({ ortam: { LOCALAPPDATA: join(kok, "yok"), APPDATA: "" }, kopyaKoku }).profiller(), []);
+  });
+
+  it("bağlantı olan geçmiş dosyası profil sayılmaz (başka dosyayı kopyalatamaz)", async (t) => {
+    const klasor = join(CR, "Profile 7");
+    mkdirSync(klasor, { recursive: true });
+    try {
+      symlinkSync(crVarsayilan, join(klasor, "History"), "file");
+    } catch {
+      rmSync(klasor, { recursive: true, force: true });
+      t.skip("bu makinede sembolik bağlantı kurulamıyor");
+      return;
+    }
+    try {
+      const p = await gecmis.profiller();
+      assert.equal(p.some((x) => x.anahtar === "chrome/Profile 7"), false);
+      assert.deepEqual(await gecmis.oku("chrome/Profile 7", 0, 0, 10), { durum: "yok" });
+    } finally {
+      rmSync(klasor, { recursive: true, force: true });
+    }
+  });
+
+  it("sınırdan büyük geçmiş dosyası kopyalanmaz: okunamadı (boyut), kopya kalmaz", async () => {
+    const kucuk = gecmisKur({ ortam, kopyaKoku, azamiBayt: 1024 });
+    await kucuk.profiller();
+    assert.deepEqual(await kucuk.oku("chrome/Default", 0, 0, 10), { durum: "okunamadi", neden: "boyut" });
+    assert.deepEqual(readdirSync(kopyaKoku), []);
+  });
+
+  it("görünüm (view) olan 'visits' tablo sayılmaz: okunamadı (şema)", async () => {
+    const L2 = join(kok, "L2");
+    const klasor = join(L2, "Chromium", "User Data", "Default");
+    mkdirSync(klasor, { recursive: true });
+    const db = new DatabaseSync(join(klasor, "History"));
+    db.exec(`CREATE TABLE urls(id INTEGER PRIMARY KEY, url TEXT);
+      CREATE TABLE v0(id INTEGER PRIMARY KEY, url INTEGER, visit_time INTEGER, transition INTEGER);
+      CREATE VIEW visits AS SELECT * FROM v0;`);
+    db.close();
+    const g2 = gecmisKur({ ortam: { LOCALAPPDATA: L2 }, kopyaKoku });
+    await g2.profiller();
+    assert.deepEqual(await g2.oku("chromium/Default", 0, 0, 10), { durum: "okunamadi", neden: "sema" });
+  });
+
+  it("Firefox: yalnız WAL'a yazılan yeni ziyaret de profili 'değişti' gösterir (okuma ertelenmez)", async () => {
+    const anahtar = "firefox/abcd1234.default-release";
+    const once = (await gecmis.profiller()).find((x) => x.anahtar === anahtar);
+    ffEkle(5, "https://yeni-ziyaret.com/", T0 + 5 * DK, 1);
+    const sonra = (await gecmis.profiller()).find((x) => x.anahtar === anahtar);
+    assert.ok(once !== undefined && sonra !== undefined);
+    assert.notDeepEqual([sonra.degisme_ms, sonra.boyut], [once.degisme_ms, once.boyut]);
   });
 });

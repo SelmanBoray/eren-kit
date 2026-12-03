@@ -9,7 +9,7 @@
  */
 import { execFile, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { copyFile, mkdir, open, readdir, readFile, rename, stat, unlink } from "node:fs/promises";
+import { copyFile, lstat, mkdir, open, readdir, readFile, rename, unlink } from "node:fs/promises";
 import win32 from "node:path/win32";
 import { DatabaseSync } from "node:sqlite";
 import type { StatementSync } from "node:sqlite";
@@ -234,9 +234,18 @@ const hataTuru = (e: unknown): string => {
   return t.slice(0, 40);
 };
 
-/** Tablonun sütunları; tablo yoksa boş. */
-const sutunlar = (db: DatabaseSync, tablo: string): Set<string> =>
-  new Set((db.prepare(`SELECT name FROM pragma_table_info(?)`).all(tablo) as { name: string }[]).map((r) => r.name));
+/**
+ * Tablonun sütunları; gerçek tablo değilse (yok ya da görünüm: bozuk ya da düşmanca dosyada `visits` bir
+ * görünüm olup okumayı uzatabilirdi) boş.
+ */
+const sutunlar = (db: DatabaseSync, tablo: string): Set<string> => {
+  const t = db.prepare("SELECT type FROM sqlite_master WHERE name = ?").get(tablo) as { type?: unknown } | undefined;
+  if (t?.type !== "table") return new Set();
+  return new Set((db.prepare(`SELECT name FROM pragma_table_info(?)`).all(tablo) as { name: string }[]).map((r) => r.name));
+};
+
+/** Kopyalanacak geçmiş dosyasının (yan dosyalarıyla) en çok boyu: bundan büyüğü kopyalanmaz (disk dolmasın). */
+const AZAMI_GECMIS_BAYT = 1024 * 1024 * 1024;
 
 /**
  * Geçmiş sorgusu. Yalnız kimlik, an, adres (kırpılmış), geçiş türü ve "başka cihazdan" bayrağı okunur; sayfa
@@ -262,8 +271,10 @@ function sorguKur(db: DatabaseSync, aile: TarayiciAilesi): { satir: StatementSyn
   }
   const h = sutunlar(db, "moz_historyvisits");
   if (!h.has("id") || !h.has("visit_date") || !h.has("place_id") || !sutunlar(db, "moz_places").has("url")) return null;
-  // `source` 1: başka cihazdan eşitlendi (Firefox 118+); eski şemada sütun yok.
-  const disaridan = h.has("source") ? "h.source = 1" : "0";
+  // `source` (`nsINavHistoryService.VISIT_SOURCE_*`): 4 başka cihazdan eşitlendi; 1 sponsorlu kısayol da sayılmaz
+  // (canlı bir Firefox'la doğrulanmadı: numara yanlış hatırlandıysa eşitlenen ziyaret yine dışarıda kalsın diye
+  // ikisi birden; sponsorlu bir tıklamanın düşmesi bilgi azaltır, artırmaz). Eski şemada sütun yok.
+  const disaridan = h.has("source") ? "h.source IN (1, 4)" : "0";
   return {
     satir: db.prepare(
       `SELECT h.id AS id, CAST(h.visit_date / 1000 AS INTEGER) AS an_ms, substr(p.url, 1, ${AZAMI_ADRES}) AS url,
@@ -280,18 +291,37 @@ function sorguKur(db: DatabaseSync, aile: TarayiciAilesi): { satir: StatementSyn
  * `-journal`, `-wal`); SQLite yalnız kopyayı açar, kopya okumadan hemen sonra silinir. Tarayıcının dosyasına
  * yazılmaz, kilit alınmaz. Hata iletisi (yol taşır) dışarı çıkmaz: yalnız kod ya da sınıf adı.
  */
-export function gecmisKur(g: { ortam: Readonly<Record<string, string | undefined>>; kopyaKoku: string }): GecmisPortu {
+export function gecmisKur(g: {
+  ortam: Readonly<Record<string, string | undefined>>;
+  kopyaKoku: string;
+  /** Test için; varsayılan `AZAMI_GECMIS_BAYT`. */
+  azamiBayt?: number;
+}): GecmisPortu {
   /** Son `profiller()`'in bulduğu dosyalar: `oku` yalnız bunları açar (anahtar dışarıdan yol olamaz). */
   let bilinen = new Map<string, { yol: string; aile: TarayiciAilesi }>();
   let sayac = 0;
+  const azamiBayt = g.azamiBayt ?? AZAMI_GECMIS_BAYT;
 
-  const profilDosyasi = async (klasor: string, aile: TarayiciAilesi) => {
+  /** Düz dosyanın değişme anı ve boyu; yoksa, bağlantıysa (sembolik ya da yeniden ayrıştırma noktası) ya da düz dosya değilse `null`. */
+  const duzDosya = async (yol: string): Promise<{ degisme_ms: number; boyut: number } | null> => {
     try {
-      const s = await stat(win32.join(klasor, dosyaAdi(aile)));
-      return s.isFile() ? { yol: win32.join(klasor, dosyaAdi(aile)), degisme_ms: Math.floor(s.mtimeMs), boyut: s.size } : null;
+      const s = await lstat(yol);
+      return s.isFile() && !s.isSymbolicLink() ? { degisme_ms: Math.floor(s.mtimeMs), boyut: s.size } : null;
     } catch {
       return null;
     }
+  };
+
+  /**
+   * Profilin geçmiş dosyası. Değişme anı ve boy WAL'ı da kapsar: Firefox yeni ziyaretleri önce `-wal`'a yazar,
+   * ana dosya saatlerce değişmeyebilir (yalnız ana dosyaya bakılsaydı okuma ertelenirdi).
+   */
+  const profilDosyasi = async (klasor: string, aile: TarayiciAilesi) => {
+    const yol = win32.join(klasor, dosyaAdi(aile));
+    const ana = await duzDosya(yol);
+    if (ana === null) return null;
+    const wal = await duzDosya(`${yol}-wal`);
+    return { yol, degisme_ms: Math.max(ana.degisme_ms, wal?.degisme_ms ?? 0), boyut: ana.boyut + (wal?.boyut ?? 0) };
   };
 
   return {
@@ -332,21 +362,35 @@ export function gecmisKur(g: { ortam: Readonly<Record<string, string | undefined
       const yanlar = ["-journal", "-wal"];
       let db: DatabaseSync | null = null;
       try {
+        // Okuma anında yeniden: dosya bu arada bağlantıya dönmüş ya da sınırı aşmış olabilir.
+        const ana = await duzDosya(p.yol);
+        if (ana === null) return { durum: "yok" };
+        let toplam = ana.boyut;
+        /** Kopyalanacak yan dosyalar: yalnız düz dosya olanlar (bağlantı izlenmez). */
+        const duzYanlar: string[] = [];
+        for (const y of yanlar) {
+          const d = await duzDosya(p.yol + y);
+          if (d === null) continue;
+          toplam += d.boyut;
+          duzYanlar.push(y);
+        }
+        if (toplam > azamiBayt) return { durum: "okunamadi", neden: "boyut" };
         await mkdir(g.kopyaKoku, { recursive: true });
         try {
           await copyFile(p.yol, kopya);
         } catch (e) {
           return yokMu(e) ? { durum: "yok" } : { durum: "okunamadi", neden: hataTuru(e) };
         }
-        for (const y of yanlar) {
+        for (const y of duzYanlar) {
           try {
             await copyFile(p.yol + y, kopya + y);
           } catch (e) {
             if (!yokMu(e)) return { durum: "okunamadi", neden: hataTuru(e) };
           }
         }
-        // Kopya bizimdir: yarım kalmış işlem günlüğü varsa SQLite onu kopyada geri alabilsin diye yazılabilir açılır.
-        db = new DatabaseSync(kopya);
+        // Kopya bizimdir: yarım kalmış işlem günlüğü (ya da WAL) varsa SQLite onu kopyada işleyebilsin diye salt
+        // okunur bayrağıyla açılmaz; açılır açılmaz `query_only` (hiçbir deyim yazamaz), uzantı yüklenemez.
+        db = new DatabaseSync(kopya, { allowExtension: false });
         db.exec("PRAGMA query_only = 1");
         const q = sorguKur(db, p.aile);
         if (q === null) return { durum: "okunamadi", neden: "sema" };

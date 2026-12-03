@@ -29,6 +29,8 @@ function sahteGecmis() {
     satirlar,
     profilCagrisi: 0,
     okumaCagrisi: 0,
+    /** Profil listesi geçici olarak boş ("bos") ya da hata ("hata"): klasör o an okunamadı. */
+    aksaklik: null as null | "bos" | "hata",
     ekle(url: string, an_ms: number): void {
       satirlar.push({ id: satirlar.length + 1, an_ms, url, gecis: 0x30000000, disaridan: false });
       degisme += 1;
@@ -36,6 +38,8 @@ function sahteGecmis() {
     port: {
       profiller: async () => {
         p.profilCagrisi += 1;
+        if (p.aksaklik === "hata") throw new Error("EACCES");
+        if (p.aksaklik === "bos") return [];
         return [{ anahtar: "chrome/Default", aile: "chromium" as const, degisme_ms: degisme, boyut: satirlar.length }];
       },
       oku: async (_a: string, sonraId: number, enErken: number, azami: number): Promise<GecmisOkumasi> => {
@@ -201,6 +205,31 @@ describe("kulis siteler: toplama ve küçültme (Z10)", () => {
     assert.equal(o.kayitlar().some((k) => k.tip === "pc_ziyaret" || k.tip === "pc_arama"), false);
     assert.deepEqual(await o.kulis.gozlem.ayarla({ kaynak: "pc", acik: true, siteler: false } as KulisAyarIstegi), [{ kaynak: "pc", acik: true, basliklar: false, siteler: false }]);
     assert.equal(o.disk.dosyalar.has("siteler.json"), false);
+    await o.kulis.kapat();
+  });
+
+  for (const aksaklik of ["bos", "hata"] as const) {
+    it(`profil listesi bir okumada ${aksaklik === "bos" ? "boş" : "hatalı"} gelirse imleç düşmez: okunmuş ziyaret yeniden yazılmaz`, async () => {
+      const o = ortam(SITELI);
+      await o.kulis.baslat();
+      o.gecmis.ekle("https://bir.com/", T0 + DK);
+      await o.ilerlet(16 * DK);
+      o.gecmis.aksaklik = aksaklik;
+      await o.ilerlet(15 * DK);
+      o.gecmis.aksaklik = null;
+      o.gecmis.ekle("https://iki.com/", o.zaman.simdi());
+      await o.ilerlet(15 * DK);
+      assert.deepEqual(o.kayitlar().flatMap((k) => (k.tip === "pc_ziyaret" ? [k.alan] : [])), ["bir.com", "iki.com"]);
+      await o.kulis.kapat();
+    });
+  }
+
+  it("açılışta (anahtar açıkken) önceki çökmeden kalan geçmiş kopyası hemen silinir", async () => {
+    const o = ortam(SITELI);
+    o.disk.dosyalar.set("kopya/1234.1.db", "artik");
+    o.disk.dosyalar.set("kopya/1234.1.db-journal", "artik");
+    await o.kulis.baslat();
+    assert.equal([...o.disk.dosyalar.keys()].some((a) => a.startsWith("kopya/")), false);
     await o.kulis.kapat();
   });
 

@@ -305,13 +305,14 @@ describe("kulis-site: okuma döngüsü", () => {
     assert.deepEqual(t.kayitlar.map((k) => k.tip === "pc_ziyaret" && k.alan), ["ornek.com"]);
   });
 
-  it("tarayıcı yok, profil kayboldu, port atıyor: kayıt yok, hata yok, kaybolan profilin imleci düşer", async () => {
+  it("tarayıcı yok, profil kayboldu, port atıyor: kayıt yok, hata yok, görünmeyen profilin imleci kalır", async () => {
     sonId = 0;
     const bos = await siteleriOku({ gecmis: sahteGecmis({}), durum: yeniSiteDurumu(T0), simdiMs: T0, aramalar: new Map() });
     assert.deepEqual([bos.kayitlar, bos.ozet.profil], [[], 0]);
-    const durum = { ...yeniSiteDurumu(T0), profiller: { "vivaldi/Default": { id: 9, an_ms: T0, degisme_ms: 1, boyut: 1 } } };
+    const imlec = { id: 9, an_ms: T0, degisme_ms: 1, boyut: 1 };
+    const durum = { ...yeniSiteDurumu(T0), profiller: { "vivaldi/Default": imlec } };
     const kayboldu = await siteleriOku({ gecmis: sahteGecmis({}), durum, simdiMs: T0, aramalar: new Map() });
-    assert.deepEqual(kayboldu.durum.profiller, {});
+    assert.deepEqual(kayboldu.durum.profiller, { "vivaldi/Default": imlec });
     const atan: GecmisPortu = {
       profiller: async () => [{ anahtar: "chrome/Default", aile: "chromium", degisme_ms: 1, boyut: 1 }],
       oku: async () => {
