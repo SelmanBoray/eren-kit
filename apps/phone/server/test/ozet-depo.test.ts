@@ -250,6 +250,79 @@ describe("özet deposu", () => {
     assert.equal(existsSync(join(kok, ozetAlanAdi("aj-1"), "gelen")), false);
   });
 
+  it("yarım kalan silmede notlar da verilmez (işaret dururken)", async () => {
+    const kok = yeniKok();
+    const gercek = ozetDiskiKur(kok);
+    let patlat = false;
+    const disk: OzetDiski = {
+      ...gercek,
+      dosyaSil: async (y) => {
+        if (patlat) throw new Error("cokme");
+        return gercek.dosyaSil(y);
+      },
+    };
+    const { depo } = kur(kok, { disk });
+    await depo.ayarla("aj-1", true);
+    await depo.notEkle("aj-1", not());
+    patlat = true;
+    await assert.rejects(depo.sil("aj-1"));
+    patlat = false;
+    // Kullanıcı silmeyi istedi; dosya henüz duruyor ama telefona geri verilmez.
+    const o = await depo.notlar("aj-1", 0, 50);
+    assert.deepEqual([o.kayitlar.length, o.devami], [0, false]);
+  });
+
+  it("yazım bağ izlemez: alan ya da kök bağ (junction) ise yazılmaz, okunmaz", async () => {
+    const kok = yeniKok();
+    mkdirSync(kok, { recursive: true });
+    const dis = join(tmp, `disyaz${n}`);
+    mkdirSync(dis, { recursive: true });
+    symlinkSync(dis, join(kok, ozetAlanAdi("aj-1")), "junction");
+    const { depo } = kur(kok);
+    await assert.rejects(depo.ayarla("aj-1", true));
+    assert.deepEqual(readdirSync(dis), []);
+    writeFileSync(join(dis, "durum.json"), "{}");
+    await assert.rejects(ozetDiskiKur(kok).oku([ozetAlanAdi("aj-1"), "durum.json"]));
+    // Kökün kendisi bağ.
+    const kok2 = yeniKok();
+    mkdirSync(join(kok2, ".."), { recursive: true });
+    const dis2 = join(tmp, `disyaz2-${n}`);
+    mkdirSync(dis2, { recursive: true });
+    symlinkSync(dis2, kok2, "junction");
+    await assert.rejects(ozetDiskiKur(kok2).atomikYaz(["c1", "durum.json"], "{}"));
+    assert.deepEqual(readdirSync(dis2), []);
+  });
+
+  it("gerçek disk portu Windows'un geçici kilidinde (EPERM/EBUSY) yeniden dener; kalıcı hatada artık bırakmaz", async () => {
+    const kok = yeniKok();
+    const { rename, unlink } = await import("node:fs/promises");
+    const kilit = (kod: string): Error => Object.assign(new Error(kod), { code: kod });
+    let tasimaHatasi = 2;
+    let tasimaCagrisi = 0;
+    let silmeHatasi = 1;
+    const disk = ozetDiskiKur(kok, {
+      rename: async (a, b) => {
+        tasimaCagrisi += 1;
+        if (tasimaHatasi-- > 0) throw kilit("EPERM");
+        return rename(a, b);
+      },
+      unlink: async (y) => {
+        if (silmeHatasi-- > 0) throw kilit("EBUSY");
+        return unlink(y);
+      },
+      bekle: async () => undefined,
+    });
+    await disk.atomikYaz(["c1", "durum.json"], "{}\n");
+    assert.equal(tasimaCagrisi, 3);
+    assert.equal(readFileSync(join(kok, "c1", "durum.json"), "utf8"), "{}\n");
+    await disk.dosyaSil(["c1", "durum.json"]);
+    assert.equal(existsSync(join(kok, "c1", "durum.json")), false);
+    // Kalıcı kilit: hata yukarı çıkar, `.yaziliyor` artığı kalmaz.
+    const kalici = ozetDiskiKur(kok, { rename: async () => { throw kilit("EPERM"); }, bekle: async () => undefined });
+    await assert.rejects(kalici.atomikYaz(["c1", "durum.json"], "{}\n"), /EPERM/);
+    assert.deepEqual(readdirSync(join(kok, "c1")), []);
+  });
+
   it("gerçek disk portu dizin geçişini ve boş yolu reddeder", async () => {
     const disk = ozetDiskiKur(yeniKok());
     await assert.rejects(disk.oku(["..", "eren.db"]));

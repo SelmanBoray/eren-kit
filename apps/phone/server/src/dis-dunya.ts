@@ -1600,6 +1600,149 @@ const ekAtomikYaz = async (yol: string, icerik: string): Promise<void> => {
   }
 };
 
+// ---------------------------------------------------------------------------------------------
+// Ezber Z11: özet deposunun diski (`OzetDiski`; yalnız `ozet-depo.ts` kullanır)
+// ---------------------------------------------------------------------------------------------
+
+const OZET_YOL_PARCASI = /^[a-z0-9][a-z0-9._-]{0,79}$/;
+/** Windows'ta virüs tarayıcısı ya da dizinleyici dosyayı bir an tutarsa: bu kodlarda kısa yeniden deneme. */
+const OZET_KILIT_KODLARI = new Set(["EPERM", "EBUSY", "EACCES"]);
+const OZET_DENEME = 6;
+
+/** Testin geçici kilidi taklit etmesi için (gerçek servis vermez). */
+export interface OzetDiskiIci {
+  readonly rename?: (eski: string, yeni: string) => Promise<void>;
+  readonly unlink?: (yol: string) => Promise<void>;
+  readonly bekle?: (ms: number) => Promise<void>;
+}
+
+/**
+ * `kok` (`<veri kökü>\ozet`) altında yol parçalarıyla çalışan disk. Parça deseni dizin geçişini ve sürücü/UNC
+ * yolunu kapatır; boş yol yalnız `listele`'de (kökün kendisi) geçerlidir. Yarım yazım `<ad>.yaziliyor`'dadır
+ * (`ozet-depo.ts` `OZET_YARIM_UZANTISI`); diske indirilmeden adına taşınmaz.
+ *
+ * Bağ izlenmez: kök ve yoldaki her dizin gerçek dizin olmalıdır (bağ, junction ya da dosya ise işlem atar, hiçbir
+ * şey yazılmaz, okunmaz, silinmez); okunan dosya düz dosya olmalıdır; `dizinSil` hedef bağsa bağın kendisini siler.
+ * Yeniden adlandırma ve silme Windows'un geçici kilidinde (EPERM/EBUSY/EACCES) birkaç kez yeniden dener; olmazsa
+ * hata yukarı çıkar (rıza ya da silme yazımı sessizce düşmez) ve yarım yazım artığı silinir.
+ */
+export const ozetDiskiKur = (kok: string, ic: OzetDiskiIci = {}): OzetDiski => {
+  const yenidenAdlandir = ic.rename ?? rename;
+  const sil = ic.unlink ?? unlink;
+  const bekle = ic.bekle ?? ((ms: number) => new Promise<void>((coz) => setTimeout(coz, ms)));
+
+  const yinele = async (f: () => Promise<void>): Promise<void> => {
+    for (let deneme = 1; ; deneme += 1) {
+      try {
+        return await f();
+      } catch (e) {
+        if (deneme >= OZET_DENEME || !OZET_KILIT_KODLARI.has(hataKodu(e) ?? "")) throw e;
+        await bekle(20 * deneme);
+      }
+    }
+  };
+
+  const yolu = (parcalar: readonly string[], bosOlur = false): string => {
+    if (parcalar.length === 0 && !bosOlur) throw new Error("gecersiz_ozet_yolu");
+    for (const p of parcalar) if (!OZET_YOL_PARCASI.test(p) || p.includes("..")) throw new Error("gecersiz_ozet_yolu");
+    return join(kok, ...parcalar);
+  };
+
+  /**
+   * Kök ve `dizinler`'in her biri gerçek dizin mi. Yoksa: `olustur` ise kurulur (sonra yine denetlenir), değilse
+   * `false`. Bağ ya da dizin olmayan bir şeyse atar.
+   */
+  const dizinlerGuvenli = async (dizinler: readonly string[], olustur: boolean): Promise<boolean> => {
+    let yol = kok;
+    for (const p of [null, ...dizinler]) {
+      if (p !== null) yol = join(yol, p);
+      let d;
+      try {
+        d = await lstat(yol);
+      } catch (e) {
+        if (hataKodu(e) !== "ENOENT") throw e;
+        if (!olustur) return false;
+        await mkdir(yol, { recursive: p === null });
+        d = await lstat(yol);
+      }
+      if (!d.isDirectory() || d.isSymbolicLink()) throw new Error("ozet_dizini_guvensiz");
+    }
+    return true;
+  };
+
+  return {
+    oku: async (y) => {
+      const hedef = yolu(y);
+      if (!(await dizinlerGuvenli(y.slice(0, -1), false))) return null;
+      let d;
+      try {
+        d = await lstat(hedef);
+      } catch (e) {
+        if (hataKodu(e) === "ENOENT") return null;
+        throw e;
+      }
+      if (!d.isFile()) throw new Error("ozet_dosyasi_guvensiz");
+      try {
+        return await readFile(hedef, "utf8");
+      } catch (e) {
+        if (hataKodu(e) === "ENOENT") return null;
+        throw e;
+      }
+    },
+    atomikYaz: async (y, icerik) => {
+      const hedef = yolu(y);
+      const gecici = `${hedef}.yaziliyor`;
+      await dizinlerGuvenli(y.slice(0, -1), true);
+      // Eski artık (ya da oraya konmuş bağ) silinir; yeni dosya yalnız yoksa açılır (`wx`): bağ izlenmez.
+      await yinele(() => sil(gecici)).catch((e: unknown) => {
+        if (hataKodu(e) !== "ENOENT") throw e;
+      });
+      const fh = await open(gecici, "wx");
+      try {
+        try {
+          await fh.writeFile(icerik, "utf8");
+          await fh.sync();
+        } finally {
+          await fh.close();
+        }
+        await yinele(() => yenidenAdlandir(gecici, hedef));
+      } catch (e) {
+        await sil(gecici).catch(bos);
+        throw e;
+      }
+    },
+    dosyaSil: async (y) => {
+      if (!(await dizinlerGuvenli(y.slice(0, -1), false))) return;
+      try {
+        await yinele(() => sil(yolu(y)));
+      } catch (e) {
+        if (hataKodu(e) !== "ENOENT") throw e;
+      }
+    },
+    listele: async (y) => {
+      try {
+        if (!(await dizinlerGuvenli(y, false))) return [];
+        return await readdir(yolu(y, true));
+      } catch (e) {
+        if (hataKodu(e) === "ENOENT" || hataKodu(e) === "ENOTDIR") return [];
+        throw e;
+      }
+    },
+    dizinSil: async (y) => {
+      const hedef = yolu(y);
+      if (!(await dizinlerGuvenli(y.slice(0, -1), false))) return;
+      await rm(hedef, { recursive: true, force: true, maxRetries: 5 });
+    },
+    tasi: async (eski, yeni) => {
+      const kaynak = yolu(eski);
+      const hedef = yolu(yeni);
+      await dizinlerGuvenli(eski.slice(0, -1), false);
+      await dizinlerGuvenli(yeni.slice(0, -1), false);
+      await yinele(() => yenidenAdlandir(kaynak, hedef));
+    },
+  };
+};
+
 /**
  * `kok`: `<veri kökü>\ajanda-ekler`. Yerleşim: tam dosya `<ozet[0:2]>\<ozet>`, yarım `yarim\<ozet>` ve
  * onaylı uzunluğu `yarim\<ozet>.onay`, başvurusuzluk işaretleri `basvurusuz.json`. Yol yalnız doğrulanmış
@@ -1609,70 +1752,6 @@ const ekAtomikYaz = async (yol: string, icerik: string): Promise<void> => {
  * taşınır. Okumada onayın ötesindeki bayt (yarım kalan yazım) kesilir; onay diskteki boydan büyükse
  * (onaylanan bayt kaybolmuş) yarım baştan alınır. Tamamlama aynı birimde tek yeniden adlandırmadır.
  */
-// ---------------------------------------------------------------------------------------------
-// Ezber Z11: özet deposunun diski (`OzetDiski`; yalnız `ozet-depo.ts` kullanır)
-// ---------------------------------------------------------------------------------------------
-
-const OZET_YOL_PARCASI = /^[a-z0-9][a-z0-9._-]{0,79}$/;
-
-/**
- * `kok` (`<veri kökü>\ozet`) altında yol parçalarıyla çalışan disk. Parça deseni dizin geçişini ve sürücü/UNC
- * yolunu kapatır; boş yol yalnız `listele`'de (kökün kendisi) geçerlidir. Yarım yazım `<ad>.yaziliyor`'dadır
- * (`ozet-depo.ts` `OZET_YARIM_UZANTISI`); diske indirilmeden adına taşınmaz. `dizinSil` bağı izlemez (bağın
- * kendisini siler).
- */
-export const ozetDiskiKur = (kok: string): OzetDiski => {
-  const yolu = (parcalar: readonly string[], bosOlur = false): string => {
-    if (parcalar.length === 0 && !bosOlur) throw new Error("gecersiz_ozet_yolu");
-    for (const p of parcalar) if (!OZET_YOL_PARCASI.test(p) || p.includes("..")) throw new Error("gecersiz_ozet_yolu");
-    return join(kok, ...parcalar);
-  };
-  return {
-    oku: async (y) => {
-      try {
-        return await readFile(yolu(y), "utf8");
-      } catch (e) {
-        if (hataKodu(e) === "ENOENT") return null;
-        throw e;
-      }
-    },
-    atomikYaz: async (y, icerik) => {
-      const hedef = yolu(y);
-      const gecici = `${hedef}.yaziliyor`;
-      await mkdir(dirname(hedef), { recursive: true });
-      const fh = await open(gecici, "w");
-      try {
-        await fh.writeFile(icerik, "utf8");
-        await fh.sync();
-      } finally {
-        await fh.close();
-      }
-      await rename(gecici, hedef);
-    },
-    dosyaSil: async (y) => {
-      try {
-        await unlink(yolu(y));
-      } catch (e) {
-        if (hataKodu(e) !== "ENOENT") throw e;
-      }
-    },
-    listele: async (y) => {
-      try {
-        return await readdir(yolu(y, true));
-      } catch (e) {
-        if (hataKodu(e) === "ENOENT" || hataKodu(e) === "ENOTDIR") return [];
-        throw e;
-      }
-    },
-    dizinSil: async (y) => {
-      await rm(yolu(y), { recursive: true, force: true, maxRetries: 3 });
-    },
-    tasi: async (eski, yeni) => {
-      await rename(yolu(eski), yolu(yeni));
-    },
-  };
-};
-
 export const ajandaEkDiskiKur = (kok: string): AjandaEkDiski => {
   const ozetli = (ozet: string): string => {
     if (typeof ozet !== "string" || !EK_OZETI.test(ozet)) throw new Error("gecersiz_ozet");

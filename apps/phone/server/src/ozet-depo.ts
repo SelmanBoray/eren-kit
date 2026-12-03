@@ -268,7 +268,8 @@ export const ozetDeposuKur = (b: OzetDeposuBagimliliklari): OzetDeposu => {
     sirada(async () => {
       const alan = ozetAlanAdi(device_id);
       const o = await durumOku(alan, device_id);
-      const liste = o.tur === "var" ? await notlariOku(alan) : [];
+      // Yarım kalan silmede notlar dosyada durabilir; kullanıcı silmeyi istedi: geri verilmez.
+      const liste = o.tur === "var" && !o.d.sil_bekliyor ? await notlariOku(alan) : [];
       const son = Math.max(o.tur === "var" ? o.d.son_not_sira : 0, liste.at(-1)?.sira ?? 0);
       // Telefonun imleci PC'nin verdiği son sırayı aşıyorsa (PC'deki alan yeniden kuruldu) baştan.
       const imlec = sonra_sira > son ? 0 : sonra_sira;
