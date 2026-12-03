@@ -4,7 +4,7 @@
  */
 import { appendFileSync, mkdirSync } from "node:fs";
 import win32 from "node:path/win32";
-import { VARSAYILAN_IS_PROFILI } from "@eren/protocol";
+import { ESKI_CIHAZ_KAPSAMI, ozetKapsamdaMi, VARSAYILAN_IS_PROFILI } from "@eren/protocol";
 import type { CmdAdi, CmdSonucu } from "@eren/protocol";
 import { AJANDA_EK_KLASORU, AJANDA_EK_YETENEGI, ajandaEkleriKur } from "./ajanda-ekler.ts";
 import type { AjandaEkDiski, AjandaEkleri } from "./ajanda-ekler.ts";
@@ -20,6 +20,7 @@ import {
   disDunyaKur,
   dosyaPortuKur,
   medyaDosyaKur,
+  ozetDiskiKur,
   tekduzeSaatKur,
   veriKokuIzniHazirla,
 } from "./dis-dunya.ts";
@@ -35,6 +36,7 @@ import { kulisDisKur } from "./kulis-dis.ts";
 import { kulisKur } from "./kulis.ts";
 import { medyaIsleyiciKur } from "./medya-isle.ts";
 import { medyaKur } from "./medya.ts";
+import { OZET_KLASORU, ozetDeposuKur } from "./ozet-depo.ts";
 import { planlarKur } from "./planlar.ts";
 import { sohbetlerKur } from "./sohbetler.ts";
 import { takvimKur } from "./takvim.ts";
@@ -63,6 +65,8 @@ import type {
   MedyaIsleyici,
   MedyaYoneticisi,
   Ortam,
+  OzetDeposu,
+  OzetDiski,
   PlanYoneticisi,
   SaatPortu,
   SohbetYoneticisi,
@@ -89,6 +93,12 @@ const MEDYA_KAPANIS_SINIRI_MS = 10_000;
 const KAPANIS_SINYALLERI: readonly NodeJS.Signals[] = ["SIGINT", "SIGTERM", "SIGBREAK", "SIGHUP"];
 
 const ROL_HATASI = { ok: false, code: "rol_fiil_izinsiz" } as const;
+
+/**
+ * Ezber Z11: "Eren de okusun" rıza metnine giren model sağlayıcısının adı (`/ozet` `welcome.saglayici`). Bugünkü
+ * kurulumda asistan Claude Code'dur; harness bağımsızlığı gelince ayardan gelir (EZBER.md §5.1).
+ */
+const OZET_SAGLAYICI = "Anthropic";
 
 /** Ajanda dalgası: kullanıcının IANA dilimi = PC'nin sistem dilimi, her çağrıda yeniden okunur (A0.4). */
 const sistemDilimi = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -135,6 +145,11 @@ export interface ServisGirdisi {
    * `/gozlem` dinlenmez; testler ve eski çağıranlar değişmez.
    */
   gozlem?: GozlemYuzu;
+  /**
+   * Ezber Z11: özet deposunun diski (`giris` `<veri kökü>\ozet` ile kurar). Verilirse özet deposu kurulur ve
+   * `/ozet` dinlenir; verilmezse ikisi de yoktur (testler ve eski çağıranlar değişmez).
+   */
+  ozetDiski?: OzetDiski;
 }
 
 export interface Servis {
@@ -161,6 +176,8 @@ export interface Servis {
   ajandaEkleri: AjandaEkleri | null;
   /** Medya dalgası; `ayar.medya` `null` ise `null` (yüzler hiçbir modüle verilmez). */
   medya: MedyaYoneticisi | null;
+  /** Ezber Z11: özet deposu; `ServisGirdisi.ozetDiski` yoksa `null`. Gateway yalnız kanal yüzünü görür. */
+  ozet: OzetDeposu | null;
   baslat(): Promise<void>;
   kapat(): Promise<void>;
 }
@@ -256,6 +273,7 @@ export function servisKur({
   ajandaAracV3 = false,
   medya: medyaSecenegi,
   gozlem,
+  ozetDiski,
 }: ServisGirdisi): Servis {
   const { saat, zamanlayici, rastgele, dosya, surec, sistem, ws, boru, http, anahtar, transkript } = dunya;
   const gunluk = gunlukYap(dunya);
@@ -407,6 +425,22 @@ export function servisKur({
     ...(medya !== null && { medya }),
   });
   const bildirim = bildirimKur({ ayar, cihaz, http, zamanlayici, veriyolu, gunluk });
+  // Ezber Z11: özet deposu. Eşleşmesi kalkan cihazın alanını bakım siler; depo hatası silme sayılmaz (atar →
+  // eşleşmiş sayılır). Asistan, araç ve konuşma modüllerine verilmez; gateway yalnız kanal yüzünü alır.
+  const ozet: OzetDeposu | null =
+    ozetDiski === undefined
+      ? null
+      : ozetDeposuKur({
+          disk: ozetDiski,
+          saat,
+          zamanlayici,
+          gunluk,
+          saglayici: OZET_SAGLAYICI,
+          eslesmisMi: (id) => {
+            const k = depo.kapsamliCihazGetir(id);
+            return k !== null && ozetKapsamdaMi(k.kapsam ?? ESKI_CIHAZ_KAPSAMI);
+          },
+        });
   const gateway = gatewayKur({
     ayar,
     depo,
@@ -430,6 +464,16 @@ export function servisKur({
     ...(medya !== null && { medya }),
     // Kulis K4: `/gozlem` yolu, sınırı, yetki yoklaması ve kapanışı gateway'de; veri Kulis'ten doğrudan kanala.
     ...(gozlem !== undefined && { gozlem }),
+    // Ezber Z11: `/ozet` yalnız kanal yüzünü görür (not yazma, okuma ve bakım yok).
+    ...(ozet !== null && {
+      ozet: {
+        hal: (id: string) => ozet.hal(id),
+        ayarla: (id: string, acik: boolean) => ozet.ayarla(id, acik),
+        ozetYaz: (id: string, gun: string, govde: Parameters<OzetDeposu["ozetYaz"]>[2]) => ozet.ozetYaz(id, gun, govde),
+        notlar: (id: string, sonra: number, azami: number) => ozet.notlar(id, sonra, azami),
+        sil: (id: string) => ozet.sil(id),
+      },
+    }),
   });
 
   const fiiller = fiilleriKur({ ayar, planlar, isler, cihaz, sohbetler });
@@ -473,6 +517,7 @@ export function servisKur({
     ajandaKopru,
     ajandaEkleri,
     medya,
+    ozet,
 
     async baslat() {
       const adimlar: ReadonlyArray<() => unknown> = [
@@ -510,6 +555,8 @@ export function servisKur({
         // kuyruğu, silinecekler, sahipsiz dizinler) ilk `media_*` (`gateway`) ve ilk `icerik`
         // (`sohbetler`) çağrısından ÖNCE biter. Hiç atmaz; hatası `medya` günlüğündedir.
         () => medya?.baslat(),
+        // Ezber Z11: ilk bakım (yarım silme, artık, saklama, eşleşmesi kalkan cihaz) `/ozet` açılmadan biter.
+        () => ozet?.baslat(),
         () => gateway.baslat(),
         // Ana oturum jetonlarını siler, örnekleri kurar ve kurtarır, açılış sırasıyla uyandırır (süreç
         // açılışı arkada sürer). `ana` bunları ayrıca yapmaz.
@@ -547,6 +594,8 @@ export function servisKur({
           ["gateway", () => gateway.kapat()],
           // Bağlantılar kapandıktan sonra, depodan önce: süren ek yazımı ve temizlik turu bitsin.
           ["ajandaEkleri", () => ajandaEkleri?.kapat()],
+          // `gateway`'den sonra (bağlantılar kapandı), `depo`'dan önce (bakım depoyu okur).
+          ["ozet", () => ozet?.kapat()],
           // `gateway`'den sonra: kapanan yönetici `media_*`'ya `reddedildi{medya_yok}` döner, telefon bunu
           // kalıcı ret sayar; bağlantılar önce kapanmalı. `depo`'dan önce. Bekleme sınırlıdır (yukarıdaki not).
           ["medya", () => medyaKapat()],
@@ -653,6 +702,8 @@ const giris = async (): Promise<void> => {
       ajandaEkTekduzeSaat: tekduzeSaatKur(),
       ajandaAracV3: ayar.ajandaAracV3,
       gozlem: kulis.gozlem,
+      // Ezber Z11: özet deposu veri kökünün altında (kökün izni alt klasöre geçer).
+      ozetDiski: ozetDiskiKur(win32.join(kok, OZET_KLASORU)),
     });
     let kapaniyor = false;
     // Sinyal ve IPC aynı nazik yolu kullanır: 30 sn sınırı, kapanış sonrası `exit(0)`, takılırsa `exit(1)`.

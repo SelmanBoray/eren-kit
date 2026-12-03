@@ -27,7 +27,7 @@ import {
   statSync,
 } from "node:fs";
 import type { BigIntStats, Dirent } from "node:fs";
-import { lstat, mkdir, open, readdir, readFile, rename, rmdir, stat, truncate, unlink, writeFile } from "node:fs/promises";
+import { lstat, mkdir, open, readdir, readFile, rename, rm, rmdir, stat, truncate, unlink, writeFile } from "node:fs/promises";
 import type { FileHandle } from "node:fs/promises";
 import { createServer as httpSunucusu } from "node:http";
 import { createServer as boruSunucusu } from "node:net";
@@ -72,6 +72,7 @@ import type {
   MedyaDosyaAdi,
   MedyaDosyaPortu,
   MedyaDosyaPortuFabrikasi,
+  OzetDiski,
   RamOkumasi,
   RastgelePortu,
   SaatPortu,
@@ -802,9 +803,9 @@ const sistemKur = (): SistemPortu => ({
 /**
  * Bilinen yollar. Ajanda dalgası: `/ajanda` yalnız `azamiCerceve["/ajanda"]` verilmişse dinlenir;
  * verilmemişse o yola yükseltme yol dışı gibi `404` alır (eski çağıranın davranışı birebir aynı).
- * Kulis K4: `/gozlem` aynı kuralla (`azamiCerceve["/gozlem"]`).
+ * Kulis K4: `/gozlem` aynı kuralla (`azamiCerceve["/gozlem"]`). Ezber Z11: `/ozet` de (`azamiCerceve["/ozet"]`).
  */
-const WS_YOLLARI: readonly WsYolu[] = ["/sohbet", "/cihaz", "/ajanda", "/gozlem"];
+const WS_YOLLARI: readonly WsYolu[] = ["/sohbet", "/cihaz", "/ajanda", "/gozlem", "/ozet"];
 
 const wsMetni = (veri: RawData): string => {
   if (Buffer.isBuffer(veri)) return veri.toString("utf8");
@@ -1608,6 +1609,70 @@ const ekAtomikYaz = async (yol: string, icerik: string): Promise<void> => {
  * taşınır. Okumada onayın ötesindeki bayt (yarım kalan yazım) kesilir; onay diskteki boydan büyükse
  * (onaylanan bayt kaybolmuş) yarım baştan alınır. Tamamlama aynı birimde tek yeniden adlandırmadır.
  */
+// ---------------------------------------------------------------------------------------------
+// Ezber Z11: özet deposunun diski (`OzetDiski`; yalnız `ozet-depo.ts` kullanır)
+// ---------------------------------------------------------------------------------------------
+
+const OZET_YOL_PARCASI = /^[a-z0-9][a-z0-9._-]{0,79}$/;
+
+/**
+ * `kok` (`<veri kökü>\ozet`) altında yol parçalarıyla çalışan disk. Parça deseni dizin geçişini ve sürücü/UNC
+ * yolunu kapatır; boş yol yalnız `listele`'de (kökün kendisi) geçerlidir. Yarım yazım `<ad>.yaziliyor`'dadır
+ * (`ozet-depo.ts` `OZET_YARIM_UZANTISI`); diske indirilmeden adına taşınmaz. `dizinSil` bağı izlemez (bağın
+ * kendisini siler).
+ */
+export const ozetDiskiKur = (kok: string): OzetDiski => {
+  const yolu = (parcalar: readonly string[], bosOlur = false): string => {
+    if (parcalar.length === 0 && !bosOlur) throw new Error("gecersiz_ozet_yolu");
+    for (const p of parcalar) if (!OZET_YOL_PARCASI.test(p) || p.includes("..")) throw new Error("gecersiz_ozet_yolu");
+    return join(kok, ...parcalar);
+  };
+  return {
+    oku: async (y) => {
+      try {
+        return await readFile(yolu(y), "utf8");
+      } catch (e) {
+        if (hataKodu(e) === "ENOENT") return null;
+        throw e;
+      }
+    },
+    atomikYaz: async (y, icerik) => {
+      const hedef = yolu(y);
+      const gecici = `${hedef}.yaziliyor`;
+      await mkdir(dirname(hedef), { recursive: true });
+      const fh = await open(gecici, "w");
+      try {
+        await fh.writeFile(icerik, "utf8");
+        await fh.sync();
+      } finally {
+        await fh.close();
+      }
+      await rename(gecici, hedef);
+    },
+    dosyaSil: async (y) => {
+      try {
+        await unlink(yolu(y));
+      } catch (e) {
+        if (hataKodu(e) !== "ENOENT") throw e;
+      }
+    },
+    listele: async (y) => {
+      try {
+        return await readdir(yolu(y, true));
+      } catch (e) {
+        if (hataKodu(e) === "ENOENT" || hataKodu(e) === "ENOTDIR") return [];
+        throw e;
+      }
+    },
+    dizinSil: async (y) => {
+      await rm(yolu(y), { recursive: true, force: true, maxRetries: 3 });
+    },
+    tasi: async (eski, yeni) => {
+      await rename(yolu(eski), yolu(yeni));
+    },
+  };
+};
+
 export const ajandaEkDiskiKur = (kok: string): AjandaEkDiski => {
   const ozetli = (ozet: string): string => {
     if (typeof ozet !== "string" || !EK_OZETI.test(ozet)) throw new Error("gecersiz_ozet");

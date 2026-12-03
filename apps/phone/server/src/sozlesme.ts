@@ -27,6 +27,9 @@ import type {
   GozlemKaydi,
   GozlemKaynakHali,
   GozlemYukariKaynagi,
+  OzetGovdesi,
+  OzetNotGirdisi,
+  OzetNotu,
   KayitDurumu,
   KayitTuru,
   TurKokeni,
@@ -311,7 +314,7 @@ export interface SistemPortu {
  * Ajanda dalgası: `/ajanda` eklendi (`docs/AJANDA.md`). Gerçekleme (`dis-dunya.ts` `WS_YOLLARI`) yolu
  * yalnız `WsSunucuIstegi.azamiCerceve["/ajanda"]` verilmişse dinler; verilmemişse yükseltme reddedilir.
  */
-export type WsYolu = "/sohbet" | "/cihaz" | "/ajanda" | "/gozlem";
+export type WsYolu = "/sohbet" | "/cihaz" | "/ajanda" | "/gozlem" | "/ozet";
 
 export interface WsBaglantisi {
   readonly yol: WsYolu;
@@ -335,9 +338,11 @@ export interface WsSunucuIstegi {
   /**
    * Bayt sınırı, `ws` `maxPayload`. Ajanda dalgası: `/ajanda` isteğe bağlıdır (eski çağıranlar iki yolu
    * verir); yoksa `/ajanda` dinlenmez. Gateway `AJANDA_AZAMI_CERCEVE.KANAL` verir. Kulis K4: `/gozlem` de
-   * isteğe bağlıdır; gateway yalnız gözlem yüzü verilmişse `GOZLEM_AZAMI_CERCEVE.YUKARI` verir.
+   * isteğe bağlıdır; gateway yalnız gözlem yüzü verilmişse `GOZLEM_AZAMI_CERCEVE.YUKARI` verir. Ezber Z11: `/ozet`
+   * de isteğe bağlıdır; gateway yalnız özet yüzü verilmişse `OZET_AZAMI_CERCEVE.YUKARI` verir.
    */
-  azamiCerceve: Readonly<Record<"/sohbet" | "/cihaz", number>> & Readonly<Partial<Record<"/ajanda" | "/gozlem", number>>>;
+  azamiCerceve: Readonly<Record<"/sohbet" | "/cihaz", number>> &
+    Readonly<Partial<Record<"/ajanda" | "/gozlem" | "/ozet", number>>>;
   /**
    * Kimlik doğrulanana dek (`kimlikDogrulandi`) karşı uçtan okunacak en çok bayt (yükseltme isteği
    * hariç, WebSocket çerçeve başlıkları dahil). Aşılınca bağlantı çerçevenin tamamı beklenmeden
@@ -2327,6 +2332,11 @@ export interface GatewayBagimliliklari {
    * `/gozlem` dinlenmez (`azamiCerceve["/gozlem"]` verilmez), davranış bugünküyle aynı.
    */
   gozlem?: GozlemYuzu;
+  /**
+   * Ezber Z11: `/ozet` kanalının tek yüzü (özet deposu; gerçeği `ozet-depo.ts`, `ana` bağlar). Yoksa `/ozet`
+   * dinlenmez (`azamiCerceve["/ozet"]` verilmez), davranış bugünküyle aynı.
+   */
+  ozet?: OzetKanalYuzu;
   cihaz: Pick<CihazYoneticisi, "baglandi">;
   kilit: Pick<LimitKilidi, "durum">;
   sistem: Pick<SistemPortu, "tailscaleAdresi">;
@@ -2405,6 +2415,93 @@ export interface GozlemYuzu {
   }): Promise<readonly GozlemKaynakHali[]>;
   /** PC'deki kopyayı siler (`kaynak` yoksa bütün kaynaklar); güncel anahtarları döner. */
   sil(kaynak: GozlemYukariKaynagi | undefined): Promise<readonly GozlemKaynakHali[]>;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Ezber Z11: `/ozet` kanalı ve PC'deki özet deposu (`docs/OZET.md`, EZBER.md §5)
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Özet deposunun disk portu: `<veri kökü>\ozet\` altında, yol parçalarıyla (her parça `[a-z0-9][a-z0-9._-]*`,
+ * `..` yok; gerçeği `dis-dunya.ts` `ozetDiskiKur`, parçayı denetler, bağ izlemez). Yalnız `ozet-depo.ts` kullanır.
+ */
+export interface OzetDiski {
+  /** UTF-8. Yoksa `null`; başka hatada atar. */
+  oku(yol: readonly string[]): Promise<string | null>;
+  /** Üst dizinleri kurar; `<ad>.yaziliyor`'a yazar, diske indirir, sonra adına taşır (okuyan yarım görmez). */
+  atomikYaz(yol: readonly string[], icerik: string): Promise<void>;
+  /** Tek düz dosya; yoksa sessizce döner. */
+  dosyaSil(yol: readonly string[]): Promise<void>;
+  /** Dizindeki adlar; dizin yoksa boş. */
+  listele(yol: readonly string[]): Promise<readonly string[]>;
+  /** Dizini içindekilerle siler; yoksa sessizce döner. */
+  dizinSil(yol: readonly string[]): Promise<void>;
+  /** Aynı birimde tek adımda yeniden adlandırma. */
+  tasi(eski: readonly string[], yeni: readonly string[]): Promise<void>;
+}
+
+/** Okuma işinin hâli (`welcome.okuma`): Z12 yazar; Z11'de hep `hazir`. */
+export type OzetOkumaHali = "hazir" | "durdu" | "ay_siniri";
+
+/** Bir cihazın PC'deki özet hâli (`welcome`'ın gövdesi, `server_time_ms` hariç). */
+export interface OzetCihazHali {
+  readonly acik: boolean;
+  readonly saglayici: string;
+  readonly son_ozet_gunu: string | null;
+  readonly son_not_sira: number;
+  readonly ay_okuma: number;
+  readonly ay_siniri: number;
+  readonly okuma: OzetOkumaHali;
+}
+
+/** `ozetYaz` sonucu. `kapali`: bu cihazın anahtarı kapalı, hiçbir şey yazılmadı. `gun_disi`: gün saklama penceresinde değil. */
+export type OzetYazimSonucu = "yazildi" | "kapali" | "gun_disi";
+
+export interface OzetNotOkumasi {
+  /** Sıra artan, `sonra_sira`'dan büyük. */
+  readonly kayitlar: readonly OzetNotu[];
+  /** Telefonun yeni imleci. */
+  readonly son_sira: number;
+  readonly devami: boolean;
+}
+
+/**
+ * `/ozet` kanalına açılan yüz: hepsi tek cihazın kendi alanında, depo iş sırasında. Rıza her yazımda diskteki
+ * `durum.json`'dan taze okunur. Hata atabilir; gateway yalnız hata türünü yazar. Özet bu yüzden yalnız deponun
+ * dosyalarına gider: `eren.db`'ye, servis günlüğüne ve hata metnine girmez.
+ */
+export interface OzetKanalYuzu {
+  hal(device_id: string): Promise<OzetCihazHali>;
+  /** "Eren de okusun" anahtarı. Rızayı açan TEK yol: başka hiçbir çağrı `acik`'i `true` yapmaz. */
+  ayarla(device_id: string, acik: boolean): Promise<OzetCihazHali>;
+  /** Anahtar kapalıysa diske dokunmadan `kapali`. Aynı gün öncekinin yerini alır. */
+  ozetYaz(device_id: string, gun: string, govde: OzetGovdesi): Promise<OzetYazimSonucu>;
+  /** `sonra_sira` cihazın son sırasını aşıyorsa 0 sayılır (baştan). */
+  notlar(device_id: string, sonra_sira: number, azami: number): Promise<OzetNotOkumasi>;
+  /** Bu cihazın özetlerini ve notlarını siler (dosyalar gider); anahtar değişmez. Tekrarı zararsız. */
+  sil(device_id: string): Promise<OzetCihazHali>;
+}
+
+/** Özet deposunun tamamı (`ozet-depo.ts`). Kanal yalnız `OzetKanalYuzu`'nu görür; `ana` gerisini yönetir. */
+export interface OzetDeposu extends OzetKanalYuzu {
+  /**
+   * Z12 okuma işinin tek yazım yolu (Z11'de çağıran yok): anahtar açıksa notu sıra ve anla ekler, en çok 2 000
+   * not tutar (eskisi düşer); kapalıysa `null`.
+   */
+  notEkle(device_id: string, girdi: OzetNotGirdisi): Promise<OzetNotu | null>;
+  /** Anahtar açıksa günün özet gövdesi; kapalıysa ya da yoksa `null` (Z12'nin okuma yolu). */
+  ozetOku(device_id: string, gun: string): Promise<OzetGovdesi | null>;
+  /** Cihazın bütün özet alanını (durum dahil) siler: eşleşme kaldırılınca. */
+  cihazSil(device_id: string): Promise<void>;
+  /**
+   * Bakım: yarım silmeleri bitirir, `.yaziliyor` artıklarını, saklama süresi dolan özetleri, eşleşmesi kalkmış
+   * cihazların alanını ve durumu okunamayan alanları siler. Hiç atmaz.
+   */
+  bakim(): Promise<void>;
+  /** İlk bakımı başlatır, sonra saatlik. */
+  baslat(): Promise<void>;
+  /** Periyodu durdurur, süren işi bekler. */
+  kapat(): Promise<void>;
 }
 
 // ---------------------------------------------------------------------------------------------
