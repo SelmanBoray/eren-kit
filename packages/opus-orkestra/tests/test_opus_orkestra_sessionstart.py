@@ -1003,8 +1003,8 @@ class TestIsciAgent(unittest.TestCase):
         self.assertRegex(ctx, r"`general-purpose` only for skills, MCP, a browser or the web")
         with open(REAL_SKILL, encoding="utf-8") as f:
             skill = f.read()
-        self.assertIn('Kod yazan işler için `subagent_type: "isci"` kullan', skill)
-        self.assertNotIn('Kod yazan işler için `subagent_type: "general-purpose"`', skill)
+        self.assertIn('For code-writing work use `subagent_type: "isci"`', skill)
+        self.assertNotIn('For code-writing work use `subagent_type: "general-purpose"`', skill)
 
 
 class TestDilimlemeKurali(unittest.TestCase):
@@ -1034,17 +1034,18 @@ class TestDilimlemeKurali(unittest.TestCase):
 
     def test_skill_ozellik_ve_tavan(self):
         skill = self.oku("skill", "SKILL.md")
-        self.assertIn("## Dilimleme: özellik başına bir agent", skill)
-        self.assertNotIn("## Paralellik", skill)
-        for ifade in ("~30 istek", "~150k", "~60 istek", "~200k", "Bu sayıların üstündeysen",
-                      "tipik 3-6", "Birleştirme kuralı"):
+        self.assertIn("## Slicing: one agent per feature", skill)
+        self.assertNotIn("## Parallelism", skill)
+        for ifade in ("~30 requests", "~150k", "~60 requests", "~200k", "If you are above these numbers",
+                      "typically 3-6", "Merge rule"):
             self.assertIn(ifade, skill)
         self.eski_yok(skill, "SKILL.md")
 
     def test_isci_ozellik_ve_tavan(self):
         isci = self.oku("agents", "isci.md")
-        self.assertIn("uçtan uca", isci)
-        self.assertIn("~60 istek ya da ~200k bağlam", isci)
+        self.assertIn("end to end", isci)
+        self.assertIn("~60 requests or ~200k context", isci)
+        self.assertIn("report in English", isci)
         self.eski_yok(isci, "isci.md")
 
     def test_readme_eski_ilke_yok(self):

@@ -10,9 +10,9 @@ kopya (cekirdekle ayni surum) kullanilir ve 1. parcada kullaniciya yenileme komu
 Kullanim: python opus-orkestra-sessionstart.py [--parca <n>] [--skill <yol>] [--mod cekirdek|tam]
 
 Mod (varsayilan "cekirdek"; OPUS_ORKESTRA_MOD ortam degiskeni ya da --mod ile degisir):
-- cekirdek: yalniz kisa cekirdek kural (skill/CEKIRDEK.md, ~3 KB) 1. parcada enjekte edilir; 2-4.
+- cekirdek: yalniz kisa cekirdek kural (skill/CEKIRDEK.md, ~4 KB) 1. parcada enjekte edilir; 2-4.
   parcalar bos gecer. Tam kurallar gerektiginde SKILL.md'den bolum bolum okunur. Her oturumda
-  ~33 KB yerine ~3 KB baglam harcanir.
+  ~33 KB yerine ~4 KB baglam harcanir.
 - tam: eski davranis; SKILL.md'nin tamami 4 parcaya bolunup enjekte edilir.
 Cekirdek dosyasi bulunamaz ya da bossa tam moda dusulur.
 Metin '## ' basliklarindan bloklara bolunur ve en fazla AZAMI_PARCA parcaya dagitilir;

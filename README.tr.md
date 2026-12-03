@@ -58,7 +58,7 @@ var: PC'deki ana Claude Code oturumunuzla telefondan konuşmak için.
 | [**Bellek & Beyin**](#bellek--beyin-beyin) (`packages/bellek`) | Sizin ve işleriniz hakkında kalıcı, hiyerarşik bir bilgi ağacı; Claude'a `beyin` MCP sunucusu olarak sunulur, yerel bir web arayüzü vardır | MCP · CLI · Web arayüzü | Çalışıyor (alfa) |
 | [**Devir**](#devir-devir) (`packages/bellek`) | Bir sonraki oturumun kaldığı yerden devam edebilmesi için devir notları yazar; pahalı uzun bağlamlar için uyarır | Hook · Skill | Çalışıyor (alfa) |
 | [**Belge kapısı**](#belge-kapısı-kapi) (`packages/bellek`) | Önce harita kapısı: büyük bir Markdown dosyasının (16 KB+) ilk okuması başlık haritasıyla reddedilir; agent'lar yalnızca gereken bölümü okur | Hook | Çalışıyor (alfa) |
-| [**Opus Orkestra**](#opus-orkestra) (`packages/opus-orkestra`) | Çalışma kuralı: ana model kodu kendisi yazmaz, her özelliği büyüklüğü sınırlı bir alt agent'a verir ve sonucu doğrular | Skill · Hook | Çalışıyor; kurallar Türkçe |
+| [**Opus Orkestra**](#opus-orkestra) (`packages/opus-orkestra`) | Çalışma kuralı: ana model kodu kendisi yazmaz, her özelliği büyüklüğü sınırlı bir alt agent'a verir ve sonucu doğrular | Skill · Hook | Çalışıyor; kurallar İngilizce |
 | [**computer-use-windows**](#computer-use-windows) (`packages/computer-use-windows`) | Windows'ta terminal agent'ları için ekran, UI Automation, fare ve klavye; koruma önlemleriyle | MCP | Çalışıyor (0.1.0) |
 | [**Telefon uygulaması**](#telefon-uygulaması-deneysel) (`apps/phone`) | Telefonunuzdan PC'nizdeki ana Claude oturumuyla konuşun | Uygulama | **Deneysel**, kullanıma hazır değil |
 
@@ -83,7 +83,7 @@ var: PC'deki ana Claude Code oturumunuzla telefondan konuşmak için.
 
 > [!NOTE]
 > eren-kit **alfa** aşamasında bir yazılımdır. Tek bir kişinin günlük Windows kurulumundan doğdu ve
-> orada test edildi, pek çok makinede değil. Belgelerin ve Opus Orkestra kurallarının bir kısmı hâlâ
+> orada test edildi, pek çok makinede değil. Belgelerin bir kısmı hâlâ
 > Türkçedir. Pürüzler bekleyin ve kurulum betiğini önce `-DryRun` ile çalıştırın.
 
 ## 🚀 Hızlı başlangıç
@@ -506,7 +506,7 @@ doğrular.
   komutları (external diff, textconv, filtreler, fsmonitor, hook'lar) çalıştırmaz.
 - **Kapatma:** modelden bir oturum için kapatmasını isteyin ya da
   `.\install.ps1 -Uninstall -Components orkestra` ile kaldırın.
-- **Dil:** kural metni şu an Türkçedir. İngilizce sürüm [yol haritasında](#-yol-haritası).
+- **Dil:** kural metni (skill, çekirdek kural, hook çıktısı, `isci` agent'ı) İngilizcedir; kullanıcıya giden hook mesajları Türkçedir.
 
 Ayrıntılar: [packages/opus-orkestra/README.md](packages/opus-orkestra/README.md) ve kurallar
 [packages/opus-orkestra/skill/SKILL.md](packages/opus-orkestra/skill/SKILL.md) dosyasında.
@@ -752,7 +752,7 @@ eren-kit/
 │   │   ├── eval/                  #   erişim değerlendirme kümesi
 │   │   └── bellek.example.toml    #   yapılandırma şablonu
 │   ├── opus-orkestra/             # orkestrasyon kuralı
-│   │   ├── skill/                 #   SKILL.md (tam kurallar) ve CEKIRDEK.md (çekirdek kural), Türkçe
+│   │   ├── skill/                 #   SKILL.md (tam kurallar) ve CEKIRDEK.md (çekirdek kural), İngilizce
 │   │   ├── hooks/                 #   SessionStart hook'u
 │   │   └── defter/                #   bağlam defteri
 │   └── computer-use-windows/      # Windows computer-use MCP sunucusu (Python 3.11+)
@@ -770,7 +770,7 @@ zamandan beri tamamlandı).
 
 Eksik olanların dürüst listesi, sıralama gözetmeksizin:
 
-- [ ] **İngilizce Opus Orkestra kuralları** (şu an yalnızca Türkçe).
+- [x] **İngilizce Opus Orkestra kuralları**.
 - [ ] **Kullanılabilir bir telefon uygulaması:** uygulama ve eşleştirilmiş PC servisi var, ancak
       protokol ve güvenlik modeli hâlâ değişiyor.
 - [x] **macOS desteği** (`install.sh`, LaunchAgent, yerleşik computer use) ve iPhone/iPad'de beyin

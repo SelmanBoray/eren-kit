@@ -18,8 +18,8 @@ import pytest
 
 from bellek.beyin import db
 
-KAPALI_ONEKI = "[servis kapalı; salt-okunur yedekten]"
-YANITSIZ_ONEKI = "[servis yanıt vermedi; salt-okunur yedekten]"
+KAPALI_ONEKI = "[service down; from read-only fallback]"
+YANITSIZ_ONEKI = "[service not responding; from read-only fallback]"
 SERVISTEN = "servisten:"
 
 
@@ -130,7 +130,7 @@ def test_tek_zaman_asimi_sonraki_okumalari_yedege_dusurmez(kopru, monkeypatch):
         sahte.kapat()
     for metin in sonra:
         assert metin.startswith(SERVISTEN), metin
-    assert gelen == "Gelen kutusu boş.", gelen
+    assert gelen == "Inbox empty.", gelen
     assert len(sahte.yollar) == 7, sahte.yollar
     # İlk (yavaş) okuma yedekten döner ama servisin kapalı olduğunu iddia etmez.
     assert "Zeybekoloji" in ilk or kopru.test_dugum in ilk, ilk
@@ -213,7 +213,7 @@ def test_kapali_portta_yazma_yoklamasi_pencereyi_yanitsiza_cevirmez(kopru):
     ara1 = kopru.arac_ara({"sorgu": "zeybek"})  # portta kimse yok
     assert ara1.startswith(KAPALI_ONEKI), ara1
     yaz = kopru.arac_yaz({"metin": "Kullanıcı ney dinlemeyi sever", "dugum_id": kopru.test_dugum})
-    assert "kuyru" in yaz.lower(), yaz
+    assert "queued" in yaz.lower(), yaz
     acilan = kopru.test_sayac["open"]
     ara2 = kopru.arac_ara({"sorgu": "zeybek"})
     assert ara2.startswith(KAPALI_ONEKI), ara2

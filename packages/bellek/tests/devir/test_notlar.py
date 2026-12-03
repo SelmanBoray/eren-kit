@@ -156,7 +156,48 @@ def test_oto_oturum_yoksa_yazmaz(tmp_path):
 def test_oto_baslik_yoksa_adsiz(tmp_path):
     oto_not_yaz(tmp_path, _ozet(baslik=None))
     [n] = notlari_listele(tmp_path)
-    assert n["konu"] == "adsız oturum"
+    assert n["konu"] == "untitled session"
+
+
+def test_oto_sabit_metin_ingilizce(tmp_path):
+    """Otomatik notun sabit metni İngilizce; alıntılanan istemler veri, çevrilmez."""
+    ozet = _ozet(ilk_istem="devir sistemini düzelt", son_istem="testleri çalıştır",
+                 duzenlenen=[f"f{i}.py" for i in range(17)], son_baglam=123456)
+    metin = Path(oto_not_yaz(tmp_path, ozet)).read_text(encoding="utf-8")
+    govde = metin.split("\n---\n", 1)[1].split("\n")
+    assert govde[0] == "First prompt: devir sistemini düzelt"
+    assert govde[1] == "Last prompt: testleri çalıştır"
+    assert govde[2] == "Edited files:"
+    assert govde[3:18] == [f"- f{i}.py" for i in range(15)]
+    assert govde[18] == "- … (+2)"
+    assert govde[19:22] == ["Last context: 123K token", "Requests: 7", "Model: opus"]
+    for eski in ("İlk istem", "Son istem", "Düzenlenen", "Son bağlam", "İstek sayısı",
+                 "adsız"):
+        assert eski not in metin
+
+
+def test_eski_turkce_notlar_okunur(tmp_path):
+    """Eski Türkçe gövdeli notlar (zengin ve otomatik) yeni İngilizcelerle birlikte okunur."""
+    _not_yaz(tmp_path / "2026-11-01-1200-eski.md", "devir", "s-eski", "Devir notu Türkçe",
+             gun_once=1, govde="## Neredeyiz\nx\n## Sıradaki adımlar\ny\n"
+                               "## Açık sorular ve kararlar\n## İlgili dosyalar ve komutlar")
+    _not_yaz(tmp_path / "oto" / "s-oto-eski.md", "otomatik", "s-oto-eski", "adsız oturum",
+             gun_once=1, durum="bilinmiyor",
+             govde="İlk istem: merhaba\nDüzenlenen dosyalar:\n- a.py\nSon bağlam: 5K token\n"
+                   "İstek sayısı: 3")
+    _not_yaz(tmp_path / "2026-11-02-1200-new.md", "devir", "s-yeni", "Handoff in English",
+             govde="## Where we are\n## Next steps\n## Open questions and decisions\n"
+                   "## Relevant files and commands")
+    oto_not_yaz(tmp_path, _ozet(oturum="s-oto-yeni", son_zaman=_iso(0)))
+    notlar = {n["oturum"]: n for n in notlari_listele(tmp_path)}
+    assert notlar["s-eski"]["konu"] == "Devir notu Türkçe"
+    assert notlar["s-oto-eski"]["konu"] == "adsız oturum"
+    assert notlar["s-oto-eski"]["tur"] == "otomatik"
+    assert notlar["s-yeni"]["konu"] == "Handoff in English"
+    assert notlar["s-oto-yeni"]["durum"] == "bilinmiyor"
+    metin = dizin_metni(tmp_path, SIMDI)
+    for konu in ("Devir notu Türkçe", "adsız oturum", "Handoff in English", "Devir sistemi"):
+        assert konu in metin
 
 
 def test_oto_son_zaman_yoksa_simdi(tmp_path):

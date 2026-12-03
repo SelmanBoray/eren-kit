@@ -663,6 +663,17 @@ def _metin(q: dict, ad: str, *, zorunlu=False):
     return v
 
 
+def _dil(deger) -> dict:
+    """İsteğe bağlı görüntü dili (GET `dil=` ya da POST gövdesinde "dil"): yalnız "en" iletilir.
+
+    Verilmeyen ya da başka her değer Türkçedir; o durumda çağrıya hiç `dil` geçmez, yani
+    dil göndermeyen (eski) istemci önceki yanıtı bayt bayt aynı alır.
+    """
+    if isinstance(deger, list):
+        deger = deger[0] if deger else None
+    return {"dil": "en"} if _mod("dil").normalize(deger) == "en" else {}
+
+
 def _istek_id(g: dict) -> str | None:
     """POST gövdesindeki isteğe bağlı istek_id: boş olmayan, ≤200 karakterlik metin."""
     istek_id = g.get("istek_id")
@@ -714,22 +725,30 @@ def _ui_gelen_karar_yaz(con, gid: str, karar: str, duzeltme):
 
 
 def _gelen_karar_uygula(durum: "Durum", gid: str, karar: str, duzeltme, *,
-                        ui: bool = False) -> tuple[int, dict]:
+                        ui: bool = False, dil: dict | None = None) -> tuple[int, dict]:
     """yaz.gelen_karar'ı yazar kuyruğunda çağırır; (HTTP kodu, gövde) döndürür.
     gelen_karar hata durumunu (yok / zaten karara bağlı / geçersiz karar) reddedildi diye döndürür;
     başarılı 'red' kararında gelen_id vardır.
-    - ui=False (/api/gelen/<id>, eski davranış): mesajda ' yok.' -> 404, diğer red -> 400.
-    - ui=True (/api/ui/gelen/karar): 404 yalnız gelen kaydı veritabanında yoksa; diğer her red 400."""
+    - ui=False (/api/gelen/<id>): gelen kaydı ya da düzeltmedeki düğüm yoksa 404, diğer red 400.
+      Karar mesaj metnine değil gelen_karar'ın `bulunamadi` işaretine bakar (dilden bağımsız);
+      işaret yanıta konmaz, gövdenin alanları öncekiyle aynıdır.
+    - ui=True (/api/ui/gelen/karar): 404 yalnız gelen kaydı veritabanında yoksa; diğer her red 400.
+    - dil: `_dil(...)` sonucu; yalnız mesaj metninin dilini seçer (arayüz hep Türkçe)."""
+    dil = dil or {}
     if ui:
         sonuc = durum.yaz_cagir(_ui_gelen_karar_yaz, gid, karar, duzeltme)
         if sonuc is None:
             return 404, {"hata": f"gelen #{gid} yok."[:300]}
     else:
-        sonuc = durum.yaz_cagir(_mod("yaz").gelen_karar, gid, karar, duzeltme=duzeltme)
+        sonuc = durum.yaz_cagir(_mod("yaz").gelen_karar, gid, karar, duzeltme=duzeltme, **dil)
+    bulunamadi = False
+    if isinstance(sonuc, dict) and "bulunamadi" in sonuc:
+        sonuc = dict(sonuc)
+        bulunamadi = bool(sonuc.pop("bulunamadi"))
     if (isinstance(sonuc, dict) and sonuc.get("sonuc") == "reddedildi"
             and "gelen_id" not in sonuc):
         mesaj = str(sonuc.get("mesaj", ""))
-        kod = 400 if ui else (404 if " yok." in mesaj else 400)
+        kod = 400 if ui else (404 if bulunamadi else 400)
         return kod, {"hata": mesaj[:300], **sonuc}
     return 200, sonuc
 
@@ -1136,19 +1155,21 @@ def _yapilandir(durum: Durum, belirtec: str, sunucu_ref: list, arayuz_belirtec: 
                 return self._json(200, {"durum": "ok", "surum": SURUM})
             if yol == "/api/gez":
                 sorgu = _mod("sorgu")
-                return self._json(200, durum.oku_cagir(sorgu.gez, id=_metin(q, "id")))
+                return self._json(200, durum.oku_cagir(sorgu.gez, id=_metin(q, "id"),
+                                                       **_dil(q.get("dil"))))
             if yol == "/api/ara":
                 sorgu = _mod("sorgu")
                 sq = q.get("q", [""])[0].strip()
                 if not sq:
                     raise GecersizIstek("'q' gerekli")
-                kw = {"k": _tam_sayi(q, "k", 5)}
+                kw = {"k": _tam_sayi(q, "k", 5), **_dil(q.get("dil"))}
                 if q.get("alt", [""])[0]:
                     kw["alt_agac"] = q["alt"][0]
                 return self._json(200, durum.oku_cagir(sorgu.ara, sq, **kw))
             if yol == "/api/oku":
                 sorgu = _mod("sorgu")
-                return self._json(200, durum.oku_cagir(sorgu.oku, _metin(q, "id", zorunlu=True)))
+                return self._json(200, durum.oku_cagir(sorgu.oku, _metin(q, "id", zorunlu=True),
+                                                       **_dil(q.get("dil"))))
             if yol == "/api/gelen":
                 yz = _mod("yaz")
                 return self._json(200, {"gelen": durum.oku_cagir(yz.gelen_listele)})
@@ -1212,6 +1233,7 @@ def _yapilandir(durum: Durum, belirtec: str, sunucu_ref: list, arayuz_belirtec: 
                     raise GecersizIstek("'metin' gerekli (boş olmayan metin)")
                 istek_id = _istek_id(g)
                 kw = {k: g[k] for k in YAZ_ALANLARI if k in g}
+                kw.update(_dil(g.get("dil")))
                 sonuc = durum.yaz_tekil(kw, istek_id)
                 return self._json(503 if _gecici(sonuc) else 200, sonuc)
             if yol == "/api/duzelt":
@@ -1225,6 +1247,7 @@ def _yapilandir(durum: Durum, belirtec: str, sunucu_ref: list, arayuz_belirtec: 
                     raise GecersizIstek("'ozet', 'ayrinti' ya da 'eskit' alanlarından en az biri gerekli")
                 istek_id = _istek_id(g)
                 kw = {k: g[k] for k in DUZELT_ALANLARI if k in g}
+                kw.update(_dil(g.get("dil")))
                 sonuc = durum.duzelt_tekil(kw, istek_id)
                 return self._json(503 if _gecici(sonuc) else 200, sonuc)
             if yol.startswith("/api/gelen/"):
@@ -1236,7 +1259,8 @@ def _yapilandir(durum: Durum, belirtec: str, sunucu_ref: list, arayuz_belirtec: 
                     raise GecersizIstek("'karar' gerekli")
                 # Arayüz yoluyla aynı süzgeç: düzeltme hedefi seçer, önerinin metnini ya da
                 # gizliliğini değiştiremez.
-                kod, govde = _gelen_karar_uygula(durum, gid, g["karar"], _ui_duzeltme(g.get("duzeltme")))
+                kod, govde = _gelen_karar_uygula(durum, gid, g["karar"], _ui_duzeltme(g.get("duzeltme")),
+                                                 dil=_dil(g.get("dil")))
                 return self._json(kod, govde)
             self._hata(404, "bulunamadı")
 

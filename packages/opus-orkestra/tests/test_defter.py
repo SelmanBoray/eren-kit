@@ -45,13 +45,13 @@ class DefterTest(GeciciDepo):
     def test_kayitsiz_dosya_okumaya_yonlendirir(self):
         rc, out, _ = self.run_d("oku", "a.py")
         self.assertEqual(rc, 0)
-        self.assertIn("kayıt yok", out)
+        self.assertIn("no record", out)
 
     def test_degismeyen_dosya_icin_yalniz_ozet(self):
         self.assertEqual(self.run_d("yaz", "--dosya", "a.py", "--ozet", "topla(x, y) iki sayıyı toplar")[0], 0)
         rc, out, _ = self.run_d("oku", "a.py")
         self.assertIn("topla(x, y) iki sayıyı toplar", out)
-        self.assertIn("DEĞİŞMEDİ", out)
+        self.assertIn("UNCHANGED", out)
         self.assertNotIn("return x + y", out)  # kod tekrar gönderilmez
 
     def test_commitlenmemis_degisiklik_yalniz_fark_olarak_gelir(self):
@@ -59,7 +59,7 @@ class DefterTest(GeciciDepo):
         self.yaz_dosya("a.py", "def topla(x, y):\n    return x + y\n\n\ndef cikar(x, y):\n    return x - y\n")
         rc, out, _ = self.run_d("oku", "a.py")
         self.assertEqual(rc, 0)
-        self.assertIn("DEĞİŞTİ", out)
+        self.assertIn("CHANGED", out)
         self.assertIn("+def cikar(x, y):", out)
         self.assertNotIn("diff --git", out)
 
@@ -67,13 +67,13 @@ class DefterTest(GeciciDepo):
         self.run_d("yaz", "--dosya", "a.py", "--ozet", "x")
         self.yaz_dosya("a.py", "".join(f"satir{i} = {i}\n" for i in range(300)))
         rc, out, _ = self.run_d("oku", "a.py", "--sinir", "20")
-        self.assertIn("satır daha", out)
+        self.assertIn("more lines", out)
         self.assertLess(len(out.splitlines()), 40)
 
     def test_silinen_dosya(self):
         self.run_d("yaz", "--dosya", "a.py", "--ozet", "x")
         os.remove(os.path.join(self.d, "a.py"))
-        self.assertIn("artık YOK", self.run_d("oku", "a.py")[1])
+        self.assertIn("is GONE", self.run_d("oku", "a.py")[1])
 
     def test_kavramlar_son_tanim_kazanir(self):
         self.run_d("yaz", "--kavram", "Sepet: kullanıcının seçtikleri")
@@ -93,7 +93,7 @@ class DefterTest(GeciciDepo):
         try:
             out = subprocess.run([sys.executable, DEFTER, "oku", "a.py"], cwd=wt, capture_output=True,
                                  text=True, encoding="utf-8").stdout
-            self.assertIn("DEĞİŞMEDİ", out)
+            self.assertIn("UNCHANGED", out)
         finally:
             git(self.d, "worktree", "remove", "--force", wt)
 
@@ -105,7 +105,7 @@ class DefterTest(GeciciDepo):
         dis = tempfile.mkdtemp()
         p = subprocess.run([sys.executable, DEFTER, "durum"], cwd=dis, capture_output=True, text=True)
         self.assertEqual(p.returncode, 2)
-        self.assertIn("git deposu", p.stderr)
+        self.assertIn("git repository", p.stderr)
 
     def test_ozetle_girdisi_ve_temizle(self):
         for i in range(3):
@@ -114,7 +114,7 @@ class DefterTest(GeciciDepo):
         self.assertIn("sürüm 0", out)
         self.assertNotIn("sürüm 2", out)  # son kart dışarıda
         self.assertEqual(self.run_d("temizle", "--tut", "1")[0], 0)
-        self.assertIn("kart: 1", self.run_d("durum")[1])
+        self.assertIn("cards: 1", self.run_d("durum")[1])
         self.assertIn("sürüm 2", self.run_d("oku", "a.py")[1])
 
     def test_ozet_karti_ve_kavramlar_temizlikten_sonra_okunur(self):
@@ -124,10 +124,10 @@ class DefterTest(GeciciDepo):
         self.assertEqual(self.run_d("temizle", "--tut", "1")[0], 0)
         out = self.run_d("oku")[1]
         self.assertIn("PROJE ÖZETİ: toplama aracı", out)
-        self.assertNotIn("defter boş", out)
+        self.assertNotIn("defter empty", out)
         tek = self.run_d("oku", "a.py")[1]
         self.assertIn("topla modülü", tek)
-        self.assertNotIn("kayıt yok", tek)
+        self.assertNotIn("no record", tek)
         self.assertIn("`defter oku`", tek)  # yol verilince özetin varlığı tek satırla bildirilir
         self.assertNotIn("PROJE ÖZETİ", tek)
         self.assertIn("- Sepet: ürün listesi", self.run_d("kavram")[1])
@@ -144,11 +144,11 @@ class DefterTest(GeciciDepo):
         self.run_d("yaz", "--tur", "ozet", "--ozet", "ÖZET-1: a ve b modülleri")
         rc, out, _ = self.run_d("temizle", "--tut", "1")
         self.assertEqual(rc, 0)
-        self.assertIn("1 kart silindi", out)  # yalnız tamamen eskimiş "a sürüm 1" kartı gider
+        self.assertIn("1 cards deleted", out)  # yalnız tamamen eskimiş "a sürüm 1" kartı gider
         self.assertIn("ÖZET-1: a ve b modülleri", self.run_d("oku")[1])
         b = self.run_d("oku", "b.py")[1]
         self.assertIn("b modülü kuponları tutar", b)
-        self.assertIn("DEĞİŞMEDİ", b)
+        self.assertIn("UNCHANGED", b)
         self.assertIn("a sürüm 3", self.run_d("oku", "a.py")[1])
         kv = self.run_d("kavram")[1]
         self.assertIn("- Kupon: indirim kodu", kv)
@@ -172,10 +172,10 @@ class DefterTest(GeciciDepo):
         git(self.d, "gc", "-q", "--prune=now")
         rc, out, _ = self.run_d("oku", "c.py")
         self.assertEqual(rc, 0)
-        self.assertNotIn("DEĞİŞTİ (0 satır fark)", out)
-        self.assertIn("git'te artık yok", out)
-        self.assertIn("dosyayı oku", out)
-        self.assertNotIn("DEĞİŞMEDİ", out)
+        self.assertNotIn("CHANGED (0 diff lines)", out)
+        self.assertIn("no longer in git", out)
+        self.assertIn("read the file", out)
+        self.assertNotIn("UNCHANGED", out)
 
     def git_cikti(self, *args):
         return subprocess.run(["git", *args], cwd=self.d, check=True, capture_output=True, text=True).stdout
@@ -198,13 +198,13 @@ class DefterTest(GeciciDepo):
         self.assertFalse(self.nesne_var(v2))  # `oku` güncel içeriği depoya yazmadı
         self.yaz_dosya("c.py", "x = 1\n")
         self.assertEqual(izler(), once)  # dal, etiket, index, çalışma ağacı, log --all değişmez
-        self.assertIn("budanma koruması: refs/orkestra/defter (1 içerik)", self.run_d("durum")[1])
+        self.assertIn("prune protection: refs/orkestra/defter (1 contents)", self.run_d("durum")[1])
         self.yaz_dosya("c.py", "x = 3\n")
         v3 = self.git_cikti("hash-object", "c.py").strip()
         git(self.d, "gc", "-q", "--prune=now")
         self.assertTrue(self.nesne_var(v1))  # commit edilmemiş kayıt içeriği budanmadı
         out = self.run_d("oku", "c.py")[1]
-        self.assertIn("DEĞİŞTİ", out)
+        self.assertIn("CHANGED", out)
         self.assertIn("-x = 1", out)
         self.assertIn("+x = 3", out)
         self.assertFalse(self.nesne_var(v3))
@@ -214,7 +214,7 @@ class DefterTest(GeciciDepo):
         git(self.d, "gc", "-q", "--prune=now")
         self.assertFalse(self.nesne_var(v1))
         self.assertTrue(self.nesne_var(v3))
-        self.assertIn("DEĞİŞMEDİ", self.run_d("oku", "c.py")[1])
+        self.assertIn("UNCHANGED", self.run_d("oku", "c.py")[1])
         # Defter hiçbir içeriğe başvurmayınca ref de kalkar.
         with open(os.path.join(self.d, ".git", "orkestra", "defter.jsonl"), "w", encoding="utf-8") as f:
             f.write("")
@@ -228,7 +228,7 @@ class DefterTest(GeciciDepo):
             f.write(json.dumps({"zaman": "2026-01-01T00:00:00+00:00", "tur": "kart", "ozet": "eski",
                                 "dosyalar": [{"yol": "z.py", "blob": "1" * 40}], "kavramlar": []}) + "\n")
         self.assertEqual(self.run_d("yaz", "--dosya", "a.py", "--ozet", "a")[0], 0)
-        self.assertIn("(1 içerik)", self.run_d("durum")[1])
+        self.assertIn("(1 contents)", self.run_d("durum")[1])
         git(self.d, "gc", "-q", "--prune=now")
         # Ref güncellenemiyor (kilitli ref dosyası): kart yazılır, uyarı verilir.
         kilit = os.path.join(self.d, ".git", "refs", "orkestra", "defter.lock")
@@ -238,21 +238,21 @@ class DefterTest(GeciciDepo):
         rc, out, err = self.run_d("yaz", "--dosya", "b.py", "--ozet", "b modülü")
         os.remove(kilit)
         self.assertEqual(rc, 0)
-        self.assertIn("kart yazıldı", out)
-        self.assertIn("korunamadı", err)
+        self.assertIn("card written", out)
+        self.assertIn("could not be protected", err)
         self.assertIn("b modülü", self.run_d("oku", "b.py")[1])
 
     def test_bozuk_satir_sayilir_ve_yarim_satir_sonraki_karti_bozmaz(self):
         self.run_d("yaz", "--dosya", "a.py", "--ozet", "ilk")
         with open(os.path.join(self.d, ".git", "orkestra", "defter.jsonl"), "a", encoding="utf-8") as f:
-            f.write('{"bozuk": \n{"zaman": "yarım')  # bozuk satır + ölen yazıcının yarım bıraktığı satır
+            f.write('{"corrupt": \n{"zaman": "yarım')  # bozuk satır + ölen yazıcının yarım bıraktığı satır
         self.assertEqual(self.run_d("yaz", "--kavram", "Sepet: ürün listesi")[0], 0)
         rc, out, err = self.run_d("kavram")
         self.assertIn("- Sepet: ürün listesi", out)  # yarım satır yeni kartı yutmadı
-        self.assertIn("2 bozuk satır", err)
-        self.assertIn("bozuk satır: 2", self.run_d("durum")[1])
-        self.assertIn("2 bozuk satır atıldı", self.run_d("temizle", "--tut", "5")[1])
-        self.assertNotIn("bozuk", self.run_d("durum")[1])
+        self.assertIn("2 corrupt lines", err)
+        self.assertIn("corrupt lines: 2", self.run_d("durum")[1])
+        self.assertIn("2 corrupt lines dropped", self.run_d("temizle", "--tut", "5")[1])
+        self.assertNotIn("corrupt", self.run_d("durum")[1])
 
 
 class GuvenlikTest(GeciciDepo):
@@ -302,11 +302,11 @@ class GuvenlikTest(GeciciDepo):
                                   self.dis_dosya, "--dosya", ".git/config", "--dosya", "izli.log",
                                   "--dosya", "yeni.py", "--dosya", "a.py", "--ozet", "karışık iş")
         self.assertEqual(rc, 0, err)  # reddedilen dosya çağıranın işini düşürmez
-        self.assertIn("kart yazıldı (3 dosya, 0 kavram; 4 dosya kaydedilmedi)", out)
+        self.assertIn("card written (3 files, 0 concepts; 4 files not recorded)", out)
         for ad in (".env", "gizli/anahtar.txt", ".git/config"):
-            self.assertIn(f"{ad} kaydedilmedi", err)
-        self.assertIn("depo dışında", err)
-        self.assertIn("yok sayıyor", err)
+            self.assertIn(f"{ad} not recorded", err)
+        self.assertIn("outside the repo", err)
+        self.assertIn("ignored by git", err)
         gizli_shalar = [self.sha(x) for x in (*self.GIZLILER.values(), self.DIS_ICERIK)]
         for s in gizli_shalar:
             self.assertFalse(self.nesne_var(s))  # nesne deposuna hiç yazılmadı
@@ -319,11 +319,11 @@ class GuvenlikTest(GeciciDepo):
         for s in gizli_shalar:
             self.assertFalse(self.nesne_var(s, cwd=ayna))
         out = self.run_d("oku", ".env", "a.py")[1]
-        self.assertIn("## .env\ndefter bu dosyayı kaydetmez", out)
-        self.assertIn("DEĞİŞMEDİ", out)
+        self.assertIn("## .env\ndefter skips this file", out)
+        self.assertIn("UNCHANGED", out)
         rc, out, err = self.run_d("yaz", "--dosya", ".env", "--ozet", "yalnız gizli dosya")
         self.assertEqual(rc, 0, err)
-        self.assertIn("kart yazıldı (0 dosya, 0 kavram; 1 dosya kaydedilmedi)", out)
+        self.assertIn("card written (0 files, 0 concepts; 1 files not recorded)", out)
 
     def test_sembolik_bag_gercek_hedefine_gore_degerlendirilir(self):
         self.gizli_dosyalar()
@@ -334,8 +334,8 @@ class GuvenlikTest(GeciciDepo):
             self.skipTest("bu sistemde sembolik bağ oluşturulamıyor")
         rc, out, err = self.run_d("yaz", "--dosya", "bag.txt", "--dosya", "dis_bag.txt", "--ozet", "bağlar")
         self.assertEqual(rc, 0, err)
-        self.assertIn("bag.txt kaydedilmedi: git yok sayıyor", err)
-        self.assertIn("dis_bag.txt kaydedilmedi: depo dışında", err)
+        self.assertIn("bag.txt not recorded: ignored by git", err)
+        self.assertIn("dis_bag.txt not recorded: outside the repo", err)
         self.assertFalse(self.nesne_var(self.sha(self.GIZLILER[".env"])))
         self.assertFalse(self.nesne_var(self.sha(self.DIS_ICERIK)))
 
@@ -354,13 +354,13 @@ class GuvenlikTest(GeciciDepo):
         agac = self.git_cikti("mktree", girdi="".join(f"100644 blob {s}\t{s}\n" for s in
                                                        sorted({env_sha, dis_sha, a_sha})).encode()).strip()
         git(self.d, "update-ref", "refs/orkestra/defter", agac)
-        self.assertIn("git dışı kayıt: 2", self.run_d("durum")[1])
+        self.assertIn("non-git records: 2", self.run_d("durum")[1])
         # Depo dışını gösteren eski kayıt `oku`yu düşürmez, içeriği karşılaştırılmaz.
         for args in ((), (dis_yol, "a.py")):
             rc, out, err = self.run_d("oku", *args)
             self.assertEqual(rc, 0, err)
-            self.assertIn(f"## {dis_yol}\ndefter bu dosyayı kaydetmez (depo dışında)", out)
-            self.assertIn("DEĞİŞMEDİ", out)
+            self.assertIn(f"## {dis_yol}\ndefter skips this file (outside the repo)", out)
+            self.assertIn("UNCHANGED", out)
         # Sonraki her yaz/temizle koruma ağacını yeniden kurar: git dışı içerik ref'ten düşer.
         self.assertEqual(self.run_d("yaz", "--dosya", "yeni.py", "--ozet", "yeni")[0], 0)
         tutulan = self.git_cikti("ls-tree", "refs/orkestra/defter")
@@ -372,9 +372,9 @@ class GuvenlikTest(GeciciDepo):
         self.assertFalse(self.nesne_var(dis_sha))
         rc, out, err = self.run_d("temizle", "--tut", "5")
         self.assertEqual(rc, 0, err)
-        self.assertIn("2 git dışı dosya kaydı çıkarıldı", out)
-        self.assertNotIn("git dışı kayıt", self.run_d("durum")[1])
-        self.assertIn("defter bu dosyayı kaydetmez", self.run_d("oku", ".env")[1])
+        self.assertIn("2 non-git file records removed", out)
+        self.assertNotIn("non-git records", self.run_d("durum")[1])
+        self.assertIn("defter skips this file", self.run_d("oku", ".env")[1])
         self.assertIn("eski kart", self.run_d("oku", "a.py")[1])  # izlenen dosyanın kaydı kalır
 
     def test_depo_yapilandirmasindaki_dis_komutlar_calismaz(self):
@@ -409,7 +409,7 @@ class GuvenlikTest(GeciciDepo):
         for ad in os.listdir(isaretler):
             os.remove(os.path.join(isaretler, ad))
         self.assertEqual(self.run_d("yaz", "--dosya", "a.py", "--ozet", "toplama")[0], 0)
-        self.assertIn("DEĞİŞMEDİ", self.run_d("oku", "a.py")[1])
+        self.assertIn("UNCHANGED", self.run_d("oku", "a.py")[1])
         self.yaz_dosya("a.py", "def topla(x, y):\n    return x + y\n\n\ndef cikar(x, y):\n    return x - y\n")
         rc, out, err = self.run_d("oku", "a.py")
         self.assertEqual(rc, 0, err)
@@ -471,8 +471,8 @@ class GuvenlikTest(GeciciDepo):
                                text=True, encoding="utf-8")
             self.assertEqual(p.returncode, 0, p.stderr)
             ciktilar[komut] = p.stdout
-        self.assertIn("DEĞİŞMEDİ", ciktilar["oku"])
-        self.assertIn("budanma koruması: refs/orkestra/defter (1 içerik)", ciktilar["durum"])
+        self.assertIn("UNCHANGED", ciktilar["oku"])
+        self.assertIn("prune protection: refs/orkestra/defter (1 contents)", ciktilar["durum"])
 
 
 class IcDepoTest(GeciciDepo):
@@ -513,8 +513,8 @@ class IcDepoTest(GeciciDepo):
         rc, out, err = self.run_d("yaz", "--dosya", "sub/s.txt", "--dosya", "sub/izli.gizli", "--dosya",
                                   "sub/yeni.txt", "--dosya", "sub/x.gizli", "--ozet", "alt modül işi")
         self.assertEqual(rc, 0, err)
-        self.assertIn("kart yazıldı (3 dosya, 0 kavram; 1 dosya kaydedilmedi)", out)
-        self.assertIn("sub/x.gizli kaydedilmedi: git yok sayıyor", err)  # alt modülün kendi .gitignore'u
+        self.assertIn("card written (3 files, 0 concepts; 1 files not recorded)", out)
+        self.assertIn("sub/x.gizli not recorded: ignored by git", err)  # alt modülün kendi .gitignore'u
         gizli = self.cikti("hash-object", "--stdin", girdi=b"GIZLI_ALT_DEGER\n").strip()
         self.assertNotEqual(subprocess.run(["git", "cat-file", "-e", gizli], cwd=self.d,
                                            capture_output=True).returncode, 0)
@@ -522,13 +522,13 @@ class IcDepoTest(GeciciDepo):
         self.assertIn(s_sha, self.koruma())
         out = self.run_d("oku", "sub/s.txt")[1]
         self.assertIn("alt modül işi", out)
-        self.assertIn("DEĞİŞMEDİ", out)
+        self.assertIn("UNCHANGED", out)
         rc, out, err = self.run_d("temizle", "--tut", "0")
         self.assertEqual(rc, 0, err)
-        self.assertNotIn("git dışı", out)
-        self.assertIn("DEĞİŞMEDİ", self.run_d("oku", "sub/s.txt")[1])
+        self.assertNotIn("non-git", out)
+        self.assertIn("UNCHANGED", self.run_d("oku", "sub/s.txt")[1])
         self.assertIn(s_sha, self.koruma())
-        self.assertNotIn("git dışı kayıt", self.run_d("durum")[1])
+        self.assertNotIn("non-git records", self.run_d("durum")[1])
 
     def test_ic_ice_deponun_kendi_kurallari_da_uygulanir(self):
         ic = os.path.join(self.d, "ic")
@@ -540,8 +540,8 @@ class IcDepoTest(GeciciDepo):
             f.write("\nex.txt\n")
         rc, out, err = self.run_d("yaz", "--dosya", "ic/n.txt", "--dosya", "ic/ex.txt", "--ozet", "iç")
         self.assertEqual(rc, 0, err)
-        self.assertIn("kart yazıldı (1 dosya, 0 kavram; 1 dosya kaydedilmedi)", out)
-        self.assertIn("ic/ex.txt kaydedilmedi: git yok sayıyor", err)
+        self.assertIn("card written (1 files, 0 concepts; 1 files not recorded)", out)
+        self.assertIn("ic/ex.txt not recorded: ignored by git", err)
         gizli = self.cikti("hash-object", "--stdin", girdi=b"GIZLI_IC_DEGER\n").strip()
         self.assertNotEqual(subprocess.run(["git", "cat-file", "-e", gizli], cwd=self.d,
                                            capture_output=True).returncode, 0)
@@ -579,17 +579,17 @@ class IcDepoTest(GeciciDepo):
         with mock.patch.object(m, "_git_calistir", sayan):
             sonuc = m.git_disi(self.d, yollar + ["sub/s.txt"])
         self.assertEqual(list(sonuc), ["sub/s.txt"])
-        self.assertIn("değerlendiremedi", sonuc["sub/s.txt"])
+        self.assertIn("could not evaluate", sonuc["sub/s.txt"])
         self.assertLessEqual(komutlar.count("check-ignore"), 3)
         # Komut satırından: yaz çalışır, değerlendirilemeyen içerik korunmaz ama kaydı silinmez.
         rc, out, err = self.run_d("yaz", "--dosya", "src/f000.py", "--ozet", "x")
         self.assertEqual(rc, 0, err)
         self.assertEqual(len(self.koruma().splitlines()), 150)
         self.assertNotIn(s_sha, self.koruma())
-        self.assertIn("değerlendiremediği kayıt: 1 (sub/s.txt)", self.run_d("durum")[1])
+        self.assertIn("records git cannot evaluate: 1 (sub/s.txt)", self.run_d("durum")[1])
         rc, out, err = self.run_d("temizle", "--tut", "0")
         self.assertEqual(rc, 0, err)
-        self.assertNotIn("git dışı dosya kaydı çıkarıldı", out)
+        self.assertNotIn("non-git file records removed", out)
         self.assertIn("alt eski", self.run_d("oku", "sub/s.txt")[1])
 
     def sayan_modul(self):
@@ -642,8 +642,8 @@ class IcDepoTest(GeciciDepo):
         p = subprocess.run([sys.executable, DEFTER, "yaz", "--dosya", "a.py", "--dosya", yollar[0], "--ozet", "x"],
                            cwd=yeni, capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(p.returncode, 0, p.stderr)
-        self.assertIn("kart yazıldı (1 dosya, 0 kavram; 1 dosya kaydedilmedi)", p.stdout)
-        self.assertIn("değerlendiremedi", p.stderr)
+        self.assertIn("card written (1 files, 0 concepts; 1 files not recorded)", p.stdout)
+        self.assertIn("could not evaluate", p.stderr)
 
     def test_ilklenmemis_alt_moduldeki_kayitlar_yol_basina_surec_acmaz(self):
         """Defter worktree'ler arasında ortaktır; alt modülü ilklenmemiş bir worktree'de (gitlink index'te,
@@ -749,8 +749,8 @@ class EszamanlilikTest(GeciciDepo):
                 p = subprocess.run([sys.executable, DEFTER, *komut], cwd=self.d, env=env, capture_output=True,
                                    text=True, encoding="utf-8", timeout=30)
                 self.assertEqual(p.returncode, 2, p.stderr)
-                self.assertIn("kilidi 1 sn içinde alınamadı", p.stderr)
-                self.assertIn("tutan: pid ", p.stderr)
+                self.assertIn("lock not acquired within 1 s", p.stderr)
+                self.assertIn("holder: pid ", p.stderr)
                 self.assertLess(time.monotonic() - t0, 15)
             self.assertIn("önceki kart", self.run_d("oku", "a.py")[1])  # okuyan komut kilit beklemez
         finally:
@@ -787,8 +787,8 @@ class EszamanlilikTest(GeciciDepo):
         self.assertIn("- dolgu: 2999", kv)
         yollar = [f"t{tur}_{i}.py" for tur in range(3) for i in range(n)]
         out = self.run_d("oku", *yollar)[1]
-        self.assertNotIn("kayıt yok", out)
-        self.assertEqual(out.count("DEĞİŞMEDİ"), len(yollar))
+        self.assertNotIn("no record", out)
+        self.assertEqual(out.count("UNCHANGED"), len(yollar))
         for tur in range(3):
             for i in range(n):
                 self.assertIn(f"## t{tur}_{i}.py", out)

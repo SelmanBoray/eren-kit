@@ -16,6 +16,11 @@ olgusu ``eskit`` ile eskitilir (aynı sır/gizlilik/kaynak kuralları; değişik
 
 Hiçbir genel fonksiyon istisna fırlatmaz. Okumalar karar verilirken yapılır,
 yazmalar tek işlemde topluca uygulanır.
+
+Dil: yaz/duzelt/gelen_karar `dil` anahtar sözcüğü alır (bkz. `dil.py`); yalnız `mesaj`
+değişir ("tr" varsayılan, "en" MCP köprüsü için). ``gelen_karar`` bulunamayan gelen
+kaydı ya da düğüm için ``bulunamadi: True`` ekler: servis HTTP 404 kararını metne
+bakmadan bununla verir (ve alanı yanıttan çıkarır).
 """
 
 from __future__ import annotations
@@ -30,6 +35,7 @@ from typing import Any, Iterator
 from bellek.devir.transcript import maskele
 
 from . import db
+from . import dil as _dil
 
 try:  # sorgu.yol yoksa yerel yedek yürüyüş kullanılır
     from . import sorgu as _sorgu
@@ -48,6 +54,7 @@ GIZLILIK_SIRASI = {"normal": 0, "ozel": 1}
 OZEL_DAL = "ozel"
 
 Result = dict[str, Any]
+_t = _dil.t
 
 
 # ------------------------------------------------------------------ yardımcılar
@@ -96,7 +103,7 @@ def _result(sonuc: str, mesaj: str, dugum_id: str | None = None,
 
 def _reject(neden: str, dugum_id: str | None = None,
             yol: list[str] | None = None) -> Result:
-    return _result("reddedildi", "Reddedildi: " + neden, dugum_id, yol)
+    return _result("reddedildi", _t("Reddedildi: ", "Rejected: ") + neden, dugum_id, yol)
 
 
 def _as_id(value: Any) -> str | None:
@@ -344,33 +351,51 @@ def _set_inbox_state(con: sqlite3.Connection, gid: str, state: str,
 # ------------------------------------------------------------------ karar
 
 
+def _kontrol_karakteri(alan: str, alan_en: str) -> str:
+    return _t(f"{alan} kontrol karakteri içeriyor (muhtemel kaçış hatası; "
+              "ters bölüleri kontrol et).",
+              f"{alan_en} contains a control character (likely an escaping bug; "
+              "check backslashes).")
+
+
+def _sir_var(alan: str, alan_en: str) -> str:
+    return _t(f"{alan} sır (parola/anahtar/token) içeriyor; sırlar beyne yazılmaz.",
+              f"{alan_en} contains a secret (password/key/token); secrets are not written.")
+
+
 def _check_text(metin: Any, baslik: Any, ebeveyn: Any,
                 gizlilik: Any) -> tuple[str | None, str, str | None]:
     """(red nedeni, temiz metin, temiz başlık)."""
     # strip'ten önce: \x0b, \x0c, \x1c-\x1f Python'da boşluk sayılır
-    for alan, deger in (("metin", metin), ("başlık", baslik), ("ebeveyn", ebeveyn)):
+    alanlar = (("metin", "metin", metin), ("başlık", "baslik", baslik),
+               ("ebeveyn", "ebeveyn", ebeveyn))
+    for alan, alan_en, deger in alanlar:
         if isinstance(deger, str) and _CONTROL.search(deger):
-            return (f"{alan} kontrol karakteri içeriyor (muhtemel kaçış hatası; "
-                    "ters bölüleri kontrol et)."), "", None
+            return _kontrol_karakteri(alan, alan_en), "", None
     if not isinstance(metin, str) or not metin.strip():
-        return "metin boş.", "", None
+        return _t("metin boş.", "metin is empty."), "", None
     metin = metin.strip()
     if len(metin) > METIN_SINIRI:
-        return (f"metin {len(metin)} karakter, sınır {METIN_SINIRI}. "
-                "Kısalt ya da birkaç olguya böl."), metin, None
+        return _t(f"metin {len(metin)} karakter, sınır {METIN_SINIRI}. "
+                  "Kısalt ya da birkaç olguya böl.",
+                  f"metin is {len(metin)} chars, max {METIN_SINIRI}. "
+                  "Shorten it or split it into several facts."), metin, None
     if baslik is not None and not isinstance(baslik, str):
-        return "başlık metin olmalı.", metin, None
+        return _t("başlık metin olmalı.", "baslik must be a string."), metin, None
     baslik = baslik.strip() if isinstance(baslik, str) and baslik.strip() else None
     if baslik is not None and len(baslik) > BASLIK_SINIRI:
-        return (f"başlık {len(baslik)} karakter, sınır {BASLIK_SINIRI}."), metin, None
-    for alan, deger in (("metin", metin), ("başlık", baslik), ("ebeveyn", ebeveyn)):
+        return _t(f"başlık {len(baslik)} karakter, sınır {BASLIK_SINIRI}.",
+                  f"baslik is {len(baslik)} chars, max {BASLIK_SINIRI}."), metin, None
+    for alan, alan_en, deger in (("metin", "metin", metin), ("başlık", "baslik", baslik),
+                                 ("ebeveyn", "ebeveyn", ebeveyn)):
         if isinstance(deger, str) and deger and maskele(deger) != deger:
-            return (f"{alan} sır (parola/anahtar/token) içeriyor; "
-                    "sırlar beyne yazılmaz."), metin, baslik
+            return _sir_var(alan, alan_en), metin, baslik
     if gizlilik is not None and gizlilik not in GIZLILIK_SIRASI:
         if gizlilik == "sir_icerir":
-            return "sır taşıyan bilgi beyne yazılmaz.", metin, baslik
-        return "gizlilik 'normal' ya da 'ozel' olmalı.", metin, baslik
+            return _t("sır taşıyan bilgi beyne yazılmaz.",
+                      "secret information is not written."), metin, baslik
+        return _t("gizlilik 'normal' ya da 'ozel' olmalı.",
+                  "gizlilik must be 'normal' or 'ozel'."), metin, baslik
     return None, metin, baslik
 
 
@@ -391,9 +416,11 @@ def _decide(con: sqlite3.Connection, metin: str, dugum_id: Any, ebeveyn: Any,
             return _fact_plan(con, _node(con, existing), metin)
         if parent_id == _root(con) and not allow_root:
             return {"islem": "gelen", "tur": "yeni_dugum",
-                    "neden": "Kök altında yeni üst dal yalnız kullanıcı onayıyla açılır."}
+                    "neden": _t("Kök altında yeni üst dal yalnız kullanıcı onayıyla açılır.",
+                                "A new top-level branch under the root needs user approval.")}
         if _secret_effective(con, parent_id):
-            return {"islem": "red", "neden": "ebeveyn sır taşıyan dalda; buraya yazılmaz."}
+            return {"islem": "red", "neden": _t("ebeveyn sır taşıyan dalda; buraya yazılmaz.",
+                                                "ebeveyn is in a secret branch; not written there.")}
         parent = _node(con, parent_id) or {}
         level = GIZLILIK_SIRASI.get(gizlilik or "normal", 0)
         if parent.get("gizlilik") in ("ozel", "sir_icerir") or _under_private(con, parent_id):
@@ -404,24 +431,33 @@ def _decide(con: sqlite3.Connection, metin: str, dugum_id: Any, ebeveyn: Any,
 
     neden = None
     if dugum_id is not None and node_id is not None:
-        neden = f"Düğüm #{node_id} yok."
+        neden = _dugum_yok(node_id)
     elif dugum_id is not None:
-        neden = "dugum_id geçersiz."
+        neden = _t("dugum_id geçersiz.", "dugum_id is invalid.")
     elif ebeveyn is not None and baslik:
-        neden = f"Ebeveyn bulunamadı: {str(ebeveyn)[:60]}."
+        neden = _t(f"Ebeveyn bulunamadı: {str(ebeveyn)[:60]}.",
+                   f"Parent not found: {str(ebeveyn)[:60]}.")
     elif baslik and ebeveyn is None:
-        neden = "Ebeveyn verilmedi."
+        neden = _t("Ebeveyn verilmedi.", "No ebeveyn given.")
     return {"islem": "gelen", "tur": "yeni_dugum" if baslik else "olgu",
-            "neden": neden}
+            "neden": neden, "bulunamadi": dugum_id is not None and node_id is not None}
+
+
+def _dugum_yok(node_id: str) -> str:
+    return _t(f"Düğüm #{node_id} yok.", f"Node #{node_id} not found.")
+
+
+def _sir_dugum(node_id: str) -> str:
+    return _t(f"düğüm #{node_id} sır içeriyor; bu düğüme yazılmaz.",
+              f"node #{node_id} holds secrets; not written to it.")
 
 
 def _fact_plan(con: sqlite3.Connection, node: dict[str, Any] | None,
                metin: str) -> dict[str, Any]:
     if node is None:
-        return {"islem": "red", "neden": "düğüm okunamadı."}
+        return {"islem": "red", "neden": _t("düğüm okunamadı.", "node could not be read.")}
     if node["gizlilik"] == "sir_icerir" or _secret_effective(con, node["id"]):
-        return {"islem": "red", "dugum_id": node["id"],
-                "neden": f"düğüm #{node['id']} sır içeriyor; bu düğüme yazılmaz."}
+        return {"islem": "red", "dugum_id": node["id"], "neden": _sir_dugum(node["id"])}
     same = _same_fact(con, node["id"], metin)
     if same is not None:
         return {"islem": "zaten_var", "dugum_id": node["id"], "olgu_id": same}
@@ -435,7 +471,8 @@ def _apply(con: sqlite3.Connection, plan: dict[str, Any], metin: str,
         nid = plan["dugum_id"]
         oid = db.olgu_ekle(con, nid, metin, kaynak_id=kaynak_id, guven="orta")
         path = _path(con, nid)
-        return _result("olgu_eklendi", f"Eklendi: {_path_text(path, nid)} (olgu)",
+        p = _path_text(path, nid)
+        return _result("olgu_eklendi", _t(f"Eklendi: {p} (olgu)", f"Added: {p} (fact)"),
                        nid, path, olgu_id=oid)
     if plan["islem"] == "dugum":
         nid = db.dugum_ekle(con, plan["baslik"], ozet=metin[:OZET_SINIRI],
@@ -443,9 +480,11 @@ def _apply(con: sqlite3.Connection, plan: dict[str, Any], metin: str,
                             ebeveyn=plan["ebeveyn"], kaynak_id=kaynak_id)
         oid = db.olgu_ekle(con, nid, metin, kaynak_id=kaynak_id, guven="orta")
         path = _path(con, nid)
-        ek = ", özel" if plan["gizlilik"] == "ozel" else ""
+        ozel = plan["gizlilik"] == "ozel"
+        p = _path_text(path, nid)
         return _result("dugum_eklendi",
-                       f"Yeni düğüm: {_path_text(path, nid)} (olgu da eklendi{ek})",
+                       _t(f"Yeni düğüm: {p} (olgu da eklendi{', özel' if ozel else ''})",
+                          f"New node: {p} (fact added{', private' if ozel else ''})"),
                        nid, path, olgu_id=oid)
     raise ValueError(f"uygulanamaz plan: {plan['islem']}")
 
@@ -458,8 +497,9 @@ def _quick(con: sqlite3.Connection, plan: dict[str, Any]) -> Result | None:
     if plan["islem"] == "zaten_var":
         nid = plan["dugum_id"]
         path = _path(con, nid)
+        p, oid = _path_text(path, nid), plan["olgu_id"]
         return _result("zaten_var",
-                       f"Zaten var: {_path_text(path, nid)} (olgu #{plan['olgu_id']})",
+                       _t(f"Zaten var: {p} (olgu #{oid})", f"Already exists: {p} (fact #{oid})"),
                        nid, path, olgu_id=plan["olgu_id"])
     return None
 
@@ -474,15 +514,18 @@ def _is_transient(e: BaseException) -> bool:
 
 def _error(e: BaseException) -> Result:
     if _is_transient(e):
-        out = _reject(f"veritabanı meşgul ({e}); geçici, yeniden denenecek.")
+        out = _reject(_t(f"veritabanı meşgul ({e}); geçici, yeniden denenecek.",
+                         f"database busy ({e}); transient, will be retried."))
         out["gecici_hata"] = True
         return out
-    return _reject(f"beklenmeyen hata ({type(e).__name__}: {e}).")
+    return _reject(_t(f"beklenmeyen hata ({type(e).__name__}: {e}).",
+                      f"unexpected error ({type(e).__name__}: {e})."))
 
 
 # ------------------------------------------------------------------ genel API
 
 
+@_dil.dilli
 def yaz(con: sqlite3.Connection, metin: Any, dugum_id: Any = None,
         ebeveyn: Any = None, baslik: Any = None, gizlilik: Any = None,
         kaynak: Any = None, **_ignored: Any) -> Result:
@@ -506,13 +549,16 @@ def yaz(con: sqlite3.Connection, metin: Any, dugum_id: Any = None,
                 kid = _open_source(con, kaynak)
                 gid = db.gelen_ekle(con, plan["tur"], oneri, kaynak_id=kid)
             if adaylar:
-                aday = f"En iyi aday: {_path_text(adaylar[0]['yol'], adaylar[0]['id'])}."
+                p = _path_text(adaylar[0]['yol'], adaylar[0]['id'])
+                aday = _t(f"En iyi aday: {p}.", f"Best candidate: {p}.")
             else:
-                aday = "Uygun aday bulunamadı."
+                aday = _t("Uygun aday bulunamadı.", "No suitable candidate.")
             on = (plan["neden"] + " ") if plan.get("neden") else ""
             return _result("gelen_kutusuna",
-                           f"{on}Gelen kutusuna alındı (#{gid}). {aday} "
-                           "Kullanıcı ya da sonraki oturum yerleştirecek.",
+                           _t(f"{on}Gelen kutusuna alındı (#{gid}). {aday} "
+                              "Kullanıcı ya da sonraki oturum yerleştirecek.",
+                              f"{on}Sent to inbox (#{gid}). {aday} "
+                              "The user or a later session will place it."),
                            None, None, gelen_id=gid, adaylar=adaylar)
         with _transaction(con):
             kid = _open_source(con, kaynak)
@@ -522,6 +568,12 @@ def yaz(con: sqlite3.Connection, metin: Any, dugum_id: Any = None,
 
 
 _DUZELT_ALANLARI = (("ozet", "özet"), ("ayrinti", "ayrıntı"))
+_ESKIT_ADI = "eskitilecek olgu"
+
+
+def _ad(alan: str, ad: str) -> str:
+    """Mesajdaki alan adı: Türkçede okunur ad, İngilizcede parametre adı (ozet, ayrinti, eskit)."""
+    return _t(ad, alan)
 
 
 def _squash(text: str) -> str:
@@ -537,44 +589,45 @@ def _check_edit(ozet: Any, ayrinti: Any,
     """
     degerler = {"ozet": ozet, "ayrinti": ayrinti}
     if ozet is None and ayrinti is None and eskit is None:
-        return "özet, ayrıntı ya da eskitilecek olgudan en az biri verilmeli.", {}, None
+        return _t("özet, ayrıntı ya da eskitilecek olgudan en az biri verilmeli.",
+                  "give at least one of ozet, ayrinti or eskit."), {}, None
     for alan, ad in _DUZELT_ALANLARI:
         deger = degerler[alan]
         if deger is not None and not isinstance(deger, str):
-            return f"{ad} metin olmalı.", {}, None
+            return _t(f"{ad} metin olmalı.", f"{alan} must be a string."), {}, None
     if eskit is not None and not isinstance(eskit, str):
-        return "eskitilecek olgu metin olmalı.", {}, None
+        return _t(f"{_ESKIT_ADI} metin olmalı.", "eskit must be a string."), {}, None
     # strip'ten önce: \x0b, \x0c, \x1c-\x1f Python'da boşluk sayılır
-    for alan, ad in _DUZELT_ALANLARI + (("eskit", "eskitilecek olgu"),):
+    for alan, ad in _DUZELT_ALANLARI + (("eskit", _ESKIT_ADI),):
         deger = eskit if alan == "eskit" else degerler[alan]
         if isinstance(deger, str) and _CONTROL.search(deger):
-            return (f"{ad} kontrol karakteri içeriyor (muhtemel kaçış hatası; "
-                    "ters bölüleri kontrol et)."), {}, None
+            return _kontrol_karakteri(ad, alan), {}, None
     temiz: dict[str, str] = {}
     for alan, _ in _DUZELT_ALANLARI:
         deger = degerler[alan]
         if isinstance(deger, str):
             temiz[alan] = deger.strip()
     if "ozet" in temiz and not temiz["ozet"]:
-        return "özet boş olamaz.", {}, None
+        return _t("özet boş olamaz.", "ozet cannot be empty."), {}, None
     eskit_temiz = _squash(eskit) if isinstance(eskit, str) else None
     if eskit_temiz is not None and not eskit_temiz:
-        return "eskitilecek olgu boş olamaz.", {}, None
+        return _t(f"{_ESKIT_ADI} boş olamaz.", "eskit cannot be empty."), {}, None
     sinirlar = {"ozet": getattr(db, "OZET_SINIR", OZET_SINIRI),
                 "ayrinti": getattr(db, "AYRINTI_SINIR", 1500)}
-    ipucu = {"ozet": "Kısalt; uzun bilgi ayrıntıya ya da olguya yazılır.",
-             "ayrinti": "Kısalt; fazlası olgu olarak eklenebilir."}
+    ipucu = {"ozet": _t("Kısalt; uzun bilgi ayrıntıya ya da olguya yazılır.",
+                        "Shorten it; longer info goes in ayrinti or a fact."),
+             "ayrinti": _t("Kısalt; fazlası olgu olarak eklenebilir.",
+                           "Shorten it; the rest can be added as facts.")}
     for alan, ad in _DUZELT_ALANLARI:
         if alan in temiz and len(temiz[alan]) > sinirlar[alan]:
-            return (f"{ad} {len(temiz[alan])} karakter, sınır {sinirlar[alan]}. "
-                    f"{ipucu[alan]}"), {}, None
+            n, m = len(temiz[alan]), sinirlar[alan]
+            return _t(f"{ad} {n} karakter, sınır {m}. {ipucu[alan]}",
+                      f"{alan} is {n} chars, max {m}. {ipucu[alan]}"), {}, None
     for alan, ad in _DUZELT_ALANLARI:
         if temiz.get(alan) and maskele(temiz[alan]) != temiz[alan]:
-            return (f"{ad} sır (parola/anahtar/token) içeriyor; "
-                    "sırlar beyne yazılmaz."), {}, None
+            return _sir_var(ad, alan), {}, None
     if eskit_temiz and maskele(eskit_temiz) != eskit_temiz:
-        return ("eskitilecek olgu sır (parola/anahtar/token) içeriyor; "
-                "sırlar beyne yazılmaz."), {}, None
+        return _sir_var(_ESKIT_ADI, "eskit"), {}, None
     return None, temiz, eskit_temiz
 
 
@@ -596,16 +649,22 @@ def _fact_to_retire(con: sqlite3.Connection, node_id: str,
         else:
             diger += 1
     if len(aktif) > 1:
-        return (f"düğüm #{node_id} için bu metinle {len(aktif)} aktif olgu eşleşiyor; "
-                "belirsiz, eskitilmedi."), None
+        return _t(f"düğüm #{node_id} için bu metinle {len(aktif)} aktif olgu eşleşiyor; "
+                  "belirsiz, eskitilmedi.",
+                  f"{len(aktif)} active facts of node #{node_id} match this text; "
+                  "ambiguous, not retired."), None
     if aktif:
         return None, aktif[0]
     if diger:
         return None, None
-    return (f"olgu bulunamadı: düğüm #{node_id} aktif olgularında "
-            f"“{_clip(metin, 80)}” yok. Metni beyin_oku çıktısındaki gibi ver."), None
+    m = _clip(metin, 80)
+    return _t(f"olgu bulunamadı: düğüm #{node_id} aktif olgularında "
+              f"“{m}” yok. Metni beyin_oku çıktısındaki gibi ver.",
+              f"fact not found: node #{node_id} has no active fact “{m}”. "
+              "Give the text as beyin_oku shows it."), None
 
 
+@_dil.dilli
 def duzelt(con: sqlite3.Connection, dugum_id: Any, ozet: Any = None,
            ayrinti: Any = None, kaynak: Any = None, eskit: Any = None,
            **_ignored: Any) -> Result:
@@ -622,18 +681,17 @@ def duzelt(con: sqlite3.Connection, dugum_id: Any, ozet: Any = None,
     try:
         node_id = _as_id(dugum_id)
         if node_id is None:
-            return _reject("dugum_id geçersiz." if dugum_id is not None
-                           else "dugum_id verilmedi.")
+            return _reject(_t("dugum_id geçersiz.", "dugum_id is invalid.") if dugum_id is not None
+                           else _t("dugum_id verilmedi.", "dugum_id not given."))
         neden, temiz, eskit_metin = _check_edit(ozet, ayrinti, eskit)
         if neden:
             return _reject(neden)
         row = con.execute("SELECT id, gizlilik, ozet, ayrinti FROM dugum WHERE id = ?",
                           (node_id,)).fetchone()
         if row is None:
-            return _reject(f"Düğüm #{node_id} yok.")
+            return _reject(_dugum_yok(node_id))
         if row[1] == "sir_icerir" or _secret_effective(con, node_id):
-            return _reject(f"düğüm #{node_id} sır içeriyor; bu düğüme yazılmaz.",
-                           node_id, _path(con, node_id))
+            return _reject(_sir_dugum(node_id), node_id, _path(con, node_id))
         olgu_id: str | None = None
         if eskit_metin is not None:
             neden, olgu_id = _fact_to_retire(con, node_id, eskit_metin)
@@ -643,10 +701,13 @@ def duzelt(con: sqlite3.Connection, dugum_id: Any, ozet: Any = None,
         degisen = {k: v for k, v in temiz.items() if mevcut[k] != v}
         path = _path(con, node_id)
         if not degisen and olgu_id is None:
-            ek = "; olgu zaten eskimiş" if eskit_metin is not None else ""
+            eskimis = eskit_metin is not None
+            p = _path_text(path, node_id)
             return _result("degismedi",
-                           f"Değişmedi: {_path_text(path, node_id)}; "
-                           f"verilen değerler mevcutla aynı{ek}.",
+                           _t(f"Değişmedi: {p}; verilen değerler mevcutla aynı"
+                              f"{'; olgu zaten eskimiş' if eskimis else ''}.",
+                              f"Unchanged: {p}; values same as current"
+                              f"{'; fact already retired' if eskimis else ''}."),
                            node_id, path, degisen=[])
         with _transaction(con):
             kid = _open_source(con, kaynak)
@@ -654,15 +715,15 @@ def duzelt(con: sqlite3.Connection, dugum_id: Any, ozet: Any = None,
                 db.dugum_guncelle(con, node_id, kaynak_id=kid, **degisen)
             if olgu_id is not None:
                 db.olgu_eskit(con, olgu_id, kaynak_id=kid)
-        adlar = [ad for alan, ad in _DUZELT_ALANLARI if alan in degisen]
+        adlar = [_ad(alan, ad) for alan, ad in _DUZELT_ALANLARI if alan in degisen]
         alanlar = [alan for alan, _ in _DUZELT_ALANLARI if alan in degisen]
         extra: dict[str, Any] = {}
         if olgu_id is not None:
-            adlar.append("olgu eskitildi")
+            adlar.append(_t("olgu eskitildi", "fact retired"))
             alanlar.append("olgu")
             extra["olgu_id"] = olgu_id
-        return _result("guncellendi",
-                       f"Güncellendi: {_path_text(path, node_id)} ({', '.join(adlar)})",
+        p, a = _path_text(path, node_id), ", ".join(adlar)
+        return _result("guncellendi", _t(f"Güncellendi: {p} ({a})", f"Updated: {p} ({a})"),
                        node_id, path, degisen=alanlar, **extra)
     except Exception as e:
         return _error(e)
@@ -692,28 +753,33 @@ def gelen_listele(con: sqlite3.Connection, durum: str | None = "bekliyor") -> li
         return []
 
 
+@_dil.dilli
 def gelen_karar(con: sqlite3.Connection, gelen_id: Any, karar: Any,
                 duzeltme: dict[str, Any] | None = None) -> Result:
     """Gelen kutusu önerisini kabul eder (kural 3/4 ile yazar) ya da reddeder."""
     try:
         gid = _as_id(gelen_id)
         if gid is None:
-            return _reject("gelen kimliği geçersiz.")
+            return _reject(_t("gelen kimliği geçersiz.", "invalid gelen_id."))
         row = con.execute(
             "SELECT tur, oneri_json, kaynak_id, durum FROM gelen WHERE id = ?",
             (gid,)).fetchone()
         if row is None:
-            return _reject(f"gelen #{gid} yok.")
+            out = _reject(_t(f"gelen #{gid} yok.", f"inbox item #{gid} not found."))
+            out["bulunamadi"] = True
+            return out
         tur, oneri_json, kid, gdurum = row
         if gdurum != "bekliyor":
-            return _reject(f"gelen #{gid} zaten karara bağlanmış ({gdurum}).")
+            return _reject(_t(f"gelen #{gid} zaten karara bağlanmış ({gdurum}).",
+                              f"inbox item #{gid} already decided ({gdurum})."))
         if karar == "red":
             with _transaction(con):
                 _set_inbox_state(con, gid, "red", kid)
-            return _result("reddedildi", f"Gelen #{gid} reddedildi; beyne yazılmadı.",
+            return _result("reddedildi", _t(f"Gelen #{gid} reddedildi; beyne yazılmadı.",
+                                            f"Inbox item #{gid} rejected; not written."),
                            gelen_id=gid)
         if karar != "kabul":
-            return _reject("karar 'kabul' ya da 'red' olmalı.")
+            return _reject(_t("karar 'kabul' ya da 'red' olmalı.", "karar must be 'kabul' or 'red'."))
 
         try:
             oneri = json.loads(oneri_json) if oneri_json else {}
@@ -722,7 +788,7 @@ def gelen_karar(con: sqlite3.Connection, gelen_id: Any, karar: Any,
         if not isinstance(oneri, dict):
             oneri = {}
         if duzeltme is not None and not isinstance(duzeltme, dict):
-            return _reject("duzeltme bir nesne olmalı.")
+            return _reject(_t("duzeltme bir nesne olmalı.", "duzeltme must be an object."))
         d = duzeltme or {}
 
         metin = d.get("metin", oneri.get("metin"))
@@ -746,8 +812,13 @@ def gelen_karar(con: sqlite3.Connection, gelen_id: Any, karar: Any,
         plan = _decide(con, metin, dugum_id, ebeveyn, baslik, gizlilik, allow_root=True)
         if plan["islem"] == "gelen":
             ek = (plan["neden"] + " ") if plan.get("neden") else ""
-            return _reject(f"{ek}Hedef çözülemedi; gelen #{gid} bekliyor. "
-                           "duzeltme ile {dugum_id} ya da {ebeveyn, baslik} ver.")
+            out = _reject(_t(f"{ek}Hedef çözülemedi; gelen #{gid} bekliyor. "
+                             "duzeltme ile {dugum_id} ya da {ebeveyn, baslik} ver.",
+                             f"{ek}Target unresolved; inbox item #{gid} still pending. "
+                             "Give dugum_id, or ebeveyn with baslik."))
+            if plan.get("bulunamadi"):
+                out["bulunamadi"] = True
+            return out
         if plan["islem"] == "red":
             return _quick(con, plan)  # type: ignore[return-value]
         if plan["islem"] == "zaten_var":

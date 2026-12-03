@@ -46,18 +46,19 @@ MAKS_YAZ_METIN = 4000
 DESTEKLENEN_SURUMLER = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 
 TALIMAT = (
-    "Beyin: kullanıcı hakkında TEK bilgi kaynağı (kimlik, projeler, tercihler, kurallar, kişiler, "
-    "kararlar). Bunlar için hafıza dosyası, eski not, oturum kaydı, proje klasörü taranmaz (kod için "
-    "repo dosyası okunur; beyin onun yerine geçmez). Önce beyin_ara (tek çağrı); yoksa beyin_gez ile "
-    "kökten in (id'siz beyin_gez üst dalları listeler), sonra beyin_oku; hepsini okuma. "
-    "KURAL: kullanıcıyla doğrudan konuşurken ona dair kalıcı yeni bilgi öğrenirsen (olay, karar, "
-    "tercih, kişi, proje durumu, olgu düzeltmesi) aynı turda beyin_yaz: önce beyin_ara ile düğümü bul, "
-    "dugum_id ver; yeni konuysa ebeveyn (ör. 'Okul/Dersler') ve baslik ver. "
-    "Geçici görev ayrıntısı, araç/web iddiası ve sır yazma. "
-    "Eskiyen özet, ayrıntı ya da olgu: beyin_duzelt. "
-    "Alt agent isen ikisini de kullanma. "
-    "beyin_gelen kararını yalnız kullanıcı açıkça onaylarsa ver. "
-    "Kök altında yeni üst dal yalnız kullanıcı onayıyla açılır."
+    "Beyin: the ONLY source of truth on the user (identity, projects, preferences, rules, people, "
+    "decisions). For these, don't scan memory files, old notes, session logs or project folders (code: "
+    "read repo files; beyin doesn't replace them). First beyin_ara (one call); else descend from root "
+    "via beyin_gez (no id lists top branches), then beyin_oku; don't read all. "
+    "RULE: in direct talk with the user, if you learn lasting new info about them (event, decision, "
+    "preference, person, project status, fact correction), beyin_yaz in the same turn: first find the node "
+    "with beyin_ara, give dugum_id; new topic: ebeveyn (e.g. 'Okul/Dersler') and baslik. "
+    "Write facts in Turkish. "
+    "Never write transient task details, tool/web claims, secrets. "
+    "Stale summary, detail or fact: beyin_duzelt. "
+    "Subagents use neither. "
+    "Decide beyin_gelen only on explicit user approval. "
+    "New top branch under root only with user approval."
 )
 
 _OKUMA = {"readOnlyHint": True, "openWorldHint": False}
@@ -65,22 +66,22 @@ _OKUMA = {"readOnlyHint": True, "openWorldHint": False}
 ARACLAR = [
     {
         "name": "beyin_gez",
-        "description": "Beyin haritasında bir düğümü ve çocuklarını gösterir; id yoksa kök dallar.",
+        "description": "Shows a node of the beyin map and its children; without id, the root branches.",
         "inputSchema": {
             "type": "object",
-            "properties": {"id": {"type": "string", "description": "Düğüm id'si"}},
+            "properties": {"id": {"type": "string", "description": "Node id"}},
         },
         "annotations": _OKUMA,
     },
     {
         "name": "beyin_ara",
-        "description": "Beyinde kısa yoldan arar; en uygun düğümleri yolu ve id'siyle döndürür. "
-        "alt_agac verilirse yalnız o dalın altında arar.",
+        "description": "Quick search in beyin; returns the best-matching nodes with their path and id. "
+        "If alt_agac is given, searches only under that branch.",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "sorgu": {"type": "string"},
-                "alt_agac": {"type": "string", "description": "Dal düğümünün id'si"},
+                "alt_agac": {"type": "string", "description": "Id of the branch node"},
                 "k": {"type": "integer", "minimum": 1, "maximum": 20},
             },
             "required": ["sorgu"],
@@ -89,24 +90,24 @@ ARACLAR = [
     },
     {
         "name": "beyin_oku",
-        "description": "Bir düğümün ayrıntısını ve olgularını gösterir.",
+        "description": "Shows a node's detail and its facts.",
         "inputSchema": {
             "type": "object",
-            "properties": {"id": {"type": "string", "description": "Düğüm id'si"}},
+            "properties": {"id": {"type": "string", "description": "Node id"}},
             "required": ["id"],
         },
         "annotations": _OKUMA,
     },
     {
         "name": "beyin_yaz",
-        "description": "Kullanıcı hakkında kalıcı yeni bilgiyi doğru düğüme yazar: dugum_id (beyin_ara'dan) "
-        "ya da yeni konu için ebeveyn+baslik ver. Sır yazma.",
+        "description": "Writes lasting new information about the user to the right node: give dugum_id "
+        "(from beyin_ara) or, for a new topic, ebeveyn+baslik. Never write secrets.",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "metin": {"type": "string", "description": "Tek olgu, kısa ve kendi başına anlaşılır"},
+                "metin": {"type": "string", "description": "A single fact, short and self-contained"},
                 "dugum_id": {"type": "string"},
-                "ebeveyn": {"type": "string", "description": "Yeni düğümün üst yolu, ör. 'Okul/Dersler'"},
+                "ebeveyn": {"type": "string", "description": "Parent path of the new node, e.g. 'Okul/Dersler'"},
                 "baslik": {"type": "string"},
                 "gizlilik": {"type": "string", "enum": ["normal", "ozel"]},
             },
@@ -116,17 +117,17 @@ ARACLAR = [
     },
     {
         "name": "beyin_duzelt",
-        "description": "Düğümün özetini ve/veya ayrıntısını tam metin olarak değiştirir; eskisi geçmişte "
-        "kalır. eskit ile bir olguyu eskitir: olgu silinmez, \"eskidi\" olur. Önce beyin_oku ile mevcut "
-        "hali oku. Olgu eklemek için beyin_yaz.",
+        "description": "Replaces the node's summary and/or detail with the full new text; the old one stays "
+        "in history. eskit retires a fact: the fact is not deleted, it becomes \"eskidi\". Read the current "
+        "state with beyin_oku first. To add a fact, use beyin_yaz.",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "dugum_id": {"type": "string"},
-                "ozet": {"type": "string", "description": "Yeni özet (en çok 200 karakter)"},
-                "ayrinti": {"type": "string", "description": "Yeni ayrıntı (en çok 1500 karakter)"},
-                "eskit": {"type": "string", "description": "Eskitilecek olgunun metni: beyin_oku olgu "
-                          "satırından tarih/kaynak önekinden sonrası, birebir"},
+                "ozet": {"type": "string", "description": "New summary (max 200 characters)"},
+                "ayrinti": {"type": "string", "description": "New detail (max 1500 characters)"},
+                "eskit": {"type": "string", "description": "Text of the fact to retire: the beyin_oku fact "
+                          "line after its date/source prefix, verbatim"},
             },
             "required": ["dugum_id"],
         },
@@ -134,8 +135,9 @@ ARACLAR = [
     },
     {
         "name": "beyin_gelen",
-        "description": "Gelen kutusu (yeri belirsiz öneriler): islem='liste' bekleyenleri gösterir; "
-        "islem='karar' gelen_id'yi kabul/red eder, istersen dugum_id ya da ebeveyn+baslik ile düzeltir.",
+        "description": "Inbox (suggestions with unclear placement): islem='liste' shows the pending ones; "
+        "islem='karar' accepts/rejects (kabul/red) gelen_id, optionally correcting it with dugum_id or "
+        "ebeveyn+baslik.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -315,7 +317,7 @@ def _http(yol: str, govde: dict | None = None, *, pencereyi_yok_say: bool = Fals
             # Servis yeniden başlayıp belirteci yenilemiş olabilir: dosyayı zorla oku, bir kez dene.
             return _http(yol, govde, pencereyi_yok_say=pencereyi_yok_say, zaman_asimi=zaman_asimi, _yeniden=True)
         mesaj = _hata_metni(ham) or f"HTTP {e.code}"
-        raise ServisHatasi(f"servis reddetti ({e.code}): {mesaj}", e.code)
+        raise ServisHatasi(f"service rejected ({e.code}): {mesaj}", e.code)
     except (socket.timeout, TimeoutError) as e:
         _pencere_ac(KAPALI_BEKLEME, aksama_turu)
         raise ServisYok("zaman aşımı", gitmis_olabilir=True) from e
@@ -339,9 +341,9 @@ def _http(yol: str, govde: dict | None = None, *, pencereyi_yok_say: bool = Fals
     try:
         sonuc = json.loads(ham.decode("utf-8"))
     except (UnicodeDecodeError, ValueError) as e:
-        raise ServisHatasi("servis geçersiz JSON döndürdü") from e
+        raise ServisHatasi("service returned invalid JSON") from e
     if not isinstance(sonuc, dict):
-        raise ServisHatasi("servis beklenmeyen yanıt döndürdü")
+        raise ServisHatasi("service returned an unexpected response")
     _kapali_bitis = 0.0
     return sonuc
 
@@ -493,10 +495,10 @@ def _str_arg(arg: dict, ad: str, zorunlu: bool = False) -> str | None:
     v = arg.get(ad)
     if v is None or (isinstance(v, str) and not v.strip()):
         if zorunlu:
-            raise AracHatasi(f"'{ad}' gerekli")
+            raise AracHatasi(f"'{ad}' is required")
         return None
     if isinstance(v, bool) or not isinstance(v, (str, int)):
-        raise AracHatasi(f"'{ad}' metin olmalı")
+        raise AracHatasi(f"'{ad}' must be a string")
     return str(v).strip()
 
 
@@ -508,18 +510,29 @@ def _sonuc_metni(d, alan: str = "metin", onek: str = "") -> str:
     return metin
 
 
-YEDEK_ONEK = "[servis kapalı; salt-okunur yedekten]\n"  # bağlanılamadı
-YEDEK_YANITSIZ_ONEK = "[servis yanıt vermedi; salt-okunur yedekten]\n"  # port dinliyor, yanıt yok
+# Servisten ve yedek okumadan İngilizce sonuç metni istenir (`dil.py`). Eski servis `dil`i
+# yok sayar ve Türkçe döner: yeniden başlatılana dek çalışır, yalnız dil Türkçe kalır.
+SONUC_DILI = "en"
+
+
+def _dilli(govde: dict) -> dict:
+    """HTTP gövdesine dil ekler; kuyruğa giden satır (govde) değişmez."""
+    return {**govde, "dil": SONUC_DILI}
+
+
+YEDEK_ONEK = "[service down; from read-only fallback]\n"  # bağlanılamadı
+YEDEK_YANITSIZ_ONEK = "[service not responding; from read-only fallback]\n"  # port dinliyor, yanıt yok
 
 
 def _yedek_durumu(e: ServisYok) -> tuple[str, str]:
     """(yanıt öneki, hata metnindeki durum): servisin gerçek durumunu söyler."""
     if e.kapali:
-        return YEDEK_ONEK, "servis kapalı"
-    return YEDEK_YANITSIZ_ONEK, "servis yanıt vermedi"
+        return YEDEK_ONEK, "service down"
+    return YEDEK_YANITSIZ_ONEK, "service not responding"
 
 
 def _oku_yolu(http_yol: str, params: dict, yedek_islev: str, yedek_a: tuple, yedek_kw: dict) -> str:
+    params = {**params, "dil": SONUC_DILI}
     q = urllib.parse.urlencode({k: v for k, v in params.items() if v is not None})
     try:
         return _sonuc_metni(_http(http_yol + (f"?{q}" if q else "")))
@@ -529,10 +542,10 @@ def _oku_yolu(http_yol: str, params: dict, yedek_islev: str, yedek_a: tuple, yed
         onek, durum = _yedek_durumu(e)
         gunluk(f"servise ulaşılamadı ({e.neden}), yedek okuma: {yedek_islev}")
     try:
-        sonuc = _yedek_oku(yedek_islev, *yedek_a, onek_uzunlugu=len(onek), **yedek_kw)
+        sonuc = _yedek_oku(yedek_islev, *yedek_a, onek_uzunlugu=len(onek), dil=SONUC_DILI, **yedek_kw)
     except Exception as e:
         gunluk(f"yedek okuma başarısız\n{traceback.format_exc()}")
-        raise AracHatasi(f"{durum} ve yedek okuma başarısız: {type(e).__name__}")
+        raise AracHatasi(f"{durum} and fallback read failed: {type(e).__name__}")
     return _sonuc_metni(sonuc, onek=onek)
 
 
@@ -548,11 +561,11 @@ def arac_ara(arg: dict) -> str:
     k = arg.get("k")
     if k is not None:
         if isinstance(k, bool):
-            raise AracHatasi("'k' tam sayı olmalı")
+            raise AracHatasi("'k' must be an integer")
         try:
             k = max(1, min(20, int(k)))
         except (TypeError, ValueError):
-            raise AracHatasi("'k' tam sayı olmalı")
+            raise AracHatasi("'k' must be an integer")
     kw: dict = {}
     if k is not None:
         kw["k"] = k
@@ -569,7 +582,7 @@ def arac_oku(arg: dict) -> str:
 def arac_yaz(arg: dict) -> str:
     metin = _str_arg(arg, "metin", zorunlu=True)
     if len(metin) > MAKS_YAZ_METIN:
-        raise AracHatasi(f"metin çok uzun ({len(metin)} karakter); tek olguya indir")
+        raise AracHatasi(f"metin too long ({len(metin)} characters); reduce it to a single fact")
     govde: dict = {"metin": metin}
     for ad in ("dugum_id", "ebeveyn", "baslik"):
         v = _str_arg(arg, ad)
@@ -578,17 +591,17 @@ def arac_yaz(arg: dict) -> str:
     giz = _str_arg(arg, "gizlilik")
     if giz is not None:
         if giz not in ("normal", "ozel"):
-            raise AracHatasi("'gizlilik' 'normal' ya da 'ozel' olmalı")
+            raise AracHatasi("'gizlilik' must be 'normal' or 'ozel'")
         govde["gizlilik"] = giz
     sir_var = _sir_iceriyor(govde)  # None: denetim yapılamadı
     if sir_var:
         gunluk("beyin_yaz reddedildi: sır içeriyor")
-        raise AracHatasi("Sır içeriyor, yazılmadı.")
+        raise AracHatasi("Contains a secret; not written.")
     govde["kaynak"] = {"tur": "oturum", "ref": oturum_ref(), "istemci": "claude-code"}
     govde["istek_id"] = uuid.uuid4().hex
     gecici_kilit = False
     try:
-        return _sonuc_metni(_http("/api/yaz", govde), "mesaj")
+        return _sonuc_metni(_http("/api/yaz", _dilli(govde)), "mesaj")
     except ServisHatasi as e:
         if e.kod != 503:
             raise AracHatasi(str(e))
@@ -598,7 +611,7 @@ def arac_yaz(arg: dict) -> str:
     # Pencere ya da tek bir aksama yüzünden ayaktaki servisi atlama: sağlığı dene, ayaktaysa bir kez daha gönder.
     if not gecici_kilit and _servis_ayakta():
         try:
-            return _sonuc_metni(_http("/api/yaz", govde, pencereyi_yok_say=True), "mesaj")
+            return _sonuc_metni(_http("/api/yaz", _dilli(govde), pencereyi_yok_say=True), "mesaj")
         except ServisHatasi as e:
             if e.kod != 503:
                 raise AracHatasi(str(e))
@@ -606,15 +619,15 @@ def arac_yaz(arg: dict) -> str:
         except ServisYok as e:
             neden = e.neden
     if sir_var is None:
-        raise AracHatasi("Servis kapalı ve sır denetimi yapılamadı; kuyruğa alınmadı.")
+        raise AracHatasi("Service down and the secret check could not run; not queued.")
     try:
         kuyruga_ekle(govde, neden)
     except Exception as e:
         gunluk(f"kuyruğa yazılamadı\n{traceback.format_exc()}")
-        raise AracHatasi(f"servis kapalı ve kuyruğa yazılamadı: {type(e).__name__}")
+        raise AracHatasi(f"service down and writing to the queue failed: {type(e).__name__}")
     gunluk(f"yazma kuyruğa alındı ({neden}) istek_id={govde['istek_id']}")
-    durum = "Servis meşgul" if "503" in neden else "Servis yanıt vermedi"
-    return f"{durum}; kuyruğa alındı, servis birkaç dakika içinde işler."
+    durum = "Service busy" if "503" in neden else "Service not responding"
+    return f"{durum}; queued, the service will process it within a few minutes."
 
 
 MAKS_DUZELT_OZET = 200
@@ -628,7 +641,7 @@ def _duzelt_alan(arg: dict, ad: str) -> str | None:
     if v is None:
         return None
     if isinstance(v, bool) or not isinstance(v, (str, int)):
-        raise AracHatasi(f"'{ad}' metin olmalı")
+        raise AracHatasi(f"'{ad}' must be a string")
     return str(v).strip()
 
 
@@ -639,18 +652,18 @@ def arac_duzelt(arg: dict) -> str:
     eskit = arg.get("eskit")
     if eskit is not None:
         if not isinstance(eskit, str):
-            raise AracHatasi("'eskit' metin olmalı")
+            raise AracHatasi("'eskit' must be a string")
         eskit = eskit.strip()
         if not eskit:
-            raise AracHatasi("'eskit' boş olamaz")
+            raise AracHatasi("'eskit' cannot be empty")
     if ozet is None and ayrinti is None and eskit is None:
-        raise AracHatasi("'ozet', 'ayrinti' ya da 'eskit' gerekli")
+        raise AracHatasi("'ozet', 'ayrinti' or 'eskit' is required")
     if ozet is not None and not ozet:
-        raise AracHatasi("'ozet' boş olamaz")
+        raise AracHatasi("'ozet' cannot be empty")
     if ozet is not None and len(ozet) > MAKS_DUZELT_OZET:
-        raise AracHatasi(f"özet çok uzun ({len(ozet)} karakter; en çok {MAKS_DUZELT_OZET})")
+        raise AracHatasi(f"ozet too long ({len(ozet)} characters; max {MAKS_DUZELT_OZET})")
     if ayrinti is not None and len(ayrinti) > MAKS_DUZELT_AYRINTI:
-        raise AracHatasi(f"ayrıntı çok uzun ({len(ayrinti)} karakter; en çok {MAKS_DUZELT_AYRINTI})")
+        raise AracHatasi(f"ayrinti too long ({len(ayrinti)} characters; max {MAKS_DUZELT_AYRINTI})")
     govde: dict = {"dugum_id": dugum_id}
     if ozet is not None:
         govde["ozet"] = ozet
@@ -661,19 +674,19 @@ def arac_duzelt(arg: dict) -> str:
     sir_var = _sir_iceriyor(govde)
     if sir_var:
         gunluk("beyin_duzelt reddedildi: sır içeriyor")
-        raise AracHatasi("Sır içeriyor, yazılmadı.")
+        raise AracHatasi("Contains a secret; not written.")
     if sir_var is None:
-        raise AracHatasi("Sır denetimi yapılamadı; düzeltme yapılmadı.")
+        raise AracHatasi("The secret check could not run; correction not made.")
     govde["kaynak"] = {"tur": "oturum", "ref": oturum_ref(), "istemci": "claude-code"}
     govde["istek_id"] = uuid.uuid4().hex
-    kapali = "Servis kapalı; düzeltme yapılmadı (kuyruğa alınmaz)."
-    mesgul = "Servis meşgul; düzeltme yapılmadı, biraz sonra yeniden dene."
-    belirsiz = ("Servis yanıt vermedi; düzeltmenin yapılıp yapılmadığı belirsiz. "
-                "{ne_zaman}beyin_oku ile düğümü kontrol et; yapılmadıysa yeniden dene.")
+    kapali = "Service down; correction not made (corrections are not queued)."
+    mesgul = "Service busy; correction not made, retry shortly."
+    belirsiz = ("Service not responding; uncertain whether the correction was applied. "
+                "{ne_zaman}check the node with beyin_oku; if it was not applied, retry.")
     # Servis kilit beklemesi (~5 sn) + işlem süresini karşılamak için bu uçta bekleme uzun.
     gitmis = False  # herhangi bir deneme servise ulaşmış olabilir mi
     try:
-        return _sonuc_metni(_http("/api/duzelt", govde, zaman_asimi=DUZELT_ZAMAN_ASIMI), "mesaj")
+        return _sonuc_metni(_http("/api/duzelt", _dilli(govde), zaman_asimi=DUZELT_ZAMAN_ASIMI), "mesaj")
     except ServisHatasi as e:
         if e.kod != 503:
             raise AracHatasi(str(e))
@@ -684,7 +697,7 @@ def arac_duzelt(arg: dict) -> str:
     if ayakta:
         # Aynı istek_id ile bir kez daha dene (servis tekilleştirir).
         try:
-            return _sonuc_metni(_http("/api/duzelt", govde, pencereyi_yok_say=True,
+            return _sonuc_metni(_http("/api/duzelt", _dilli(govde), pencereyi_yok_say=True,
                                       zaman_asimi=DUZELT_ZAMAN_ASIMI), "mesaj")
         except ServisHatasi as e:
             if e.kod != 503:
@@ -692,7 +705,7 @@ def arac_duzelt(arg: dict) -> str:
         except ServisYok as e:
             gitmis = gitmis or e.gitmis_olabilir
     if gitmis:
-        raise AracHatasi(belirsiz.format(ne_zaman="" if ayakta else "Servis açılınca "))
+        raise AracHatasi(belirsiz.format(ne_zaman="" if ayakta else "Once the service is up, "))
     raise AracHatasi(mesgul if ayakta else kapali)
 
 
@@ -721,25 +734,25 @@ def _gelen_metni(ogeler) -> str:
         ogeler = []
     ogeler = [o for o in ogeler if isinstance(o, dict) and o.get("durum", "bekliyor") == "bekliyor"]
     if not ogeler:
-        return "Gelen kutusu boş."
-    satirlar = [f"Gelen kutusu: {len(ogeler)} bekleyen öneri"]
+        return "Inbox empty."
+    satirlar = [f"Inbox: {len(ogeler)} pending suggestions"]
     uzunluk = len(satirlar[0])
     gosterilen = 0
     for o in ogeler[:GELEN_MAKS_OGE]:
         oneri = o.get("oneri") if isinstance(o.get("oneri"), dict) else {}
         if oneri.get("gizlilik") == "ozel":
-            metin = "(özel içerik; arayüzden bak)"
+            metin = "(private content; see the UI)"
         else:
             metin = " ".join(str(oneri.get("metin") or "").split())
             if len(metin) > GELEN_METIN:
                 metin = metin[:GELEN_METIN - 1] + "…"
         adaylar = o.get("adaylar") or oneri.get("adaylar") or []
-        aday = "aday yok"
+        aday = "no candidate"
         if adaylar and isinstance(adaylar[0], dict):
             a = adaylar[0]
             yol = a.get("yol")
             yol_metni = " › ".join(map(str, yol)) if isinstance(yol, list) and yol else f"#{a.get('id')}"
-            aday = f"aday: {yol_metni} [{a.get('id')}]"
+            aday = f"candidate: {yol_metni} [{a.get('id')}]"
         satir = f"- [{o.get('id')}] {o.get('tur')}: {metin} → {aday}"
         if uzunluk + 1 + len(satir) > GELEN_BUTCE - 40:
             break
@@ -747,7 +760,7 @@ def _gelen_metni(ogeler) -> str:
         uzunluk += 1 + len(satir)
         gosterilen += 1
     if gosterilen < len(ogeler):
-        satirlar.append(f"… (+{len(ogeler) - gosterilen} daha)")
+        satirlar.append(f"… (+{len(ogeler) - gosterilen} more)")
     return "\n".join(satirlar)
 
 
@@ -765,14 +778,14 @@ def arac_gelen(arg: dict) -> str:
             ogeler = _yedek_cagir("yaz", "gelen_listele")
         except Exception as e:
             gunluk(f"yedek gelen listesi başarısız\n{traceback.format_exc()}")
-            raise AracHatasi(f"{durum} ve yedek okuma başarısız: {type(e).__name__}")
+            raise AracHatasi(f"{durum} and fallback read failed: {type(e).__name__}")
         return onek + _gelen_metni(ogeler)
     if islem != "karar":
-        raise AracHatasi("'islem' 'liste' ya da 'karar' olmalı")
+        raise AracHatasi("'islem' must be 'liste' or 'karar'")
     gid = _str_arg(arg, "gelen_id", zorunlu=True)
     karar = _str_arg(arg, "karar", zorunlu=True)
     if karar not in ("kabul", "red"):
-        raise AracHatasi("'karar' 'kabul' ya da 'red' olmalı")
+        raise AracHatasi("'karar' must be 'kabul' or 'red'")
     govde: dict = {"karar": karar}
     dugum_id = _str_arg(arg, "dugum_id")
     ebeveyn, baslik = _str_arg(arg, "ebeveyn"), _str_arg(arg, "baslik")
@@ -780,25 +793,25 @@ def arac_gelen(arg: dict) -> str:
         govde["duzeltme"] = {"dugum_id": dugum_id}
     elif ebeveyn is not None or baslik is not None:
         if ebeveyn is None or baslik is None:
-            raise AracHatasi("düzeltme için dugum_id ya da ebeveyn ile baslik birlikte verilmeli")
+            raise AracHatasi("for a correction, give dugum_id, or ebeveyn together with baslik")
         if _sir_iceriyor({"ebeveyn": ebeveyn, "baslik": baslik}):
-            raise AracHatasi("Sır içeriyor, yazılmadı.")
+            raise AracHatasi("Contains a secret; not written.")
         govde["duzeltme"] = {"ebeveyn": ebeveyn, "baslik": baslik}
     try:
-        return _sonuc_metni(_http("/api/gelen/" + urllib.parse.quote(gid, safe=""), govde), "mesaj")
+        return _sonuc_metni(_http("/api/gelen/" + urllib.parse.quote(gid, safe=""), _dilli(govde)), "mesaj")
     except ServisHatasi as e:
         raise AracHatasi(str(e))
     except ServisYok:
         pass
     if _servis_ayakta():
         try:
-            return _sonuc_metni(_http("/api/gelen/" + urllib.parse.quote(gid, safe=""), govde,
+            return _sonuc_metni(_http("/api/gelen/" + urllib.parse.quote(gid, safe=""), _dilli(govde),
                                       pencereyi_yok_say=True), "mesaj")
         except ServisHatasi as e:
             raise AracHatasi(str(e))
         except ServisYok:
             pass
-    raise AracHatasi("Servis kapalı; gelen kutusu kararı verilemedi (kuyruğa alınmaz). Servis açılınca tekrar dene.")
+    raise AracHatasi("Service down; inbox decision not made (decisions are not queued). Retry once the service is up.")
 
 
 ISLEYICILER = {"beyin_gez": arac_gez, "beyin_ara": arac_ara, "beyin_oku": arac_oku, "beyin_yaz": arac_yaz,
@@ -808,7 +821,7 @@ ISLEYICILER = {"beyin_gez": arac_gez, "beyin_ara": arac_ara, "beyin_oku": arac_o
 def _kirp(metin: str) -> str:
     if len(metin) <= MAKS_CIKTI:
         return metin
-    return metin[:MAKS_CIKTI] + "\n…(kırpıldı)"
+    return metin[:MAKS_CIKTI] + "\n…(truncated)"
 
 
 def arac_cagir(ad: str, arg) -> dict:
@@ -823,7 +836,7 @@ def arac_cagir(ad: str, arg) -> dict:
         return {"content": [{"type": "text", "text": str(e)[:500]}], "isError": True}
     except Exception as e:
         gunluk(f"{ad} beklenmeyen hata\n{traceback.format_exc()}")
-        return {"content": [{"type": "text", "text": f"iç hata: {type(e).__name__}"}], "isError": True}
+        return {"content": [{"type": "text", "text": f"internal error: {type(e).__name__}"}], "isError": True}
 
 
 # --------------------------------------------------------------------------- JSON-RPC / MCP
@@ -849,7 +862,7 @@ def _initialize(params: dict) -> dict:
 
 def _tools_call(params: dict) -> dict:
     if not isinstance(params, dict):
-        raise RpcHatasi(-32602, "params bir nesne olmalı")
+        raise RpcHatasi(-32602, "params must be an object")
     ad = params.get("name")
     if ad not in _ARAC_ADLARI:
         raise RpcHatasi(-32602, f"Unknown tool: {ad}")

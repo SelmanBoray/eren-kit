@@ -16,6 +16,10 @@ Gizlilik (dict ve metin için aynı):
 
 Genel fonksiyonlar istisna fırlatmaz; hata durumunda {hata, metin} döner
 (yol() boş liste döner).
+
+Dil: gez/ara/oku `dil` anahtar sözcüğü alır (bkz. `dil.py`). Varsayılan "tr" (CLI ve
+servisin dil verilmeyen istekleri); "en" MCP köprüsü içindir. Dil yalnız `metin` ve
+`hata`yı değiştirir; dict'teki yapısal alanlar (işaretli özetler dahil) hep aynıdır.
 """
 
 from __future__ import annotations
@@ -27,6 +31,7 @@ from datetime import datetime
 from typing import Any
 
 from . import db
+from . import dil as _dil
 
 __all__ = ["yol", "gez", "ara", "oku"]
 
@@ -43,9 +48,14 @@ EK_OZET_SINIR = 100
 OLGU_SAYISI = 8
 KAYNAK_REF_SINIR = 40
 KAYNAKSIZ = "kaynaksız"
+OZEL_ISARET_EN = "[private]"
+GIZLI_ISARET_EN = "[secret]"
+KAYNAKSIZ_EN = "unsourced"
 _YOL_DERINLIK = 64
 
 _KUYRUK = "… (+{n} daha, beyin_ara ile daralt)"
+_KUYRUK_EN = "… (+{n} more, narrow with beyin_ara)"
+_t = _dil.t
 
 _NORMAL, _OZEL, _SIR = "normal", "ozel", "sir_icerir"
 
@@ -239,6 +249,19 @@ def _isaret(giz: str) -> str:
     return OZEL_ISARET if giz == _OZEL else GIZLI_ISARET
 
 
+def _isaret_metin(giz: str) -> str:
+    """Metin satırındaki gizlilik işareti (dil seçimine göre); dict alanları `_isaret` kullanır."""
+    return _t(_isaret(giz), OZEL_ISARET_EN if giz == _OZEL else GIZLI_ISARET_EN)
+
+
+def _kuyruk(n: int) -> str:
+    return _t(_KUYRUK, _KUYRUK_EN).format(n=n)
+
+
+def _cocuk_sayisi(n: int) -> str:
+    return _t(f"{n} alt", f"{n} child" if n == 1 else f"{n} children")
+
+
 def _liste_ozeti(ozet: Any, giz: str, sinir: int) -> str | None:
     """gez/ara için özet: normal → kısaltılmış, ozel/sir → yalnız işaret."""
     if giz != _NORMAL:
@@ -248,14 +271,18 @@ def _liste_ozeti(ozet: Any, giz: str, sinir: int) -> str | None:
 
 
 def _hata(mesaj: str, butce: int) -> dict:
-    return {"hata": mesaj, "metin": _sinirla(f"Hata: {mesaj}", butce)}
+    return {"hata": mesaj, "metin": _sinirla(_t("Hata: ", "Error: ") + mesaj, butce)}
 
 
 def _guvenli(f):
-    """Sözleşme: istisna fırlatma. Beklenmeyen hata → {hata, metin}."""
+    """Sözleşme: istisna fırlatma. Beklenmeyen hata → {hata, metin}.
+
+    `dil` anahtar sözcüğünü alır (f'e geçirmez): metin çağrı süresince o dilde üretilir.
+    """
     imza = inspect.signature(f)
 
     @functools.wraps(f)
+    @_dil.dilli
     def sar(*args, **kwargs):
         try:
             return f(*args, **kwargs)
@@ -295,7 +322,7 @@ def _derle(bas: list[str], ogeler: list[tuple[str, str]], butce: int) -> str:
         kalan = toplam - sayilan
         aday = bas + [s for s, _ in govde]
         if kalan:
-            aday = aday + [_KUYRUK.format(n=kalan)]
+            aday = aday + [_kuyruk(kalan)]
         if len("\n".join(aday)) <= butce:
             en_iyi = aday
     if en_iyi is not None:
@@ -304,7 +331,7 @@ def _derle(bas: list[str], ogeler: list[tuple[str, str]], butce: int) -> str:
     # Zorunlu kısım bile sığmıyor: başı kes, mümkünse kuyruğu koru.
     bas_metin = "\n".join(bas)
     if toplam:
-        kuyruk = _KUYRUK.format(n=toplam)
+        kuyruk = _kuyruk(toplam)
         yer = butce - len(kuyruk) - 1
         if yer >= 20:
             return _sinirla(_sinirla(bas_metin, yer) + "\n" + kuyruk, butce)
@@ -389,10 +416,10 @@ def gez(con, id=None, butce=1500) -> dict:
         # Okuma yolu: kök yoksa oluşturmaz (kok_id yazar ve yazma kilidini açık bırakır).
         id = db.kok_bul(con)
         if id is None:
-            return _hata("kök düğüm bulunamadı", butce)
+            return _hata(_t("kök düğüm bulunamadı", "root node not found"), butce)
     r = _dugum(con, id)
     if r is None:
-        return _hata(f"düğüm yok: {id}", butce)
+        return _hata(_t(f"düğüm yok: {id}", f"node not found: {id}"), butce)
 
     etkin = _EtkinGizlilik(con)
     giz = etkin(r[0])
@@ -441,19 +468,19 @@ def gez(con, id=None, butce=1500) -> dict:
         cocuklar.append(c)
         satir = f"- [{s[0]}] {_kisalt(s[1], BASLIK_SINIR)}"
         if c_giz != _NORMAL:
-            satir += " " + _isaret(c_giz)
+            satir += " " + _isaret_metin(c_giz)
         elif c["ozet"]:
             satir += " — " + c["ozet"]
         ekler = []
         if c["cocuk_sayisi"]:
-            ekler.append(f"{c['cocuk_sayisi']} alt")
+            ekler.append(_cocuk_sayisi(c["cocuk_sayisi"]))
         d_ek = _durum_eki(s[4])
         if d_ek:
             ekler.append(d_ek)
         if ekler:
             satir += " (" + ", ".join(ekler) + ")"
         if ek:
-            satir += " (ek)"
+            satir += _t(" (ek)", " (secondary)")
         ogeler.append((satir, _OGE))
 
     bas = [f"# [{r[0]}] {_yol_metni(yol_l) or _kisalt(r[2], BASLIK_SINIR)}"]
@@ -462,10 +489,13 @@ def gez(con, id=None, butce=1500) -> dict:
         if oz:
             bas.append(oz)
     elif giz == _OZEL:
-        bas.append(f"{OZEL_ISARET} özet için beyin_oku")
+        bas.append(_t(f"{OZEL_ISARET} özet için beyin_oku", f"{OZEL_ISARET_EN} summary via beyin_oku"))
     else:
-        bas.append(GIZLI_ISARET)
-    bas.append(f"Alt dallar ({len(cocuklar)}):" if cocuklar else "Alt dal yok.")
+        bas.append(_isaret_metin(_SIR))
+    if cocuklar:
+        bas.append(_t(f"Alt dallar ({len(cocuklar)}):", f"Children ({len(cocuklar)}):"))
+    else:
+        bas.append(_t("Alt dal yok.", "No children."))
 
     return {"dugum": dugum, "cocuklar": cocuklar, "metin": _derle(bas, ogeler, butce)}
 
@@ -491,7 +521,7 @@ def ara(con, sorgu, alt_agac=None, k=5, butce=1200) -> dict:
     butce = _butce(butce)
     sorgu = _tek_satir(sorgu)
     if not sorgu:
-        return _hata("boş sorgu", butce)
+        return _hata(_t("boş sorgu", "empty query"), butce)
     try:
         k = max(int(k), 1)
     except (TypeError, ValueError):
@@ -500,7 +530,8 @@ def ara(con, sorgu, alt_agac=None, k=5, butce=1200) -> dict:
     if alt_agac is not None:
         alt_r = _dugum(con, alt_agac)
         if alt_r is None:
-            return _hata(f"alt ağaç düğümü yok: {alt_agac}", butce)
+            return _hata(_t(f"alt ağaç düğümü yok: {alt_agac}",
+                            f"subtree node not found: {alt_agac}"), butce)
 
     ham = db.fts_ara(con, sorgu, k=k * 3, alt_agac=alt_agac) or []
     ham = sorted(ham, key=lambda x: -(x[1] if x[1] is not None else float("-inf")))
@@ -535,7 +566,7 @@ def ara(con, sorgu, alt_agac=None, k=5, butce=1200) -> dict:
         giz = s.pop("_giz")
         satir = f"- [{s['id']}] {_kisalt(s['baslik'], BASLIK_SINIR)}"
         if giz != _NORMAL:
-            satir += " " + _isaret(giz)
+            satir += " " + _isaret_metin(giz)
         elif s["ozet"]:
             satir += " — " + s["ozet"]
         ust = s["yol"][1:-1]
@@ -546,11 +577,13 @@ def ara(con, sorgu, alt_agac=None, k=5, butce=1200) -> dict:
     q = _kisalt(sorgu, 80)
     kapsam = ""
     if alt_r is not None:
-        kapsam = f" · alt ağaç [{alt_r[0]}] {_kisalt(alt_r[2], YOL_PARCA_SINIR)}"
+        kapsam = _t(" · alt ağaç", " · subtree") + f" [{alt_r[0]}] {_kisalt(alt_r[2], YOL_PARCA_SINIR)}"
+    n = len(sonuclar)
     if sonuclar:
-        bas = [f'Arama "{q}"{kapsam}: {len(sonuclar)} sonuç']
+        bas = [_t(f'Arama "{q}"{kapsam}: {n} sonuç',
+                  f'Search "{q}"{kapsam}: {n} result' + ("" if n == 1 else "s"))]
     else:
-        bas = [f'Arama "{q}"{kapsam}: sonuç yok.']
+        bas = [_t(f'Arama "{q}"{kapsam}: sonuç yok.', f'Search "{q}"{kapsam}: no results.')]
     return {"sonuclar": sonuclar, "metin": _derle(bas, ogeler, butce)}
 
 
@@ -560,7 +593,7 @@ def oku(con, id, butce=2500) -> dict:
     butce = _butce(butce)
     r = _dugum(con, id)
     if r is None:
-        return _hata(f"düğüm yok: {id}", butce)
+        return _hata(_t(f"düğüm yok: {id}", f"node not found: {id}"), butce)
     giz = _EtkinGizlilik(con)(r[0])
     sir = giz == _SIR
     yol_l = yol(con, r[0])
@@ -649,46 +682,50 @@ def oku(con, id, butce=2500) -> dict:
     bas = [f"# [{r[0]}] {_kisalt(r[2], BASLIK_SINIR)}"]
     meta = []
     if len(yol_l) > 1:
-        meta.append("yol: " + _yol_metni(yol_l[:-1]))
-    for ad, deger in (("tür", r[5]), ("durum", r[6]), ("tarih", r[8])):
+        meta.append(_t("yol: ", "path: ") + _yol_metni(yol_l[:-1]))
+    for ad, deger in ((_t("tür", "type"), r[5]), (_t("durum", "status"), r[6]),
+                      (_t("tarih", "date"), r[8])):
         if _tek_satir(deger):
             meta.append(f"{ad}: {_kisalt(deger, 40)}")
     if alt_sayisi:
-        meta.append(f"{alt_sayisi} alt")
+        meta.append(_cocuk_sayisi(alt_sayisi))
     if giz == _OZEL:
-        meta.append(OZEL_ISARET)
+        meta.append(_isaret_metin(_OZEL))
     if meta:
         bas.append(" · ".join(meta))
     if sir:
-        bas.append(f"{GIZLI_ISARET} ayrıntı, olgu ve ekler gösterilmez.")
+        bas.append(_t(f"{GIZLI_ISARET} ayrıntı, olgu ve ekler gösterilmez.",
+                      f"{GIZLI_ISARET_EN} details, facts and files hidden."))
     else:
         oz = _kisalt(r[3], DUGUM_OZET_SINIR)
         if oz:
-            bas.append("Özet: " + oz)
+            bas.append(_t("Özet: ", "Summary: ") + oz)
 
     geri: list[tuple[str, str]] = []
     if olgular:
-        baslik = f"## Olgular ({len(olgular)}/{olgu_toplam} aktif)"
+        baslik = _t(f"## Olgular ({len(olgular)}/{olgu_toplam} aktif)",
+                    f"## Facts ({len(olgular)}/{olgu_toplam} active)")
         geri.append((baslik, _BASLIK))
         for o in olgular:
             parca = []
             t = _yerel_gun(o["tarih"])
             if t:
                 parca.append(t)
-            parca.append(o["kaynak_tur"])
+            kt = o["kaynak_tur"]
+            parca.append(_t(kt, KAYNAKSIZ_EN) if kt == KAYNAKSIZ else kt)
             parca.append(_kisalt(o["metin"], OLGU_METIN_SINIR))
             geri.append(("- " + " · ".join(parca), _OGE))
     if ebeveynler:
-        geri.append(("## Ebeveynler", _BASLIK))
+        geri.append((_t("## Ebeveynler", "## Parents"), _BASLIK))
         for e in ebeveynler:
-            b = " (birincil)" if e["birincil"] else ""
+            b = _t(" (birincil)", " (primary)") if e["birincil"] else ""
             geri.append((f"- [{e['id']}] {_kisalt(e['baslik'], BASLIK_SINIR)}{b}", _OGE))
     if ilgililer:
-        geri.append(("## İlgili", _BASLIK))
+        geri.append((_t("## İlgili", "## Related"), _BASLIK))
         for i in ilgililer:
             geri.append((f"- [{i['id']}] {_kisalt(i['baslik'], BASLIK_SINIR)}", _OGE))
     if ekler:
-        geri.append(("## Ekler", _BASLIK))
+        geri.append((_t("## Ekler", "## Files"), _BASLIK))
         for e in ekler:
             s = f"- {_kisalt(e['ad'], 80)}"
             if _tek_satir(e["mime"]):
@@ -704,13 +741,14 @@ def oku(con, id, butce=2500) -> dict:
         metin_ayr = "\n".join(satirlar)
         bas_uz = len("\n".join(bas))
         geri_uz = sum(len(s) + 1 for s, _ in geri)
-        baslik_ayr = "## Ayrıntı"
+        baslik_ayr = _t("## Ayrıntı", "## Details")
+        kesildi = _t("… (ayrıntının +{n} karakteri kesildi)", "… (+{n} chars of details cut)")
         toplam_uz = bas_uz + 1 + len(baslik_ayr) + 1 + len(metin_ayr) + geri_uz
         if toplam_uz > butce:
             oda = butce - bas_uz - len(baslik_ayr) - 2
             tavan = max(oda - geri_uz, int(oda * 0.6))
             if len(metin_ayr) > tavan:
-                isaret_tahmin = len(f"… (ayrıntının +{len(metin_ayr)} karakteri kesildi)")
+                isaret_tahmin = len(kesildi.format(n=len(metin_ayr)))
                 kes = max(tavan - isaret_tahmin - 1, 0)
                 parca = metin_ayr[:kes]
                 bosluk = max(parca.rfind(" "), parca.rfind("\n"))
@@ -719,7 +757,7 @@ def oku(con, id, butce=2500) -> dict:
                 parca = parca.rstrip()
                 kalan = len(metin_ayr) - len(parca)
                 satirlar = (parca.split("\n") if parca else []) + [
-                    f"… (ayrıntının +{kalan} karakteri kesildi)"
+                    kesildi.format(n=kalan)
                 ]
                 ayr = [(baslik_ayr, _BASLIK)] + [(s, _OGE) for s in satirlar[:-1]]
                 ayr.append((satirlar[-1], _NOT))
