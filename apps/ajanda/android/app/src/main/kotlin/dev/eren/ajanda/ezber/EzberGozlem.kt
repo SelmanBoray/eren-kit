@@ -45,6 +45,9 @@ object EzberGozlem {
             val tur = l.groupBy { it.tur }.maxByOrNull { e -> e.value.sumOf { it.sureMs } }?.key ?: UygulamaTuru.DIGER
             EzberMedya(ad, (l.sumOf { it.sureMs } / 60_000).toInt(), tur)
         }
+        // Adı bilinmeyen oturumların süresi (ad saklama kapalıyken, yalnız başlıklı içerikte ve "Unut"la adı silinen
+        // kanalda): "en çok" bunu aşmadan söylenmez. Medya o gün hiç gözlenmediyse bilinmiyor.
+        val adsiz = if ((o.kapsam[Kaynak.MEDYA] ?: 0.0) > 0.0) (h.medya.filter { it.sanatci.isNullOrBlank() }.sumOf { it.sureMs } / 60_000).toInt() else null
         val olcum = HashMap<String, Double>()
         if (tam(Kaynak.EKRAN)) {
             o.ekranDk?.let { olcum["ekran"] = it.toDouble() }
@@ -63,6 +66,7 @@ object EzberGozlem {
             bitenIsler = isler,
             medya = medya,
             olcumler = olcum,
+            medyaAdsizDk = adsiz,
         )
     }
 
@@ -73,5 +77,8 @@ object EzberGozlem {
             val hedef = EzberSesi.normal(nesne)
             return motor().medyaAdlariniSil(yalnizSay = !sil) { a -> a.sanatci?.let(EzberSesi::normal) == hedef }
         }
+
+        /** Medyada adın bütün ad satırları silinir: aynı kanıt kalmaz, unutma özeti gerekmez. */
+        override fun kanitiSiler(tur: MaddeTuru): Boolean = tur == MaddeTuru.ILGI_MEDYA
     }
 }

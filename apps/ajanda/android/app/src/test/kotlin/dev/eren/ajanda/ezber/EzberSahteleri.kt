@@ -21,7 +21,8 @@ fun ezberGunu(
     isler: List<EzberIsi> = emptyList(),
     medya: List<EzberMedya> = emptyList(),
     olcumler: Map<String, Double> = emptyMap(),
-) = EzberGunu(tarih, tamamlandi, kapsam, ilkDokunus, uyku, isler, medya, olcumler)
+    medyaAdsizDk: Int? = 0,
+) = EzberGunu(tarih, tamamlandi, kapsam, ilkDokunus, uyku, isler, medya, olcumler, medyaAdsizDk)
 
 /** [n] gün, [bas]'tan; her gün [f] ile. */
 fun ezberGunleri(n: Int, bas: LocalDate = PZT, f: (LocalDate, Int) -> EzberGunu = { t, _ -> ezberGunu(t) }): List<EzberGunu> =
@@ -53,7 +54,10 @@ class EzberKurgusu(
         girdi = { EzberGirdisi(bugun, gorunen(), basi()) },
         kaynakBasi = { basi() },
         saat = { simdi },
-        hamVeri = { t, n, s -> hamVeri.nesneVerisi(t, n, s) },
+        hamVeri = object : EzberHamVerisi {
+            override fun nesneVerisi(tur: MaddeTuru, nesne: String?, sil: Boolean) = hamVeri.nesneVerisi(tur, nesne, sil)
+            override fun kanitiSiler(tur: MaddeTuru) = hamVeri.kanitiSiler(tur)
+        },
         ureticiler = ureticiler,
     )
 

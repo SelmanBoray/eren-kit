@@ -25,7 +25,8 @@ class EzberMotoruTest {
 
     /**
      * 60 günlük senaryo (5 Ocak – 5 Mart 2026), bütün kaynaklar her gün tam gözlenmiş:
-     * - ilk dokunuş hafta içi 07:30–07:40, hafta sonu 08:15; uyku hafta içi 23:30–07:00, hafta sonu 00:30–09:30;
+     * - ilk dokunuş hafta içi 07:30–07:40, hafta sonu 08:15; uyku (Health Connect'ten, tahmin değil: tahmini uyanma
+ *   varken ilk dokunuş maddesi çıkmaz) hafta içi 23:30–07:00, hafta sonu 00:30–09:30;
      * - ilk dört Perşembe 19:00'da "Spor" biter, sonra bitmez;
      * - "Kanal A" ilk 40 gün Pazartesi, Çarşamba ve Cuma 30 dakika çalar;
      * - ekran süresi ilk 46 gün 240 dk civarı, sonra 120 dk civarı.
@@ -35,7 +36,7 @@ class EzberMotoruTest {
         ezberGunu(
             t,
             ilkDokunus = if (sonu) 495 else 450 + (i % 3) * 5,
-            uyku = if (sonu) EzberUyku(30, 570) else EzberUyku(-30, 420),
+            uyku = if (sonu) EzberUyku(30, 570, saglik = true) else EzberUyku(-30, 420, saglik = true),
             isler = if (t.dayOfWeek == DayOfWeek.THURSDAY && i < 28) listOf(EzberIsi("Spor", 19 * 60)) else emptyList(),
             medya = if (i < 40 && t.dayOfWeek in setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY)) {
                 listOf(EzberMedya("Kanal A", 30, UygulamaTuru.VIDEO))
@@ -101,15 +102,15 @@ class EzberMotoruTest {
         val donen = madde(26, "ritim.uyanma")!!
         assertEquals(LocalDate.of(2026, 1, 26), donen.dayanak.basGun)
         assertFalse(donen.ilkGun.isBefore(LocalDate.of(2026, 1, 26)))
-        assertEquals("Hafta içi genelde 07:00 civarı uyanıyorsun (tahmini).", donen.cumle)
+        assertEquals("Hafta içi genelde 07:00 civarı uyanıyorsun.", donen.cumle)
 
         // Kanal: son çaldığı gün 13 Şubat (gün 39); üç hafta eşiği 26 Şubat'a dek tutar. Bugün tutmayan madde taze
         // kalsa da "son bir ayda" diyemez: cümle o dönemin tarihleriyle söylenir.
-        assertEquals("Son bir ayda en çok Kanal A izledin: altı saat, dört ayrı haftada.", madde(40, KANAL)!!.cumle)
+        assertEquals("Son bir ayda en çok “Kanal A” izledin: altı saat, dört ayrı haftada.", madde(40, KANAL)!!.cumle)
         val kanal = madde(59, KANAL)!!
         assertEquals(MaddeHali.TAZE, kanal.hal)
         assertEquals(LocalDate.of(2026, 2, 26), kanal.sonGecisGun)
-        assertEquals("30 Ocak–26 Şubat arasında en çok Kanal A izledin: üç buçuk saat, üç ayrı haftada.", kanal.cumle)
+        assertEquals("30 Ocak–26 Şubat arasında en çok “Kanal A” izledin: üç buçuk saat, üç ayrı haftada.", kanal.cumle)
         assertEquals("Perşembe akşamları genelde “Spor” işini bitiriyordun.", madde(57, SPOR)!!.cumle)
 
         // Değişim: ekran süresi son iki haftada yarıya yakın; ancak ikinci haftanın sonunda söylenir.
@@ -149,7 +150,7 @@ class EzberMotoruTest {
         val k = EzberKurgusu(medyaGunleri)
         val silinen = ArrayList<String>()
         k.hamVeri = EzberHamVerisi { tur, nesne, sil ->
-            if (tur == MaddeTuru.ILGI_MEDYA && nesne == "Kanal A") {
+            if (tur == MaddeTuru.ILGI_MEDYA && nesne == "kanal a") {
                 if (sil) silinen.add(nesne)
                 12
             } else 0
@@ -162,7 +163,7 @@ class EzberMotoruTest {
         assertEquals("Bu madde ve dayandığı 12 kayıt silinecek.", onizleme.metin)
         assertTrue(silinen.isEmpty())
         val sonuc = k.motor.unut(KANAL)
-        assertEquals(listOf("Kanal A"), silinen)
+        assertEquals("medyada nesne anahtardaki addır (cümledeki kısalmış olabilir)", listOf("kanal a"), silinen)
         assertEquals("Madde ve dayandığı 12 kayıt silindi.", sonuc.metin)
         assertNull(k.madde(KANAL))
         // Unutma tablosu anahtarın kendisini saklamaz.
@@ -173,8 +174,8 @@ class EzberMotoruTest {
         k.motor.ezberiSil()
         k.motor.hesapla()
         assertNull(k.madde(KANAL))
-        // Nesnesiz maddede pencere yalnız sayar.
-        assertEquals(EzberSesi.unutOnayi(0), k.motor.unutOnizle("ritim.yok").metin)
+        // Son hesapta olmayan anahtarda pencere bir şey silineceğini söylemez.
+        assertEquals(EzberSesi.UNUT_YOK_ONAY, k.motor.unutOnizle("ritim.yok").metin)
     }
 
     @Test
@@ -196,7 +197,7 @@ class EzberMotoruTest {
 
     @Test
     fun gizliTurUretilmez() {
-        val k = EzberKurgusu(ezberGunleri(30) { t, _ -> ezberGunu(t, ilkDokunus = 450, uyku = EzberUyku(-30, 420)) })
+        val k = EzberKurgusu(ezberGunleri(30) { t, _ -> ezberGunu(t, ilkDokunus = 450, uyku = EzberUyku(-30, 420, saglik = true)) })
         k.gun(PZT.plusDays(29))
         k.motor.turuGizle(MaddeTuru.RITIM_YATMA, true)
         assertEquals(setOf("ritim.ilk_dokunus", "ritim.uyanma"), k.motor.hesapla().maddeler.map { it.anahtar }.toSet())
@@ -215,19 +216,27 @@ class EzberMotoruTest {
         assertNull(k.madde("ritim.ilk_dokunus"))
         k.kaynakBasi = Kaynak.entries.associateWith { PZT.plusDays(29) }
         assertNull(k.madde("ritim.ilk_dokunus"))
+        // Gözlem motoru silmeyi bildirince maddenin kendisi de depodan gider (yalnız gizlenmez).
+        k.motor.dogru("ritim.ilk_dokunus")
+        k.motor.kaynakSilindi(Kaynak.EKRAN)
+        for (t in listOf(EzberMotoru.SON, EzberMotoru.ISARET, EzberMotoru.ILK)) {
+            assertTrue(t, k.depo.tablo(t).keys.none { it.startsWith("ritim") })
+        }
+        assertTrue(k.depo.tablo(EzberMotoru.ISARET).isEmpty())
     }
 
     @Test
     fun sonHesapDosyadaKalir() {
         val kok = File(klasor.root, "ezber")
-        val k = EzberKurgusu(ezberGunleri(40) { t, _ -> ezberGunu(t, ilkDokunus = 450, medya = listOf(EzberMedya("Kanal\tA\\b", 20, UygulamaTuru.MUZIK))) }, depo = DosyaGozlemDeposu(kok))
+        val k = EzberKurgusu(ezberGunleri(40) { t, _ -> ezberGunu(t, ilkDokunus = 450, medya = listOf(EzberMedya("Kanal\\tA\\b", 20, UygulamaTuru.MUZIK))) }, depo = DosyaGozlemDeposu(kok))
         k.gun(PZT.plusDays(35))
         val ilk = k.motor.hesapla()
         k.motor.dogru("ritim.ilk_dokunus")
         val ikinci = EzberKurgusu(k.gunler, k.simdi, DosyaGozlemDeposu(kok))
         val okunan = ikinci.motor.durum()
         assertEquals(ilk.maddeler.map { it.copy(isaret = Isaret.DOGRU.takeIf { _ -> it.anahtar == "ritim.ilk_dokunus" } ?: it.isaret) }, okunan.maddeler)
-        assertTrue(okunan.maddeler.any { it.nesneAdi == "Kanal\tA\\b" })
+        // Ad kaçış dizisi taşıyabilir (sekme ve satır sonu adda boşluk olur: EzberSesi.ad).
+        assertTrue(okunan.maddeler.any { it.nesneAdi == "Kanal\\tA\\b" })
         assertEquals(ilk.hesapMs, okunan.hesapMs)
         // 6 saatten yeni: sayfa yeniden hesaplamaz.
         ikinci.simdi = ikinci.simdi.plusHours(5)
@@ -238,12 +247,23 @@ class EzberMotoruTest {
 
     @Test
     fun ilkGunPencereKaysaDaKalir() {
-        // İlk dokunuş 300 gün boyunca; ilk gün saklanır, geri bakış penceresinin dışına çıksa da geriye kaymaz.
+        // İlk dokunuş 330 gün boyunca; ilk gün saklanır, geri bakış penceresinin dışına çıksa da ileri kaymaz (hesaplar
+        // aralıklı da olsa birbirinin penceresine değer).
         val k = EzberKurgusu(ezberGunleri(330) { t, _ -> ezberGunu(t, ilkDokunus = 450) })
         k.gun(PZT.plusDays(20))
         assertEquals(PZT.plusDays(13), k.motor.hesapla().maddeler.single().ilkGun)
+        for (g in 50..300 step 50) {
+            k.gun(PZT.plusDays(g.toLong()))
+            k.motor.hesapla()
+        }
         k.gun(PZT.plusDays(320))
         assertEquals(PZT.plusDays(13), k.motor.hesapla().maddeler.single().ilkGun)
+        // Hesaplar arasında pencereden uzun bir boşluk varsa aradaki süreklilik doğrulanmamıştır: saklanan gün kullanılmaz.
+        val seyrek = EzberKurgusu(k.gunler)
+        seyrek.gun(PZT.plusDays(20))
+        seyrek.motor.hesapla()
+        seyrek.gun(PZT.plusDays(320))
+        assertEquals(PZT.plusDays(320 - EzberHesabi.GERI_BAKIS_GUN.toLong()), seyrek.motor.hesapla().maddeler.single().ilkGun)
         // Kaynağın eski verisi gittiyse saklanan ilk gün kullanılmaz.
         k.kaynakBasi = Kaynak.entries.associateWith { PZT.plusDays(60) }
         assertTrue(k.motor.hesapla().maddeler.single().ilkGun.isAfter(PZT.plusDays(60)))

@@ -179,6 +179,8 @@ data class EzberMedya(val ad: String, val dakika: Int, val tur: UygulamaTuru)
  * @property kapsam kaynak başına günün gözlenen oranı (0..1). Gün, kaynak için [EzberHesabi.GOZLENEN_ORAN] ve üstüyse
  *   "gözlenmiş"tir; altındaysa o gün o kaynağın hiçbir hesabına girmez (sıfır sayılmaz).
  * @property olcumler değişim sinyallerinin günlük değeri; anahtar yoksa o gün bilinmiyor.
+ * @property medyaAdsizDk adı bilinmeyen medya oturumlarının dakikası (ad saklama kapalı, yalnız başlık, "Unut"la adı
+ *   silinmiş); `null` bilinmiyor. "En çok" bunu aşmadan söylenmez.
  */
 data class EzberGunu(
     val tarih: LocalDate,
@@ -189,6 +191,7 @@ data class EzberGunu(
     val bitenIsler: List<EzberIsi> = emptyList(),
     val medya: List<EzberMedya> = emptyList(),
     val olcumler: Map<String, Double> = emptyMap(),
+    val medyaAdsizDk: Int? = null,
 ) {
     /** Biten gün ve kaynağın kapsamı en az [EzberHesabi.GOZLENEN_ORAN]. */
     fun gozlendi(k: Kaynak): Boolean = tamamlandi && (kapsam[k] ?: 0.0) >= EzberHesabi.GOZLENEN_ORAN

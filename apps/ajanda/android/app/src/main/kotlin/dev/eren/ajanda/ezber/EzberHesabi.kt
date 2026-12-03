@@ -9,8 +9,10 @@ import java.time.temporal.ChronoUnit
  *
  * Maddeler kalıcı değildir: her hesapta ham günlerden yeniden çıkar. Yaşam döngüsü de kalıcı duruma dayanmaz: her
  * üretici, bugünden geriye [EzberUretici.geriBakisGun] günün **her biri** "o gün bugün olsaydı" diye değerlendirilir
- * (pencere o güne biter). Bir anahtarın eşiği en son geçtiği gün [Hesaplanan.sonGecisGun], ilk geçtiği gün
- * [Hesaplanan.ilkGun]'dür; hal bugünle son geçiş arasındaki farktan çıkar:
+ * (pencere o güne biter). Bir anahtarın eşiği en son geçtiği gün [Hesaplanan.sonGecisGun]'dür; [Hesaplanan.ilkGun] ise
+ * o son geçişe uzanan **koşunun** ilk günüdür: geriye yürürken eşik [BOSLUK_GUN] günden uzun ara verirse ya da o günün
+ * sonucu bugünkü cümleyle aynı olguyu söylemiyorsa ([EzberUretici.ayniSoz]; ör. uyanma saati kaydı) koşu orada biter
+ * ("… beri" aradaki boşluğu ve kaymayı örtmez). Hal bugünle son geçiş arasındaki farktan çıkar:
  * - [MaddeHali.TAZE]: son geçiş son [TAZE_GUN] gün içinde (belge "son 7 günün hesabında" diyordu; 7–20 gün arası belgede
  *   hiçbir hale düşmüyordu, burada taze sayılır).
  * - [MaddeHali.SOLUYOR]: [TAZE_GUN]–[SOLUYOR_GUN] gün önce.
@@ -38,7 +40,30 @@ object EzberHesabi {
     /** Girdinin uzanması gereken gün (en uzun pencereyle). */
     const val GIRDI_GUN = GERI_BAKIS_GUN + 8 * 7L
 
-    data class Hesaplanan(val tutan: Tutan, val hal: MaddeHali, val ilkGun: LocalDate, val sonGecisGun: LocalDate) {
+    /**
+     * Koşuyu bölen ara: eşik bu kadar gün geçmezse (madde o arada solardı) önceki geçişler "… beri"ye girmez. Daha kısa
+     * ara (yüzde 75 kuralının bir kaçırmayla bir iki hafta düşmesi) koşuyu bölmez.
+     */
+    const val BOSLUK_GUN = TAZE_GUN
+
+    /**
+     * Toplam ya da en çok söyleyen ölçümde günün "tam" sayıldığı kapsam (değişim, "en çok"). %80 gözlenen günün
+     * toplamı eksiktir: onunla karşılaştırma farkı büyütür. (Paydaya giren "gözlenmiş gün" yine [GOZLENEN_ORAN].)
+     */
+    const val TAM_KAPSAM = 0.99
+
+    /**
+     * @property ilkGun son geçişe uzanan koşunun ilk günü (bkz. nesne belgesi).
+     * @property acikBas koşu değerlendirilen en eski güne dek uzanıyorsa (daha geride de sürmüş olabilir) o gün; değilse
+     *   `null`. Motor saklanan eski ilk günü yalnız bu durumda kullanır.
+     */
+    data class Hesaplanan(
+        val tutan: Tutan,
+        val hal: MaddeHali,
+        val ilkGun: LocalDate,
+        val sonGecisGun: LocalDate,
+        val acikBas: LocalDate? = null,
+    ) {
         val anahtar: String get() = tutan.anahtar
     }
 
@@ -71,16 +96,22 @@ object EzberHesabi {
         }
         val ilk = gunler.first().tarih
 
-        class Kayit(val tutan: Tutan, val son: LocalDate, var ilk: LocalDate)
+        class Kayit(val tutan: Tutan, val son: LocalDate, var ilk: LocalDate) {
+            var kapali = false
+            var acikBas: LocalDate? = null
+        }
         val kayitlar = LinkedHashMap<String, Kayit>()
         for (u in ureticiler) {
             if (gizli.containsAll(u.turler)) continue
             var idx = gunler.lastIndex
+            var enEski: LocalDate? = null
+            val bunlar = ArrayList<Kayit>()
             for (geri in 0..u.geriBakisGun) {
                 val asOf = girdi.bugun.minusDays(geri.toLong())
                 if (asOf.isBefore(ilk)) break
                 while (idx >= 0 && gunler[idx].tarih.isAfter(asOf)) idx--
                 if (idx < 0) break
+                enEski = asOf
                 val onek = gunler.subList(0, idx + 1)
                 for (t in u.uret(onek, asOf, ilkGun)) {
                     if (t.tur in gizli || t.tur !in u.turler) continue
@@ -88,11 +119,19 @@ object EzberHesabi {
                     val ig = ilkGun(t.anahtar)
                     if (ig != null && t.dayanak.basGun.isBefore(ig)) continue
                     val k = kayitlar[t.anahtar]
-                    if (k == null) kayitlar[t.anahtar] = Kayit(t, asOf, asOf) else k.ilk = asOf
+                    when {
+                        k == null -> kayitlar[t.anahtar] = Kayit(t, asOf, asOf).also { bunlar.add(it) }
+                        k.kapali -> {}
+                        ChronoUnit.DAYS.between(asOf, k.ilk) <= BOSLUK_GUN && u.ayniSoz(k.tutan, t) -> k.ilk = asOf
+                        else -> k.kapali = true
+                    }
                 }
             }
+            // Bakılan en eski günün gerisinde, ara sınırı içinde bir geçiş olabilirdi: koşu orada bitmiş sayılmaz.
+            val e = enEski
+            if (e != null) for (k in bunlar) if (!k.kapali && ChronoUnit.DAYS.between(e, k.ilk) < BOSLUK_GUN) k.acikBas = e
         }
-        val maddeler = kayitlar.values.map { Hesaplanan(it.tutan, hal(girdi.bugun, it.son), it.ilk, it.son) }
+        val maddeler = kayitlar.values.map { Hesaplanan(it.tutan, hal(girdi.bugun, it.son), it.ilk, it.son, it.acikBas) }
             .sortedWith(compareBy({ it.hal.ordinal }, { it.tutan.tur.grup.ordinal }, { it.tutan.tur.ordinal }, { it.anahtar }))
         return Sonuc(maddeler, ogreniyor)
     }

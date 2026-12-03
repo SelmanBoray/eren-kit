@@ -96,8 +96,8 @@ class EzberEsikTest {
         assertEquals(3, t.dayanak.tutan)
         assertEquals(4, t.dayanak.gozlenen)
         assertEquals(listOf(false, true, true, true), t.cetele)
-        assertEquals("Son bir ayda en çok Kanal A izledin: iki saat, üç ayrı haftada.", IlgiMedyaUretici.cumle(t, false))
-        assertTrue(IlgiMedyaUretici.cumle(t, true).startsWith("5 Ocak–1 Şubat arasında en çok Kanal A izledin"))
+        assertEquals("Son bir ayda en çok “Kanal A” izledin: iki saat, üç ayrı haftada.", IlgiMedyaUretici.cumle(t, false))
+        assertTrue(IlgiMedyaUretici.cumle(t, true).startsWith("5 Ocak–1 Şubat arasında en çok “Kanal A” izledin"))
         // İki hafta yetmez (süre bol olsa da).
         assertNull(IlgiMedyaUretici.son(medya(setOf(14, 15, 21, 22), 300)).singleOrNull())
     }
@@ -114,7 +114,7 @@ class EzberEsikTest {
         assertEquals("1", l.getValue("ilgi.medya:kanal a").degerler["enCok"])
         val b = l.getValue("ilgi.medya:sanatçı b")
         assertEquals("0", b.degerler["enCok"])
-        assertEquals("Son bir ayda üç buçuk saat Sanatçı B dinledin, dört ayrı haftada.", IlgiMedyaUretici.cumle(b, false))
+        assertEquals("Son bir ayda üç buçuk saat “Sanatçı B” dinledin, dört ayrı haftada.", IlgiMedyaUretici.cumle(b, false))
     }
 
     // ---- ritim -----------------------------------------------------------------------------------------------------

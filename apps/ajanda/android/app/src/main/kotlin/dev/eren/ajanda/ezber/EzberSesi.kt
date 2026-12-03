@@ -30,15 +30,37 @@ object EzberSesi {
 
     private val COK = Regex("(?<!daha )(?<!en )(?<!\\p{L})çok(?!\\p{L})", RegexOption.IGNORE_CASE)
 
-    /** Metinde yasak bir söz var mı (sözcük sınırıyla; büyük-küçük harf gözetmez). Döner: bulunan söz ya da `null`. */
+    /** Cümledeki adlar: kıvrık tırnak içi ([ad] adın içindeki kıvrık tırnağı düzler, ad tırnağın dışına taşamaz). */
+    private val TIRNAKLI = Regex("“[^“”]*”")
+
+    /**
+     * Metinde yasak bir söz var mı (sözcük sınırıyla; büyük-küçük harf gözetmez). Döner: bulunan söz ya da `null`.
+     * “…” içindeki ad muaftır: kullanıcının ya da gözlemin sözüdür (kanal adı "Fazla Mesai" olabilir), Ezber'in
+     * nitelemesi değildir. Motor her cümleyi gösterirken bundan geçirir; yasak söz taşıyan madde gösterilmez.
+     */
     fun yasakliSozVar(metin: String): String? {
-        val k = metin.lowercase(TR)
+        val k = metin.replace(TIRNAKLI, "“”").lowercase(TR)
         for (y in YASAK) if (Regex("(?<!\\p{L})${Regex.escape(y)}").containsMatchIn(k)) return y
         return if (COK.containsMatchIn(k)) "çok" else null
     }
 
     /** Anahtar ve karşılaştırma için ad: kırpılmış, boşlukları teklenmiş, Türkçe küçük harf. */
     fun normal(s: String): String = s.trim().replace(Regex("\\s+"), " ").lowercase(TR)
+
+    /** Cümleye giren adın en çok uzunluğu (karakter); uzunu "…" ile kısalır. */
+    const val AD_EN_UZUN = 60
+
+    /**
+     * Adlı nesnenin (kanal, iş başlığı, kullanıcının verdiği ad) cümleye giren biçimi: tek satır (satır sonu ve sekme
+     * boşluk olur), kıvrık tırnaklar düz tırnak olur (ad, cümlenin “…”sinin dışına taşamasın), en çok [AD_EN_UZUN].
+     */
+    fun ad(s: String): String {
+        val tek = s.replace('“', '"').replace('”', '"').trim().replace(Regex("\\s+"), " ")
+        if (tek.length <= AD_EN_UZUN) return tek
+        var n = AD_EN_UZUN - 1
+        if (Character.isHighSurrogate(tek[n - 1])) n--
+        return tek.substring(0, n).trimEnd() + "…"
+    }
 
     private val GUNLER = arrayOf("Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar")
     fun gunAdi(g: DayOfWeek): String = GUNLER[g.value - 1]
@@ -57,20 +79,37 @@ object EzberSesi {
 
     private val AY_AYRILMA = arrayOf("tan", "tan", "tan", "dan", "tan", "dan", "dan", "tan", "den", "den", "dan", "tan")
 
-    /** "3 Kasım'dan", "12 Eylül'den". */
-    fun tarihten(t: LocalDate): String = "${TurkceMetin.tarih(t)}'${AY_AYRILMA[t.monthValue - 1]}"
+    /** Yılın ayrılma eki, okunuşunun son sözcüğüne göre: 2025'ten, 2026'dan, 2030'dan, 2000'den. */
+    private fun yilAyrilma(yil: Int): String {
+        val s = TurkceMetin.sonSozcuk(yil.toLong())
+        val kalin = (s.lastOrNull { it in "aıoueiöü" } ?: 'e') in "aıou"
+        val sert = s.last() in "çfhkpsşt"
+        return (if (sert) "t" else "d") + (if (kalin) "an" else "en")
+    }
 
-    /** "3 Ekim–30 Ekim". */
-    fun tarihAraligi(bas: LocalDate, son: LocalDate): String = "${TurkceMetin.tarih(bas)}–${TurkceMetin.tarih(son)}"
+    /** "3 Kasım'dan", "12 Eylül'den"; [bugun]'den başka yıldaysa "28 Kasım 2025'ten". */
+    fun tarihten(t: LocalDate, bugun: LocalDate? = null): String =
+        if (bugun != null && t.year != bugun.year) "${TurkceMetin.tarih(t)} ${t.year}'${yilAyrilma(t.year)}"
+        else "${TurkceMetin.tarih(t)}'${AY_AYRILMA[t.monthValue - 1]}"
+
+    /** "3 Ekim–30 Ekim"; uçlar ayrı yıldaysa ya da aralık [bugun]'ün yılında değilse "15 Aralık 2025–11 Ocak 2026". */
+    fun tarihAraligi(bas: LocalDate, son: LocalDate, bugun: LocalDate? = null): String {
+        val yilli = bas.year != son.year || (bugun != null && son.year != bugun.year)
+        fun b(t: LocalDate) = if (yilli) "${TurkceMetin.tarih(t)} ${t.year}" else TurkceMetin.tarih(t)
+        return "${b(bas)}–${b(son)}"
+    }
 
     /**
      * Kanıt satırı (EZBER.md §8.5): "6 haftanın 5'inde · 3 Kasım'dan beri", "28 günün 24'ünde · …"; değişimde
-     * "42 güne bakarak." (yalnız o; "Bir ilişki, sebep değil." eklenmez: değişim ilişki iddia etmez).
+     * "42 güne bakarak." (yalnız o; "Bir ilişki, sebep değil." eklenmez: değişim ilişki iddia etmez). Geçmiş zamanlı
+     * maddede ([gecmisSon]: eşiği son geçtiği gün) "beri" sürmeyi iddia ederdi: aralık yazılır, "· 3 Kasım–20 Aralık".
+     * Tarih [bugun]'den başka yıldaysa yılıyla.
      */
-    fun dayanakMetni(tur: MaddeTuru, d: Dayanak, ilkGun: LocalDate): String {
+    fun dayanakMetni(tur: MaddeTuru, d: Dayanak, ilkGun: LocalDate, bugun: LocalDate? = null, gecmisSon: LocalDate? = null): String {
         if (tur == MaddeTuru.DEGISIM) return "${TurkceMetin.sayi(d.gozlenen)} güne bakarak."
         val birim = if (d.birim == DayanakBirimi.HAFTA) "haftanın" else "günün"
-        return "${TurkceMetin.sayi(d.gozlenen)} $birim ${iyelikte(d.tutan)} · ${tarihten(ilkGun)} beri"
+        val zaman = if (gecmisSon != null) tarihAraligi(ilkGun, gecmisSon, bugun) else "${tarihten(ilkGun, bugun)} beri"
+        return "${TurkceMetin.sayi(d.gozlenen)} $birim ${iyelikte(d.tutan)} · $zaman"
     }
 
     const val SOLUYOR_ALT = "Son üç haftada görülmedi."
@@ -85,6 +124,12 @@ object EzberSesi {
     fun unutuldu(hamSatir: Int): String = if (hamSatir > 0) {
         "Madde ve dayandığı ${TurkceMetin.yaziyla(hamSatir)} kayıt silindi."
     } else "Madde silindi; dayandığı gözlemlerden yeniden çıkarılmayacak."
+
+    /** "Unut"un onay penceresi, madde son hesapta yoksa (sayfa eski hesabı çiziyordu): silinecek bir şey yok. */
+    const val UNUT_YOK_ONAY = "Bu madde artık listede değil; dayandığı kayıt bulunmadı. Eski gözlemlerden yeniden çıkarılmaz."
+
+    /** "Unut"tan sonra, madde son hesapta yoksa: hiçbir şey silinmedi, yalnız eski kanıt bu madde için kapandı. */
+    const val UNUT_YOK = "Bu madde listede yoktu; dayandığı kayıt bulunmadı. Eski gözlemlerden yeniden çıkarılmayacak."
 
     /** "Yanlış"ın tostu (EZBER.md §2.5). */
     const val YANLIS_TOSTU = "Bunu bir daha söylemeyeceğim."
