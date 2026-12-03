@@ -45,6 +45,19 @@ kapsam:ajanda
 üretilmeden), imza (`imza_gecersiz`), bağlantının adresi eşleşmedeki adres (`ip_uyusmuyor`). Kimlik sonrası her
 çerçevede cihaz kaydı taze okunur; eşleşme kaldırılmışsa `cihaz_bilinmiyor` + kapanış (ayrıca dakikalık yoklama).
 
+**"Aynı PC" (istemci kuralı).** Telefon PC'yi `device_id` ile değil, PC'nin **açık anahtarıyla** tanır. Aynı PC'ye
+yeniden eşleşmek (yeni `device_id`) telefonun `(gunluk_id, imlec)`'ini ve kuyruktaki `sil`/`ayar` isteklerini korur,
+onları yollar. Başka anahtarlı PC yeni PC'dir: imleç 0'dan, eski PC'nin kuyruğu atılır, telefondaki eski kayıtlar
+kalır. PC'nin günlüğü, imleç onayı ve `sil` cihazın değil PC'nindir (aşağıda "Birden çok ajanda cihazı").
+
+**Taşıma (istemci kuralı).** Telefon `permessage-deflate` istemez (başlığı çıkarır); gelen bir mesaj 1 MiB'ı aşarsa ya
+da okunmamış mesaj 4'ü geçerse bağlantıyı keser. Servis sıkıştırmaya dayanmaz (`ws` sunucusu `perMessageDeflate:
+false`) ve her aşağı çerçeve 1 MiB'ın epey altındadır: en büyüğü `parca`'dır, kayıtlarının JSON'u en çok 256 KiB
+(`PARCA_BAYT`; tek kayıt şemayla sınırlı, birkaç KiB) + zarf, toplam en çok 320 KiB (`GOZLEM_AZAMI_CERCEVE.ASAGI`;
+sürüm 2'nin `pc_ziyaret` ve `pc_arama` kayıtları da bu sınırdadır). Servis her yukarı çerçeveye en çok bir yanıt
+yollar (kimlik akışı dahil); istenmeden gelen tek çerçeve ret `error`'üdür ve ardından bağlantı kapanır. Bu yüzden yanıtı okuyup sonra isteyen istemcide okunmamış mesaj 4'ü
+geçmez.
+
 ## Sürümler
 
 | `GOZLEM_SURUMU` | Dilim | Gelenler |
@@ -60,8 +73,18 @@ kapsam:ajanda
 - Sürüm 1 konuşan (eski) istemci sürüm 1'in çerçevelerini alır: `pc_ziyaret` ve `pc_arama` ona hiç yollanmaz,
   imleç (`son_sira`) onları sessizce geçer (atlanan kayıt hatası yazılmaz, `gozlem_parca` olayında `surum_disi`
   sayısı); `KaynakHali`'de `siteler` alanı yazılmaz; onun `ayar`'ı `siteler`'i değiştirmez (PC'deki değer kalır).
-  Eski istemci bu yüzden yeni kayıtları hiçbir zaman göremez: yükseltilen istemci baştan çekmeden onları almaz
-  (imleç onları geçmiştir; PC'de teslimden 7 gün sonra silinirler). Yeni istemci baştan sürüm 2 konuşmalıdır.
+  Kablodaki davranışı sürüm 1'inkiyle aynıdır.
+- **Taşınamayan kayıt teslim alınmış sayılmaz.** Eski sürüm bağlantısının `iste` onayı, henüz teslim alınmamış ve o
+  sürümün taşıyamadığı ilk kaydın önünde durur: PC'de teslim noktası oraya kadar ilerler, 7 gün kuralı sonrasına
+  işlemez (o kayıtlar ve ardından gelenler en çok 60 gün bekler). Bu yüzden eski telefon açıkken "siteler" açılsa da
+  kayıt teslim edilmeden silinmez (60 günü aşmadıkça).
+- **Yükseltilen istemci baştan çekmez.** Bütün tipleri taşıyan (en yeni sürüm) bağlantının **ilk** `iste`'sinde imleç
+  PC'nin son teslim noktasını aşıyorsa okuma teslim noktasından başlar, o istek bir şey onaylamaz: eski sürümün
+  geçtiği kayıtlar böyle gelir. `parca.son_sira` yollanan imleçten küçük olabilir ve parça telefonda zaten olan
+  kayıtları da taşıyabilir (aşağıda "İmleç ve teslim": telefon kimlikle tekilleştirir, imleci olduğu gibi saklar).
+  Aynı bağlantının sonraki istekleri olağan onaydır. Olağan akışta oturum boş parçayı getiren `iste` ile bittiği için
+  sonraki oturumun imleci teslim noktasındadır, yeniden yollanan olmaz; oturum ortada kesildiyse en çok yarım kalan
+  parça yeniden gelir.
 - Kotlin istemcisi yalnız sürüm 2'yi konuşur; vektör dosyası iki sürümü de içerir (aşağıda "Vektörler").
 
 ## Çerçeveler
@@ -130,7 +153,10 @@ Opera GX; Firefox ailesi: Firefox, Zen, LibreWolf, Waterfox). Pencere başlığ�
   `ornek.com.tr`); barındırma platformunun alt alanı platforma iner (`kisi.github.io` → `github.io`). IP adresi, tek
   etiketli ad ve yerel ağ adları (`.local`, `.lan`, `localhost`…) hiç yazılmaz. Yol, sorgu dizgesi, kapı, kullanıcı
   bilgisi ve sayfa başlığı kayıtta yoktur; şema bunları taşıyamaz.
-- **Birleştirme**: aynı alanın ziyaretleri aralarında 30 dakikadan uzun boşluk yoksa tek `pc_ziyaret`'tir. Aralık
+- **Birleştirme**: bir okumada bir profilin aynı alana ziyaretleri aralarında 30 dakikadan uzun boşluk yoksa tek
+  `pc_ziyaret`'tir. Okumalar (15 dakikada bir) ve profiller arasında birleştirilmez: süren bir gezinti birden çok
+  bitişik `pc_ziyaret` olarak gelebilir; telefon bir kaydı bir oturum saymamalıdır (gün sayımı ve `adet` toplamı
+  bundan etkilenmez). Aralık
   süre değildir: `an_ms`'ten `son_ms`'e kadar geçen zamanın o sitede geçtiği söylenemez; telefon gün sayımı ve ziyaret
   sayısı için kullanır. Sitede geçen süre ölçülmez (pencere başlığı eşleştirmesi ölçülemedi; `pc_dilim.site` eskisi
   gibi yalnız kapalı listedeki medya, mesaj ve sosyal sitelerin adıdır).
@@ -165,6 +191,8 @@ Telefon kalıcı olarak `(gunluk_id, imlec)` tutar (ilk kurulumda `(null, 0)`).
 - `parca.son_sira` telefonun yeni imlecidir; kayıt yoksa isteğin geçerli imlecidir (baştan sayıldıysa 0). Bu yüzden
   `son_sira` yollanan `sonra_sira`'dan **küçük** olabilir; telefon onu olduğu gibi saklar (imlecin hiç azalmadığını
   varsaymaz). Tekilleştirme sayesinde baştan çekmek bir şey kaybettirmez, çiftlemez.
+- Bütün tipleri taşıyan bağlantının ilk `iste`'si imleci PC'nin son teslim noktasına geri alabilir (onay yok; bkz.
+  "Sürümler"); eski sürüm bağlantısının onayı o sürümün taşıyamadığı kaydı kapsamaz.
 - PC teslim alınan kaydı teslimden 7 gün sonra siler; teslim alınmayan kayıt en çok 60 gün bekler. Uzun geçmişi
   yalnız telefon tutar. Bu yüzden telefon bir parçanın kayıtlarını **ve** yeni imleci kalıcı olarak yazmadan sonraki
   `iste`'yi yollamaz.

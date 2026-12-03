@@ -33,7 +33,7 @@ Tek bağımlılık `zod`, sürüm kilitli. Geçişli bağımlılığı yoktur, J
 
 - `PROTOKOL_SURUMU` (= 1): `/cihaz`, köprü borusu, QR (`EslestirmeQr`), eşleştirme (`pair_request`, `pair_result`) ve kimlik imza metninin öneki (`eren-auth-v1`). Kotlin bu değeri ve `SINIRLAR` bloğunu birebir kopyalar (`Sinirlar.kt`; `SozlesmeTest.kt` değeri ve anahtar kümesini sınar), eşleştirme ekranı `v == 1`'i elle denetler. Süren iş oturumlarının köprüleri de v1 konuşur. Bu yüzden **artmaz**.
 - `SOHBET_SURUMU` (= 5): eşleştirme dışındaki bütün `/sohbet` mesajları. Telefon uygulaması (JS) ve servis birlikte güncellenir. `kurulum/kur.ts` bu değeri `sinirlar.ts`'ten metin olarak okur (`export const SOHBET_SURUMU = <n>` satırı; test sabitler).
-- `GOZLEM_SURUMU` (= 1): Kulis'in `/gozlem` kanalı (`gozlem.ts`; sözleşme `../docs/GOZLEM.md`, vektörler `vektorler/gozlem-mesaj.json`). Öteki kanallardan bağımsız artar; imza öneki `eren-gozlem-auth-v1` sürümden türemez. Yukarı çerçeveler veri taşıyamaz (`test/gozlem.test.ts`).
+- `GOZLEM_SURUMU` (= 2; servis `GOZLEM_SURUMLERI` = 1 ve 2'yi kabul eder, bağlantının sürümü `hello`'nunkidir): Kulis'in `/gozlem` kanalı (`gozlem.ts`; sözleşme `../docs/GOZLEM.md`, vektörler `vektorler/gozlem-mesaj.json`). 1: ilk sürüm (K4). 2: `pc_ziyaret` ve `pc_arama` kayıtları, `KaynakHali.siteler` ve `ayar.siteler` (Z10); eski sürümün onayı taşıyamadığı kaydı kapsamaz (`GOZLEM.md` "Sürümler"). Öteki kanallardan bağımsız artar; imza öneki `eren-gozlem-auth-v1` sürümden türemez. Yukarı çerçeveler veri taşıyamaz (`test/gozlem.test.ts`).
 
 `/sohbet` sürüm geçmişi:
 
