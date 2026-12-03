@@ -84,7 +84,10 @@ object Gozlem {
             // kendisi ister: MedyaOkuyucu.yenidenEsle.)
             m.kaynakDegisince = { isiAyarla(u, m) }
             // Kaynağın verisi silinince ("Kulis geçmişini sil" dahil) Ezber'in deposundan da o kaynağa dayananlar gider.
+            // (PC verisinin silinmesi buradan geçmez ve Ezber'e gitmez: Ezber'in PC'ye dayanan maddesi yok.)
             m.kaynakSilinince = { k -> dev.eren.ajanda.ezber.Ezber.kaynakSilindi(u, k) }
+            // Kulis açılınca PC'nin günlüğü bayatsa arka planda çekilir (çizim beklemez; PcKanali).
+            m.kulisAcilinca = { PcKanali.gerekirseCek(u) }
         }
     }
 
@@ -95,7 +98,8 @@ object Gozlem {
     internal fun isiAyarla(context: Context, motor: GozlemMotoru) {
         val u = context.applicationContext
         try {
-            if (motor.kaynaklar().any { it.calisiyor }) GozlemIsi.kur(u) else GozlemIsi.iptal(u)
+            // PC kaynağı açıksa ya da kuyrukta PC isteği varsa iş PC'yi çekmek için de kurulu kalır.
+            if (motor.kaynaklar().any { it.calisiyor } || PcKanali.saatlikGerekli(u)) GozlemIsi.kur(u) else GozlemIsi.iptal(u)
         } catch (e: Exception) {
             Log.w(ETIKET, "periyodik iş ayarlanamadı (${e.javaClass.simpleName})")
         }
@@ -167,6 +171,10 @@ object Gozlem {
 class GozlemIsi : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         val u = applicationContext
+        // İki kol: toplama (gözlemin iş parçacığında) ve ardından Ezber'in günlük hesabı (Ezber'in iş parçacığında);
+        // PC'nin çekilmesi (kendi iş parçacığında; ağ toplamayı ve Kulis'i bekletmesin). İkisi de bitince iş biter.
+        val kalan = java.util.concurrent.atomic.AtomicInteger(2)
+        val biri = { if (kalan.decrementAndGet() == 0) jobFinished(params, false) }
         Gozlem.yurutucu.execute {
             var motor: GozlemMotoru? = null
             var ezbereDevredildi = false
@@ -174,17 +182,24 @@ class GozlemIsi : JobService() {
                 motor = Gozlem.motor(u)
                 motor.topla()
                 // Günün ilk çalışmasında Ezber maddeleri, Ezber'in kendi iş parçacığında (Kulis'in işleri bu tek iş
-                // parçacığında onun arkasında beklemesin); iş, hesap bitince biter. Kendi hatasını yutar.
-                dev.eren.ajanda.ezber.Ezber.gunlukHesapArkada(u) { jobFinished(params, false) }
+                // parçacığında onun arkasında beklemesin); bu kol hesap bitince biter. Kendi hatasını yutar.
+                dev.eren.ajanda.ezber.Ezber.gunlukHesapArkada(u) { biri() }
                 ezbereDevredildi = true
             } catch (e: Exception) {
                 Log.w("AjandaGozlem", "periyodik toplama düştü (${e.javaClass.simpleName})")
             } finally {
-                if (!ezbereDevredildi) jobFinished(params, false)
+                // Ezber'e devredilemediyse (toplama düştü ya da yürütücü reddetti) bu kol burada biter.
+                if (!ezbereDevredildi) biri()
             }
             // Çalışan kaynak kalmadıysa (hepsi kapalı ya da izinsiz) iş iptal edilir; kaynak açılınca ya da
             // uygulama açılınca yeniden kurulur ([Gozlem.kur], [Gozlem.isiAyarla]).
             motor?.let { Gozlem.isiAyarla(u, it) }
+        }
+        try {
+            PcKanali.saatlikCek(u) { biri() }
+        } catch (e: Exception) {
+            Log.w("AjandaGozlem", "PC çekmesi kurulamadı (${e.javaClass.simpleName})")
+            biri()
         }
         return true
     }

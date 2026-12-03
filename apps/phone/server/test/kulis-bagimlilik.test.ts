@@ -34,7 +34,7 @@ describe("kulis bağımlılıkları (§3.4 b)", () => {
   const kulis = dosyalar.filter(kulisMi);
 
   it("Kulis modülleri bulunur", () => {
-    assert.deepEqual(kulis, ["kulis-dilim.ts", "kulis-dis.ts", "kulis-guc.ts", "kulis-gunluk.ts", "kulis-tipler.ts", "kulis-tur.ts", "kulis.ts"]);
+    assert.deepEqual(kulis, ["kulis-dilim.ts", "kulis-dis.ts", "kulis-guc.ts", "kulis-gunluk.ts", "kulis-site.ts", "kulis-tipler.ts", "kulis-tur.ts", "kulis.ts"]);
   });
 
   it("Kulis modüllerini yalnız ana.ts içe aktarır (konuşma, asistan araçları, köprü, ağ geçidi, depo aktarmaz)", () => {
@@ -46,14 +46,15 @@ describe("kulis bağımlılıkları (§3.4 b)", () => {
       }
       // Dosya adı dizge olarak kurulup dinamik aktarılmasın.
       const kod = readFileSync(join(KAYNAK, yol), "utf8");
-      if (/kulis-(?:gunluk|dis|dilim|tur|guc|tipler)/.test(kod)) ihlaller.push(`${yol}: Kulis modül adı geçiyor`);
+      if (/kulis-(?:gunluk|dis|dilim|tur|guc|tipler|site)/.test(kod)) ihlaller.push(`${yol}: Kulis modül adı geçiyor`);
     }
     assert.deepEqual(ihlaller, []);
   });
 
   it("Kulis modülleri servisin öteki modüllerinden yalnız tip alır; depo ve protokol yok", () => {
     const izinliDis: Readonly<Record<string, readonly string[]>> = {
-      "kulis-dis.ts": ["node:child_process", "node:crypto", "node:fs/promises", "node:path/win32", "node:url"],
+      // Z10: `node:sqlite` yalnız tarayıcı geçmişinin özel kopyasını okumak için (depo değil; kulis-dis.ts başı).
+      "kulis-dis.ts": ["node:child_process", "node:crypto", "node:fs/promises", "node:path/win32", "node:sqlite", "node:url"],
     };
     const ihlaller: string[] = [];
     for (const yol of kulis) {

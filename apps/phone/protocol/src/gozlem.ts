@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { CihazKapsami } from "./ajanda.ts";
-import { cozumle } from "./cozumle.ts";
+import { type CozumSonucu, surumluCozumle } from "./cozumle.ts";
 import { HataKodu } from "./hatalar.ts";
 import { Imza, type ImzaRolu, Nonce, OpakId, ZamanMs } from "./temel.ts";
 
@@ -16,9 +16,22 @@ import { Imza, type ImzaRolu, Nonce, OpakId, ZamanMs } from "./temel.ts";
 
 /**
  * `/gozlem` kanal sürümü. Öteki kanallardan bağımsızdır. Çerçeve, alan ya da kapalı liste öğesi eklemek ya da
- * bir sınırı değiştirmek artıştır (README "Sürümleme"). 1: ilk sürüm (K4).
+ * bir sınırı değiştirmek artıştır (README "Sürümleme"). 1: ilk sürüm (K4). 2: PC siteleri ve aramaları (Z10):
+ * `pc_ziyaret` ve `pc_arama` kayıtları, kaynak hâlinde ve `ayar`'da `siteler`.
  */
-export const GOZLEM_SURUMU = 1 as const;
+export const GOZLEM_SURUMU = 2 as const;
+/**
+ * Servisin kabul ettiği sürümler. Bağlantının sürümü ilk çerçevesinin (`hello`) `v`'sidir ve bağlantı boyunca
+ * sabittir (`/ajanda`'daki kural). 1 konuşan eski istemci 1'in çerçevelerini alır: 2'nin kayıt türleri ona hiç
+ * yollanmaz (imleç onları geçer), `siteler` alanı ona hiç yazılmaz.
+ */
+export const GOZLEM_SURUMLERI = [1, 2] as const;
+export type GozlemSurumNo = (typeof GOZLEM_SURUMLERI)[number];
+
+/** `v` bu tarafın sürüm kümesinde mi. */
+export function gozlemSurumuMu(v: unknown): v is GozlemSurumNo {
+  return (GOZLEM_SURUMLERI as readonly unknown[]).includes(v);
+}
 
 /**
  * Gözlem imza metninin öneki. Kanal sürümünden türemez: kimlik metninin biçimi değişmedikçe sabit kalır.
@@ -78,9 +91,9 @@ export function gozlemKimlikImzaMetni(girdi: {
   ].join("\n");
 }
 
-/** `/gozlem` mesaj kurucusu: `v` = `GOZLEM_SURUMU`, bilinmeyen alan hata. */
-function gozlemMesaj<T extends string, S extends z.ZodRawShape>(type: T, alanlar: S) {
-  return z.strictObject({ v: z.literal(GOZLEM_SURUMU), type: z.literal(type), ...alanlar });
+/** `/gozlem` mesaj kurucusu: `v` = verilen sürüm, bilinmeyen alan hata. */
+function gozlemMesaj<V extends GozlemSurumNo, T extends string, S extends z.ZodRawShape>(v: V, type: T, alanlar: S) {
+  return z.strictObject({ v: z.literal(v), type: z.literal(type), ...alanlar });
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -109,15 +122,23 @@ export type GozlemYukariKaynagi = z.infer<typeof GozlemYukariKaynagi>;
 /** Hesap kaynakları (sayaç, oturum, kaynak hâli kayıtlarında). */
 export const GozlemHesapKaynagi = z.enum(["steam", "psn"]);
 
-/** Kaynağın PC'deki anahtarı. `basliklar` yalnız `pc`'de anlamlıdır ("başlıkları sakla"). */
-export const GozlemKaynakHali = z.strictObject({
+/** Sürüm 1'in kaynak hâli (`siteler` yok). */
+const GozlemKaynakHaliV1 = z.strictObject({
   kaynak: GozlemKaynagi,
   acik: z.boolean(),
   basliklar: z.boolean().optional(),
 });
+/**
+ * Kaynağın PC'deki anahtarı. `basliklar` ve `siteler` yalnız `pc`'de anlamlıdır: "başlıkları sakla" ve "siteler
+ * ve aramalar" (Z10, sürüm 2). `siteler` PC'de varsayılan kapalıdır ve yalnız `acik` iken iş görür.
+ */
+export const GozlemKaynakHali = z.strictObject({
+  kaynak: GozlemKaynagi,
+  acik: z.boolean(),
+  basliklar: z.boolean().optional(),
+  siteler: z.boolean().optional(),
+});
 export type GozlemKaynakHali = z.infer<typeof GozlemKaynakHali>;
-
-const Kaynaklar = z.array(GozlemKaynakHali).max(GOZLEM_SINIRLARI.KAYNAK_ADET);
 
 // ---------------------------------------------------------------------------------------------
 // Kayıt türleri (KULIS-KAYNAKLAR.md §5.3 tablosu). Yalnız aşağı yönde, `parca.kayitlar` içinde.
@@ -208,20 +229,69 @@ export const GozlemKaynakHaliKaydi = z.strictObject({
   bitis_ms: ZamanMs.optional(),
 });
 
-export const GozlemKaydi = z.discriminatedUnion("tip", [
-  GozlemPcDilimi,
-  GozlemPcHali,
-  GozlemCommit,
-  GozlemSayac,
-  GozlemOturum,
-  GozlemKaynakHaliKaydi,
-]);
-export type GozlemKaydi = z.infer<typeof GozlemKaydi>;
-export const GOZLEM_KAYIT_TIPLERI = ["pc_dilim", "pc_hal", "commit", "sayac", "oturum", "kaynak_hali"] as const;
+/**
+ * Alan adı (Z10): kayıt edilebilir alan (ör. `ornek.com`, `ornek.com.tr`), küçük harf ASCII; uluslararası ad
+ * punycode'dur (`xn--`). En az iki etiket; son etiket harf ya da `xn--` (IP adresi ve tek etiketli ad tutmaz).
+ * Yol, sorgu dizgesi, kapı ve alt alan bu biçime giremez.
+ */
+export const GOZLEM_ALAN_DESENI = /^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{1,59})$/;
+export const GozlemAlan = z.string().regex(GOZLEM_ALAN_DESENI);
 
-/** Kaydın kaynağı: `pc_dilim`, `pc_hal`, `commit` PC'nin; öteki türler kendi `kaynak` alanınınki. */
+/** Arama motorunun kodu. Açık küme: telefon bilinmeyen kodu "diğer" okur. PC'nin tanıdıkları `docs/GOZLEM.md`'de. */
+export const GozlemAramaMotoru = z.string().regex(/^[a-z0-9_]{1,32}$/);
+
+/** Arama sorgusu: tek satır, boş değil, denetim karakteri yok. */
+const Sorgu = z
+  .string()
+  .min(1)
+  .max(GOZLEM_SINIRLARI.METIN)
+  .regex(/^[^\p{Cc}\p{Zl}\p{Zp}]+$/u);
+
+/** Bir ziyaretin en çok tekrar sayısı (kayıt başına). */
+const AZAMI_ZIYARET_ADEDI = 100_000;
+
+/**
+ * PC'deki tarayıcı geçmişinden bir sitenin ziyaretleri (Z10, sürüm 2): `alan`'a `[an_ms, son_ms]` içinde `adet`
+ * ziyaret (ilk ve son ziyaretin anı; tek ziyarette ikisi eşit). Aralık süre değildir: aradaki zamanın o sitede
+ * geçtiği söylenemez. Sayfa adresi ve başlığı yoktur.
+ */
+export const GozlemPcZiyaret = z
+  .strictObject({
+    tip: z.literal("pc_ziyaret"),
+    sira: GozlemSira,
+    an_ms: ZamanMs,
+    son_ms: ZamanMs,
+    alan: GozlemAlan,
+    adet: z.number().int().min(1).max(AZAMI_ZIYARET_ADEDI),
+  })
+  .refine((k) => k.an_ms <= k.son_ms, { message: "an_ms son_ms'ten sonra olamaz", path: ["son_ms"] });
+
+/** PC'deki tarayıcıda tanınan bir arama motorunda yapılan arama (Z10, sürüm 2). */
+export const GozlemPcArama = z.strictObject({
+  tip: z.literal("pc_arama"),
+  sira: GozlemSira,
+  an_ms: ZamanMs,
+  motor: GozlemAramaMotoru,
+  sorgu: Sorgu,
+});
+
+const KAYITLAR_V1 = [GozlemPcDilimi, GozlemPcHali, GozlemCommit, GozlemSayac, GozlemOturum, GozlemKaynakHaliKaydi] as const;
+/** Sürüm 1'in kayıt birleşimi. */
+const GozlemKaydiV1 = z.discriminatedUnion("tip", [...KAYITLAR_V1]);
+export const GozlemKaydi = z.discriminatedUnion("tip", [...KAYITLAR_V1, GozlemPcZiyaret, GozlemPcArama]);
+export type GozlemKaydi = z.infer<typeof GozlemKaydi>;
+export const GOZLEM_KAYIT_TIPLERI = ["pc_dilim", "pc_hal", "commit", "sayac", "oturum", "kaynak_hali", "pc_ziyaret", "pc_arama"] as const;
+/** Sürüm başına kayıt tipleri: eski sürümle konuşan bağlantıya yalnız onun tipleri gider. */
+export const GOZLEM_SURUM_KAYIT_TIPLERI: Readonly<Record<GozlemSurumNo, readonly GozlemKaydi["tip"][]>> = {
+  1: ["pc_dilim", "pc_hal", "commit", "sayac", "oturum", "kaynak_hali"],
+  2: GOZLEM_KAYIT_TIPLERI,
+};
+
+/** Kaydın kaynağı: `pc_dilim`, `pc_hal`, `commit`, `pc_ziyaret`, `pc_arama` PC'nin; öteki türler kendi `kaynak` alanınınki. */
 export function gozlemKaydiKaynagi(k: GozlemKaydi): GozlemKaynagi {
-  return k.tip === "pc_dilim" || k.tip === "pc_hal" || k.tip === "commit" ? "pc" : k.kaynak;
+  return k.tip === "pc_dilim" || k.tip === "pc_hal" || k.tip === "commit" || k.tip === "pc_ziyaret" || k.tip === "pc_arama"
+    ? "pc"
+    : k.kaynak;
 }
 
 /**
@@ -258,98 +328,152 @@ export const GozlemKanalHatasi = HataKodu.extract(GOZLEM_KANAL_HATALARI);
 export type GozlemKanalHatasi = z.infer<typeof GozlemKanalHatasi>;
 
 // ---------------------------------------------------------------------------------------------
-// Yukarı: telefon → PC. Serbest metin ve gözlem verisi taşıyan alan YOK [K].
+// Çerçeveler, sürüm başına. Yukarı (telefon → PC): serbest metin ve gözlem verisi taşıyan alan YOK [K].
 // ---------------------------------------------------------------------------------------------
 
-export const GozlemHello = gozlemMesaj("hello", { device_id: OpakId, client_nonce: Nonce });
-/** `signature` = `gozlemKimlikImzaMetni({ rol: "telefon", ... })` imzası, cihazın eşleşmedeki anahtarıyla. */
-export const GozlemAuthResponse = gozlemMesaj("auth_response", { signature: Imza });
 /**
- * Çekme isteği ve teslim onayı. `gunluk_id` telefonun bildiği günlük kimliğiyse `sonra_sira`'ya kadar olan
- * kayıtlar teslim alınmış sayılır ve `sonra_sira`'dan sonrası gelir. Farklıysa, `null`'sa ya da `sonra_sira`
- * PC'nin verdiği son sırayı aşıyorsa onay yoktur, imleç 0 sayılır (baştan). `azami` verilmezse `PARCA_ADET`.
+ * Bir sürümün bütün çerçeveleri. Sürümler yalnız şunlarda ayrılır: kaynak hâli (`siteler`), `ayar`'ın ekleri ve
+ * `parca`'nın kayıt birleşimi. Öteki çerçeveler her sürümde aynı alanlardır, `v` sürümündür.
  */
-export const GozlemIste = gozlemMesaj("iste", {
-  gunluk_id: GozlemGunlukId.nullable(),
-  sonra_sira: GozlemSira,
-  azami: z.number().int().min(1).max(GOZLEM_SINIRLARI.PARCA_ADET).optional(),
-});
-/** Kaynak anahtarı. `basliklar` verilmezse PC'deki değer korunur. */
-export const GozlemAyar = gozlemMesaj("ayar", {
-  kaynak: GozlemYukariKaynagi,
-  acik: z.boolean(),
-  basliklar: z.boolean().optional(),
-});
-/** PC'deki kopyanın silinmesi: `kaynak` verilirse o kaynağın, verilmezse bütün kaynakların kayıtları. */
-export const GozlemSil = gozlemMesaj("sil", { kaynak: GozlemYukariKaynagi.optional() });
+function gozlemCerceveleri<V extends GozlemSurumNo, H extends z.ZodType, K extends z.ZodType<{ sira: number }>, A extends z.ZodRawShape>(
+  v: V,
+  kaynakHali: H,
+  kayit: K,
+  ayarEki: A,
+) {
+  const Kaynaklar = z.array(kaynakHali).max(GOZLEM_SINIRLARI.KAYNAK_ADET);
 
-/** Yukarı çerçevelerin tam listesi (şema testi bunları tek tek tarar). */
-export const GOZLEM_YUKARI_SEMALARI = {
-  hello: GozlemHello,
-  auth_response: GozlemAuthResponse,
-  iste: GozlemIste,
-  ayar: GozlemAyar,
-  sil: GozlemSil,
+  const Hello = gozlemMesaj(v, "hello", { device_id: OpakId, client_nonce: Nonce });
+  /** `signature` = `gozlemKimlikImzaMetni({ rol: "telefon", ... })` imzası, cihazın eşleşmedeki anahtarıyla. */
+  const AuthResponse = gozlemMesaj(v, "auth_response", { signature: Imza });
+  /**
+   * Çekme isteği ve teslim onayı. `gunluk_id` telefonun bildiği günlük kimliğiyse `sonra_sira`'ya kadar olan
+   * kayıtlar teslim alınmış sayılır ve `sonra_sira`'dan sonrası gelir. Farklıysa, `null`'sa ya da `sonra_sira`
+   * PC'nin verdiği son sırayı aşıyorsa onay yoktur, imleç 0 sayılır (baştan). `azami` verilmezse `PARCA_ADET`.
+   */
+  const Iste = gozlemMesaj(v, "iste", {
+    gunluk_id: GozlemGunlukId.nullable(),
+    sonra_sira: GozlemSira,
+    azami: z.number().int().min(1).max(GOZLEM_SINIRLARI.PARCA_ADET).optional(),
+  });
+  /** Kaynak anahtarı. `basliklar` (ve sürüm 2'de `siteler`) verilmezse PC'deki değer korunur. */
+  const Ayar = gozlemMesaj(v, "ayar", {
+    kaynak: GozlemYukariKaynagi,
+    acik: z.boolean(),
+    basliklar: z.boolean().optional(),
+    ...ayarEki,
+  });
+  /** PC'deki kopyanın silinmesi: `kaynak` verilirse o kaynağın, verilmezse bütün kaynakların kayıtları. */
+  const Sil = gozlemMesaj(v, "sil", { kaynak: GozlemYukariKaynagi.optional() });
+
+  /** `server_signature` = `gozlemKimlikImzaMetni({ rol: "pc", ... })` imzası, servisin anahtarıyla. */
+  const AuthChallenge = gozlemMesaj(v, "auth_challenge", { server_nonce: Nonce, server_signature: Imza });
+  /**
+   * Kimlik tamam. `gunluk_id` `null`: PC'de günlük yok (kaynak hiç açılmadı ya da her şey silindi). `son_sira`
+   * verilen son sıra (yoksa 0). `server_time_ms` PC saati: telefon saat farkını bundan hesaplar.
+   */
+  const Welcome = gozlemMesaj(v, "welcome", {
+    gunluk_id: GozlemGunlukId.nullable(),
+    son_sira: GozlemSira,
+    server_time_ms: ZamanMs,
+    kaynaklar: Kaynaklar,
+  });
+  /**
+   * `iste`'nin yanıtı. `kayitlar` sıra artan; her biri `son_sira`'dan küçük ya da eşit. `son_sira` telefonun yeni
+   * imlecidir (kayıt yoksa isteğin geçerli imleci; baştan sayıldıysa 0, yollanan imleçten küçük olabilir). `devami`:
+   * PC'de bundan sonra kayıt var. `gunluk_id` bu kayıtların günlüğü; telefonunkinden farklıysa telefon "Günlük
+   * kimliği değişince" yolunu izler.
+   */
+  const Parca = gozlemMesaj(v, "parca", {
+    gunluk_id: GozlemGunlukId.nullable(),
+    kayitlar: z.array(kayit).max(GOZLEM_SINIRLARI.PARCA_ADET),
+    son_sira: GozlemSira,
+    devami: z.boolean(),
+  }).superRefine((p, ctx) => {
+    let onceki = -1;
+    for (const [i, k] of (p.kayitlar as readonly { sira: number }[]).entries()) {
+      if (k.sira <= onceki || k.sira > p.son_sira) {
+        ctx.addIssue({ code: "custom", message: "sıra artan ve son_sira'yı aşmayan olmalı", path: ["kayitlar", i, "sira"] });
+        return;
+      }
+      onceki = k.sira;
+    }
+    if (p.gunluk_id === null && (p.kayitlar.length > 0 || p.devami)) {
+      ctx.addIssue({ code: "custom", message: "günlüksüz parça boş olmalı", path: ["gunluk_id"] });
+    }
+  });
+  /** `ayar` ya da `sil` uygulandı; `kaynaklar` güncel anahtarlar. */
+  const Tamam = gozlemMesaj(v, "tamam", { islem: z.enum(["ayar", "sil"]), kaynaklar: Kaynaklar });
+  /** Ret; ardından bağlantı kapanır. */
+  const Error = gozlemMesaj(v, "error", { code: GozlemKanalHatasi });
+
+  return {
+    Hello,
+    AuthResponse,
+    Iste,
+    Ayar,
+    Sil,
+    AuthChallenge,
+    Welcome,
+    Parca,
+    Tamam,
+    Error,
+    Kayit: kayit,
+    KaynakHali: kaynakHali,
+    /** Yukarı çerçevelerin tam listesi (şema testi bunları tek tek tarar). */
+    yukariSemalari: { hello: Hello, auth_response: AuthResponse, iste: Iste, ayar: Ayar, sil: Sil },
+    Yukari: z.discriminatedUnion("type", [Hello, AuthResponse, Iste, Ayar, Sil]),
+    Asagi: z.discriminatedUnion("type", [AuthChallenge, Welcome, Parca, Tamam, Error]),
+  };
+}
+
+/**
+ * Sürüm tablosu (`GOZLEM_SURUMLERI` ile birebir). Yeni sürüm buraya bir satır ekler; eski sürümün satırı
+ * değişmez (eski istemci onunla konuşur).
+ */
+export const GOZLEM_CERCEVE_SEMALARI = {
+  1: gozlemCerceveleri(1, GozlemKaynakHaliV1, GozlemKaydiV1, {}),
+  2: gozlemCerceveleri(2, GozlemKaynakHali, GozlemKaydi, { siteler: z.boolean().optional() }),
 } as const;
 
-export const GozlemYukari = z.discriminatedUnion("type", [GozlemHello, GozlemAuthResponse, GozlemIste, GozlemAyar, GozlemSil]);
+/** En yeni sürüm (`GOZLEM_SURUMU`): adlar ve açıklamalar bunundur; Kotlin istemcisi bunu konuşur. */
+const YENI = GOZLEM_CERCEVE_SEMALARI[GOZLEM_SURUMU];
+
+export const GozlemHello = YENI.Hello;
+export const GozlemAuthResponse = YENI.AuthResponse;
+export const GozlemIste = YENI.Iste;
+export const GozlemAyar = YENI.Ayar;
+export const GozlemSil = YENI.Sil;
+export const GOZLEM_YUKARI_SEMALARI = YENI.yukariSemalari;
+export const GozlemYukari = YENI.Yukari;
 export type GozlemYukari = z.infer<typeof GozlemYukari>;
 
-// ---------------------------------------------------------------------------------------------
-// Aşağı: PC → telefon
-// ---------------------------------------------------------------------------------------------
-
-/** `server_signature` = `gozlemKimlikImzaMetni({ rol: "pc", ... })` imzası, servisin anahtarıyla. */
-export const GozlemAuthChallenge = gozlemMesaj("auth_challenge", { server_nonce: Nonce, server_signature: Imza });
-/**
- * Kimlik tamam. `gunluk_id` `null`: PC'de günlük yok (kaynak hiç açılmadı ya da her şey silindi). `son_sira`
- * verilen son sıra (yoksa 0). `server_time_ms` PC saati: telefon saat farkını bundan hesaplar.
- */
-export const GozlemWelcome = gozlemMesaj("welcome", {
-  gunluk_id: GozlemGunlukId.nullable(),
-  son_sira: GozlemSira,
-  server_time_ms: ZamanMs,
-  kaynaklar: Kaynaklar,
-});
-/**
- * `iste`'nin yanıtı. `kayitlar` sıra artan; her biri `son_sira`'dan küçük ya da eşit. `son_sira` telefonun yeni
- * imlecidir (kayıt yoksa isteğin geçerli imleci; baştan sayıldıysa 0, yollanan imleçten küçük olabilir). `devami`:
- * PC'de bundan sonra kayıt var. `gunluk_id` bu
- * kayıtların günlüğü; telefonunkinden farklıysa telefon "Günlük kimliği değişince" yolunu izler.
- */
-export const GozlemParca = gozlemMesaj("parca", {
-  gunluk_id: GozlemGunlukId.nullable(),
-  kayitlar: z.array(GozlemKaydi).max(GOZLEM_SINIRLARI.PARCA_ADET),
-  son_sira: GozlemSira,
-  devami: z.boolean(),
-}).superRefine((p, ctx) => {
-  let onceki = -1;
-  for (const [i, k] of p.kayitlar.entries()) {
-    if (k.sira <= onceki || k.sira > p.son_sira) {
-      ctx.addIssue({ code: "custom", message: "sıra artan ve son_sira'yı aşmayan olmalı", path: ["kayitlar", i, "sira"] });
-      return;
-    }
-    onceki = k.sira;
-  }
-  if (p.gunluk_id === null && (p.kayitlar.length > 0 || p.devami)) {
-    ctx.addIssue({ code: "custom", message: "günlüksüz parça boş olmalı", path: ["gunluk_id"] });
-  }
-});
-/** `ayar` ya da `sil` uygulandı; `kaynaklar` güncel anahtarlar. */
-export const GozlemTamam = gozlemMesaj("tamam", { islem: z.enum(["ayar", "sil"]), kaynaklar: Kaynaklar });
-/** Ret; ardından bağlantı kapanır. */
-export const GozlemError = gozlemMesaj("error", { code: GozlemKanalHatasi });
-
-export const GozlemAsagi = z.discriminatedUnion("type", [
-  GozlemAuthChallenge,
-  GozlemWelcome,
-  GozlemParca,
-  GozlemTamam,
-  GozlemError,
-]);
+export const GozlemAuthChallenge = YENI.AuthChallenge;
+export const GozlemWelcome = YENI.Welcome;
+export const GozlemParca = YENI.Parca;
+export const GozlemTamam = YENI.Tamam;
+export const GozlemError = YENI.Error;
+export const GozlemAsagi = YENI.Asagi;
 export type GozlemAsagi = z.infer<typeof GozlemAsagi>;
 
-/** `/gozlem` yukarı çerçeve çözücüsü: boyut, JSON, sürüm (yalnız `GOZLEM_SURUMU`), şema. Hiç atmaz. */
-export const gozlemYukariCoz = (ham: string) => cozumle(GozlemYukari, ham, GOZLEM_AZAMI_CERCEVE.YUKARI, GOZLEM_SURUMU);
-/** `/gozlem` aşağı çerçeve çözücüsü (telefon; servis yollamadan önce aynı şemayla denetler). */
-export const gozlemAsagiCoz = (ham: string) => cozumle(GozlemAsagi, ham, GOZLEM_AZAMI_CERCEVE.ASAGI, GOZLEM_SURUMU);
+/** Herhangi bir desteklenen sürümün çerçevesi (çözücü sonucu; sürümü `v`'sidir). */
+export type GozlemSurumluYukari = z.infer<(typeof GOZLEM_CERCEVE_SEMALARI)[GozlemSurumNo]["Yukari"]>;
+export type GozlemSurumluAsagi = z.infer<(typeof GOZLEM_CERCEVE_SEMALARI)[GozlemSurumNo]["Asagi"]>;
+
+const kabulKumesi = (baglanti: GozlemSurumNo | undefined): readonly number[] =>
+  baglanti === undefined ? GOZLEM_SURUMLERI : [baglanti];
+
+/**
+ * `/gozlem` yukarı çerçeve çözücüsü: boyut, JSON, sürüm, şema. Hiç atmaz. `baglanti`: bağlantının sabitlenmiş
+ * sürümü; verilirse yalnız o sürüm kabul edilir (başka sayı `v` `protokol_uyumsuz`), verilmezse (ilk çerçeve)
+ * `GOZLEM_SURUMLERI`'nden herhangi biri. Çerçeve her halde yalnız kendi sürümünün şemasıyla denetlenir.
+ */
+export const gozlemYukariCoz = (ham: string, baglanti?: GozlemSurumNo): CozumSonucu<GozlemSurumluYukari> =>
+  surumluCozumle<GozlemSurumluYukari>(ham, GOZLEM_AZAMI_CERCEVE.YUKARI, kabulKumesi(baglanti), (v) =>
+    GOZLEM_CERCEVE_SEMALARI[v as GozlemSurumNo].Yukari as z.ZodType<GozlemSurumluYukari>,
+  );
+/** `/gozlem` aşağı çerçeve çözücüsü (telefon; servis yollamadan önce bağlantının sürümünün şemasıyla denetler). */
+export const gozlemAsagiCoz = (ham: string, baglanti?: GozlemSurumNo): CozumSonucu<GozlemSurumluAsagi> =>
+  surumluCozumle<GozlemSurumluAsagi>(ham, GOZLEM_AZAMI_CERCEVE.ASAGI, kabulKumesi(baglanti), (v) =>
+    GOZLEM_CERCEVE_SEMALARI[v as GozlemSurumNo].Asagi as z.ZodType<GozlemSurumluAsagi>,
+  );

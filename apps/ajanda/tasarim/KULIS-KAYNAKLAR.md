@@ -225,6 +225,13 @@ satırının açıklama yerinde, `govde` `kursun` ile görünür; koçan ve halk
   penceresi başlıktaki işaretle tanınır ve `site` ile `ad` yazılmaz. İleti kullanıcıya "yalnız Edge ve Firefox'ta
   tanınır; Chrome, Brave, Opera ve Vivaldi'nin gizli penceresinde site adı ve medya başlığı yazılır" der. Bu
   cihazda ölçülmedi **[D?]**.
+- **Siteler ve aramalar (Z10; ayrı anahtar, varsayılan kapalı; `EZBER.md` §3.4).** Yalnız PC kullanımıyla birlikte
+  açıkken servis tarayıcıların geçmiş dosyasının kopyasını 15 dakikada bir okur. Diske yalnız şunlar yazılır:
+  `pc_ziyaret{an_ms, son_ms, alan, adet}` (kayıt edilebilir alan adı; ilk ve son ziyaret anı, ziyaret sayısı) ve
+  `pc_arama{an_ms, motor, sorgu}` (kapalı listedeki arama motorunda yazılan metin). Sayfa adresi, yol, sorgu dizgesi
+  ve sayfa başlığı yazılmaz; geçmişin başlığı hiç okunmaz. Başka cihazdan eşitlenmiş ve içe aktarılmış ziyaret
+  sayılmaz. Sitede geçen süre ölçülmez: `pc_dilim.site` yukarıdaki kapalı listedir ve öyle kalır. Anahtar kapanınca
+  okuma imleci ve kopya artıkları silinir; yazılmış kayıtlar öteki kayıtların ömrüne bağlıdır.
 - **Nasıl.** Yoklayıcı 5 saniyede bir öndeki pencereyi, sürecini ve son girdiden beri geçen süreyi okur (§5.1).
   Girdi 3 dakikadır yoksa dilim son girdi anında biter (ActivityWatch'ın varsayılan eşiği; §11).
   İstisna: türü video, müzik ya da oyun olan dilimde boşta kesmesi uygulanmaz (izlerken ve oyun kumandasıyla
@@ -383,7 +390,8 @@ bölüm kararları ve gerekçelerini tutar. Şemalar `apps/phone/protocol/src/go
 `apps/phone/server/src/gateway-gozlem.ts` ve Kulis modülünün `gozlem` yüzü. Telefondaki istemci ve `PC` defteri
 K4'ün kalan yarısıdır.
 
-- **Karar.** Tek porttaki ağ geçidine dördüncü yol: `/gozlem`, kendi sürüm sabitiyle (`GOZLEM_SURUMU` = 1).
+- **Karar.** Tek porttaki ağ geçidine dördüncü yol: `/gozlem`, kendi sürüm sabitiyle (`GOZLEM_SURUMU` = 1; Z10'da
+  2, servis 1 ve 2'yi kabul eder).
   `ajanda` kapsamındaki cihaza açıktır (`GOZLEM_KAPSAMLARI`); kimlik aynı cihaz anahtarıdır. İmza metninin öneki
   `eren-gozlem-auth-v1`, satırları `kanal:gozlem`, `kapsam:ajanda`: ajanda imzası burada, buradaki orada geçmez.
   Yeni eşleştirme yoktur (`pair_request` bu yolda tanınmaz).
@@ -411,6 +419,10 @@ K4'ün kalan yarısıdır.
   telefon sıranın yoğun olduğunu varsaymaz. Bozuk günlük satırı (tam sayı olmayan ya da çift sıra, şemaya uymayan
   kayıt) kanalı tıkamaz: atlanır, imleç onu geçer, günlüğe hata düzeyinde sırası ve alan adı yazılır. (6) PC kaydı
   yazıldıktan sonra değişmez; aynı kimlikli iki kayıt aynı kayıttır.
+- **İstemci kuralları (telefon istemcisiyle kesinleşti; ayrıntı `GOZLEM.md` "Bağlantı ve kimlik").** "Aynı PC"
+  PC'nin açık anahtarıyla tanınır, `device_id` ile değil (yeniden eşleşme imleci ve kuyruktaki `sil`/`ayar`'ı
+  korur; başka anahtar yeni PC'dir); telefon sıkıştırma istemez ve 1 MiB'ı aşan mesajda keser: servis
+  sıkıştırmaya dayanmaz, en büyük aşağı çerçevesi 320 KiB'dır.
 - **Karar (2026-12-03): telefon, PC'nin artık tutmadığı geçmişi kaybetmez.** Eski değişmez 2'de kimlik yenilenince
   telefon PC defterinin tamamını (400 güne kadar) atıp PC'den en çok 60 günü geri alırdı. Yerine: telefon PC'nin
   tuttuğunu yeniden çeker ve kendi defteriyle birleştirir, daha eskisini korur. Uygulama biçimi zaman aralığı değil

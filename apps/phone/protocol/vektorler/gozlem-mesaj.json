@@ -1,5 +1,9 @@
 {
- "surum": 1,
+ "surum": 2,
+ "surumler": [
+  1,
+  2
+ ],
  "asagi": [
   {
    "ad": "auth_challenge geçerli",
@@ -68,8 +72,8 @@
    "tur": "error"
   },
   {
-   "ad": "welcome sürüm 2",
-   "ham": "{\"v\":2,\"type\":\"welcome\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"son_sira\":0,\"server_time_ms\":1,\"kaynaklar\":[]}",
+   "ad": "welcome sürüm 3",
+   "ham": "{\"v\":3,\"type\":\"welcome\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"son_sira\":0,\"server_time_ms\":1,\"kaynaklar\":[]}",
    "gecerli": false,
    "kod": "protokol_uyumsuz"
   },
@@ -144,6 +148,194 @@
    "ham": "{\"v\":1,\"type\":\"error\",\"code\":\"sohbet_mesgul\"}",
    "gecerli": false,
    "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "v2 welcome siteler",
+   "ham": "{\"v\":2,\"type\":\"welcome\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"son_sira\":51,\"server_time_ms\":1790001500000,\"kaynaklar\":[{\"kaynak\":\"pc\",\"acik\":true,\"basliklar\":true,\"siteler\":true}]}",
+   "gecerli": true,
+   "tur": "welcome"
+  },
+  {
+   "ad": "v2 welcome siteler alanı yok (PC açık değil sayılır)",
+   "ham": "{\"v\":2,\"type\":\"welcome\",\"gunluk_id\":null,\"son_sira\":0,\"server_time_ms\":1790001500000,\"kaynaklar\":[{\"kaynak\":\"pc\",\"acik\":false,\"basliklar\":true}]}",
+   "gecerli": true,
+   "tur": "welcome"
+  },
+  {
+   "ad": "v2 parca ziyaret ve arama",
+   "ham": "{\"v\":2,\"type\":\"parca\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"kayitlar\":[{\"tip\":\"pc_dilim\",\"sira\":49,\"bas_ms\":1790000000000,\"bit_ms\":1790000600000,\"uyg\":\"chrome.exe\",\"ad\":\"Google Chrome\",\"tur\":\"tarayici\"},{\"tip\":\"pc_ziyaret\",\"sira\":50,\"an_ms\":1790000000000,\"son_ms\":1790000900000,\"alan\":\"ornek.com\",\"adet\":4},{\"tip\":\"pc_arama\",\"sira\":51,\"an_ms\":1790000100000,\"motor\":\"google\",\"sorgu\":\"{sorgu}\"}],\"son_sira\":51,\"devami\":false}",
+   "gecerli": true,
+   "tur": "parca"
+  },
+  {
+   "ad": "v2 parca tek ziyaret (an_ms = son_ms)",
+   "ham": "{\"v\":2,\"type\":\"parca\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"kayitlar\":[{\"tip\":\"pc_ziyaret\",\"sira\":50,\"an_ms\":1790000000000,\"son_ms\":1790000000000,\"alan\":\"ornek.com\",\"adet\":1}],\"son_sira\":50,\"devami\":false}",
+   "gecerli": true,
+   "tur": "parca"
+  },
+  {
+   "ad": "v2 parca uluslararası alan (punycode) ve iki parçalı sonek",
+   "ham": "{\"v\":2,\"type\":\"parca\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"kayitlar\":[{\"tip\":\"pc_ziyaret\",\"sira\":50,\"an_ms\":1790000000000,\"son_ms\":1790000900000,\"alan\":\"xn--rnek-zoa.com.tr\",\"adet\":4}],\"son_sira\":50,\"devami\":false}",
+   "gecerli": true,
+   "tur": "parca"
+  },
+  {
+   "ad": "v2 parca bilinmeyen motor kodu (telefon diğer okur)",
+   "ham": "{\"v\":2,\"type\":\"parca\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"kayitlar\":[{\"tip\":\"pc_arama\",\"sira\":51,\"an_ms\":1790000100000,\"motor\":\"yeni_motor\",\"sorgu\":\"{sorgu}\"}],\"son_sira\":51,\"devami\":false}",
+   "gecerli": true,
+   "tur": "parca"
+  },
+  {
+   "ad": "v2 tamam ayar siteler",
+   "ham": "{\"v\":2,\"type\":\"tamam\",\"islem\":\"ayar\",\"kaynaklar\":[{\"kaynak\":\"pc\",\"acik\":true,\"basliklar\":true,\"siteler\":true}]}",
+   "gecerli": true,
+   "tur": "tamam"
+  },
+  {
+   "ad": "v2 error",
+   "ham": "{\"v\":2,\"type\":\"error\",\"code\":\"protokol_uyumsuz\"}",
+   "gecerli": true,
+   "tur": "error"
+  },
+  {
+   "ad": "v1 parca bağlantı 1",
+   "ham": "{\"v\":1,\"type\":\"parca\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"kayitlar\":[],\"son_sira\":51,\"devami\":false}",
+   "gecerli": true,
+   "tur": "parca",
+   "baglanti": 1
+  },
+  {
+   "ad": "v1 welcome siteler alanı",
+   "ham": "{\"v\":1,\"type\":\"welcome\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"son_sira\":0,\"server_time_ms\":1,\"kaynaklar\":[{\"kaynak\":\"pc\",\"acik\":true,\"basliklar\":true,\"siteler\":true}]}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "v1 parca ziyaret kaydı",
+   "ham": "{\"v\":1,\"type\":\"parca\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"kayitlar\":[{\"tip\":\"pc_ziyaret\",\"sira\":50,\"an_ms\":1790000000000,\"son_ms\":1790000900000,\"alan\":\"ornek.com\",\"adet\":4}],\"son_sira\":50,\"devami\":false}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "v1 parca arama kaydı",
+   "ham": "{\"v\":1,\"type\":\"parca\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"kayitlar\":[{\"tip\":\"pc_arama\",\"sira\":51,\"an_ms\":1790000100000,\"motor\":\"google\",\"sorgu\":\"{sorgu}\"}],\"son_sira\":51,\"devami\":false}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "bağlantı 1 iken v2 parca",
+   "ham": "{\"v\":2,\"type\":\"parca\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"kayitlar\":[],\"son_sira\":51,\"devami\":false}",
+   "gecerli": false,
+   "kod": "protokol_uyumsuz",
+   "baglanti": 1
+  },
+  {
+   "ad": "v2 ziyaret alan yollu",
+   "ham": "{\"v\":2,\"type\":\"parca\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"kayitlar\":[{\"tip\":\"pc_ziyaret\",\"sira\":50,\"an_ms\":1790000000000,\"son_ms\":1790000900000,\"alan\":\"ornek.com/yol\",\"adet\":4}],\"son_sira\":50,\"devami\":false}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "v2 ziyaret alan sorgulu",
+   "ham": "{\"v\":2,\"type\":\"parca\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"kayitlar\":[{\"tip\":\"pc_ziyaret\",\"sira\":50,\"an_ms\":1790000000000,\"son_ms\":1790000900000,\"alan\":\"ornek.com?q=1\",\"adet\":4}],\"son_sira\":50,\"devami\":false}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "v2 ziyaret alan kapılı",
+   "ham": "{\"v\":2,\"type\":\"parca\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"kayitlar\":[{\"tip\":\"pc_ziyaret\",\"sira\":50,\"an_ms\":1790000000000,\"son_ms\":1790000900000,\"alan\":\"ornek.com:8080\",\"adet\":4}],\"son_sira\":50,\"devami\":false}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "v2 ziyaret alan IP",
+   "ham": "{\"v\":2,\"type\":\"parca\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"kayitlar\":[{\"tip\":\"pc_ziyaret\",\"sira\":50,\"an_ms\":1790000000000,\"son_ms\":1790000900000,\"alan\":\"203.0.113.5\",\"adet\":4}],\"son_sira\":50,\"devami\":false}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "v2 ziyaret alan tek etiket",
+   "ham": "{\"v\":2,\"type\":\"parca\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"kayitlar\":[{\"tip\":\"pc_ziyaret\",\"sira\":50,\"an_ms\":1790000000000,\"son_ms\":1790000900000,\"alan\":\"localhost\",\"adet\":4}],\"son_sira\":50,\"devami\":false}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "v2 ziyaret alan büyük harf",
+   "ham": "{\"v\":2,\"type\":\"parca\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"kayitlar\":[{\"tip\":\"pc_ziyaret\",\"sira\":50,\"an_ms\":1790000000000,\"son_ms\":1790000900000,\"alan\":\"Ornek.com\",\"adet\":4}],\"son_sira\":50,\"devami\":false}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "v2 ziyaret alan şemalı",
+   "ham": "{\"v\":2,\"type\":\"parca\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"kayitlar\":[{\"tip\":\"pc_ziyaret\",\"sira\":50,\"an_ms\":1790000000000,\"son_ms\":1790000900000,\"alan\":\"https://ornek.com\",\"adet\":4}],\"son_sira\":50,\"devami\":false}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "v2 ziyaret adres alanı",
+   "ham": "{\"v\":2,\"type\":\"parca\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"kayitlar\":[{\"tip\":\"pc_ziyaret\",\"sira\":50,\"an_ms\":1790000000000,\"son_ms\":1790000900000,\"alan\":\"ornek.com\",\"adet\":4,\"url\":\"https://ornek.com/yol\"}],\"son_sira\":50,\"devami\":false}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "v2 ziyaret başlık alanı",
+   "ham": "{\"v\":2,\"type\":\"parca\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"kayitlar\":[{\"tip\":\"pc_ziyaret\",\"sira\":50,\"an_ms\":1790000000000,\"son_ms\":1790000900000,\"alan\":\"ornek.com\",\"adet\":4,\"baslik\":\"{baslik}\"}],\"son_sira\":50,\"devami\":false}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "v2 ziyaret aralığı ters",
+   "ham": "{\"v\":2,\"type\":\"parca\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"kayitlar\":[{\"tip\":\"pc_ziyaret\",\"sira\":50,\"an_ms\":1790000900001,\"son_ms\":1790000900000,\"alan\":\"ornek.com\",\"adet\":4}],\"son_sira\":50,\"devami\":false}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "v2 ziyaret adet sıfır",
+   "ham": "{\"v\":2,\"type\":\"parca\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"kayitlar\":[{\"tip\":\"pc_ziyaret\",\"sira\":50,\"an_ms\":1790000000000,\"son_ms\":1790000900000,\"alan\":\"ornek.com\",\"adet\":0}],\"son_sira\":50,\"devami\":false}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "v2 ziyaret adet kesirli",
+   "ham": "{\"v\":2,\"type\":\"parca\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"kayitlar\":[{\"tip\":\"pc_ziyaret\",\"sira\":50,\"an_ms\":1790000000000,\"son_ms\":1790000900000,\"alan\":\"ornek.com\",\"adet\":1.5}],\"son_sira\":50,\"devami\":false}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "v2 arama sorgu boş",
+   "ham": "{\"v\":2,\"type\":\"parca\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"kayitlar\":[{\"tip\":\"pc_arama\",\"sira\":51,\"an_ms\":1790000100000,\"motor\":\"google\",\"sorgu\":\"\"}],\"son_sira\":51,\"devami\":false}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "v2 arama sorgu satır sonu",
+   "ham": "{\"v\":2,\"type\":\"parca\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"kayitlar\":[{\"tip\":\"pc_arama\",\"sira\":51,\"an_ms\":1790000100000,\"motor\":\"google\",\"sorgu\":\"bir\\niki\"}],\"son_sira\":51,\"devami\":false}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "v2 arama sorgu çok uzun",
+   "ham": "{\"v\":2,\"type\":\"parca\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"kayitlar\":[{\"tip\":\"pc_arama\",\"sira\":51,\"an_ms\":1790000100000,\"motor\":\"google\",\"sorgu\":\"sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss\"}],\"son_sira\":51,\"devami\":false}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "v2 arama motor büyük harf",
+   "ham": "{\"v\":2,\"type\":\"parca\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"kayitlar\":[{\"tip\":\"pc_arama\",\"sira\":51,\"an_ms\":1790000100000,\"motor\":\"Google\",\"sorgu\":\"{sorgu}\"}],\"son_sira\":51,\"devami\":false}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "v2 arama adres alanı",
+   "ham": "{\"v\":2,\"type\":\"parca\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"kayitlar\":[{\"tip\":\"pc_arama\",\"sira\":51,\"an_ms\":1790000100000,\"motor\":\"google\",\"sorgu\":\"{sorgu}\",\"url\":\"https://ornek.com/search?q=x\"}],\"son_sira\":51,\"devami\":false}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "v2 kaynak siteler metin",
+   "ham": "{\"v\":2,\"type\":\"tamam\",\"islem\":\"ayar\",\"kaynaklar\":[{\"kaynak\":\"pc\",\"acik\":true,\"siteler\":\"evet\"}]}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
   }
  ],
  "yukari": [
@@ -202,8 +394,8 @@
    "tur": "sil"
   },
   {
-   "ad": "hello sürüm 2",
-   "ham": "{\"v\":2,\"type\":\"hello\",\"device_id\":\"aj-1\",\"client_nonce\":\"WllYV1ZVVFNSUVBPTk1MS0pJSEdGRURDQkEwMTIzNA==\"}",
+   "ad": "hello sürüm 3",
+   "ham": "{\"v\":3,\"type\":\"hello\",\"device_id\":\"aj-1\",\"client_nonce\":\"WllYV1ZVVFNSUVBPTk1MS0pJSEdGRURDQkEwMTIzNA==\"}",
    "gecerli": false,
    "kod": "protokol_uyumsuz"
   },
@@ -326,6 +518,56 @@
    "ham": "{\"v\":1,\"type\":\"pair_request\",\"kod\":\"ABC123XYZ9\",\"public_key\":\"MEUCIQDabc123+/defGHIjklMNOpqrSTUvwxYZ0123==\",\"platform\":\"android\"}",
    "gecerli": false,
    "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "v2 hello",
+   "ham": "{\"v\":2,\"type\":\"hello\",\"device_id\":\"aj-1\",\"client_nonce\":\"MDEyMzQ1Njc4OWFiY2RlZmdoaWprbG1ub3BxcnN0dXY=\"}",
+   "gecerli": true,
+   "tur": "hello"
+  },
+  {
+   "ad": "v2 ayar siteler aç",
+   "ham": "{\"v\":2,\"type\":\"ayar\",\"kaynak\":\"pc\",\"acik\":true,\"siteler\":true}",
+   "gecerli": true,
+   "tur": "ayar"
+  },
+  {
+   "ad": "v2 ayar siteler kapat, başlıklar korunur",
+   "ham": "{\"v\":2,\"type\":\"ayar\",\"kaynak\":\"pc\",\"acik\":true,\"siteler\":false}",
+   "gecerli": true,
+   "tur": "ayar"
+  },
+  {
+   "ad": "v2 iste",
+   "ham": "{\"v\":2,\"type\":\"iste\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"sonra_sira\":51}",
+   "gecerli": true,
+   "tur": "iste"
+  },
+  {
+   "ad": "v1 ayar siteler",
+   "ham": "{\"v\":1,\"type\":\"ayar\",\"kaynak\":\"pc\",\"acik\":true,\"siteler\":true}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "v2 ayar siteler metin",
+   "ham": "{\"v\":2,\"type\":\"ayar\",\"kaynak\":\"pc\",\"acik\":true,\"siteler\":\"evet\"}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "bağlantı 2 iken v1 iste",
+   "ham": "{\"v\":1,\"type\":\"iste\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"sonra_sira\":0}",
+   "gecerli": false,
+   "kod": "protokol_uyumsuz",
+   "baglanti": 2
+  },
+  {
+   "ad": "bağlantı 1 iken v2 ayar",
+   "ham": "{\"v\":2,\"type\":\"ayar\",\"kaynak\":\"pc\",\"acik\":true}",
+   "gecerli": false,
+   "kod": "protokol_uyumsuz",
+   "baglanti": 1
   }
  ],
  "imza": {
@@ -392,6 +634,27 @@
     "hal": "izlendi"
    },
    "anahtar": "{\"bas_ms\":1790000000000,\"bit_ms\":1790001500000,\"hal\":\"izlendi\",\"tip\":\"pc_hal\"}"
+  },
+  {
+   "kayit": {
+    "tip": "pc_ziyaret",
+    "sira": 50,
+    "an_ms": 1790000000000,
+    "son_ms": 1790000900000,
+    "alan": "ornek.com",
+    "adet": 4
+   },
+   "anahtar": "{\"adet\":4,\"alan\":\"ornek.com\",\"an_ms\":1790000000000,\"son_ms\":1790000900000,\"tip\":\"pc_ziyaret\"}"
+  },
+  {
+   "kayit": {
+    "tip": "pc_arama",
+    "sira": 51,
+    "an_ms": 1790000100000,
+    "motor": "google",
+    "sorgu": "{sorgu}"
+   },
+   "anahtar": "{\"an_ms\":1790000100000,\"motor\":\"google\",\"sorgu\":\"{sorgu}\",\"tip\":\"pc_arama\"}"
   }
  ]
 }

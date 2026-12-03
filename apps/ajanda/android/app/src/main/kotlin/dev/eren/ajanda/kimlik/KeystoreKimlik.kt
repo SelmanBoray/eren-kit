@@ -38,11 +38,12 @@ interface CihazAnahtari {
 class KeystoreKimlik internal constructor(
     private val anahtar: CihazAnahtari,
     private val rastgeleKaynak: SecureRandom,
+    /** Doğrulaması tutan PC anahtarının kopyası (`/gozlem` için; [PcAnahtari]). `null`: kopya tutulmaz. */
+    private val pcAnahtari: PcAnahtari? = null,
 ) : KimlikKabugu {
 
-    /** `CekirdekErisimi`'nin kurucusu. Keystore süreç geneli olduğu için bağlam gerekmez. */
-    @Suppress("UNUSED_PARAMETER")
-    constructor(context: Context) : this(AndroidKeystoreAnahtari, SecureRandom())
+    /** `CekirdekErisimi`'nin kurucusu. Keystore süreç geneli; bağlam yalnız PC anahtarının kopyası için. */
+    constructor(context: Context) : this(AndroidKeystoreAnahtari, SecureRandom(), PcAnahtari.al(context))
 
     override fun acikAnahtar(): ByteArray = kabuk("açık anahtar") {
         val der = anahtar.acikAnahtar()
@@ -54,14 +55,21 @@ class KeystoreKimlik internal constructor(
 
     /** Bozuk anahtar ya da imza `false`'tur (PC'nin imzası reddedilir), hata değil. */
     override fun dogrula(acikAnahtar: ByteArray, veri: ByteArray, imza: ByteArray): Boolean =
-        P256.dogrula(acikAnahtar, veri, imza)
+        P256.dogrula(acikAnahtar, veri, imza).also { if (it) pcAnahtari?.dogrulandi(acikAnahtar) }
 
     override fun rastgele(uzunluk: UInt): ByteArray {
         if (uzunluk > AZAMI_RASTGELE) throw KabukHatasi.Basarisiz("kimlik: rastgele uzunluğu sınır dışı ($uzunluk)")
         return ByteArray(uzunluk.toInt()).also { rastgeleKaynak.nextBytes(it) }
     }
 
-    override fun anahtariSil() = kabuk("anahtar silme") { anahtar.sil() }
+    override fun anahtariSil(): Unit = kabuk("anahtar silme") {
+        // Cihaz anahtarının silinmesi düşse de PC anahtarının kopyası silinir (hata yine bildirilir).
+        try {
+            anahtar.sil()
+        } finally {
+            pcAnahtari?.sil()
+        }
+    }
 
     private inline fun <T> kabuk(ne: String, blok: () -> T): T =
         try {

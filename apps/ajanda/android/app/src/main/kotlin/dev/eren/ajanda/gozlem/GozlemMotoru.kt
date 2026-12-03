@@ -205,8 +205,20 @@ class GozlemMotoru(
 
     fun icgoruler(): IcgoruDurumu = Toplu(saat()).let { t -> Icgoruler.hesapla(t.gecmis().filter { !it.tarih.isBefore(t.bugun.minusDays(ICGORU_GUN)) }) }
 
+    /**
+     * [kulis] her çağrıldığında, hesaptan önce (Android kabuğu PC'nin günlüğünü bayatsa arka planda çeker; hemen
+     * dönmeli). Atarsa yutulur.
+     */
+    @Volatile
+    var kulisAcilinca: (() -> Unit)? = null
+
     /** Kulis'in ana ekranı: bugün, bu hafta, rekorlar, seriler, içgörüler ve kaynaklar tek geçişte. */
     fun kulis(): KulisOzeti {
+        try {
+            kulisAcilinca?.invoke()
+        } catch (e: Exception) {
+            // kanca hesabı bozamaz
+        }
         val t = Toplu(saat())
         val gecmis = t.gecmis()
         return KulisOzeti(

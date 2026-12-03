@@ -18,6 +18,8 @@ export const KULIS_YARDIM = `Kullanım: eren kulis <komut>
   durum                 PC gözleminin durumu: anahtar, yoklayıcı, son kayıt, bekleyen kayıt (içerik göstermez)
   pc ac [--basliksiz]   PC kullanımını toplamayı açar (--basliksiz: medya başlıkları saklanmaz)
   pc kapat              toplamayı kapatır (servis çoğunlukla 1 dakikada uygular); yazılmış kayıtları silmez
+  pc siteler ac|kapat   tarayıcı geçmişinden site adlarını ve aramaları toplamayı açar ya da kapatır (varsayılan kapalı;
+                        yalnız PC kullanımı açıkken çalışır)
 Saklanan: öndeki uygulamanın adı (exe adıyla), başlangıç ve bitiş anı, tanınan sitenin adı; ayrıca PC'nin
 açık (izlenen), kilitli, uykuda ve kapalı olduğu aralıklar (uyku ve kapanış Windows olay günlüğünden okunur).
 Medya başlıkları açıksa video ve müzik sitelerinde ve oynatıcılarda pencere başlığının tamamı da yazılır:
@@ -27,7 +29,11 @@ Gizli pencere yalnız Edge ve Firefox'ta tanınır; Chrome, Brave, Opera ve Viva
 Kayıtlar telefon teslim alana dek PC'de en çok 60 gün durur (teslimden 7 gün sonra silinir). Silme komutu
 henüz yok; elle silmek için: eren kulis pc kapat, sonra eren kulis durum çıktısında Yoklayıcı satırı
 "çalışmıyor" olana dek bekle (çoğunlukla 1 dakika; daha erken silersen servis son açık kaydı yeniden yazar),
-sonra kulis klasöründeki gunluk klasörünü ve durum.json dosyasını sil (klasörün yolu: eren kulis durum).`;
+sonra kulis klasöründeki gunluk klasörünü ve durum.json dosyasını sil (klasörün yolu: eren kulis durum).
+Siteler ve aramalar açıksa ayrıca: Chrome, Edge, Brave, Vivaldi, Opera ve Firefox (Zen, LibreWolf, Waterfox)
+geçmişinden ziyaret edilen sitelerin alan adı (ör. ornek.com), ilk ve son ziyaret anı ve ziyaret sayısı;
+Google, Bing, DuckDuckGo, Yandex, Yahoo, Ecosia, Brave Search, Startpage ve YouTube'da yazdığın arama metni.
+Sayfa adresi, sayfa başlığı ve başka cihazlardan eşitlenen geçmiş yazılmaz; açıldığı andan önceki geçmiş okunmaz.`;
 
 /**
  * Kullanıcıya gösterilen metinler toplananı olduğundan dar anlatmaz (`test/kulis.test.ts` sabitler). Toplama
@@ -46,6 +52,12 @@ const BASLIK_ACIK =
 const BASLIK_KAPALI = "  Medya başlıkları saklanmaz: video, parça, sanatçı ve dosya adı yazılmaz.";
 const gizliPencere = (basliklar: boolean): string =>
   `  Gizli pencere yalnız Edge ve Firefox'ta tanınır. Chrome, Brave, Opera ve Vivaldi'nin gizli penceresinde site adı${basliklar ? " ve medya başlığı" : ""} normal penceredeki gibi yazılır.`;
+/** Z10: "siteler ve aramalar" açılınca söylenenler. Arama metni hassas olabilir: açıkça yazılır. */
+const SITELER_SAKLANAN = [
+  "  Saklanan: Chrome, Edge, Brave, Vivaldi, Opera ve Firefox (Zen, LibreWolf, Waterfox) geçmişinden ziyaret edilen sitelerin alan adı (ör. ornek.com; alt alan adı da atılır), ilk ve son ziyaret anı ve ziyaret sayısı; Google, Bing, DuckDuckGo, Yandex, Yahoo, Ecosia, Brave Search, Startpage ve YouTube'da arama kutusuna yazdığın metnin tamamı.",
+  "  Saklanmayan: sayfa adresi (yol ve parametreler), sayfa başlığı, başka cihazlardan (telefon) eşitlenen geçmiş, açıldığı andan önceki geçmiş. Gizli pencere ve misafir profili tarayıcı geçmişine yazılmadığı için dışarıda kalır.",
+  "  Nasıl: servis 15 dakikada bir tarayıcının geçmiş dosyasının kopyasını okur ve kopyayı hemen siler; tarayıcının dosyasına yazmaz. Arama metni yalnız Kulis günlüğünde durur (servis günlüğüne ve ajanda deposuna girmez).",
+];
 const SAKLAMA_SURESI =
   "telefon teslim alana dek PC'de en çok 60 gün durur, teslimden 7 gün sonra silinir. Telefona teslim henüz yok: şimdilik her kayıt 60 güne kadar durur.";
 const elleSilme = (kok: string, kapatildi: boolean): string =>
@@ -80,12 +92,18 @@ export function durumSatirlari(g: {
     ? "medya başlıkları saklanıyor: video ve parça adı, sanatçı adı, arama sorgusu, hesap sayfası başlığı ve oynatıcıdaki dosya adı dahil"
     : "medya başlıkları saklanmıyor";
   satirlar.push(`  PC kullanımı : ${ayar.pc.acik ? `açık (${basliklar})` : "kapalı (hiçbir şey toplanmıyor)"}`);
+  const siteler = ayar.pc.siteler === true;
   const tarayici = ayar.pc.acik
     ? [
         "  Toplanan     : uygulama adı (exe adıyla), başlangıç ve bitiş anı, tanınan site adı; PC'nin açık (izlenen), kilitli, uykuda ve kapalı olduğu aralıklar",
         `  Tarayıcı     : gizli pencere yalnız Edge ve Firefox'ta tanınır; Chrome, Brave, Opera ve Vivaldi'de site adı${ayar.pc.basliklar ? " ve medya başlığı" : ""} yazılır`,
+        siteler
+          ? "  Siteler      : açık (tarayıcı geçmişinden alan adı, ziyaret anı ve sayısı, arama metni; adres ve başlık yazılmaz)"
+          : "  Siteler      : kapalı (tarayıcı geçmişi okunmuyor; açmak için: eren kulis pc siteler ac)",
       ]
-    : [];
+    : siteler
+      ? ["  Siteler      : açık yazılı, ama PC kullanımı kapalı olduğu için tarayıcı geçmişi okunmuyor"]
+      : [];
   const saklama = [
     "  Saklama      : teslim alınmayan kayıt PC'de 60 güne kadar durur; teslim alınan 7 gün sonra silinir",
     '  Elle silme   : eren kulis pc kapat; Yoklayıcı satırı "çalışmıyor" olana dek bekle (erken silinirse servis son açık kaydı yeniden yazar); sonra gunluk klasörünü ve durum.json dosyasını sil',
@@ -142,6 +160,29 @@ export async function kulisKomutu(args: readonly string[], b: KulisKomutBaglari)
     for (const s of durumSatirlari({ kok: b.kok, ayar, durum, durumBozuk, gunDosyasi, simdiMs: b.simdiMs() })) b.yaz(s);
     return 0;
   }
+  if (komut === "pc" && geri[0] === "siteler" && (geri[1] === "ac" || geri[1] === "kapat")) {
+    if (geri.length > 2) {
+      b.hata(`Bilinmeyen seçenek: ${geri[2]}\n${KULIS_YARDIM}`);
+      return 2;
+    }
+    const onceki = kulisAyariCoz(await b.disk.oku(KULIS_AYAR_DOSYASI));
+    const ac = geri[1] === "ac";
+    await b.disk.atomikYaz(KULIS_AYAR_DOSYASI, kulisAyariYaz({ pc: { acik: onceki.pc.acik, basliklar: onceki.pc.basliklar, ...(ac && { siteler: true }) } }));
+    if (ac) {
+      b.yaz(
+        onceki.pc.acik
+          ? "Siteler ve aramalar açıldı. Servis çoğunlukla 1 dakika içinde uygular; geçmiş o andan sonrası için 15 dakikada bir okunur."
+          : "Siteler ve aramalar açık yazıldı, ama PC kullanımı kapalı: ikisi birlikte açıkken toplanır (eren kulis pc ac).",
+      );
+      for (const s of SITELER_SAKLANAN) b.yaz(s);
+      b.yaz(`  Kayıtlar ${SAKLAMA_SURESI}`);
+    } else {
+      b.yaz("Siteler ve aramalar kapatıldı. Servis tarayıcı geçmişini okumayı çoğunlukla 1 dakika içinde bırakır; yeniden açarsan o andan sonrası okunur.");
+      b.yaz(`  Yazılmış site ve arama kayıtları kapatınca silinmez: ${SAKLAMA_SURESI}`);
+      b.yaz(elleSilme(b.kok, false));
+    }
+    return 0;
+  }
   if (komut === "pc" && (geri[0] === "ac" || geri[0] === "kapat")) {
     const secenekler = geri.slice(1);
     const bilinmeyen = secenekler.find((s) => s !== "--basliksiz");
@@ -150,10 +191,12 @@ export async function kulisKomutu(args: readonly string[], b: KulisKomutBaglari)
       return 2;
     }
     const onceki = kulisAyariCoz(await b.disk.oku(KULIS_AYAR_DOSYASI));
+    // "Siteler ve aramalar" tercihi PC anahtarıyla değişmez (ayrı anahtar).
+    const siteler = onceki.pc.siteler === true ? { siteler: true } : {};
     const yeni: KulisAyari =
       geri[0] === "ac"
-        ? { pc: { acik: true, basliklar: !secenekler.includes("--basliksiz") } }
-        : { pc: { acik: false, basliklar: onceki.pc.basliklar } };
+        ? { pc: { acik: true, basliklar: !secenekler.includes("--basliksiz"), ...siteler } }
+        : { pc: { acik: false, basliklar: onceki.pc.basliklar, ...siteler } };
     await b.disk.atomikYaz(KULIS_AYAR_DOSYASI, kulisAyariYaz(yeni));
     if (yeni.pc.acik) {
       b.yaz(
@@ -162,6 +205,8 @@ export async function kulisKomutu(args: readonly string[], b: KulisKomutBaglari)
       b.yaz(SAKLANAN);
       b.yaz(yeni.pc.basliklar ? BASLIK_ACIK : BASLIK_KAPALI);
       b.yaz(gizliPencere(yeni.pc.basliklar));
+      if (yeni.pc.siteler === true) for (const s of SITELER_SAKLANAN) b.yaz(s);
+      else b.yaz("  Tarayıcı geçmişi (site adları ve aramalar) okunmuyor; açmak için: eren kulis pc siteler ac");
       b.yaz(`  Kayıtlar ${SAKLAMA_SURESI}`);
       b.yaz(elleSilme(b.kok, false));
     } else {
@@ -201,7 +246,7 @@ const kos = async (args: readonly string[]): Promise<number> => {
   const kok = deger("--veri-koku");
   const sureSn = Number(deger("--sure") ?? "0");
   if (kok === undefined || !isAbsolute(kok) || !Number.isFinite(sureSn) || sureSn < 0) {
-    console.error("Kullanım: node kurulum/kulis.ts kos --veri-koku <mutlak klasör> [--sure <sn>]");
+    console.error("Kullanım: node kurulum/kulis.ts kos --veri-koku <mutlak klasör> [--sure <sn>] [--basliksiz] [--siteler]");
     return 2;
   }
   let canli: string | null = null;
@@ -217,7 +262,10 @@ const kos = async (args: readonly string[]): Promise<number> => {
   const yaz = (seviye: string) => (modul: string, olay: string, alanlar?: Record<string, unknown>) =>
     console.log(JSON.stringify({ ts_ms: Date.now(), seviye, modul, olay, ...alanlar }));
   const dis = kulisDisKur({ veriKoku: kok, ortam: process.env });
-  await dis.disk.atomikYaz(KULIS_AYAR_DOSYASI, kulisAyariYaz({ pc: { acik: true, basliklar: !args.includes("--basliksiz") } }));
+  await dis.disk.atomikYaz(
+    KULIS_AYAR_DOSYASI,
+    kulisAyariYaz({ pc: { acik: true, basliklar: !args.includes("--basliksiz"), ...(args.includes("--siteler") && { siteler: true }) } }),
+  );
   const kulis = kulisKur({
     ...dis,
     saat: { simdiMs: () => Date.now() },

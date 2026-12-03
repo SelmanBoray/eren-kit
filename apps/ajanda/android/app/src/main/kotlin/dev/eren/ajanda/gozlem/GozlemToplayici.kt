@@ -232,6 +232,8 @@ class GozlemToplayici(
                 budanan = Aralik(sonAdSiniri?.minus(2 * GUN_MS) ?: Long.MIN_VALUE, adSiniri + GUN_MS)
             }
             sonAdSiniri = maxOf(sonAdSiniri ?: adSiniri, adSiniri)
+            // PC'den gelen video ve müzik adları da aynı sözle (90 gün; `PcDefteri`).
+            kayit.depo.buda(Defter.PC_AD, guvenilen - PcDefteri.AD_SAKLAMA_GUN * GUN_MS)
             sonBudamaGunu = gun
         }
         return budanan
