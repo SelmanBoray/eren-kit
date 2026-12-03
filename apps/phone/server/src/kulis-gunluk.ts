@@ -119,8 +119,10 @@ export function satirKur(sira: number, k: KulisKayit): string {
 
 const sayiMi = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const metinMi = (v: unknown): v is string => typeof v === "string";
+/** Sıra kanalın imlecidir (`GozlemSira`): tam sayı, 0..2^53-1. Kesirli sıra parça zarfını hiç geçemezdi. */
+const siraMi = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
 
-/** Günlük satırını çözer; biçim tutmuyorsa `null`. */
+/** Günlük satırını çözer; biçim tutmuyorsa (sıra tam sayı değilse de) `null`. */
 export function satirCoz(satir: string): SiraliKayit | null {
   let j: unknown;
   try {
@@ -131,7 +133,7 @@ export function satirCoz(satir: string): SiraliKayit | null {
   if (typeof j !== "object" || j === null) return null;
   const o = j as Record<string, unknown>;
   const { sira, bas_ms, bit_ms } = o;
-  if (!sayiMi(sira) || !sayiMi(bas_ms) || !sayiMi(bit_ms)) return null;
+  if (!siraMi(sira) || !sayiMi(bas_ms) || !sayiMi(bit_ms)) return null;
   if (o["tip"] === "pc_hal") {
     const hal = o["hal"];
     if (!metinMi(hal) || !HALLER.has(hal)) return null;
@@ -182,7 +184,7 @@ export function durumCoz(icerik: string | null): KulisDurumu | null {
   }
   if (typeof j !== "object" || j === null) return null;
   const o = j as Record<string, unknown>;
-  if (o["v"] !== 1 || !metinMi(o["gunluk_id"]) || o["gunluk_id"] === "" || !sayiMi(o["sira"]) || o["sira"] < 0) return null;
+  if (o["v"] !== 1 || !metinMi(o["gunluk_id"]) || o["gunluk_id"] === "" || !sayiMi(o["sira"]) || o["sira"] < 0 || o["sira"] > Number.MAX_SAFE_INTEGER) return null;
   const teslim: TeslimNoktasi[] = [];
   if (Array.isArray(o["teslim"])) {
     for (const t of o["teslim"] as unknown[]) {

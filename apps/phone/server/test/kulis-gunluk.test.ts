@@ -77,6 +77,11 @@ describe("kulis-gunluk: yazma (§5.2)", () => {
     assert.equal(satirCoz("{"), null);
     assert.equal(satirCoz('{"sira":1,"tip":"pc_hal","bas_ms":1,"bit_ms":2,"hal":"ucuyor"}'), null);
     assert.equal(satirCoz('{"sira":1,"tip":"baska","bas_ms":1,"bit_ms":2}'), null);
+    // Sıra kanalın imlecidir: tam sayı, 0..2^53-1 değilse satır okunmaz (parça zarfı hiç tutmazdı).
+    for (const sira of [5.5, -1, 2 ** 53]) {
+      assert.equal(satirCoz(`{"sira":${sira},"tip":"pc_hal","bas_ms":1,"bit_ms":2,"hal":"uyku"}`), null, String(sira));
+    }
+    assert.equal(durumCoz(JSON.stringify({ v: 1, gunluk_id: "0123456789abcdef", sira: 2 ** 53 })), null);
   });
 
   it("sonra(): verilen sıradan sonraki kayıtlar, sınırla", async () => {
