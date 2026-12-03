@@ -103,8 +103,8 @@ def calistirilabilir(ad: str) -> str | None:
 def _git_yolu() -> str:
     git = calistirilabilir("git")
     if git is None:
-        raise DefterHatasi("git bulunamadı: PATH'teki mutlak bir klasörde git olmalı "
-                           "(çalışma klasöründeki git kullanılmaz)")
+        raise DefterHatasi("git not found: git must be in an absolute directory on PATH "
+                           "(git in the working directory is not used)")
     return git
 
 
@@ -126,7 +126,7 @@ def _git(*args: str, cwd: str | None = None, check: bool = True, env: dict | Non
          girdi: str | None = None) -> str:
     p = _git_calistir(args, cwd, env, girdi)
     if check and p.returncode != 0:
-        raise DefterHatasi(f"git {' '.join(args[:2])} başarısız: {p.stderr.strip()[:200]}")
+        raise DefterHatasi(f"git {' '.join(args[:2])} failed: {p.stderr.strip()[:200]}")
     return p.stdout
 
 
@@ -141,7 +141,7 @@ def kok() -> str:
     try:
         return _git("rev-parse", "--show-toplevel").strip()
     except (DefterHatasi, FileNotFoundError) as e:
-        raise DefterHatasi("bir git deposunun içinde çalıştır (defter depo başına tutulur)") from e
+        raise DefterHatasi("run inside a git repository (defter is kept per repository)") from e
 
 
 def defter_yolu(k: str) -> str:
@@ -164,8 +164,8 @@ def _icinde(yol: str, ust: str) -> bool:
         return False
 
 
-DEGERLENDIRILEMEDI = "git bu yolu değerlendiremedi (alt modül ya da iç içe depo olabilir)"
-YOK_SAYILAN = "git yok sayıyor (.gitignore/exclude); izlenmeyen bu içerik git'e yazılmaz"
+DEGERLENDIRILEMEDI = "git could not evaluate this path (maybe a submodule or nested repo)"
+YOK_SAYILAN = "ignored by git (.gitignore/exclude); this untracked content is not written to git"
 _ALT_MODUL_DERINLIK = 8
 
 
@@ -303,12 +303,12 @@ def git_disi(k: str, rels: list[str]) -> dict[str, str]:
     for rel in dict.fromkeys(rels):
         gercek = os.path.realpath(os.path.join(k, rel))
         if not _icinde(gercek, gercek_kok):
-            nedenler[rel] = "depo dışında"
+            nedenler[rel] = "outside the repo"
             continue
         g = os.path.relpath(gercek, gercek_kok).replace(os.sep, "/")
         if (g == "." or any(p.casefold() == ".git" for p in g.split("/"))
                 or any(_icinde(gercek, d) for d in git_dizinleri)):
-            nedenler[rel] = "git'in kendi klasöründe"
+            nedenler[rel] = "inside git's own directory"
             continue
         sorulacak.setdefault(g, []).append(rel)
     if not sorulacak:
@@ -373,7 +373,7 @@ def kartlar(dosya: str) -> list[dict]:
 
 def _bozuk_uyarisi(bozuk: int) -> None:
     if bozuk:
-        print(f"defter: uyarı: {bozuk} bozuk satır okunamadı ve yok sayıldı (ayrıntı: `defter durum`)",
+        print(f"defter: warning: {bozuk} corrupt lines unreadable, ignored (details: `defter durum`)",
               file=sys.stderr)
 
 
@@ -426,7 +426,7 @@ def kilit(defter: str):
         os.makedirs(klasor, exist_ok=True)
         fd = os.open(yol, os.O_RDWR | os.O_CREAT, 0o666)
     except OSError as e:
-        raise DefterHatasi(f"defter kilidi açılamadı ({yol}): {e}") from e
+        raise DefterHatasi(f"cannot open defter lock ({yol}): {e}") from e
     try:
         sure = _kilit_suresi()
         bitis = time.monotonic() + sure
@@ -439,9 +439,9 @@ def kilit(defter: str):
                 except OSError:
                     sahip = ""
                 raise DefterHatasi(
-                    f"defter kilidi {sure:g} sn içinde alınamadı ({yol}; tutan: {sahip or 'bilinmiyor'}; "
-                    f"son hata: {hata}). Başka bir defter komutu hâlâ çalışıyor ya da asılı kaldı: o bitince "
-                    "yeniden dene. Kilidi tutan süreç öldüyse kilit kendiliğinden kalkar, dosyayı silme.")
+                    f"defter lock not acquired within {sure:g} s ({yol}; holder: {sahip or 'unknown'}; "
+                    f"last error: {hata}). Another defter command is still running or hung: retry when it "
+                    "ends. If the holding process died the lock releases itself; do not delete the file.")
             time.sleep(bekle)
             bekle = min(bekle * 2, 0.2)
         try:
@@ -514,7 +514,7 @@ def blob(k: str, rel: str, yaz: bool, env: dict | None = None, filtresiz: bool =
     if not filtresiz:
         env, okunamayan = filtresiz_ortam(k, [rel], env)
         if okunamayan:
-            raise DefterHatasi(f"{rel}: git öznitelikleri okunamadı, içerik güvenle karşılaştırılamıyor")
+            raise DefterHatasi(f"{rel}: git attributes unreadable, content cannot be compared safely")
     args = ["hash-object"] + (["-w"] if yaz else []) + ["--", rel]
     return _git(*args, cwd=k, env=env).strip()
 
@@ -544,8 +544,8 @@ def koruma_guncelle(k: str, ks: list[dict]) -> str | None:
         _git("update-ref", KORUMA_REF, agac, cwd=k)
         return None
     except (DefterHatasi, OSError) as e:
-        return (f"kayıt içerikleri `git gc` budamasına karşı korunamadı ({e}); defter yine de güncellendi, "
-                "commit edilmemiş eski içerik zamanla budanabilir")
+        return (f"recorded contents could not be protected from `git gc` pruning ({e}); defter was still updated, "
+                "uncommitted old content may be pruned over time")
 
 
 @contextlib.contextmanager
@@ -572,15 +572,15 @@ def simdi() -> str:
 def k_yaz(a) -> int:
     k = kok()
     if not a.ozet and not a.kavram:
-        raise DefterHatasi("--ozet ya da en az bir --kavram gerekli")
+        raise DefterHatasi("--ozet or at least one --kavram required")
     ozet = (a.ozet or "").strip()
     if len(ozet) > OZET_SINIR:
-        raise DefterHatasi(f"özet {OZET_SINIR} karakteri aşıyor ({len(ozet)}); kısalt, ayrıntı koda kalsın")
+        raise DefterHatasi(f"summary exceeds {OZET_SINIR} characters ({len(ozet)}); shorten it, leave detail to the code")
     kavramlar = []
     for kv in a.kavram or []:
         kv = kv.strip()
         if ":" not in kv or len(kv) > KAVRAM_SINIR:
-            raise DefterHatasi(f'kavram "ad: açıklama" biçiminde ve ≤{KAVRAM_SINIR} karakter olmalı')
+            raise DefterHatasi(f'concept must be "name: description" and ≤{KAVRAM_SINIR} characters')
         ad, _, aciklama = kv.partition(":")
         kavramlar.append({"ad": ad.strip(), "aciklama": aciklama.strip()})
     rels = list(dict.fromkeys(goreli(k, y) for y in a.dosya or []))
@@ -592,7 +592,7 @@ def k_yaz(a) -> int:
     kabul = [r for r in rels if r not in reddedilen]
     env, okunamayan = filtresiz_ortam(k, kabul)
     for rel in okunamayan:
-        reddedilen[rel] = "git öznitelikleri okunamadı"
+        reddedilen[rel] = "git attributes unreadable"
     kabul = [r for r in kabul if r not in okunamayan]
     dosyalar = []
     for rel in kabul:
@@ -609,13 +609,13 @@ def k_yaz(a) -> int:
         ekle(yol, kart)
         if dosyalar:
             uyari = koruma_guncelle(k, kartlar(yol))
-    ek = f"; {len(reddedilen)} dosya kaydedilmedi" if reddedilen else ""
-    print(f"defter: kart yazıldı ({len(dosyalar)} dosya, {len(kavramlar)} kavram{ek})")
+    ek = f"; {len(reddedilen)} files not recorded" if reddedilen else ""
+    print(f"defter: card written ({len(dosyalar)} files, {len(kavramlar)} concepts{ek})")
     for rel, neden in reddedilen.items():
-        print(f"defter: uyarı: {rel} kaydedilmedi: {neden}. Defter yalnız git'in görebileceği dosyaları "
-              "tutar; bu dosyayı gerektiğinde doğrudan oku.", file=sys.stderr)
+        print(f"defter: warning: {rel} not recorded: {neden}. defter keeps only files git can see; "
+              "read this file directly when needed.", file=sys.stderr)
     if uyari:
-        print(f"defter: uyarı: {uyari}", file=sys.stderr)
+        print(f"defter: warning: {uyari}", file=sys.stderr)
     return 0
 
 
@@ -645,13 +645,13 @@ def k_oku(a) -> int:
     istenen = [goreli(k, y) for y in a.yollar] if a.yollar else sorted(son)
     if ozet_karti is not None:
         if a.yollar:
-            print(f"(defterde sıkıştırılmış proje özeti var, {ozet_karti['zaman']}: bağlam gerekirse "
-                  "yol vermeden `defter oku` çalıştır)\n")
+            print(f"(defter has a compressed project summary, {ozet_karti['zaman']}: for context run "
+                  "`defter oku` without paths)\n")
         else:
-            print(f"## defter özeti  ({ozet_karti['zaman']})\n{ozet_karti['ozet'].strip()}\n")
+            print(f"## defter summary  ({ozet_karti['zaman']})\n{ozet_karti['ozet'].strip()}\n")
     if not istenen:
         if ozet_karti is None:
-            print("defter boş: dosyaları gerektiği kadar oku, işin sonunda `defter yaz` ile özetle.")
+            print("defter empty: read files as needed, summarise with `defter yaz` when done.")
         return 0
     with gecici_nesne_deposu(k) as env:
         _oku_dosyalar(k, istenen, son, a.sinir, env)
@@ -676,35 +676,35 @@ def _oku_dosyalar(k: str, istenen: list[str], son: dict, kalan: int, env: dict) 
     disarida = _git_disi_guvenli(k, [r for r in istenen if r not in son or _depo_disi_yazim(r)])
     for r in istenen:
         if _depo_disi_yazim(r):
-            disarida.setdefault(r, "depo dışında")
+            disarida.setdefault(r, "outside the repo")
     env, okunamayan = filtresiz_ortam(k, [r for r in istenen if r in son and r not in disarida
                                           and os.path.isfile(os.path.join(k, r))], env)
     for rel in istenen:
         if rel in okunamayan:
-            print(f"## {rel}\ndurum: git bu yolun özniteliklerini okuyamadı; fark üretilmedi — dosyayı "
-                  "doğrudan oku.\n")
+            print(f"## {rel}\nstatus: git could not read this path's attributes; no diff made — read the "
+                  "file directly.\n")
             continue
         if rel in disarida:
-            print(f"## {rel}\ndefter bu dosyayı kaydetmez ({disarida[rel]}) — gerekiyorsa doğrudan oku, "
-                  "`defter yaz`a verme.\n")
+            print(f"## {rel}\ndefter skips this file ({disarida[rel]}) — read it directly if needed, "
+                  "do not pass it to `defter yaz`.\n")
             continue
         if rel not in son:
-            print(f"## {rel}\nkayıt yok — dosyayı oku (gerekirse satır aralığıyla), sonra `defter yaz`.\n")
+            print(f"## {rel}\nno record — read the file (a line range if possible), then `defter yaz`.\n")
             continue
         kart, eski = son[rel]
         yeni = blob(k, rel, yaz=True, env=env, filtresiz=True)  # güncel içerik yalnız geçici depoya
         print(f"## {rel}  ({kart['zaman']})")
-        print(kart["ozet"] or "(özet yok)")
+        print(kart["ozet"] or "(no summary)")
         if yeni is None:
-            print("durum: dosya artık YOK (silinmiş ya da taşınmış).\n")
+            print("status: file is GONE (deleted or moved).\n")
             continue
         if yeni == eski:
-            print("durum: kayıttan beri DEĞİŞMEDİ — özet güncel, dosyayı yeniden okumaya gerek yok.\n")
+            print("status: UNCHANGED since record — summary is current, no need to re-read the file.\n")
             continue
         if _git_rc("cat-file", "-e", f"{eski}^{{blob}}", cwd=k, env=env)[0] != 0:
-            print("durum: kayıttan beri DEĞİŞTİ, ama kayıttaki eski içerik git'te artık yok (büyük olasılıkla "
-                  "`git gc` budadı); fark üretilemiyor ve özet eskimiş olabilir — dosyayı oku (gerekirse "
-                  "satır aralığıyla), sonra `defter yaz` ile yeniden kaydet.\n")
+            print("status: CHANGED since record, but the recorded old content is no longer in git (most likely "
+                  "pruned by `git gc`); no diff possible and the summary may be stale — read the file "
+                  "(a line range if possible), then re-record with `defter yaz`.\n")
             continue
         # --no-ext-diff/--no-textconv: deponun `diff.external`, `diff.<sürücü>.command`/`textconv`
         # ayarlarındaki dış komut çalışmaz.
@@ -712,16 +712,16 @@ def _oku_dosyalar(k: str, istenen: list[str], son: dict, kalan: int, env: dict) 
                           cwd=k, env=env)
         fark = [s for s in ham.splitlines() if not s.startswith(("diff --git", "index "))]
         if rc != 0 or not fark:
-            print("durum: kayıttan beri DEĞİŞTİ, ama fark alınamadı (git diff başarısız); "
-                  "dosyayı oku, sonra `defter yaz` ile yeniden kaydet.\n")
+            print("status: CHANGED since record, but no diff (git diff failed); "
+                  "read the file, then re-record with `defter yaz`.\n")
             continue
-        print(f"durum: kayıttan beri DEĞİŞTİ ({len(fark)} satır fark):")
+        print(f"status: CHANGED since record ({len(fark)} diff lines):")
         if kalan <= 0:
-            print("[fark sınırı doldu; bu dosya için `defter oku " + rel + "` ayrıca çalıştır]\n")
+            print("[diff limit reached; run `defter oku " + rel + "` separately for this file]\n")
             continue
         print("\n".join(fark[:kalan]))
         if len(fark) > kalan:
-            print(f"[... {len(fark) - kalan} satır daha; gerekirse dosyanın ilgili aralığını oku]")
+            print(f"[... {len(fark) - kalan} more lines; read the relevant range of the file if needed]")
         kalan -= len(fark)
         print()
 
@@ -735,7 +735,7 @@ def k_kavram(a) -> int:
         for kv in kart.get("kavramlar") or []:
             son[kv["ad"]] = kv["aciklama"]
     if not son:
-        print("kayıtlı kavram yok")
+        print("no recorded concepts")
     for ad in sorted(son, key=str.casefold):
         print(f"- {ad}: {son[ad]}")
     return 0
@@ -747,27 +747,27 @@ def k_durum(a) -> int:
     ks, bozuk = kartlar_ve_bozuk(yol)
     boyut = os.path.getsize(yol) if os.path.exists(yol) else 0
     dosya_sayisi = len(son_kartlar_dosya_icin(ks))
-    print(f"defter: {yol}\nkart: {len(ks)}, izlenen dosya: {dosya_sayisi}, boyut: {boyut} bayt")
+    print(f"defter: {yol}\ncards: {len(ks)}, tracked files: {dosya_sayisi}, size: {boyut} bytes")
     if ks:
-        print(f"en eski: {ks[0]['zaman']}  en yeni: {ks[-1]['zaman']}")
+        print(f"oldest: {ks[0]['zaman']}  newest: {ks[-1]['zaman']}")
     if bozuk:
-        print(f"bozuk satır: {bozuk} (okunamadı, yok sayılıyor; `defter temizle` atar)")
+        print(f"corrupt lines: {bozuk} (unreadable, ignored; `defter temizle` drops them)")
     disarida = _git_disi_guvenli(k, sorted(son_kartlar_dosya_icin(ks)))
     belirsiz = sorted(r for r, n in disarida.items() if n == DEGERLENDIRILEMEDI)
     kesin = sorted(r for r in disarida if r not in belirsiz)
     if kesin:
         ornek = ", ".join(kesin[:5]) + (" ..." if len(kesin) > 5 else "")
-        print(f"git dışı kayıt: {len(kesin)} ({ornek}); içerikleri korunmaz, `defter temizle` çıkarır")
+        print(f"non-git records: {len(kesin)} ({ornek}); contents unprotected, `defter temizle` removes them")
     if belirsiz:
         ornek = ", ".join(belirsiz[:5]) + (" ..." if len(belirsiz) > 5 else "")
-        print(f"git'in değerlendiremediği kayıt: {len(belirsiz)} ({ornek}); içerikleri korunmaz, "
-              "`defter temizle` çıkarmaz")
+        print(f"records git cannot evaluate: {len(belirsiz)} ({ornek}); contents unprotected, "
+              "`defter temizle` keeps them")
     rc, agac = _git_rc("rev-parse", "-q", "--verify", KORUMA_REF, cwd=k)
     if rc == 0:
         n = len(_git("ls-tree", agac.strip(), cwd=k, check=False).splitlines())
-        print(f"budanma koruması: {KORUMA_REF} ({n} içerik)")
+        print(f"prune protection: {KORUMA_REF} ({n} contents)")
     else:
-        print("budanma koruması: yok")
+        print("prune protection: none")
     return 0
 
 
@@ -777,7 +777,7 @@ def _sikistirma_girdisi(ks: list[dict]) -> str:
         yollar = ", ".join(d["yol"] for d in kart.get("dosyalar") or [])
         satirlar.append(f"- [{kart['zaman']}] {kart.get('gorev') or ''} | {yollar} | {kart.get('ozet') or ''}")
         for kv in kart.get("kavramlar") or []:
-            satirlar.append(f"  kavram {kv['ad']}: {kv['aciklama']}")
+            satirlar.append(f"  concept {kv['ad']}: {kv['aciklama']}")
     return "\n".join(satirlar)
 
 
@@ -792,34 +792,34 @@ def k_ozetle(a) -> int:
     ks = [x for x in tum if x.get("tur") != "ozet"]
     eski = ks[: max(0, len(ks) - a.eski)] if a.eski else ks
     if not eski:
-        print("sıkıştırılacak eski kart yok")
+        print("no old cards to compress")
         return 0
     girdi = _sikistirma_girdisi(eski)
     onceki = son_ozet_karti(tum)
     if onceki is not None:
         # temizle yalnız en son özet kartını tutar; önceki özet yeni özete girmezse kaybolur.
-        girdi = (f"Önceki defter özeti ({onceki['zaman']}), yeni özet bunu da kapsamalı:\n"
-                 f"{onceki['ozet'].strip()}\n\nKartlar:\n{girdi}")
-    istem = ("Aşağıdaki proje defteri kartlarını, kod okumadan sonraki bir mühendisin işine yarayacak "
-             f"şekilde en fazla {OZET_SINIR} karakterlik tek bir özete sıkıştır: modüllerin görevi, kritik "
-             "arayüzler, alınan kararlar ve kavramlar. Tekrar ve geçmiş anlatısı yok.\n\n" + girdi)
+        girdi = (f"Previous defter summary ({onceki['zaman']}), the new summary must cover it too:\n"
+                 f"{onceki['ozet'].strip()}\n\nCards:\n{girdi}")
+    istem = ("Compress the project ledger cards below into one summary of at most "
+             f"{OZET_SINIR} characters, useful to the next engineer before reading code: module roles, "
+             "critical interfaces, decisions taken and concepts. No repetition, no history narrative.\n\n" + girdi)
     if not a.yerel:
         print(istem)
         return 0
     ollama = calistirilabilir("ollama")
     if not ollama:
-        raise DefterHatasi("--yerel için `ollama` bulunamadı; yerel model yoksa haiku alt agent'ı kullan")
+        raise DefterHatasi("`ollama` not found for --yerel; without a local model use a haiku sub-agent")
     t0 = time.time()
     p = subprocess.run([ollama, "run", a.yerel], input=istem, capture_output=True, text=True,
                        encoding="utf-8", errors="replace", timeout=600)
     if p.returncode != 0 or not p.stdout.strip():
-        raise DefterHatasi(f"yerel model özet üretemedi: {p.stderr.strip()[:200]}")
+        raise DefterHatasi(f"local model produced no summary: {p.stderr.strip()[:200]}")
     ozet = p.stdout.strip()[:OZET_SINIR]
     yol = defter_yolu(k)
     with kilit(yol):  # model çalışırken kilit tutulmaz; yalnız ekleme anında
-        ekle(yol, {"zaman": simdi(), "tur": "ozet", "gorev": f"yerel özet ({a.yerel})",
+        ekle(yol, {"zaman": simdi(), "tur": "ozet", "gorev": f"local summary ({a.yerel})",
                    "ozet": ozet, "dosyalar": [], "kavramlar": [], "head": None})
-    print(f"defter: {len(eski)} kart yerel modelle özetlendi ({time.time() - t0:.1f} sn)")
+    print(f"defter: {len(eski)} cards summarised by local model ({time.time() - t0:.1f} s)")
     return 0
 
 
@@ -852,7 +852,7 @@ def k_temizle(a) -> int:
     k = kok()
     yol = defter_yolu(k)
     if a.tut < 0:
-        raise DefterHatasi("--tut negatif olamaz")
+        raise DefterHatasi("--tut cannot be negative")
     with kilit(yol):  # okuma-yeniden yazma arasında eklenen kart kaybolmasın
         ks, bozuk = kartlar_ve_bozuk(yol)
         # Git dışı yolların kayıtları (eski sürümün kabul ettiği .gitignore'daki ya da depo dışı dosyalar)
@@ -879,12 +879,12 @@ def k_temizle(a) -> int:
             os.fsync(f.fileno())
         _windows_tekrar(lambda: os.replace(tmp, yol))
         uyari = koruma_guncelle(k, tut)
-    ek = f" ({tasinan} eski kart bir dosyanın/kavramın en son kaydını taşıdığı için tutuldu)" if tasinan else ""
-    ek += f"; {bozuk} bozuk satır atıldı" if bozuk else ""
-    ek += f"; {cikarilan} git dışı dosya kaydı çıkarıldı" if cikarilan else ""
-    print(f"defter: {len(ks) - len(tut)} kart silindi, {len(tut)} kaldı{ek}")
+    ek = f" ({tasinan} old cards kept as they hold the latest record of a file/concept)" if tasinan else ""
+    ek += f"; {bozuk} corrupt lines dropped" if bozuk else ""
+    ek += f"; {cikarilan} non-git file records removed" if cikarilan else ""
+    print(f"defter: {len(ks) - len(tut)} cards deleted, {len(tut)} left{ek}")
     if uyari:
-        print(f"defter: uyarı: {uyari}", file=sys.stderr)
+        print(f"defter: warning: {uyari}", file=sys.stderr)
     return 0
 
 
@@ -894,7 +894,7 @@ def main(argv: list[str] | None = None) -> int:
             akim.reconfigure(encoding="utf-8")
         except (AttributeError, ValueError):
             pass
-    p = argparse.ArgumentParser(prog="defter", description="Opus Orkestra bağlam defteri")
+    p = argparse.ArgumentParser(prog="defter", description="Opus Orkestra context ledger")
     alt = p.add_subparsers(dest="komut", required=True)
     y = alt.add_parser("yaz")
     y.add_argument("--dosya", action="append")
@@ -904,12 +904,12 @@ def main(argv: list[str] | None = None) -> int:
     y.add_argument("--tur", default="kart", choices=["kart", "ozet"])
     o = alt.add_parser("oku")
     o.add_argument("yollar", nargs="*")
-    o.add_argument("--sinir", type=int, default=VARSAYILAN_FARK_SINIRI, help="toplam fark satırı sınırı")
+    o.add_argument("--sinir", type=int, default=VARSAYILAN_FARK_SINIRI, help="total diff line limit")
     alt.add_parser("kavram")
     alt.add_parser("durum")
     z = alt.add_parser("ozetle")
-    z.add_argument("--eski", type=int, default=0, help="son N kartı dışarıda bırak")
-    z.add_argument("--yerel", metavar="MODEL", help="DENEYSEL: ollama modeliyle yerelde özetle")
+    z.add_argument("--eski", type=int, default=0, help="leave out the last N cards")
+    z.add_argument("--yerel", metavar="MODEL", help="EXPERIMENTAL: summarise locally with an ollama model")
     t = alt.add_parser("temizle")
     t.add_argument("--tut", type=int, required=True)
     a = p.parse_args(argv)
