@@ -355,14 +355,16 @@ tarayıcı eklentisi (adres çubuğu; başlık kuralı yetiyor), erişilebilirli
   portu üzerinden SQLite de olabilir (`depo.ts` "tek `node:sqlite` kullanıcısı" kuralını bozmadan).
 - **Ömür [K].** Telefonun teslim aldığı kayıt 7 gün sonra silinir. Teslim alınmayan kayıt en çok 60 gün bekler,
   sonra en eskiden düşer; telefonda o aralık bilinmiyor olur. 60 gün kuralı durum dosyası olmadan da işler.
-  Telefona teslim (K4) henüz yok; o yüzden şimdilik her kayıt 60 güne kadar durur. Uzun süreli geçmişi yalnız
-  telefon tutar (400 gün, `HAM_SAKLAMA_GUN`).
+  Teslim, kanalın `iste` çerçevesidir (§5.3; K4 servis ucu 2026-12-03). Uzun süreli geçmişi yalnız telefon tutar
+  (400 gün, `HAM_SAKLAMA_GUN`).
 - **Dayanıklılık.** `durum.json` yok, boş ya da bozuksa günlük sıfırlanmaz: sayaç ve dizin gün dosyalarından
   yeniden kurulur, günlük kimliği yenilenir, teslim geçmişi boşalır. Yazmalar diske boşaltılır (`fsync`); yarım
   kalan son satır sonraki kaydı bozmaz.
 - **Artıklar.** Geçici dosya artıkları (`durum.json.*.tmp`, `gunluk\*.tmp`) açılışta ve saatlik işte, özellik
   kapalıyken de süpürülür; silinemeyen dosya atlanır ve yüklemeyi durdurmaz. Özellik kapalıyken `durum.json`'da
   PC izi (açık dilim) kalmaz: servis açılınca denetim noktası günlüğe geçirilir, durum boşaltılır.
+- **Telefondan silme (K4).** Kanalın `sil` çerçevesi PC'de duran kayıtları ve kaynak açıksa açık dilimi siler;
+  günlük kimliği ve sıra sayacı kalır (telefonun imleci geçerli). Elle bozulmuş günlük kimliği kanalda yenilenir.
 - **Elle silme.** Silme komutu yok. Koşul: `eren kulis pc kapat`; `eren kulis durum` çıktısında Yoklayıcı satırı
   "çalışmıyor" olana dek bekle (erken silinirse servis son açık kaydı yeniden yazar); sonra önce `gunluk`
   klasörünü, sonra `durum.json`'u sil.
@@ -374,36 +376,63 @@ tarayıcı eklentisi (adres çubuğu; başlık kuralı yetiyor), erişilebilirli
   okunamadı). Servis günlüğüne yalnız sayı taşıyan yeni olaylar düşer: `gunluk_yeniden_kuruldu`,
   `pc_artigi_kapandi`, `artik_supuruldu`.
 
-### 5.3 Kanal: `/gozlem` **[Ö; sözleşme sahibi karar verir]**
+### 5.3 Kanal: `/gozlem` **[K; servis ucu yapıldı 2026-12-03]**
 
-- **Öneri.** Tek porttaki ağ geçidine dördüncü yol: `/gozlem`, kendi sürüm sabitiyle (`GOZLEM_SURUMU` = 1).
-  `ajanda` kapsamındaki cihaza açıktır; kimlik aynı cihaz anahtarıdır, imza metninde kanal adı `gozlem`'dir.
+Tel sözleşmesi `apps/phone/docs/GOZLEM.md`'dedir (çerçeveler, sınırlar, hatalar, istemci akışı, vektörler); bu
+bölüm kararları ve gerekçelerini tutar. Şemalar `apps/phone/protocol/src/gozlem.ts`, servis ucu
+`apps/phone/server/src/gateway-gozlem.ts` ve Kulis modülünün `gozlem` yüzü. Telefondaki istemci ve `PC` defteri
+K4'ün kalan yarısıdır.
+
+- **Karar.** Tek porttaki ağ geçidine dördüncü yol: `/gozlem`, kendi sürüm sabitiyle (`GOZLEM_SURUMU` = 1).
+  `ajanda` kapsamındaki cihaza açıktır (`GOZLEM_KAPSAMLARI`); kimlik aynı cihaz anahtarıdır. İmza metninin öneki
+  `eren-gozlem-auth-v1`, satırları `kanal:gozlem`, `kapsam:ajanda`: ajanda imzası burada, buradaki orada geçmez.
+  Yeni eşleştirme yoktur (`pair_request` bu yolda tanınmaz).
 - **Reddedilen seçenek.** Çerçeveleri `/ajanda`'ya eklemek. Sözleşme kuralına göre çerçeve eklemek sürüm
   artışıdır (v4); v3 daha canlıya kurulmadı. Ayrıca gözlem verisi ajanda eşitlemesiyle aynı şemaya, aynı
   uyarlamaya ve Rust kanalına girerdi; "eşitlemeye gitmez" sözü bulanırdı. Ayrı kanalın bedeli telefonda ikinci
   bir kısa el sıkışmadır (Kotlin'de, Rust'a girmeden).
 - **Akış.** `hello{device_id, client_nonce}` → `auth_challenge` → `auth_response` →
-  `welcome{gunluk_id, server_time_ms, kaynaklar}` → `iste{gunluk_id?, sonra_sira}` →
-  `parca{kayitlar, son_sira, devami}` (yinelenir) → telefon kapatır. Öteki yukarı çerçeveler:
-  `ayar{kaynak, acik, basliklar?}` ve `sil{kaynak?}`; ikisine de `tamam`.
-- **Değişmezler [K].** (1) Yukarı çerçevelerin hiçbiri serbest metin ya da gözlem verisi taşıyamaz; şema katıdır.
-  (2) `gunluk_id` değişmişse telefon PC defterini atar ve baştan çeker. Kimlik değişimi artık "PC'de veri silindi"
-  demek değildir (durum dosyası kaybında günlük gün dosyalarından yeniden kurulur, §5.2); telefon baştan çekince
-  PC'de duran kayıtların hepsini alır. (3) Parça en çok 500 kayıt ya da 256 KiB. (4) `iste` teslim onayıdır:
-  `sonra_sira`'ya kadar olanlar teslim alınmış sayılır. (5) Ekleme hatasından sonra sıra numaralarında boşluk
-  olabilir; telefon sıranın yoğun olduğunu varsaymaz.
-- **Açık karar (K4; tasarlanırken kullanıcıya sorulacak).** Kimlik yenilenince bugünkü değişmez 2'ye göre telefon
-  PC defterinin tamamını (400 güne kadar) atar ve PC'den en çok 60 günü geri alır.
+  `welcome{gunluk_id, son_sira, server_time_ms, kaynaklar}` → `iste{gunluk_id, sonra_sira, azami?}` →
+  `parca{gunluk_id, kayitlar, son_sira, devami}` (yinelenir; boş ve `devami` yanlış parçada biter) → telefon
+  kapatır. Öteki yukarı çerçeveler: `ayar{kaynak, acik, basliklar?}` ve `sil{kaynak?}`; ikisine de
+  `tamam{islem, kaynaklar}`. Ret `error{code}` + kapanış. PC'de günlük yoksa `gunluk_id` `null`, parça boş, dosya
+  oluşmaz. Telefon bir yanıtı beklemeden ikinci istek yollamaz (servis en çok 4 bekleyeni kabul eder).
+- **Değişmezler [K].** (1) Yukarı çerçevelerin hiçbiri serbest metin ya da gözlem verisi taşıyamaz: her metin alanı
+  sabit biçimli kimlik ya da kapalı listedir, dizi ve iç içe nesne yoktur, şema katıdır (protokol testi şemanın
+  yapısından sabitler). (2) `gunluk_id` değişmişse telefon imlecini 0'a çeker ve baştan çeker; kayıtları kimlikle
+  (`sira` dışındaki bütün alanlar, `gozlemKaydiAnahtari`) tekilleştirerek ekler ve **hiçbir kaydı atmaz**: PC'nin
+  artık tutmadığı geçmiş telefonda kalır (karar aşağıda). (3) Parça en çok 500 kayıt ve kayıtları en çok 256 KiB.
+  (4) `iste` teslim onayıdır: kimlik tutuyorsa `sonra_sira`'ya kadar olanlar teslim alınmış sayılır; tutmuyorsa onay
+  yoktur, imleç 0'dır. Telefon bir parçayı ve yeni imleci kalıcı yazmadan sonraki `iste`'yi yollamaz. (5) Ekleme
+  hatasından sonra sıra numaralarında boşluk olabilir; telefon sıranın yoğun olduğunu varsaymaz. (6) PC kaydı
+  yazıldıktan sonra değişmez; aynı kimlikli iki kayıt aynı kayıttır.
+- **Karar (2026-12-03): telefon, PC'nin artık tutmadığı geçmişi kaybetmez.** Eski değişmez 2'de kimlik yenilenince
+  telefon PC defterinin tamamını (400 güne kadar) atıp PC'den en çok 60 günü geri alırdı. Yerine: telefon PC'nin
+  tuttuğunu yeniden çeker ve kendi defteriyle birleştirir, daha eskisini korur. Uygulama biçimi zaman aralığı değil
+  kayıt kimliğidir: PC kayıtları zamana göre değil sıra ve yazılış gününe göre siler, durum dosyası kaybolunca neyi
+  sildiğini de bilmez; "PC'nin tuttuğu aralık" kesin verilemez, sınırdaki kayıtlar kaybolurdu. Kimlikle birleştirme
+  aynı sonucu (PC'nin tuttuğu aralık PC'deki hâliyle, öncesi telefonda) sunucudan bilgi istemeden ve kesin verir.
+  Telefonun yerelde sildiği kaydın baştan çekmede geri gelmemesi için kullanıcının silme isteği kalıcı kuyruktadır
+  ve bağlantıda `iste`'den önce `sil` olarak gider.
+- **Teslim ve ömür.** Teslim alınan kayıt 7 gün sonra, teslim alınmayan en çok 60 gün sonra silinir (§5.2). `sil`
+  günlük kimliğini ve sayacı değiştirmez; kaynak açıksa açık dilimi de atar (silme anından öncesi bir daha yazılmaz).
+- **Mahremiyet (§3.3, §3.4 b).** Kanal modülünü yalnız gateway, Kulis'i yalnız `ana` içe aktarır; asistan araçları,
+  köprü ve konuşmanın içe aktarma kapanışında ikisi de yoktur (test). Kayıtlar yalnız `/gozlem` bağlantısına yazılır:
+  `eren.db`'ye girmez, servis günlüğüne yalnız sayı, kod ve cihaz kimliği, hataya yalnız hata türü yazılır;
+  geçici kökte gerçek soketle uçtan uca test `eren.db` dosyasını ve günlüğü tarar.
 - **Kayıt türleri.**
 
 | Tür | Alanlar | Not |
 |---|---|---|
-| `pc_dilim` | `bas_ms`, `bit_ms`, `uyg`, `ad`, `tur`, `site?`, `proje?`, `baslik?`, `sanatci?` | `tur` motorun `UygulamaTuru` kodu; bilinmeyen kod "diğer" okunur |
+| `pc_dilim` | `bas_ms`, `bit_ms`, `uyg`, `ad`, `tur`, `site?`, `proje?`, `baslik?`, `sanatci?` | `tur` motorun `UygulamaTuru` kodu (açık küme, `^[a-z_]{1,32}$`); bilinmeyen kod "diğer" okunur |
 | `pc_hal` | `bas_ms`, `bit_ms`, `hal` (`izlendi`, `kilitli`, `uyku`, `kapali`) | PC kapsamı bundan kurulur |
 | `commit` | `an_ms`, `proje`, `anahtar`, `ortak` | `ortak`: asistanla atıldı |
 | `sayac` | `kaynak` (`steam`, `psn`), `oyun`, `ad`, `an_ms`, `toplam_dk`, `onceki_an_ms`, `son_oynama_ms?` | Yalnız sayaç değişince; aralık `(onceki_an_ms, an_ms]` |
 | `oturum` | `kaynak`, `oyun`, `ad`, `bas_ms`, `bit_ms`, `pay_ms` | Yalnız "şu an oynuyor" yoklamasıyla (K10); `pay_ms` uçların belirsizliği |
 | `kaynak_hali` | `kaynak`, `an_ms`, `hal`, `bitis_ms?` | `calisiyor`, `giris_gerekli`, `giris_bitiyor`, `erisilemiyor`, `kapali` |
+
+Her kayıt ayrıca `tip` ve `sira` taşır; ad ve başlık alanları en çok 200 karakter. Bugün yalnız `pc_dilim` ve
+`pc_hal` üretilir; öteki dördü şemada vardır, üreticileri K6, K7, K10'dadır.
 
 - **Ne zaman çekilir.** Gözlemin kendi saatlik işinde (`GozlemIsi`), ağ varsa; ve Kulis açılınca, son çekme
   2 dakikadan eskiyse. Kulis açılışta eldekini çizer, çekmeyi beklemez (mevcut kural); yeni veri gelince yeniden
@@ -681,6 +710,7 @@ Not (2026-11-29): medya sitelerinde ve oynatıcılarda başlık "ad" olarak yaz�
 | K3 | Antivirüs yoklayıcıyı işaretliyor mu | Kendi makinede 3 gün | Süreç içi yerel çağrıya geç |
 | K1 (2026-11-29, kod main'de; cihazda hiç çalışmadı) | **[D?]** Manifest süzgecinin değer biçimi (`dumpsys notification`); bir gecede oluşan dönemler ve boşluk saatleri (bir şey çalmıyorken süreç ölürse kapsam yalnız saatlik işle uzar, uzun "bilinmiyor" aralıkları çıkabilir); sık durum yayınlayan uygulamada yazımın seyrelmesi (`medya-imlec.tsv` değişim zamanı); çalarken silme; sesli mesajın deftere düşmemesi; 2 dp noktaların gerçek ekranda okunması; izni bugün verince önceki sayfaların eskisiyle aynı kalması; tarihi yıllar ileri alıp geri alınca geçmişin durması | Cihazda, yukarıdaki satırlarla birlikte | Noktalar okunmuyorsa adım ya da çap ayarlanır; öteki bulgularda sonuca göre düzeltilir |
 | K3 (2026-11-29, kod main'de; varsayılan kapalı, canlıya kurulmadı) | **[D?]** Kilit canlı ölçülmedi (`-AralikMs 2000 -Adet 30` ile Win+L); gizli pencere tanıma (Edge ve Firefox dışında); kumanda girdisi; 3 gün ölçütü ve antivirüs | Kurulumdan sonra kendi makinede | Gizli pencere kuralı daraltılır ya da kullanıcı `--basliksiz` kullanır |
+| K4 (2026-12-03, servis ucu ve sözleşme `kulis-kanal` dalında; telefon istemcisi yok) | **[D?]** Gerçek telefondan Tailscale üzerinden çekme (yalnız 127.0.0.1 gerçek soket ve sahte soketle sınandı); 60 günlük dolu günlükte ilk çekmenin süresi ve belleği; Kotlin istemcisinin vektörlerle sınanması | Telefon istemcisi yazılınca cihazda, `servis.log` `gozlem_parca` satırlarıyla | Parça boyu (`azami`) küçültülür; sözleşme değişirse sürüm artar |
 | K7 | Steam yanıt alanları ve sayacın güncellenme gecikmesi | Bir oyun oturumunda 5 dakikada bir sorgu | §6.3 kural 6 sıkılaştırılır |
 | K9 | İkinci hesap ana hesabın sürelerini görebiliyor mu; son oynama anının anlamı; sayaç gecikmesi | Ayrı hesapla deney | Soru 1'e dönülür |
 
