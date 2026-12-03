@@ -585,15 +585,18 @@ private fun NotSeridi(
     val d = Sahne.defter
     val alta = LocalDensity.current.fontScale >= 1.3f
     val govde: @Composable (Modifier) -> Unit = { m ->
-        Row(
+        // Dokunulabilir gövde en az 48 dp (tek satırda da); satır dikeyde ortalanır, işaret ilk satırın hizasında kalır.
+        Box(
             m
                 .clip(Sahne.olcu.kose)
-                .then(if (onGovde != null) Modifier.clickable(onClickLabel = "Ayrıntı", onClick = onGovde) else Modifier)
+                .then(if (onGovde != null) Modifier.clickable(onClickLabel = "Ayrıntı", onClick = onGovde).heightIn(min = GOVDE_EN_AZ) else Modifier)
                 .padding(vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            contentAlignment = Alignment.CenterStart,
         ) {
-            DurumIsareti(ton, Modifier.padding(top = 7.dp))
-            Metin(metin, stil = Sahne.yazi.etiket, renk = d.murekkep, modifier = Modifier.weight(1f))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                DurumIsareti(ton, Modifier.padding(top = 7.dp))
+                Metin(metin, stil = Sahne.yazi.etiket, renk = d.murekkep, modifier = Modifier.weight(1f))
+            }
         }
     }
     val eylem: @Composable (Modifier) -> Unit = { m ->
@@ -611,6 +614,9 @@ private fun NotSeridi(
         }
     }
 }
+
+/** Durum şeridinin dokunulabilir gövdesinin en az boyu (DEFTER.md §10.3: dokunma hedefi ≥ 48 dp). */
+private val GOVDE_EN_AZ = 48.dp
 
 /** Önceki günlerden kalan açık işler: küçük kartların yatay şeridi; sayfa kenarına taşar. */
 @Composable

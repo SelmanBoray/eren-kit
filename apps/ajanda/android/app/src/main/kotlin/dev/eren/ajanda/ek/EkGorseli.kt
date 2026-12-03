@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.layout.ContentScale
@@ -171,10 +172,15 @@ internal fun EkGorseliIcerik(durum: EkGorselDurumu, contentDescription: String?,
     }
 }
 
-/** Gri yer tutucu: ortada simge ve (yer varsa) kısa yazı; `s-yuz` zemin, `s-soft` mürekkep. */
+/**
+ * Gri yer tutucu: ortada simge ve (yer varsa) kısa yazı; `kagitKart` zemin, `kursun` mürekkep. Koyu temada mürekkep
+ * kurşundan %30 açık: fotoğraf karesi koyuda ×0.85 karartılır (`KapakKarartmasi`), kurşun orada 4,48:1'e iner; bu ton
+ * karartılmışken 5,67:1 (karartmasız 7,35:1). Açıkta kurşun/kart 4,76:1.
+ */
 @Composable
 private fun YerTutucu(simge: ImageVector, yazi: String, modifier: Modifier) {
-    val renk = Sahne.renk
+    val d = Sahne.defter
+    val murekkep = if (d.koyu) lerp(d.kursun, d.murekkep, KOYU_YER_TUTUCU_ACIKLIGI) else d.kursun
     BoxWithConstraints(modifier.background(Sahne.defter.kagitKart), contentAlignment = Alignment.Center) {
         val yaziSigar = maxWidth >= 112.dp && maxHeight >= 76.dp
         Column(
@@ -182,18 +188,21 @@ private fun YerTutucu(simge: ImageVector, yazi: String, modifier: Modifier) {
             verticalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier.padding(8.dp),
         ) {
-            Simge(simge, aciklama = null, modifier = Modifier.size(if (yaziSigar) 26.dp else 20.dp), renk = renk.soluk)
+            Simge(simge, aciklama = null, modifier = Modifier.size(if (yaziSigar) 26.dp else 20.dp), renk = murekkep)
             if (yaziSigar) {
                 Metin(
                     yazi,
                     stil = Sahne.yazi.kucuk.copy(textAlign = TextAlign.Center),
-                    renk = renk.soluk,
+                    renk = murekkep,
                     satirSiniri = 2,
                 )
             }
         }
     }
 }
+
+/** Koyu temada yer tutucunun mürekkebinin kurşundan mürekkebe doğru açıklığı. */
+private const val KOYU_YER_TUTUCU_ACIKLIGI = 0.3f
 
 /** Yer tutucu simgeleri: `Simgeler` ile aynı dil (24 birim, yuvarlak uçlu 1,8 çizgi). */
 internal object EkSimgeleri {

@@ -105,7 +105,8 @@ class TostDurumu {
 /**
  * Tostun çizildiği yer (DEFTER.md §6.12): kâğıt **kenar fişi**: `kagitKart` + doku, 4 dp, `golge3`, −0.5° eğik; metin
  * Ysabeau `murekkep`; eylem ("Geri al") metin bağlantısı. Hata tostunun solunda 3 dp `kirmiziKalem` dikey çizgi (renk
- * dışı kanal: metnin kendisi). Giriş `kagit()` yayıyla 24 dp aşağıdan kayarak ve 220 ms'de belirerek; çıkış 160 ms
+ * dışı kanal: metnin kendisi). Giriş `kagit()` yayıyla 24 dp aşağıdan kayarak ve 220 ms'de belirerek (görünen tostun
+ * yerine yenisi gelirse fiş yerinde kalır, kaymaz); çıkış 160 ms
  * solma (hareket azaltılmışsa anında; SAHNE.md §6). Konumu çağıran verir (alt çubuğun 10 dp üstü). TalkBack:
  * kibar canlı bölge.
  */
@@ -122,9 +123,18 @@ fun TostAlani(durum: TostDurumu, modifier: Modifier = Modifier, eylemEtkilesimi:
     val hedef = durum.gorunen
     LaunchedEffect(hedef) {
         if (hedef != null) {
+            // Görünen (ya da sönmekte olan) fişin yerine yenisi gelirse fiş yerinde kalır, yalnız metni değişir: aşağıdan
+            // kayma yalnız ekranda tost yokken. Okuma, görünürlük yayı başlamadan.
+            val gizliydi = gorunurluk.value <= 0f
             cizilen = hedef
             launch { gorunurluk.animateTo(1f, hareket.yumusak(220)) }
-            launch { if (hareket.uzamsal) { kayma.snapTo(1f); kayma.animateTo(0f, hareket.kagit()) } else kayma.snapTo(0f) }
+            launch {
+                if (!hareket.uzamsal) kayma.snapTo(0f)
+                else {
+                    if (gizliydi) kayma.snapTo(1f)
+                    kayma.animateTo(0f, hareket.kagit())
+                }
+            }
             // Süre adım adım sayılır (kare saatiyle aynı zaman): ekran giderse kalan süre bilinir.
             var kalan = hedef.sure ?: TostDurumu.sure(hedef.eylem != null, erisim)
             hedef.onKalan(kalan)

@@ -329,4 +329,19 @@ class CizimOnerisiTest {
         val ortMikro = (System.nanoTime() - bas) / 1_000.0 / (n * basliklar.size)
         assertTrue("çağrı başına $ortMikro µs", ortMikro < 200.0)
     }
+
+    /** Anahtarın normalleştirmesi (silinen `CizimKaydiTest`'in denetimleri): büyük harf ve kenar boşluğu yok sayılır. */
+    @Test fun anahtarKucukHarfeVeBosluksuzaIndirilir() {
+        assertEquals("araba", cizimAnahtari(" ARABA "))
+        assertEquals("dogum_gunu", cizimAnahtari("Dogum_Gunu"))
+        CizimOnerisi.ANAHTARLAR.forEach { assertEquals(it, cizimAnahtari(it)) }
+    }
+
+    /** Bilinmeyen, boş, geçersiz ya da aşırı uzun anahtar `genel` olur. */
+    @Test fun bilinmeyenAnahtarGenelOlur() {
+        assertEquals("genel", CizimOnerisi.GENEL)
+        for (a in listOf("uzay_gemisi", "bilinmeyen", "", "  ", null, "Araba!", "x".repeat(40))) {
+            assertEquals("anahtar: $a", CizimOnerisi.GENEL, cizimAnahtari(a))
+        }
+    }
 }

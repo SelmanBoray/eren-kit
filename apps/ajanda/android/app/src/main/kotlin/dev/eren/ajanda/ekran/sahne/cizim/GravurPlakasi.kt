@@ -46,8 +46,9 @@ import kotlin.math.roundToInt
  * - **Pul** ([PlakaDurumu.pul]; 40–44 dp): görselin tamamı değil, nesnenin **sınır kutusu** pula sığdırılır (kare
  *   merkez kırpımı uzun nesneleri yarıda keser: at arabası). Kutu çözümde bir kez ölçülür ([GravurGirdisi.kutu]).
  * - **Bellek**: görsel [GravurBellegi]'nden, çizilen boyuta göre küçültülmüş çözümle gelir. Uygulamada
- *   ([LocalKapakArkaPlani] verilmişken) bellekte olmayan arka planda çözülür; o ana dek aynı gravürün bellekteki daha
- *   kaba çözümü ya da boş kâğıt görünür, görsel kısa bir solmayla belirir. Önizleme ve testte yerinde çözülür.
+ *   ([LocalKapakArkaPlani] verilmişken) bellekte olmayan arka planda çözülür; o ana dek plakanın son çizdiği çözüm
+ *   (boyut değişince), aynı gravürün bellekteki daha kaba çözümü ya da boş kâğıt görünür; ilk kez gelen görsel kısa
+ *   bir solmayla belirir. Önizleme ve testte yerinde çözülür.
  *
  * Dekoratiftir; TalkBack okumaz. Verilen alanı doldurur (pay çağıranın işi).
  */
@@ -69,8 +70,13 @@ fun GravurPlakasi(anahtar: String?, durum: PlakaDurumu, modifier: Modifier = Mod
             value = withContext(arkaPlan) { GravurBellegi.coz(kaynaklar, ad, orneklem) }
         }.value
     }
-    // Keskini gelene dek aynı gravürün bellekteki kaba çözümü (pul → plaka geçişinde boş kalmasın).
-    val yedek = if (arkaPlan == null) null else remember(ad) { GravurBellegi.herhangi(ad) }
+    // Keskini gelene dek: bu plakanın son çizdiği çözüm (boyut değişince eldeki görünmeye devam etsin), yoksa aynı
+    // gravürün bellekteki herhangi bir çözümü (pul → plaka geçişinde boş kalmasın). Örneklem değişince yeniden bakılır.
+    // (Düz dizi, durum değil: çizim kararı yalnız bu bileşimde okunur, yazmak yeniden bileşim istemez.)
+    val son = remember(ad) { arrayOfNulls<GravurGirdisi>(1) }
+    if (girdi != null) son[0] = girdi
+    val bellekteki = if (arkaPlan == null) null else remember(ad, orneklem) { GravurBellegi.herhangi(ad) }
+    val yedek = if (arkaPlan == null) null else son[0] ?: bellekteki
     val cizilen = girdi ?: yedek
     // Önceden hazırsa hemen; sonradan geldiyse solarak.
     val belirme = remember(ad) { Animatable(if (arkaPlan == null || yedek != null) 1f else 0f) }

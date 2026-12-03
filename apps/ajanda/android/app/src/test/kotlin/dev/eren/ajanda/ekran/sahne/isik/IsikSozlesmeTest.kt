@@ -94,11 +94,13 @@ class IsikSozlesmeTest {
         return px
     }
 
-    private enum class Sarma { YOK, NOTR, ISIK }
+    private enum class Sarma { YOK, NOTR, ISIK, SERIT_NOTR, SERIT }
 
     /**
      * Gerçek ekran (SahneKok, sahte çekirdek): ışık sahnesi zemine hiçbir şey çizmez (DEFTER.md §6.2: gök rengi kalktı,
-     * sayfa kâğıttır); nötr de gerçek ışık da sarınca pikseller aynı.
+     * sayfa kâğıttır); nötr de gerçek ışık da sarınca pikseller aynı. Duyarlılık: aynı düzenekte ışığın bugün görünen
+     * parçası (gün şeridi ve gök madalyonu) gerçek ışıkla pikselleri değiştirir, nötr ışıkla değiştirmez; yani
+     * [pikseller] sabit değil ve "aynı" sonucu düzeneğin körlüğünden gelmiyor.
      */
     @Test
     fun isikSahnesiZemineCizmez() {
@@ -113,6 +115,15 @@ class IsikSozlesmeTest {
                         SahneKok(bugun = GUN, bugunDeposu = d)
                         IsikSahnesi(altin, Modifier.fillMaxSize()) {}
                     }
+                    // Aynı bindirme, içinde ışığın görünen parçası: gün şeridi (nötrde hiçbir şey çizmez).
+                    Sarma.SERIT_NOTR -> Box(Modifier.fillMaxSize()) {
+                        SahneKok(bugun = GUN, bugunDeposu = d)
+                        IsikSahnesi(Isik.Notr, Modifier.fillMaxSize()) { GunSeridi(Isik.Notr) }
+                    }
+                    Sarma.SERIT -> Box(Modifier.fillMaxSize()) {
+                        SahneKok(bugun = GUN, bugunDeposu = d)
+                        IsikSahnesi(altin, Modifier.fillMaxSize()) { GunSeridi(altin) }
+                    }
                 }
             }
         }
@@ -124,6 +135,12 @@ class IsikSozlesmeTest {
         sarma = Sarma.ISIK
         kural.waitForIdle()
         assertArrayEquals("gök zemine boyanmamalı", yok, pikseller())
+        sarma = Sarma.SERIT_NOTR
+        kural.waitForIdle()
+        assertArrayEquals("nötr ışığın şeridi çizilmemeli", yok, pikseller())
+        sarma = Sarma.SERIT
+        kural.waitForIdle()
+        assertFalse("gerçek ışığın şeridi ve madalyonu görünmeli (testin duyarlılığı)", yok.contentEquals(pikseller()))
     }
 
     /** Işık açılıp kapanınca (ya da dakika ilerleyince) içerik yeniden kurulmaz: durumu korunur. */

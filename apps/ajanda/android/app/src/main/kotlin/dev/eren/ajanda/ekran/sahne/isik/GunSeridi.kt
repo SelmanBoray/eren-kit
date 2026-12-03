@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -40,6 +41,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import dev.eren.ajanda.ekran.sahne.bilesen.Gravur
+import dev.eren.ajanda.ekran.sahne.bilesen.elTikiYolu
 import dev.eren.ajanda.ekran.sahne.kulis.KulisGorselleri
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import dev.eren.ajanda.ekran.sahne.tema.SahneHareket
@@ -48,7 +50,7 @@ import dev.eren.ajanda.ekran.sahne.veri.LevhaHali
 import kotlinx.coroutines.delay
 import java.time.LocalTime
 
-/** Şeritte bir iş: saati. [bitti] ise kurşunla durur. */
+/** Şeritte bir iş: saati. [bitti] ise çentik yerine kurşun el tiki. */
 @Immutable
 data class SeritNoktasi(val saat: LocalTime, val bitti: Boolean = false)
 
@@ -74,7 +76,8 @@ private val SAAT_DESENI = Regex("^\\s*(\\d{1,2}):(\\d{2})")
  *   öğle, akşam, gece), ikili ton, 1 px `kursun` çerçeve. Dilim değişince 600 ms solma; hareket azaltılmışsa anında.
  * - Cetvel: gece yarısından gece yarısına 2 dp `kursun` çizgi; her 3 saatte 1 × 6 dp `kursun` çentik, altında `kucuk`
  *   saat ("03" … "21"; büyük yazıda yalnız "06", "12", "18"); gün doğumu ve batımı 8 dp `kursun` halka; günün saatli
- *   işleri `maviKalem` [dev.eren.ajanda.ekran.sahne.bilesen.Centik] (1.5 × 10 dp; biten iş `kursun`); **şimdi**
+ *   açık işleri `maviKalem` [dev.eren.ajanda.ekran.sahne.bilesen.Centik] (1.5 × 10 dp), biten işler çizginin üstüne oturan
+ *   `kursun` 10 dp el tiki (Takvim'in biten işareti; renk olmadan da ayrılır, §10.4); **şimdi**
  *   `murekkep` dolu 10 dp daire.
  * - Üstünde anın adı (`murekkep`) ve cümlesi (`kursun`): "Altın saat · Güneş 16:52'de batıyor." Metin değişmedi.
  * - [acilis]: ilk çizimde "şimdi" gece yarısından yerine yayla akar. Hareket azaltılmışsa doğrudan yerindedir.
@@ -160,14 +163,20 @@ fun GunSeridi(
                                 drawCircle(d.kagit, hr, m)
                                 drawCircle(d.kursun, hr - 0.75.dp.toPx(), m, style = Stroke(1.5.dp.toPx()))
                             }
-                            // Günün saatli işleri: plan çentiği (mavi kalem); biten iş kurşun.
+                            // Günün saatli işleri: açık iş plan çentiği (mavi kalem); biten iş çizginin üstüne oturan
+                            // kurşun el tiki (Takvim'in biten işaretiyle aynı biçim): renk olmadan da ayrılır (§10.4).
                             val ny = NOKTA_CENTIK.toPx() / 2f
+                            val tb = BITEN_TIK.toPx()
+                            val tikKalemi = Stroke(1.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
                             for (n in noktalar) {
                                 val nx = x(n.saat)
-                                drawLine(
-                                    if (n.bitti) d.kursun else d.maviKalem, Offset(nx, y - ny), Offset(nx, y + ny),
-                                    strokeWidth = 1.5.dp.toPx(), cap = StrokeCap.Round,
-                                )
+                                if (n.bitti) {
+                                    // Tikin dibi (kutunun 17/22'si) çizginin üstünde.
+                                    val yol = elTikiYolu(tb, n.saat, 0.25.dp.toPx(), sol = nx - tb * 9f / 22f, ust = y - 1.dp.toPx() - tb * 17f / 22f)
+                                    drawPath(yol, d.kursun, style = tikKalemi)
+                                } else {
+                                    drawLine(d.maviKalem, Offset(nx, y - ny), Offset(nx, y + ny), strokeWidth = 1.5.dp.toPx(), cap = StrokeCap.Round)
+                                }
                             }
                             // Şimdi: mürekkep dolu daire.
                             drawCircle(d.murekkep, SIMDI.toPx() / 2f, Offset(x(isik.gunKesri * akis.value), y))
@@ -211,6 +220,7 @@ private val CENTIK_ALTI = 6.dp
 private val ETIKET_ARASI = 2.dp
 private val HALKA = 8.dp
 private val NOKTA_CENTIK = 10.dp
+private val BITEN_TIK = 10.dp
 private val SIMDI = 10.dp
 private const val MADALYON_SOLMA_MS = 600
 private const val AKIS_GECIKMESI_MS = 160L

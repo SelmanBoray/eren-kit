@@ -160,7 +160,8 @@ fun plakaRenkleri(): PlakaRenkleri {
  *   önerdi". Onayda [boyama] 0 → 1 sürülür (mürekkeple geçme, §7.3). [kose] taslakta onay düğmeleridir ve kartın altına
  *   akışla yerleşir (yazıyla ya da plakayla çakışmaz).
  * - [bitti]: başlık kurşun + el çizimi üstü çizgi, plaka soluk; [bitisSaati] verilirse Kalam ile baş satırında.
- * - [iptal]: kart %60 opak, plaka soluk, başlık üstü çizili, Kalam "iptal".
+ * - [iptal]: kart sayfaya %60 karışmış soluk kâğıt (zemin, kenar ve gölge %60; yazı saydamlaşmaz: kurşun başlık açıkta
+ *   ≥ 4,76:1, koyuda ≥ 5,68:1, §10.1), plaka soluk, başlık üstü çizili, Kalam "iptal".
  * - [isaret]: "Geçti" (gecikmiş): saatin sağında kırmızı kalemle, el çizimi elips içinde.
  * - [eskiZaman]: ertelenmiş işin eski saati/tarihi (kurşun, üstü çizili); yeni saat yanında mavi; Kalam "ertelendi".
  * - [fotograf]: kullanıcının kapak fotoğrafı plakanın yerine yapıştırılmış baskı olur (§5.6); gravür görünmez.
@@ -260,7 +261,6 @@ fun IsKarti(
     KagitKart(
         modifier = modifier
             .then(if (kayitId != null) Modifier.paylasilanLevha(kayitId, KagitKose) else Modifier)
-            .then(if (iptal) Modifier.graphicsLayer { alpha = IPTAL_SAYDAMLIGI } else Modifier)
             .clickable(enabled = !kilitli, onClickLabel = "Aç", onClick = onAc)
             .semantics(mergeDescendants = true) {
                 contentDescription = okunus
@@ -268,11 +268,12 @@ fun IsKarti(
                 erisim?.invoke(this)
             },
         egim = if (boy == LevhaBoyu.BUYUK) remember(tohum) { sabitEgim(tohum, -BUYUK_EGIM, BUYUK_EGIM) } else 0f,
-        zemin = lerp(d.aydinger, d.kagitKart, kagit),
+        // İptal: kart sayfaya %60 karışır (soluk kâğıt), yazı değil: başlık kurşun kalır ve 4,5:1'i korur (§10.1).
+        zemin = if (iptal) lerp(d.kagit, d.kagitKart, IPTAL_SAYDAMLIGI) else lerp(d.aydinger, d.kagitKart, kagit),
         doku = 0.5f,
         kayma = remember(tohum) { kagitKaymasi(tohum) },
-        golge = golge,
-        kenar = if (kagit > 0f) kartKenari().let { it.copy(alpha = it.alpha * kagit) } else null,
+        golge = if (iptal) golge * IPTAL_SAYDAMLIGI else golge,
+        kenar = if (kagit > 0f) kartKenari().let { it.copy(alpha = it.alpha * kagit * (if (iptal) IPTAL_SAYDAMLIGI else 1f)) } else null,
     ) {
         if (kesikAlfa > 0f) Box(Modifier.matchParentSize().kesikCerceve(d.kursun.copy(alpha = kesikAlfa), olcu.levhaYaricapi.value))
         KartDuzeni(
@@ -379,6 +380,7 @@ internal fun zamaniAyir(zaman: String?): Pair<String?, String?> {
  * Kartın iç düzeni (DEFTER.md §5.2): plaka yüzdeleri en az yükseklikten (genişlik × oran) hesaplanır ve üstte sabit
  * kalır; yazı alta yaslanır, büyük yazıda kart aşağı uzar (çakışma olmaz). Baş satırı plakanın üstüne sığmazsa plaka
  * aşağı iner. [alt] (taslağın onay düğmeleri) en alttadır. Yazı ölçeği ≥ 1.5'te büyük kartın plakası %15 küçülür.
+ * Geniş kartta en uzun kelime sol yarıya sığmazsa düzen alt alta olur (plaka üstte, yazı tam genişlikte altta).
  */
 @Composable
 private fun KartDuzeni(
@@ -395,8 +397,13 @@ private fun KartDuzeni(
         val hMin = max((w * boy.oran).roundToInt(), c.minHeight)
         val (ust, sag, altY, sol) = boy.plakaYuzdeleri()
         fun dp(v: Float) = v.dp.roundToPx()
-        val genis = boy == LevhaBoyu.GENIS
-        val padBas = dp(if (genis || boy == LevhaBoyu.BUYUK) 18f else 14f)
+        val padBas = dp(if (boy == LevhaBoyu.GENIS || boy == LevhaBoyu.BUYUK) 18f else 14f)
+        // Geniş kartta yazı sol yarıdadır; en uzun kelime oraya sığmazsa (büyük yazı) kelime ortasından kırılmasın diye
+        // plaka üste, yazı tam genişlikte alta iner (öneri grubu başlığındaki çözümle aynı).
+        val genis = boy == LevhaBoyu.GENIS &&
+            (yaziM.firstOrNull()?.minIntrinsicWidth(Constraints.Infinity) ?: 0) <= (w * 0.5f).roundToInt() - padBas
+        // Tamamlama dairesi büyük ve geniş kartta sağ altta (yazının sağında yer ister), kare ve şeritte sağ üstte.
+        val daireAltta = boy == LevhaBoyu.BUYUK || boy == LevhaBoyu.GENIS
         val padUst = dp(if (boy == LevhaBoyu.KARE || boy == LevhaBoyu.SERIT) 12f else 14f)
         val padAlt = dp(if (boy == LevhaBoyu.KARE || boy == LevhaBoyu.SERIT) 14f else 16f)
         val altP = altM.firstOrNull()?.measure(Constraints(maxWidth = (w - padBas - dp(10f)).coerceAtLeast(0)))
@@ -428,9 +435,9 @@ private fun KartDuzeni(
             }
         } else {
             val buyuk = boy == LevhaBoyu.BUYUK
-            val basSon = if (daireVar && !buyuk) dp(56f) else padBas
+            val basSon = if (daireVar && !daireAltta) dp(56f) else padBas
             val basP = basM.olc((w - padBas - basSon).coerceAtLeast(0))
-            val yaziSon = if (buyuk && daireVar) dp(68f) else padBas
+            val yaziSon = if (daireAltta && daireVar) dp(68f) else padBas
             val yaziP = yaziM.olc((w - padBas - yaziSon).coerceAtLeast(0))
             val kucult = if (buyuk && olcek >= 1.5f) 0.85f else 1f
             var pw = (w * (1f - sag - sol) * kucult).roundToInt()
@@ -440,7 +447,7 @@ private fun KartDuzeni(
             var py = (hMin * ust).roundToInt()
             if (basP.boy > 0) py = max(py, padUst + basP.boy + dp(6f))
             // Sağ-üstteki daire (10 dp pay + 42 dp) plakanın köşesine binmesin.
-            if (daireVar && !buyuk) py = max(py, dp(56f))
+            if (daireVar && !daireAltta) py = max(py, dp(56f))
             val px = (w - pw) / 2
             val plakaP = plakaM.firstOrNull()?.measure(Constraints.fixed(pw, ph))
             val altBlok = if (altP != null) altH + dp(10f) else 0
@@ -688,7 +695,7 @@ private const val BUYUK_EGIM = 0.6f
 /** Fotoğraf baskısının en büyük eğimi (derece; §5.6). */
 private const val FOTO_EGIM = 1.3f
 
-/** İptal edilen kartın saydamlığı (§5.3). */
+/** İptal edilen kartın kâğıdının (zemin, kenar, gölge) sayfaya karışma oranı (§5.3 "%60"); yazıya uygulanmaz (§10.1). */
 private const val IPTAL_SAYDAMLIGI = 0.6f
 
 /** Plaka izi: `kursun` %35 (§5.1). */

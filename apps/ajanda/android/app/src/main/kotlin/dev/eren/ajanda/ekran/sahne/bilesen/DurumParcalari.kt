@@ -247,7 +247,7 @@ fun PencereKagidi(
             .kagitDokusu()
             .padding(start = 22.dp, end = 22.dp, top = 22.dp, bottom = 12.dp),
     ) {
-        Metin(baslik, stil = Sahne.yazi.kartBaslik, renk = Sahne.defter.murekkep, modifier = Modifier.semantics { heading() })
+        Metin(ayiriciyiBagla(baslik), stil = Sahne.yazi.kartBaslik, renk = Sahne.defter.murekkep, modifier = Modifier.semantics { heading() })
         Column(
             Modifier
                 .weight(1f, fill = false)
@@ -259,6 +259,12 @@ fun PencereKagidi(
         Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(6.dp)) { dugmeler() }
     }
 }
+
+/**
+ * " · " ayırıcısını önceki kelimeye bağlar (önündeki boşluk bölünmez boşluk olur): dar pencerede satır "·" ile
+ * başlamasın. Görünüş ve okunuş aynı; satır yalnız ayırıcıdan sonra kırılabilir.
+ */
+internal fun ayiriciyiBagla(metin: String): String = metin.replace(" · ", " · ")
 
 /** Sahne'nin penceresi: ortada [PencereKagidi]. Dışına dokunmak ya da geri kapatır. */
 @Composable

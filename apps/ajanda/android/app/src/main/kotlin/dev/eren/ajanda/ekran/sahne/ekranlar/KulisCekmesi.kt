@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -124,8 +125,8 @@ fun Modifier.kulisCekmesi(c: KulisCekmesi?): Modifier = if (c == null) this else
 
 /**
  * İnen kâğıt: üstten [KulisCekmesi.cekis] kadar, altı yırtık kenar; sözü eşiğe yaklaştıkça belirir (Kalam; eşikte
- * `murekkep`, öncesinde `kursun`). Sayfayla aynı kâğıt ve ortak belirteçler (`Sahne.defter`, `bilesen/Kagit.kt`):
- * defterin bir sonraki yaprağı. Dekoratif.
+ * `murekkep`, öncesinde `kursun`). Kart kâğıdı (`kagitKart`, doku 0.5) ve yırtık kenarın altında gölgesi: sayfanın
+ * üstüne inen ayrı bir yaprak olarak sayfadan ayrılır. Ortak belirteçler (`Sahne.defter`, `bilesen/Kagit.kt`). Dekoratif.
  */
 @Composable
 fun BoxScope.KulisCekmeKagidi(c: KulisCekmesi?) {
@@ -147,7 +148,7 @@ fun BoxScope.KulisCekmeKagidi(c: KulisCekmesi?) {
             .testTag(KULIS_CEKME_KAGIDI),
     ) {
         Column(Modifier.fillMaxWidth()) {
-            Box(Modifier.fillMaxWidth().height(EN_COK + kenar).kagitDokusu(), contentAlignment = Alignment.BottomCenter) {
+            Box(Modifier.fillMaxWidth().height(EN_COK + kenar).kagitDokusu(zemin = r.kagitKart, doku = 0.5f), contentAlignment = Alignment.BottomCenter) {
                 Metin(
                     KulisMetin.BIRAK_KULISE_GEC,
                     Modifier
@@ -162,8 +163,12 @@ fun BoxScope.KulisCekmeKagidi(c: KulisCekmesi?) {
                     satirSiniri = 1,
                 )
             }
-            // Yırtık kenar aşağı bakar (görselin dişleri yukarıda; ters çevrilir).
-            YirtikKenar(Modifier.fillMaxWidth().height(kenar).graphicsLayer { scaleY = -1f })
+            // Yırtık kenar aşağı bakar (görselin dişleri yukarıda; ters çevrilir). Altında aynı kenarın gölgesi 1.5 dp
+            // aşağıda (Suflörün notlarının emsali): kart kâğıdı sayfadan kenarıyla da ayrılsın.
+            Box(Modifier.fillMaxWidth().height(kenar).graphicsLayer { scaleY = -1f }) {
+                YirtikKenar(Modifier.fillMaxWidth().height(kenar).offset(y = (-1.5).dp), zemin = r.golge.copy(alpha = r.golge.alpha * 0.6f), doku = 0f)
+                YirtikKenar(Modifier.fillMaxWidth().height(kenar), zemin = r.kagitKart, doku = 0.5f)
+            }
         }
     }
 }
