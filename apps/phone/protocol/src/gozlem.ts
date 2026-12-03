@@ -228,7 +228,8 @@ export function gozlemKaydiKaynagi(k: GozlemKaydi): GozlemKaynagi {
  * Kaydın kimliği (telefonun tekilleştirme anahtarı): `sira` dışındaki bütün alanlar. PC kaydı yazıldıktan
  * sonra değişmez; aynı kimlikli iki kayıt aynı kayıttır. Günlük kimliği değişince sıra numaraları yeniden
  * verilebilir, kimlik değişmez (`docs/GOZLEM.md` "Günlük kimliği değişince"). Anahtar sıralı alan adlarıyla
- * kurulan JSON'dur; telefon aynı kuralı kendi deposunda tekil dizinle uygulayabilir.
+ * kurulan JSON'dur; telefon aynı kuralı kendi deposunda tekil dizinle uygulayabilir. Anahtar kabloya çıkmaz:
+ * telefonunki yalnız kendi içinde belirlenimci ve birebir olmalıdır, bununla bayt bayt aynı olması gerekmez.
  */
 export function gozlemKaydiAnahtari(k: GozlemKaydi): string {
   const { sira: _sira, ...govde } = k;
@@ -265,8 +266,8 @@ export const GozlemHello = gozlemMesaj("hello", { device_id: OpakId, client_nonc
 export const GozlemAuthResponse = gozlemMesaj("auth_response", { signature: Imza });
 /**
  * Çekme isteği ve teslim onayı. `gunluk_id` telefonun bildiği günlük kimliğiyse `sonra_sira`'ya kadar olan
- * kayıtlar teslim alınmış sayılır ve `sonra_sira`'dan sonrası gelir. Farklıysa ya da `null`'sa onay yoktur,
- * imleç 0 sayılır (baştan). `azami` verilmezse `PARCA_ADET`.
+ * kayıtlar teslim alınmış sayılır ve `sonra_sira`'dan sonrası gelir. Farklıysa, `null`'sa ya da `sonra_sira`
+ * PC'nin verdiği son sırayı aşıyorsa onay yoktur, imleç 0 sayılır (baştan). `azami` verilmezse `PARCA_ADET`.
  */
 export const GozlemIste = gozlemMesaj("iste", {
   gunluk_id: GozlemGunlukId.nullable(),
@@ -312,7 +313,8 @@ export const GozlemWelcome = gozlemMesaj("welcome", {
 });
 /**
  * `iste`'nin yanıtı. `kayitlar` sıra artan; her biri `son_sira`'dan küçük ya da eşit. `son_sira` telefonun yeni
- * imlecidir (kayıt yoksa isteğin geçerli imleci). `devami`: PC'de bundan sonra kayıt var. `gunluk_id` bu
+ * imlecidir (kayıt yoksa isteğin geçerli imleci; baştan sayıldıysa 0, yollanan imleçten küçük olabilir). `devami`:
+ * PC'de bundan sonra kayıt var. `gunluk_id` bu
  * kayıtların günlüğü; telefonunkinden farklıysa telefon "Günlük kimliği değişince" yolunu izler.
  */
 export const GozlemParca = gozlemMesaj("parca", {

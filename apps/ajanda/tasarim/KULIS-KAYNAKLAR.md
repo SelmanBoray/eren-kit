@@ -396,15 +396,20 @@ K4'ün kalan yarısıdır.
   `parca{gunluk_id, kayitlar, son_sira, devami}` (yinelenir; boş ve `devami` yanlış parçada biter) → telefon
   kapatır. Öteki yukarı çerçeveler: `ayar{kaynak, acik, basliklar?}` ve `sil{kaynak?}`; ikisine de
   `tamam{islem, kaynaklar}`. Ret `error{code}` + kapanış. PC'de günlük yoksa `gunluk_id` `null`, parça boş, dosya
-  oluşmaz. Telefon bir yanıtı beklemeden ikinci istek yollamaz (servis en çok 4 bekleyeni kabul eder).
+  oluşmaz. Telefon bir yanıtı beklemeden ikinci istek yollamaz (servis en çok 4 bekleyeni kabul eder; istemcinin
+  okumadığı yanıt 1 MiB'ı aşmışken yeni iş başlamaz, bağlantı kapanır: okumayan istemci paylaşılan süreçte belleği
+  büyütemez). `ayar` kanal genelinde dakikada en çok 10'dur (her biri yoklayıcıyı başlatıp durdurabilir).
 - **Değişmezler [K].** (1) Yukarı çerçevelerin hiçbiri serbest metin ya da gözlem verisi taşıyamaz: her metin alanı
   sabit biçimli kimlik ya da kapalı listedir, dizi ve iç içe nesne yoktur, şema katıdır (protokol testi şemanın
   yapısından sabitler). (2) `gunluk_id` değişmişse telefon imlecini 0'a çeker ve baştan çeker; kayıtları kimlikle
   (`sira` dışındaki bütün alanlar, `gozlemKaydiAnahtari`) tekilleştirerek ekler ve **hiçbir kaydı atmaz**: PC'nin
   artık tutmadığı geçmiş telefonda kalır (karar aşağıda). (3) Parça en çok 500 kayıt ve kayıtları en çok 256 KiB.
-  (4) `iste` teslim onayıdır: kimlik tutuyorsa `sonra_sira`'ya kadar olanlar teslim alınmış sayılır; tutmuyorsa onay
-  yoktur, imleç 0'dır. Telefon bir parçayı ve yeni imleci kalıcı yazmadan sonraki `iste`'yi yollamaz. (5) Ekleme
-  hatasından sonra sıra numaralarında boşluk olabilir; telefon sıranın yoğun olduğunu varsaymaz. (6) PC kaydı
+  (4) `iste` teslim onayıdır: kimlik tutuyorsa ve `sonra_sira` PC'nin verdiği son sırayı aşmıyorsa `sonra_sira`'ya
+  kadar olanlar teslim alınmış sayılır; değilse onay yoktur, imleç 0'dır (sayacı aşan imleç, telefon hatası ya da
+  geri yüklenmiş yedek, sonradan yazılacak ve hiç gönderilmemiş kayıtları onaylardı). Telefon bir parçayı ve yeni
+  imleci kalıcı yazmadan sonraki `iste`'yi yollamaz. (5) Ekleme hatasından sonra sıra numaralarında boşluk olabilir;
+  telefon sıranın yoğun olduğunu varsaymaz. Bozuk günlük satırı (tam sayı olmayan ya da çift sıra, şemaya uymayan
+  kayıt) kanalı tıkamaz: atlanır, imleç onu geçer, günlüğe hata düzeyinde sırası ve alan adı yazılır. (6) PC kaydı
   yazıldıktan sonra değişmez; aynı kimlikli iki kayıt aynı kayıttır.
 - **Karar (2026-12-03): telefon, PC'nin artık tutmadığı geçmişi kaybetmez.** Eski değişmez 2'de kimlik yenilenince
   telefon PC defterinin tamamını (400 güne kadar) atıp PC'den en çok 60 günü geri alırdı. Yerine: telefon PC'nin
@@ -416,9 +421,12 @@ K4'ün kalan yarısıdır.
   ve bağlantıda `iste`'den önce `sil` olarak gider.
 - **Teslim ve ömür.** Teslim alınan kayıt 7 gün sonra, teslim alınmayan en çok 60 gün sonra silinir (§5.2). `sil`
   günlük kimliğini ve sayacı değiştirmez; kaynak açıksa açık dilimi de atar (silme anından öncesi bir daha yazılmaz).
+  Teslim onayı ve `sil` cihaz başına değil, PC günlüğünündür: birden çok ajanda cihazı eşleşmişse (depo buna izin
+  verir) birinin onayı ötekini beklemez, ötekinin almadığı kayıt da 7 gün sonra silinir. Günlük tek telefonun
+  teslim tamponudur; kabul edilen sınır `GOZLEM.md` "Birden çok ajanda cihazı"nda.
 - **Mahremiyet (§3.3, §3.4 b).** Kanal modülünü yalnız gateway, Kulis'i yalnız `ana` içe aktarır; asistan araçları,
   köprü ve konuşmanın içe aktarma kapanışında ikisi de yoktur (test). Kayıtlar yalnız `/gozlem` bağlantısına yazılır:
-  `eren.db`'ye girmez, servis günlüğüne yalnız sayı, kod ve cihaz kimliği, hataya yalnız hata türü yazılır;
+  `eren.db`'ye girmez, servis günlüğüne yalnız sayı, kod, şema alan adı ve cihaz kimliği, hataya yalnız hata türü yazılır;
   geçici kökte gerçek soketle uçtan uca test `eren.db` dosyasını ve günlüğü tarar.
 - **Kayıt türleri.**
 
@@ -710,7 +718,7 @@ Not (2026-11-29): medya sitelerinde ve oynatıcılarda başlık "ad" olarak yaz�
 | K3 | Antivirüs yoklayıcıyı işaretliyor mu | Kendi makinede 3 gün | Süreç içi yerel çağrıya geç |
 | K1 (2026-11-29, kod main'de; cihazda hiç çalışmadı) | **[D?]** Manifest süzgecinin değer biçimi (`dumpsys notification`); bir gecede oluşan dönemler ve boşluk saatleri (bir şey çalmıyorken süreç ölürse kapsam yalnız saatlik işle uzar, uzun "bilinmiyor" aralıkları çıkabilir); sık durum yayınlayan uygulamada yazımın seyrelmesi (`medya-imlec.tsv` değişim zamanı); çalarken silme; sesli mesajın deftere düşmemesi; 2 dp noktaların gerçek ekranda okunması; izni bugün verince önceki sayfaların eskisiyle aynı kalması; tarihi yıllar ileri alıp geri alınca geçmişin durması | Cihazda, yukarıdaki satırlarla birlikte | Noktalar okunmuyorsa adım ya da çap ayarlanır; öteki bulgularda sonuca göre düzeltilir |
 | K3 (2026-11-29, kod main'de; varsayılan kapalı, canlıya kurulmadı) | **[D?]** Kilit canlı ölçülmedi (`-AralikMs 2000 -Adet 30` ile Win+L); gizli pencere tanıma (Edge ve Firefox dışında); kumanda girdisi; 3 gün ölçütü ve antivirüs | Kurulumdan sonra kendi makinede | Gizli pencere kuralı daraltılır ya da kullanıcı `--basliksiz` kullanır |
-| K4 (2026-12-03, servis ucu ve sözleşme `kulis-kanal` dalında; telefon istemcisi yok) | **[D?]** Gerçek telefondan Tailscale üzerinden çekme (yalnız 127.0.0.1 gerçek soket ve sahte soketle sınandı); 60 günlük dolu günlükte ilk çekmenin süresi ve belleği; Kotlin istemcisinin vektörlerle sınanması | Telefon istemcisi yazılınca cihazda, `servis.log` `gozlem_parca` satırlarıyla | Parça boyu (`azami`) küçültülür; sözleşme değişirse sürüm artar |
+| K4 (2026-12-03, servis ucu ve sözleşme `kulis-kanal` dalında; telefon istemcisi yok) | **[D?]** Gerçek telefondan Tailscale üzerinden çekme (yalnız 127.0.0.1 gerçek soket ve sahte soketle sınandı); 60 günlük dolu günlükte ilk çekmenin süresi ve belleği; Kotlin istemcisinin vektörlerle sınanması; gönderim tamponu sınırının (1 MiB, `bufferedAmount`) gerçek sokette okumayan istemciyi kesmesi (yalnız sahte bağlantıyla sınandı) | Telefon istemcisi yazılınca cihazda, `servis.log` `gozlem_parca` satırlarıyla | Parça boyu (`azami`) küçültülür; sözleşme değişirse sürüm artar |
 | K7 | Steam yanıt alanları ve sayacın güncellenme gecikmesi | Bir oyun oturumunda 5 dakikada bir sorgu | §6.3 kural 6 sıkılaştırılır |
 | K9 | İkinci hesap ana hesabın sürelerini görebiliyor mu; son oynama anının anlamı; sayaç gecikmesi | Ayrı hesapla deney | Soru 1'e dönülür |
 

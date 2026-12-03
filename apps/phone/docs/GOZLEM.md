@@ -99,14 +99,19 @@ gelir; birleştirmek motorun işidir.
 
 Telefon kalıcı olarak `(gunluk_id, imlec)` tutar (ilk kurulumda `(null, 0)`).
 
-- `iste{gunluk_id, sonra_sira}`: `gunluk_id` PC'nin günlük kimliğiyle aynıysa `sonra_sira`'ya kadar olan bütün
-  kayıtlar **teslim alınmış** sayılır ve `sonra_sira`'dan büyük sıralı kayıtlar gelir. Farklıysa ya da `null`'sa
-  hiçbir şey onaylanmaz ve imleç 0 sayılır (baştan).
-- `parca.son_sira` telefonun yeni imlecidir; kayıt yoksa isteğin geçerli imlecidir (kimlik tutmadıysa 0).
+- `iste{gunluk_id, sonra_sira}`: `gunluk_id` PC'nin günlük kimliğiyle aynıysa ve `sonra_sira` PC'nin verdiği son
+  sırayı aşmıyorsa `sonra_sira`'ya kadar olan bütün kayıtlar **teslim alınmış** sayılır ve `sonra_sira`'dan büyük
+  sıralı kayıtlar gelir. Kimlik farklıysa, `null`'sa ya da `sonra_sira` PC'nin sayacından büyükse (telefon hatası,
+  geri yüklenmiş yedek ya da PC durum dosyası) hiçbir şey onaylanmaz ve imleç 0 sayılır (baştan).
+- `parca.son_sira` telefonun yeni imlecidir; kayıt yoksa isteğin geçerli imlecidir (baştan sayıldıysa 0). Bu yüzden
+  `son_sira` yollanan `sonra_sira`'dan **küçük** olabilir; telefon onu olduğu gibi saklar (imlecin hiç azalmadığını
+  varsaymaz). Tekilleştirme sayesinde baştan çekmek bir şey kaybettirmez, çiftlemez.
 - PC teslim alınan kaydı teslimden 7 gün sonra siler; teslim alınmayan kayıt en çok 60 gün bekler. Uzun geçmişi
   yalnız telefon tutar. Bu yüzden telefon bir parçanın kayıtlarını **ve** yeni imleci kalıcı olarak yazmadan sonraki
   `iste`'yi yollamaz.
-- Parçada kayıt yoksa ama `devami` doğruysa (servis şemaya uymayan bir kaydı atlamıştır) telefon yeni imleçle sürer.
+- Servis bozuk kaydı (şemaya uymayan; PC günlüğünde sırası tam sayı olmayan ya da çift) atlar ve imleç onu geçer:
+  `son_sira` parçanın son kaydının sırasından büyük olabilir. Parçada kayıt yoksa ama `devami` doğruysa telefon
+  yeni imleçle sürer. Atlanan kayıt telefona hiç gelmez; PC günlüğüne hata düzeyinde (içeriksiz) yazılır.
 
 ### İstemci akışı (bir çekme)
 
@@ -124,16 +129,26 @@ bağlantıyı kapat (1000)
 
 Son, boş `parca`'yı getiren `iste` ondan önceki her şeyi onaylar; ek bir onay çerçevesi yoktur. `azami` verilmezse
 500'dür; daha küçük parça istemek serbesttir. Telefon bir yanıtı beklemeden ikinci istek yollamamalıdır: servis
-bağlantı başına en çok 4 bekleyen çerçeve kabul eder, fazlası `gecersiz_mesaj` + kapanış.
+bağlantı başına en çok 4 bekleyen çerçeve kabul eder, fazlası `gecersiz_mesaj` + kapanış. Ayrıca bir çerçevenin işi
+başlarken bağlantıda telefonun henüz okumadığı aşağı veri 1 MiB'ı aşıyorsa iş koşmaz, `gecersiz_mesaj` + kapanış
+(okumadan istek yollayan istemci PC servisinin belleğini büyütemez). Yanıtı okuyup sonra isteyen istemci bu sınıra
+hiç değmez.
 
 Ne zaman çekilir (tasarım §5.3): gözlemin saatlik işinde ağ varsa; Kulis açılınca son çekme 2 dakikadan eskiyse.
 
 ### Kayıt kimliği ve tekilleştirme
 
-Kaydın kimliği `sira` dışındaki bütün alanlarıdır (`gozlemKaydiAnahtari`: alan adları sıralı JSON; vektörde
-örnekleri var). PC bir kaydı yazdıktan sonra değiştirmez; aynı kimlikli iki kayıt aynı kayıttır. Telefon her eklemede
-kimlikle tekilleştirir (ör. PC defterinde bu alanlar üzerinde tekil dizin; `sira` ve `gunluk_id` ayrıca saklanabilir
-ama tekillik onlarla kurulmaz).
+Kaydın kimliği `sira` dışındaki bütün alanlarıdır. PC bir kaydı yazdıktan sonra değiştirmez; aynı kimlikli iki kayıt
+aynı kayıttır. Telefon her eklemede kimlikle tekilleştirir (ör. PC defterinde bu alanlar üzerinde tekil dizin; `sira`
+ve `gunluk_id` ayrıca saklanabilir ama tekillik onlarla kurulmaz).
+
+Kimlik anahtarı kabloya çıkmaz: PC onu ne yollar ne bekler, servisin hiçbir davranışı ona dayanmaz. Telefonun
+anahtarı yalnız telefonda **belirlenimci** (aynı kayıt hep aynı anahtar, telefon sürümleri arasında da: anahtar
+telefonun deposunda durur) ve **birebir** (farklı alan değerleri farklı anahtar; yok alan ile boş metin ayrı) olmalı;
+PC'nin `gozlemKaydiAnahtari` çıktısıyla bayt bayt aynı olması gerekmez. `gozlemKaydiAnahtari` (alan adları sıralı
+`JSON.stringify`) bir örnek uygulamadır; vektördeki `kayit_anahtari[]` örnekleri yalnız yazdırılabilir karakter
+taşır ve alan kümesini gösterir. Denetim karakteri ya da eşsiz vekil (lone surrogate) taşıyan metnin kaçışı
+tanımlanmamıştır, telefonda kendi kodlayıcısının tutarlı çıktısı yeter.
 
 ### Günlük kimliği değişince (karar 2026-12-03)
 
@@ -154,7 +169,9 @@ bilgisi istemez.
 `ayar{kaynak:"pc", acik, basliklar?}` PC'deki `kulis\ayar.json`'u yazar ve hemen uygular (`acik:true` PC yoklayıcısını
 başlatır, `false` durdurur; `eren kulis pc ac|kapat` ile aynı dosya). Yanıt `tamam{islem:"ayar", kaynaklar}`: güncel
 anahtarlar. `welcome.kaynaklar` da her bağlantıda güncel anahtarları verir; başka yerden (PC'deki komut) değişmiş
-olabilir.
+olabilir. Servis dakikada en çok 10 `ayar` kabul eder (bütün bağlantılar toplamı; yeniden bağlanmak sayacı
+sıfırlamaz): fazlası uygulanmaz, `error{gecersiz_mesaj}` + kapanış. Telefon `ayar`'ı yalnız kullanıcı anahtarı
+değiştirince yollar.
 
 ## Silme (`sil`)
 
@@ -163,6 +180,20 @@ silme anından öncesi bir daha yazılmaz. Günlük kimliği ve sıra sayacı de
 Yanıt `tamam{islem:"sil", kaynaklar}`. İdempotenttir. Telefon kullanıcının "PC verisini sil" isteğini kalıcı bir
 kuyruğa koyar ve bağlantıda `iste`'den önce yollar: böylece bir kimlik değişiminden sonraki baştan çekme silinen
 kayıtları geri getirmez. `sil` telefonun kendi kopyasına dokunmaz; onu telefon siler.
+
+## Birden çok ajanda cihazı
+
+PC aynı anda birden çok ajanda cihazını eşleşmiş tutabilir (her `eslestir --ajanda` yeni bir cihaz ekler, öncekini
+kaldırmaz). PC'nin gözlem günlüğü ise tek telefonun teslim tamponudur: imleç onayı ve `sil` cihaz başına değil,
+günlüğündür. Sonuçları (kabul edilen sınır):
+
+- Bir cihazın onayı ötekini beklemez: ötekinin henüz çekmediği kayıt, ilkinin onayından 7 gün sonra PC'den silinir
+  ve öteki cihaza hiç gelmez. Silinmemiş her kayıt ise her cihaza gelir (onay kaydı gizlemez; her cihaz kendi
+  imleciyle çeker).
+- Herhangi bir cihazın `sil`'i PC'deki kopyayı herkes için siler.
+
+Gözlem geçmişini tek telefon tutar; ikinci ajanda cihazı (ör. eski telefon) PC gözlemlerini eksik görebilir. Eski
+cihazın eşleşmesi `eslestir --ajanda --kaldir <kimlik>` ile kaldırılır.
 
 ## Saat farkı
 
@@ -177,7 +208,7 @@ notu alır (tasarım §5.3). Kayıt zamanları düzeltilmeden saklanır.
 | `code` | Ne zaman | WebSocket kapanışı | Telefon ne yapar |
 |---|---|---|---|
 | `protokol_uyumsuz` | `v` 1 değil | 1002 | "PC servisi güncel değil" |
-| `gecersiz_mesaj` | şemaya uymayan ya da bilinmeyen çerçeve; sıra sınırı aşıldı | 1008 | hata (istemci hatası) |
+| `gecersiz_mesaj` | şemaya uymayan ya da bilinmeyen çerçeve; sıra sınırı (4 bekleyen), okunmamış veri sınırı (1 MiB) ya da `ayar` sınırı (dakikada 10) aşıldı | 1008 | hata (istemci hatası) |
 | `mesaj_cok_buyuk` | yukarı çerçeve 4 096'yı aştı | 1009 | hata |
 | `zaman_asimi` | 10 sn'de kimlik bitmedi | 1008 | sonra yeniden dene |
 | `ic_hata` | PC'de disk ya da iç hata | 1011 | sonra yeniden dene; imleç değişmez |
@@ -195,8 +226,8 @@ henüz desteklemiyor" diye gösterir ve PC kaynaklarını "PC ile eşleşmedi" y
 - Yukarı çerçevelerin her metin alanı sabit biçimli bir kimliktir (cihaz kimliği, nonce, imza, günlük kimliği,
   kapalı liste); dizi ve iç içe nesne yoktur. Protokol testi (`protocol/test/gozlem.test.ts`) bunu şemanın yapısından
   sabitler: telefon istese de gözlem verisi yollayamaz.
-- Servis gözlem verisini yalnız bu bağlantıya yazar: `eren.db`'ye girmez, servis günlüğüne yalnız sayı, kod ve cihaz
-  kimliği, hata için yalnız hata türü yazılır (`server/test/gozlem-kanal.test.ts`, `gozlem-uctan-uca.test.ts`). Kanal
+- Servis gözlem verisini yalnız bu bağlantıya yazar: `eren.db`'ye girmez, servis günlüğüne yalnız sayı, kod, şema
+  alan adı ve cihaz kimliği, hata için yalnız hata türü yazılır (`server/test/gozlem-kanal.test.ts`, `gozlem-uctan-uca.test.ts`). Kanal
   modülünü (`gateway-gozlem.ts`) yalnız gateway, Kulis'i yalnız `ana` içe aktarır; asistan araçlarının ve konuşmanın
   içe aktarma kapanışında ikisi de yoktur (`kulis-bagimlilik.test.ts`).
 
@@ -210,7 +241,8 @@ henüz desteklemiyor" diye gösterir ve PC kaynaklarını "PC ile eşleşmedi" y
   çerçevelerin (kayıt, başlık, serbest metin, zaman aralığı, aşağı türleri) hepsi geçersiz örnekte.
 - `imza.metinler[]`: `{girdi, metin}` iki rol için; `imza.ornek`: `{acik_anahtar (SPKI DER base64), metin, imza}`
   gerçek P-256 imzası (telefon rolü).
-- `kayit_anahtari[]`: `{kayit, anahtar}`: `gozlemKaydiAnahtari` çıktısı.
+- `kayit_anahtari[]`: `{kayit, anahtar}`: `gozlemKaydiAnahtari` çıktısı (örnek; telefonun anahtarının bununla bayt
+  bayt aynı olması gerekmez, bkz. "Kayıt kimliği ve tekilleştirme").
 
 Kotlin tarafı bu dosyayı kendi çözücüsü, imza doğrulaması ve tekilleştirme anahtarıyla sınamalıdır.
 
