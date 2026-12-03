@@ -18,12 +18,36 @@ import javax.xml.parsers.DocumentBuilderFactory
  * metni ("Bildirim metni okunmaz.") onunla birlikte değişmelidir.
  *
  * `MedyaDinleyiciTest` ayrıdır ve değişmez: çalan medyanın dinleyicisi bildirimlere hiç dokunmaz.
+ *
+ * Neyi kanıtlar: dinleyicinin her üye başvurusu ve her `invokedynamic`'i tanımıyla izin listesindedir (yardımcıya,
+ * uzantıya, yansımaya, `Object.toString`'e, dize birleştirmeye, taban sınıfın `this` üzerinden çağrılan yöntemine giden
+ * yol listeyi değiştirmeden açılamaz; `BildirimSizintiOrnekleri.kt` bunu denetleyicinin kendisine sınatır) ve
+ * uygulamada bildirim ve sıralama tiplerinin geçtiği tek dinleyici sınıfı budur. Neyi kanıtlayamaz: yerel (JNI) kod
+ * ya da çalışırken yüklenen kod; başka bir sınıfta çalışırken birleştirilen adla yansıma; izinli alanların (kısayolun
+ * kısa adı, paket) içine uygulamanın gerçekte ne koyduğu (cihazda doğrulanır).
  */
 class BildirimDinleyiciTest {
     private val sinif = BildirimDinleyici::class.java
 
-    /** Sabit havuzundan çözülenler: başvurulan üyeler (sahip, ad), sınıf adları, dize sabitleri, bütün Utf8 girdileri. */
-    private class Havuz(val uyeler: Set<Pair<String, String>>, val siniflar: Set<String>, val dizeler: Set<String>, val utf8: Set<String>)
+    /** Başvurulan bir üye: sahibi, adı ve JVM tanımı (bağımsız değişken ve dönüş tipleri). */
+    private data class Uye(val sahip: String, val ad: String, val tanim: String)
+
+    /**
+     * Sınıf dosyasından çözülenler: başvurulan üyeler (sahip, ad), aynılarının tanımlı hâli ([tamUyeler]),
+     * `invokedynamic` girdileri (ad ve tanım: lambda ve dize birleştirme), sınıf adları, dize sabitleri, bütün Utf8
+     * girdileri, üst sınıf ve sınıfın kendi tanımladığı alan ve yöntem adları.
+     */
+    private class Havuz(
+        val uyeler: Set<Pair<String, String>>,
+        val tamUyeler: Set<Uye>,
+        val dinamik: Set<Pair<String, String>>,
+        val siniflar: Set<String>,
+        val dizeler: Set<String>,
+        val utf8: Set<String>,
+        val ad: String,
+        val ust: String?,
+        val tanimlilar: Set<String>,
+    )
 
     private fun havuz(bayt: ByteArray): Havuz {
         val g = DataInputStream(ByteArrayInputStream(bayt))
@@ -35,7 +59,8 @@ class BildirimDinleyiciTest {
         val sinifAdi = HashMap<Int, Int>()
         val dize = ArrayList<Int>()
         val ref = ArrayList<Pair<Int, Int>>()
-        val ad = HashMap<Int, Int>()
+        val indy = ArrayList<Int>()
+        val ad = HashMap<Int, Pair<Int, Int>>()
         var i = 1
         while (i < n) {
             when (val etiket = g.readUnsignedByte()) {
@@ -48,10 +73,7 @@ class BildirimDinleyiciTest {
                 7 -> sinifAdi[i] = g.readUnsignedShort()
                 8 -> dize += g.readUnsignedShort()
                 9, 10, 11 -> ref += g.readUnsignedShort() to g.readUnsignedShort()
-                12 -> {
-                    ad[i] = g.readUnsignedShort()
-                    g.readUnsignedShort()
-                }
+                12 -> ad[i] = g.readUnsignedShort() to g.readUnsignedShort()
                 15 -> {
                     g.readUnsignedByte()
                     g.readUnsignedShort()
@@ -59,14 +81,127 @@ class BildirimDinleyiciTest {
                 16, 19, 20 -> g.readUnsignedShort()
                 17, 18 -> {
                     g.readUnsignedShort()
-                    g.readUnsignedShort()
+                    indy += g.readUnsignedShort()
                 }
                 else -> error("bilinmeyen sabit etiketi $etiket")
             }
             i++
         }
-        val uyeler = ref.map { (s, nt) -> utf.getValue(sinifAdi.getValue(s)) to utf.getValue(ad.getValue(nt)) }.toSet()
-        return Havuz(uyeler, sinifAdi.values.map { utf.getValue(it) }.toSet(), dize.map { utf.getValue(it) }.toSet(), utf.values.toSet())
+        g.readUnsignedShort()
+        val bu = utf.getValue(sinifAdi.getValue(g.readUnsignedShort()))
+        val ust = g.readUnsignedShort().takeIf { it != 0 }?.let { utf.getValue(sinifAdi.getValue(it)) }
+        repeat(g.readUnsignedShort()) { g.readUnsignedShort() }
+        val tanimlilar = HashSet<String>()
+        repeat(2) {
+            repeat(g.readUnsignedShort()) {
+                g.readUnsignedShort()
+                tanimlilar += utf.getValue(g.readUnsignedShort())
+                g.readUnsignedShort()
+                repeat(g.readUnsignedShort()) {
+                    g.readUnsignedShort()
+                    g.skipBytes(g.readInt())
+                }
+            }
+        }
+        val tam = ref.map { (s, nt) ->
+            val (a, t) = ad.getValue(nt)
+            Uye(utf.getValue(sinifAdi.getValue(s)), utf.getValue(a), utf.getValue(t))
+        }.toSet()
+        val dinamik = indy.map { nt -> ad.getValue(nt).let { (a, t) -> utf.getValue(a) to utf.getValue(t) } }.toSet()
+        return Havuz(
+            tam.map { it.sahip to it.ad }.toSet(), tam, dinamik, sinifAdi.values.map { utf.getValue(it) }.toSet(),
+            dize.map { utf.getValue(it) }.toSet(), utf.values.toSet(), bu, ust, tanimlilar,
+        )
+    }
+
+    /**
+     * Dinleyici sınıfının (ve iç sınıflarının) **bütün** başvurularını denetler; döner: ihlaller (boşsa temiz).
+     * - Bildirim tiplerinin üyeleri: yalnız [izinli].
+     * - Sınıfın kendisine (ya da iç sınıfına) başvuru: yalnız orada tanımlı üyeler ve taban sınıftan [TABAN_IZINLI]
+     *   (`this` üzerinden çağrılan taban yöntemin sahibi dinleyicinin kendisidir: `getActiveNotifications` böyle gelir).
+     * - Taban sınıflar ([TABANLAR]) üzerinden: yalnız [TABAN_IZINLI].
+     * - Öteki her başvuru tanımıyla birlikte [GENEL_IZINLI]'de olmalı: yardımcıya, uzantıya, yansımaya, `toString`'e,
+     *   dize birleştirmeye giden her yol listeyi değiştirmeyi gerektirir.
+     * - `invokedynamic` (lambda, dize birleştirme): ad ve tanım [DINAMIK_IZINLI]'de olmalı.
+     */
+    private fun ihlaller(siniflar: Map<String, ByteArray>): List<String> {
+        val havuzlar = siniflar.values.map(::havuz)
+        val kendi = havuzlar.map { it.ad }.toSet()
+        val tanimli = havuzlar.flatMap { it.tanimlilar }.toSet()
+        val sonuc = ArrayList<String>()
+        for (h in havuzlar) {
+            for (u in h.tamUyeler) {
+                val izin = izinli[u.sahip]
+                val tamam = when {
+                    izin != null -> u.ad in izin
+                    u.sahip in kendi -> u.ad in tanimli || u.ad in TABAN_IZINLI
+                    u.sahip in TABANLAR -> u.ad in TABAN_IZINLI
+                    else -> "${u.sahip}.${u.ad}${u.tanim}" in GENEL_IZINLI
+                }
+                if (!tamam) sonuc += "${h.ad}: ${u.sahip}.${u.ad}${u.tanim}"
+            }
+            for (d in h.dinamik) if (d !in DINAMIK_IZINLI) sonuc += "${h.ad}: invokedynamic ${d.first}${d.second}"
+        }
+        return sonuc
+    }
+
+    private companion object {
+        val TABANLAR = setOf(
+            "android/service/notification/NotificationListenerService", "android/app/Service",
+            "android/content/ContextWrapper", "android/content/Context",
+        )
+
+        /** Uygulamanın yalnız kendi bildirimlerini okuyan sınıfları (kaçırılan alarm özeti). */
+        val KENDI_BILDIRIMLERI = setOf("dev/eren/ajanda/alarm/Bildirimler")
+
+        /** Taban sınıftan kullanılanlar: kurucu, `super.onDestroy()`, uygulama bağlamı ve kendi paket adı. */
+        val TABAN_IZINLI = setOf("<init>", "onDestroy", "getApplicationContext", "getPackageName")
+
+        /**
+         * Dinleyicinin bildirim tipleri dışında yaptığı her çağrı, tanımıyla (`sahip.adTanım`). `Object` alan genel yöntemler yalnız
+         * zararsızlar (eşitlik ve boşluk denetimi, tek öğeli liste): `Object.toString` **yoktur** (kısa ad
+         * `StringBuilder(CharSequence)` ile dizeye çevrilir), yansıma yoktur.
+         */
+        val GENEL_IZINLI: Set<String> = setOf(
+            "java/lang/Object.<init>()V",
+            "java/lang/Object.getClass()Ljava/lang/Class;",
+            "java/lang/Class.getSimpleName()Ljava/lang/String;",
+            "java/lang/Integer.valueOf(I)Ljava/lang/Integer;",
+            "java/lang/System.currentTimeMillis()J",
+            "java/lang/StringBuilder.<init>(Ljava/lang/CharSequence;)V",
+            "java/lang/StringBuilder.toString()Ljava/lang/String;",
+            "java/util/concurrent/ExecutorService.execute(Ljava/lang/Runnable;)V",
+            "java/lang/invoke/LambdaMetafactory.metafactory(Ljava/lang/invoke/MethodHandles\$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodHandle;Ljava/lang/invoke/MethodType;)Ljava/lang/invoke/CallSite;",
+            "java/lang/invoke/StringConcatFactory.makeConcatWithConstants(Ljava/lang/invoke/MethodHandles\$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/invoke/CallSite;",
+            "kotlin/collections/CollectionsKt.emptyList()Ljava/util/List;",
+            "kotlin/collections/CollectionsKt.listOf(Ljava/lang/Object;)Ljava/util/List;",
+            "kotlin/jvm/internal/Intrinsics.areEqual(Ljava/lang/Object;Ljava/lang/Object;)Z",
+            "kotlin/jvm/internal/Intrinsics.checkNotNull(Ljava/lang/Object;)V",
+            "kotlin/jvm/internal/Intrinsics.checkNotNullExpressionValue(Ljava/lang/Object;Ljava/lang/String;)V",
+            "android/os/Build\$VERSION.SDK_INTI",
+            "android/os/Process.myUserHandle()Landroid/os/UserHandle;",
+            "android/util/Log.w(Ljava/lang/String;Ljava/lang/String;)I",
+            // Kendi tipleri: hepsinin girdisi temel tip ya da dize; bildirim nesnesi alan yok.
+            "dev/eren/ajanda/gozlem/BildirimAni.<init>(JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V",
+            "dev/eren/ajanda/gozlem/BildirimBaglantisi.INSTANCELdev/eren/ajanda/gozlem/BildirimBaglantisi;",
+            "dev/eren/ajanda/gozlem/BildirimBaglantisi.baglandi(J)V",
+            "dev/eren/ajanda/gozlem/BildirimBaglantisi.koptu()V",
+            "dev/eren/ajanda/gozlem/BildirimSuzgeci.INSTANCELdev/eren/ajanda/gozlem/BildirimSuzgeci;",
+            "dev/eren/ajanda/gozlem/BildirimSuzgeci.kategori(Ljava/lang/String;)Ljava/lang/String;",
+            "dev/eren/ajanda/gozlem/BildirimSuzgeci.sayilir(Ljava/lang/String;Ljava/lang/String;ZILjava/lang/Integer;)Z",
+            "dev/eren/ajanda/gozlem/BildirimTekillestirici.<init>(IILkotlin/jvm/internal/DefaultConstructorMarker;)V",
+            "dev/eren/ajanda/gozlem/BildirimTekillestirici.yeniMi(Ljava/lang/String;J)Z",
+            "dev/eren/ajanda/gozlem/Gozlem.INSTANCELdev/eren/ajanda/gozlem/Gozlem;",
+            "dev/eren/ajanda/gozlem/Gozlem.getYurutucu()Ljava/util/concurrent/ExecutorService;",
+            "dev/eren/ajanda/gozlem/Gozlem.motor\$default(Ldev/eren/ajanda/gozlem/Gozlem;Landroid/content/Context;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Ldev/eren/ajanda/gozlem/GozlemMotoru;",
+            "dev/eren/ajanda/gozlem/GozlemMotoru.bildirimler(Ljava/util/List;J)V",
+        )
+
+        /** Lambda (motora gönderim: bağlam, anlar, bağlantı anı) ve yalnız dize alan dize birleştirme. */
+        val DINAMIK_IZINLI: Set<Pair<String, String>> = setOf(
+            "run" to "(Landroid/content/Context;Ljava/util/List;J)Ljava/lang/Runnable;",
+            "makeConcatWithConstants" to "(Ljava/lang/String;)Ljava/lang/String;",
+        )
     }
 
     /** [c] ve iç sınıflarının derlenmiş hâli (ad -> bayt kodu). */
@@ -112,6 +247,68 @@ class BildirimDinleyiciTest {
             val izin = izinli[sahip] ?: continue
             assertTrue("$sahip.$ad okunuyor: izin listesinde yok (bildirim metni okunmaz sözü)", ad in izin)
         }
+    }
+
+    /** Dinleyicinin bütün başvuruları izin listelerinde: bildirim tipleri dışından da hiçbir yol açık değil. */
+    @Test
+    fun dinleyicininButunBasvurulariIzinli() {
+        val l = ihlaller(derlenmisler(sinif))
+        assertTrue("izin listelerinde olmayan başvurular:\n" + l.sorted().joinToString("\n"), l.isEmpty())
+    }
+
+    /**
+     * Denetleyicinin kendisi sınanır: bilinen sızıntı yollarının her biri (`BildirimSizintiOrnekleri.kt`; yardımcı,
+     * yansıma, dize kalıbı, taban sınıf, lambda, uzantı) en az bir ihlal verir. Eski denetleyici (yalnız bildirim
+     * tiplerinin üyelerine bakan) bunların çoğunu geçiriyordu.
+     */
+    @Test
+    fun denetleyiciBilinenSizintiYollariniYakalar() {
+        val ornekler = listOf(
+            SizintiYardimla::class.java, SizintiYansima::class.java, SizintiDize::class.java, SizintiTaban::class.java,
+            SizintiLambda::class.java, SizintiUzanti::class.java,
+        )
+        val gecen = ornekler.filter { ihlaller(derlenmisler(it)).isEmpty() }.map { it.simpleName }
+        assertEquals("denetleyiciden geçen sızıntı örnekleri", emptyList<String>(), gecen)
+    }
+
+    /**
+     * Uygulamanın bütün derlenmiş sınıfları: başka uygulamaların bildirimine ancak `StatusBarNotification` ya da
+     * sıralama tipleriyle ulaşılır (dinleyicinin geri çağrısı, `getActiveNotifications`, `getSnoozedNotifications`,
+     * `getCurrentRanking` hep bu tipleri döner). Bu tiplerin geçtiği tek sınıf dinleyicidir; bildirim dinleyicisi
+     * olan sınıflar yalnız ikisidir; bildirim ek alanlarının anahtarları (`android.title` …) hiçbir sınıfta geçmez.
+     */
+    @Test
+    fun uygulamadaBildirimeUlasanTekSinifDinleyici() {
+        val adres = checkNotNull(sinif.classLoader.getResource(sinif.name.replace('.', '/') + ".class"))
+        val on = "dev/eren/ajanda/"
+        val dosyalar: List<ByteArray> = if (adres.protocol == "jar") {
+            val jar = (adres.openConnection() as java.net.JarURLConnection).jarFile
+            jar.entries().asSequence().filter { it.name.startsWith(on) && it.name.endsWith(".class") }
+                .map { e -> jar.getInputStream(e).use { it.readBytes() } }.toList()
+        } else {
+            // .../dev/eren/ajanda/gozlem/BildirimDinleyici.class -> .../dev/eren/ajanda
+            File(File(adres.toURI()).parentFile, "..").canonicalFile.walkTopDown()
+                .filter { it.isFile && it.name.endsWith(".class") }.map { it.readBytes() }.toList()
+        }
+        assertTrue("uygulamanın sınıfları bulunamadı: $adres", dosyalar.size > 200)
+        val tipler = listOf(sbn, ranking, rankingMap)
+        val ekAnahtarlari = Regex("^android\\.(title|text|bigText|subText|summaryText|infoText|textLines|messages|historic|conversationTitle|people|selfDisplayName|messagingUser|callPerson)")
+        val dinleyiciler = HashSet<String>()
+        val ihlal = ArrayList<String>()
+        for (d in dosyalar) {
+            val h = havuz(d)
+            if (h.ust == "android/service/notification/NotificationListenerService") dinleyiciler += h.ad
+            val bizim = h.ad == "dev/eren/ajanda/gozlem/BildirimDinleyici" || h.ad.startsWith("dev/eren/ajanda/gozlem/BildirimDinleyici$")
+            // Uygulamanın kendi bildirimlerini okuyan sınıf: `NotificationManager.getActiveNotifications` yalnız
+            // çağıran uygulamanın bildirimlerini döner. Dinleyici değildir, sıralamaya ve dinleyici tipine dokunmaz.
+            val kendiBildirimi = h.ad in KENDI_BILDIRIMLERI &&
+                Uye("android/app/NotificationManager", "getActiveNotifications", "()[L$sbn;") in h.tamUyeler &&
+                h.utf8.none { ranking in it || rankingMap in it || "NotificationListenerService" in it }
+            if (!bizim && !kendiBildirimi) for (t in tipler) if (h.utf8.any { t in it }) ihlal += "${h.ad}: $t"
+            for (s in h.dizeler) if (ekAnahtarlari.containsMatchIn(s)) ihlal += "${h.ad}: \"$s\""
+        }
+        assertEquals(setOf("dev/eren/ajanda/gozlem/BildirimDinleyici", "dev/eren/ajanda/gozlem/MedyaDinleyici"), dinleyiciler)
+        assertTrue("bildirime ulaşan başka sınıf:\n" + ihlal.joinToString("\n"), ihlal.isEmpty())
     }
 
     @Test

@@ -92,7 +92,8 @@ class BildirimDinleyici : NotificationListenerService() {
             val k = r.conversationShortcutInfo
             if (k != null) {
                 kisayol = k.id
-                ad = k.shortLabel?.toString()
+                // `Object.toString` değil: bayt kodu testi `toString`'e giden genel yolu kapalı tutar.
+                ad = k.shortLabel?.let { StringBuilder(it).toString() }
             }
         }
         return BildirimAni(sbn.postTime, paket, BildirimSuzgeci.kategori(n.category), kisayol, ad)
