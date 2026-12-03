@@ -400,7 +400,7 @@ def test_kopru_servis_kapali_salt_okunur_ve_kuyruk(ortam):
     assert not s.get("isError") and "Zeybekoloji" in metin_of(s)
 
     s = k.arac("beyin_yaz", metin="Kullanıcı davul çalmayı sever", dugum_id=ortam["dugum"])
-    assert "kuyru" in metin_of(s).lower()  # "kuyruğa" (ğ) biçimi
+    assert "queued" in metin_of(s).lower()
     assert os.path.exists(ortam["kuyruk"])
     with open(ortam["kuyruk"], encoding="utf-8") as f:
         satirlar = [ln for ln in f if ln.strip()]

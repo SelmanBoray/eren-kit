@@ -27,8 +27,8 @@ from tests._surec import YENI_OTURUM, agaci_oldur
 
 SRC = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "src"))
 
-KAPALI_METNI = "Servis kapalı; düzeltme yapılmadı (kuyruğa alınmaz)."
-SIR_METNI = "Sır içeriyor, yazılmadı."
+KAPALI_METNI = "Service down; correction not made (corrections are not queued)."
+SIR_METNI = "Contains a secret; not written."
 SIR = "DB_PASSWORD=supersecret1"
 
 
@@ -590,7 +590,7 @@ def test_kopru_duzelt_servis_503_mesgul_der(ortam):
         sahte.shutdown()
         sahte.server_close()
     assert s.get("isError") is True
-    assert "meşgul" in metin_of(s), metin_of(s)
+    assert "busy" in metin_of(s), metin_of(s)
     assert "Servis kapalı" not in metin_of(s), metin_of(s)
     assert not list(ortam["kok_dizin"].glob("kuyruk.jsonl*"))
     assert anlik(ortam) == onceki
@@ -610,7 +610,7 @@ def test_kopru_duzelt_db_kilitliyken_mesgul_der(ortam):
         kilit.rollback()
         kilit.close()
     assert s.get("isError") is True
-    assert "meşgul" in metin_of(s), metin_of(s)
+    assert "busy" in metin_of(s), metin_of(s)
     assert "Servis kapalı" not in metin_of(s), metin_of(s)
     assert not list(ortam["kok_dizin"].glob("kuyruk.jsonl*"))
     assert anlik(ortam) == onceki
@@ -727,7 +727,7 @@ def kopru_mod(ortam, monkeypatch):
 
 
 # Kelime olarak "yapılmadı"; "yapılmadığı" / "yapılmadıysa" gibi ekli biçimler sayılmaz.
-_YAPILMADI = re.compile(r"(?<!\w)yapılmadı(?!\w)")
+_YAPILMADI = re.compile(r"(?<!\w)correction not made(?!\w)")
 
 
 def _duzelt_hatasi(mcp_kopru, **arg) -> str:
@@ -752,10 +752,10 @@ def test_kopru_duzelt_gitti_yanit_yok_saglik_yok_belirsiz(ortam, kopru_mod, monk
     assert len({p.get("istek_id") for p in postlar}) == 1  # yeniden deneme aynı istek_id ile
     assert all(p["dugum_id"] == ortam["dugum"] and p["ozet"] == "yanıtsız servis özeti"
                for p in postlar)
-    assert "belirsiz" in mesaj, mesaj
+    assert "uncertain" in mesaj, mesaj
     assert "beyin_oku" in mesaj, mesaj
-    assert not _YAPILMADI.search(mesaj), mesaj  # "yapılmadı" hükmü yok ("yapılmadığı" serbest)
-    assert "Servis kapalı; düzeltme yapılmadı" not in mesaj, mesaj
+    assert not _YAPILMADI.search(mesaj), mesaj  # no "not made" verdict ("not applied" is allowed)
+    assert "Service down; correction not made" not in mesaj, mesaj
     assert not list(ortam["kok_dizin"].glob("kuyruk.jsonl*"))
     assert anlik(ortam) == onceki
 
@@ -773,7 +773,7 @@ def test_kopru_duzelt_saglik_ok_ama_gonderilemedi_yapilmadi(ortam, kopru_mod, mo
     monkeypatch.setattr(kopru_mod, "DUZELT_ZAMAN_ASIMI", 3.0)
     onceki = anlik(ortam)
     mesaj = _duzelt_hatasi(kopru_mod, dugum_id=ortam["dugum"], ozet="gönderilemeyen özet")
-    assert "belirsiz" not in mesaj, mesaj
+    assert "uncertain" not in mesaj, mesaj
     assert _YAPILMADI.search(mesaj), mesaj
     assert not list(ortam["kok_dizin"].glob("kuyruk.jsonl*"))
     assert anlik(ortam) == onceki
@@ -784,6 +784,7 @@ def test_kopru_talimat_icerigi(ortam, kopru_mod):
     talimat = kopru_mod.TALIMAT
     assert "'Okul/Dersler'" in talimat
     assert "beyin_duzelt" in talimat
+    assert "Write facts in Turkish." in talimat  # English instructions; stored facts stay Turkish
     assert len(talimat) <= 900, len(talimat)
     k = Kopru(ortam)
     assert k.baslat()["result"]["instructions"] == talimat
