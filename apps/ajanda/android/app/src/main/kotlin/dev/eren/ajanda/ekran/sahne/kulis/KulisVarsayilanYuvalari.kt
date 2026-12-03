@@ -29,6 +29,12 @@ private val VARSAYILAN = KulisYuvalari(
     afisKarti = { dev.eren.ajanda.ekran.sahne.kulis.afis.AfisKarti(it) },
     // §5.11 Kulisin kaynakları
     kaynaklar = { dev.eren.ajanda.ekran.sahne.kulis.kaynak.KaynaklarBolumu(it) },
-    // Tam ekran katmanlar: afiş (§5.10; kart `katmanAc("afis")` der). Gün dökümü kendi penceresinde açılır.
-    ustKatman = { dev.eren.ajanda.ekran.sahne.kulis.afis.AfisKatmani(it) },
+    // Tam ekran katmanlar: afiş (§5.10; kart `katmanAc("afis")` der) ve Ezber sayfası (EZBER.md §8.2; kartı
+    // `katmanAc("ezber")` der). Gün dökümü kendi penceresinde açılır.
+    ustKatman = {
+        dev.eren.ajanda.ekran.sahne.kulis.afis.AfisKatmani(it)
+        dev.eren.ajanda.ekran.sahne.ezber.EzberKatmani(it)
+    },
+    // Ezber kartı (EZBER.md §8.1; Notlar'dan sonra, Rekorlar'dan önce)
+    ezber = { dev.eren.ajanda.ekran.sahne.ezber.EzberKarti(it) },
 )

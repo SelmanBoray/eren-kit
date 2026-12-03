@@ -67,6 +67,8 @@ class KulisUstBaglami(
     val sayfalar: KulisSayfalari,
     val acikKatman: String?,
     val katmanKapat: () -> Unit,
+    /** Katmanı kapatıp açık sayfayı kaynaklar bölümüne kaydırır (Ezber sayfasının "Kaynaklar"ı). */
+    val kaynaklaraGit: () -> Unit = {},
 )
 
 /**
@@ -110,6 +112,8 @@ data class KulisYuvalari(
     val kaynaklar: KulisYuvasi? = null,
     val ustKatman: (@Composable (KulisUstBaglami) -> Unit)? = null,
     val repertuvar: KulisYuvasi? = null,
+    /** Ezber kartı (EZBER.md §8.1): Suflörün notlarından (ya da öğreniyor kartından) sonra, Rekorlar'dan önce. */
+    val ezber: KulisYuvasi? = null,
 )
 
 /** Bölüm başlığı (`kulisBolum`, mürekkep, TalkBack başlığı) ve altında 12 dp (§5.1). Bölümler bununla başlar. */
