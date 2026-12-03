@@ -41,7 +41,7 @@ import dev.eren.ajanda.ekran.sahne.bilesen.BitisSaatleri
 import dev.eren.ajanda.ekran.sahne.bilesen.LocalBitisSaatleri
 import dev.eren.ajanda.ekran.sahne.bilesen.SahneCubugu
 import dev.eren.ajanda.ekran.sahne.bilesen.rememberBitisSaatleri
-import dev.eren.ajanda.ekran.sahne.bilesen.sahneGreni
+import dev.eren.ajanda.ekran.sahne.bilesen.kagitDokusu
 import dev.eren.ajanda.ekran.sahne.cizim.CizimOnerisi
 import dev.eren.ajanda.ekran.sahne.cizim.varsayilanLevhaRengi
 import dev.eren.ajanda.ekran.sahne.ekranlar.AyarlarYerTutucu
@@ -206,8 +206,8 @@ fun SahneKok(
         }
     }
     val yogunluk = LocalDensity.current
-    // Zemin ve kâğıt greni (KULIS.md §14.2): duvar dokunur; levhalar ve katmanlar kendi yüzeyini boyar, gren almaz.
-    Box(modifier.fillMaxSize().background(Sahne.renk.zemin).sahneGreni()) {
+    // Zemin: defterin kâğıdı ve dokusu (DEFTER.md §3.3, doku 1.0, Kulis gibi); kartlar ve katmanlar kendi kâğıdını boyar.
+    Box(modifier.fillMaxSize().kagitDokusu()) {
         SahneGezinme(
             gezgin,
             // Perde (ya da perdeden açılmış Kulis) açıkken altındakiler TalkBack'e de kapalı (dokunuşu üstteki tutar).

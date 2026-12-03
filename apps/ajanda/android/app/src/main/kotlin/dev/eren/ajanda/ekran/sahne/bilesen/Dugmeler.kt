@@ -1,12 +1,10 @@
 package dev.eren.ajanda.ekran.sahne.bilesen
 
-import androidx.compose.ui.semantics.heading
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.heightIn
@@ -15,21 +13,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathMeasure
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -42,13 +36,27 @@ import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import dev.eren.ajanda.ekran.sahne.tema.SahneOlculer
 import dev.eren.ajanda.ekran.sahne.tema.Simge
 
+/*
+ * Düğmeler (DEFTER.md §4.2). Biçim 4 dp köşe (yalnız simgeli düğme daire); hap biçimi yok. Her düğmenin dokunma alanı
+ * en az 48 dp. Etkisiz düğme %38 saydam ve tıklanmaz. [etkilesim] verilirse basılı ve odak hâli dışarıdan gözlenir ya
+ * da gösterilir (katalog testi); verilmezse Compose kendisi kurar. Dokunma izi temanın `BasmaIzi`'dir (basınca %97,
+ * odakta 3 dp mürekkep çerçeve).
+ */
+
+/** Etkisiz düğmenin saydamlığı (AYARLAR.md §0.1). */
+const val ETKISIZ_SAYDAMLIK = 0.38f
+
 /**
  * Yuvarlak simge düğmesi (kapat, ay değiştir, ayarlar). [aciklama] TalkBack'in okuduğu ad, zorunlu.
  *
- * [boyut] görünür dairedir (SAHNE.md §3.7, §3.8: 46 dp, [Sahne.olcu] `yuvarlakDugme`). Dokunma alanı dairenin çevresindeki kutudur ve en az
- * 48 dp ([HapDugme]'deki iç/dış ayrımı gibi): tıklama dış kutuda olduğu için Compose'un küçük öğe
- * genişletmesine güvenilmez (altta dokunma alan bir kardeş varsa genişletme ona kaybeder). Dış kutu görünür
- * daireden her yana 1 dp taşar; [modifier]'daki konum payı dış kutuya uygulanır.
+ * Görünüş (DEFTER.md §4.2): kâğıt üstünde `kagitKart` daire + 1 dp `cizgi` kenar, simge `murekkep`; [resimUstunde]
+ * (kapak, Spot) `murekkep` %55 dolgu ve `kagit` simge. [zemin] ve [renk] verilirse onlar geçerlidir ve kenar yalnız
+ * [kenar] açıkça verilirse çizilir (Kulis kapak düğmeleri kendi renklerini verir). [cerceve]: rengi [renk] olan 2 dp
+ * çerçeve (eski kullanım).
+ *
+ * [boyut] görünür dairedir (46 dp, `Sahne.olcu.yuvarlakDugme`). Dokunma alanı dairenin çevresindeki kutudur ve en az
+ * 48 dp: tıklama dış kutuda olduğu için Compose'un küçük öğe genişletmesine güvenilmez. [modifier]'daki konum payı
+ * dış kutuya uygulanır.
  */
 @Composable
 fun YuvarlakDugme(
@@ -56,17 +64,45 @@ fun YuvarlakDugme(
     aciklama: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    zemin: Color = Sahne.renk.yuz,
-    renk: Color = Sahne.renk.murekkep,
+    zemin: Color = Color.Unspecified,
+    renk: Color = Color.Unspecified,
     cerceve: Boolean = false,
     boyut: Dp = Sahne.olcu.yuvarlakDugme,
+    kenar: Color = Color.Unspecified,
+    resimUstunde: Boolean = false,
+    etkin: Boolean = true,
+    etkilesim: MutableInteractionSource? = null,
 ) {
+    val d = Sahne.defter
+    val otomatik = zemin == Color.Unspecified
+    val z = when {
+        !otomatik -> zemin
+        resimUstunde -> d.murekkep.copy(alpha = 0.55f)
+        else -> d.kagitKart
+    }
+    val r = when {
+        renk != Color.Unspecified -> renk
+        resimUstunde -> d.kagit
+        else -> d.murekkep
+    }
+    val k = when {
+        kenar != Color.Unspecified -> kenar
+        otomatik && !resimUstunde -> d.cizgi
+        else -> null
+    }
     val alan = if (boyut > Sahne.olcu.dokunma) boyut else Sahne.olcu.dokunma
     Box(
         modifier
             .size(alan)
+            .alpha(if (etkin) 1f else ETKISIZ_SAYDAMLIK)
             .clip(CircleShape)
-            .clickable(role = Role.Button, onClickLabel = null, onClick = onClick)
+            .clickable(
+                interactionSource = etkilesim,
+                indication = LocalIndication.current,
+                enabled = etkin,
+                role = Role.Button,
+                onClick = onClick,
+            )
             .semantics { contentDescription = aciklama },
         contentAlignment = Alignment.Center,
     ) {
@@ -74,11 +110,12 @@ fun YuvarlakDugme(
             Modifier
                 .size(boyut)
                 .clip(CircleShape)
-                .background(zemin)
-                .then(if (cerceve) Modifier.border(2.dp, renk, CircleShape) else Modifier),
+                .background(z)
+                .then(if (k != null) Modifier.border(1.dp, k, CircleShape) else Modifier)
+                .then(if (cerceve) Modifier.border(2.dp, r, CircleShape) else Modifier),
             contentAlignment = Alignment.Center,
         ) {
-            Simge(simge, aciklama = null, modifier = Modifier.size(22.dp), renk = renk)
+            Simge(simge, aciklama = null, modifier = Modifier.size(22.dp), renk = r)
         }
     }
 }
@@ -90,9 +127,82 @@ fun YuvarlakDugme(
 val YUVARLAK_DUGME_GORUNUR: Dp = SahneOlculer().yuvarlakDugme
 
 /**
- * Hap biçimli yazılı düğme. [dolu]: mürekkep zemin; değilse içinde bulunduğu yüzeyin yazı rengiyle 2 dp
- * çerçeve. [onayDugmesi]: taslaktaki "Onayla / Vazgeç" (SAHNE.md §3.3): görünür boy 40 dp, yazı 650.
- * Dokunma alanı her durumda en az 48 dp.
+ * Birincil düğme ("Ekle", "Bitti", "Onayla", "Bugüne al"): 4 dp köşe, `murekkep` dolu, `kagit` yazı (`etiket` 650).
+ * Görünür boy [boy] 48 dp (ekranın altına sabitlenen düğmeler 56 / 58 verir).
+ */
+@Composable
+fun BirincilDugme(
+    yazi: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    boy: Dp = 48.dp,
+    etkin: Boolean = true,
+    etkilesim: MutableInteractionSource? = null,
+) {
+    val d = Sahne.defter
+    YaziliDugme(yazi, onClick, modifier, dolu = true, zemin = d.murekkep, renk = d.kagit, boy = boy, yatayPay = 20.dp, etkin = etkin, etkilesim = etkilesim)
+}
+
+/**
+ * İkincil düğme ("Vazgeç", "Başkası", "Bitiş ekle"): 4 dp köşe, 1.5 dp çerçeve, zeminsiz (Kulis "İzin ver" düğmesi).
+ * Rengi içinde bulunduğu yüzeyin yazı rengidir (kâğıtta `murekkep`).
+ */
+@Composable
+fun IkincilDugme(
+    yazi: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    boy: Dp = 48.dp,
+    renk: Color = LocalSahneMetinStili.current.color,
+    etkin: Boolean = true,
+    etkilesim: MutableInteractionSource? = null,
+) {
+    YaziliDugme(yazi, onClick, modifier, dolu = false, zemin = Color.Transparent, renk = renk, boy = boy, yatayPay = 20.dp, etkin = etkin, etkilesim = etkilesim)
+}
+
+/**
+ * Metin bağlantısı ("Gün dökümünü oku", "Geri al"): Ysabeau 600 [renk] (`murekkep`), 3 dp aşağıda 1 dp alt çizgi
+ * (Kulis deseni). Dokunma alanı en az 48 dp yüksek.
+ */
+@Composable
+fun MetinBaglantisi(
+    yazi: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    renk: Color = Sahne.defter.murekkep,
+    etkin: Boolean = true,
+    etkilesim: MutableInteractionSource? = null,
+) {
+    Box(
+        modifier
+            .heightIn(min = Sahne.olcu.dokunma)
+            .alpha(if (etkin) 1f else ETKISIZ_SAYDAMLIK)
+            .clip(Sahne.olcu.kose)
+            .clickable(interactionSource = etkilesim, indication = LocalIndication.current, enabled = etkin, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Metin(
+            yazi,
+            stil = Sahne.yazi.etiket.copy(fontWeight = FontWeight.SemiBold),
+            renk = renk,
+            satirSiniri = 2,
+            modifier = Modifier.metinAltCizgisi(renk),
+        )
+    }
+}
+
+/** Metnin 3 dp altına 1 dp düz çizgi (metin bağlantısı). */
+private fun Modifier.metinAltCizgisi(renk: Color): Modifier = drawBehind {
+    val k = 1.dp.toPx()
+    val y = size.height + 3.dp.toPx() - k / 2f
+    drawLine(renk, Offset(0f, y), Offset(size.width, y), strokeWidth = k)
+}
+
+/**
+ * Eski ad (SAHNE.md'nin hap düğmesi): [dolu] birincil, değilse ikincil düğme; artık 4 dp köşeli (DEFTER.md §4.2).
+ * [onayDugmesi]: taslaktaki "Onayla / Vazgeç": görünür boy 40 dp, yazı 650. [zemin] ve [renk] dolu düğmenin dolgu ve
+ * yazısıdır. Dokunma alanı her durumda en az 48 dp. Yeni kod [BirincilDugme] / [IkincilDugme] kullanır.
  */
 @Composable
 fun HapDugme(
@@ -101,106 +211,96 @@ fun HapDugme(
     modifier: Modifier = Modifier,
     dolu: Boolean = true,
     onayDugmesi: Boolean = false,
-    zemin: Color = Sahne.renk.murekkep,
-    renk: Color = Sahne.renk.zemin,
+    zemin: Color = Sahne.defter.murekkep,
+    renk: Color = Sahne.defter.kagit,
+    etkin: Boolean = true,
+    etkilesim: MutableInteractionSource? = null,
 ) {
     val cizgi = if (dolu) zemin else LocalSahneMetinStili.current.color
-    val boy = if (onayDugmesi) 40.dp else Sahne.olcu.dokunma
+    YaziliDugme(
+        yazi, onClick, modifier, dolu = dolu, zemin = zemin, renk = if (dolu) renk else cizgi,
+        boy = if (onayDugmesi) 40.dp else 48.dp, yatayPay = if (onayDugmesi) 16.dp else 20.dp,
+        etkin = etkin, etkilesim = etkilesim,
+    )
+}
+
+@Composable
+private fun YaziliDugme(
+    yazi: String,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    dolu: Boolean,
+    zemin: Color,
+    renk: Color,
+    boy: Dp,
+    yatayPay: Dp,
+    etkin: Boolean,
+    etkilesim: MutableInteractionSource?,
+) {
+    val kose = Sahne.olcu.kose
     Box(
         modifier
-            .heightIn(min = Sahne.olcu.dokunma)
-            .clickable(role = Role.Button, onClick = onClick),
+            .heightIn(min = maxOf(boy, Sahne.olcu.dokunma))
+            .alpha(if (etkin) 1f else ETKISIZ_SAYDAMLIK)
+            .clickable(interactionSource = etkilesim, indication = LocalIndication.current, enabled = etkin, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Box(
             Modifier
                 .heightIn(min = boy)
-                .clip(Sahne.olcu.hap)
-                .then(if (dolu) Modifier.background(zemin) else Modifier.border(2.dp, cizgi, Sahne.olcu.hap))
-                .padding(horizontal = if (onayDugmesi) 16.dp else 20.dp, vertical = 8.dp)
+                .clip(kose)
+                .then(if (dolu) Modifier.background(zemin) else Modifier.border(1.5.dp, renk, kose))
+                .padding(horizontal = yatayPay, vertical = 8.dp)
                 .defaultMinSize(minWidth = 48.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Metin(
-                yazi,
-                stil = Sahne.yazi.etiket.copy(fontWeight = if (onayDugmesi) Agirlik.Kalin650 else FontWeight.SemiBold),
-                renk = if (dolu) renk else cizgi,
-            )
+            Metin(yazi, stil = Sahne.yazi.etiket.copy(fontWeight = Agirlik.Kalin650), renk = renk)
         }
     }
 }
 
 /**
- * Tamamla düğmesi: çerçeveli daire; dokununca dolar, tik çizilerek gelir (yayla hafif büyüyüp oturur).
- * Rengi içinde bulunduğu yüzeyin yazı rengidir; tik [oyukRengi] ile çizilir (levhada levha zemini).
- * TalkBack: "Tamamla: <başlık>", durum "tamamlandı / açık".
+ * Tamamla düğmesi (DEFTER.md §4.1, §7.1): el çizimi daire ([ElDairesi], [boyut] 46 dp, 2 dp); tamamlanınca dairenin
+ * içine el çizimi tik ([ElTiki]) `yazilis` (280 ms) ile çizilir; hareket azaltılmışsa tik anında belirir, rengi 150 ms
+ * solar. Rengi içinde bulunduğu yüzeyin yazı rengidir (kâğıtta `murekkep`). Taslakta kullanılmaz. Çizgilerin
+ * titrekliği [baslik]'tan tohumlanır (her açılışta aynı). [oyukRengi] eski imzadan kalır, kullanılmaz (tik artık dolu
+ * dairede oyuk değil, mürekkeple çizilir). TalkBack: "Tamamla: <başlık>", durum "tamamlandı / açık".
  */
 @Composable
 fun TamamlaDugmesi(
     tamam: Boolean,
     baslik: String,
     onDegis: (Boolean) -> Unit,
-    oyukRengi: Color,
+    @Suppress("UNUSED_PARAMETER") oyukRengi: Color,
     modifier: Modifier = Modifier,
     boyut: Dp = 46.dp,
     renk: Color = LocalSahneMetinStili.current.color,
+    etkilesim: MutableInteractionSource? = null,
 ) {
-    val hareket = Sahne.hareket
-    // Hareket azaltılmışsa tik dolu ve çizili hâlde belirir (SAHNE.md §6, 5.2 satırı): solma da yok.
-    val dolum by animateFloatAsState(if (tamam) 1f else 0f, if (hareket.azalt) snap() else hareket.solma(200), label = "dolum")
-    val cizim by animateFloatAsState(if (tamam) 1f else 0f, hareket.oturma(), label = "tik")
-    // Tamamlanınca daire 0.6'dan yayla büyüyerek oturur (SAHNE.md §5.2); geri alınca olduğu yerde kalır.
-    val olcek = remember { androidx.compose.animation.core.Animatable(1f) }
-    val ilkCizim = remember { booleanArrayOf(true) }
-    androidx.compose.runtime.LaunchedEffect(tamam) {
-        val ilk = ilkCizim[0]
-        ilkCizim[0] = false
-        if (!ilk && tamam && hareket.uzamsal) {
-            olcek.snapTo(0.6f)
-            olcek.animateTo(1f, hareket.yay())
-        }
-    }
-    val tikYolu = remember { Path() }
-    val parca = remember { Path() }
-    val olcer = remember { PathMeasure() }
+    val tik = rememberKalemIzi(tamam, yazilis = true)
     Box(
         modifier
             .size(maxOf(boyut, Sahne.olcu.dokunma))
-            .toggleable(value = tamam, role = Role.Checkbox, onValueChange = onDegis)
+            .clip(CircleShape)
+            .toggleable(value = tamam, interactionSource = etkilesim, indication = LocalIndication.current, role = Role.Checkbox, onValueChange = onDegis)
             .semantics {
                 contentDescription = "Tamamla: $baslik"
                 stateDescription = if (tamam) "tamamlandı" else "açık"
             },
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.size(boyut)) {
-            scale(olcek.value) {
-                val k = 2.dp.toPx()
-                drawCircle(renk.copy(alpha = dolum), radius = size.minDimension / 2f)
-                drawCircle(renk, radius = size.minDimension / 2f - k / 2f, style = Stroke(k))
-                if (cizim > 0f) {
-                    val s = size.minDimension / 24f
-                    tikYolu.reset()
-                    tikYolu.moveTo(7f * s, 12.5f * s)
-                    tikYolu.lineTo(10.7f * s, 16.2f * s)
-                    tikYolu.lineTo(17.2f * s, 8.2f * s)
-                    olcer.setPath(tikYolu, false)
-                    parca.reset()
-                    olcer.getSegment(0f, olcer.length * cizim, parca, true)
-                    drawPath(parca, oyukRengi, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-                }
-            }
-        }
+        ElDairesi(renk, cap = boyut, tohum = baslik)
+        ElTiki(renk, boyut = boyut * (22f / 46f), kalinlik = 2.6.dp, iz = tik, tohum = baslik)
     }
 }
 
-/** Küçük ara başlık ("Bitenler", "Tarihi olmayanlar"). */
+/** Küçük ara başlık ("Bitenler", "Önceki günlerden kalan"): `etiket` 600 `kursun`. */
 @Composable
 fun AraBaslik(yazi: String, modifier: Modifier = Modifier) {
     Metin(
         yazi,
         stil = Sahne.yazi.etiket.copy(fontWeight = FontWeight.SemiBold),
-        renk = Sahne.renk.soluk,
+        renk = Sahne.defter.kursun,
         modifier = modifier
             .padding(start = 2.dp, top = Sahne.olcu.bolumAraligi, bottom = 10.dp)
             .semantics { heading() },

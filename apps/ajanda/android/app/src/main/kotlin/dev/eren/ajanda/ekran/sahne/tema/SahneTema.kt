@@ -8,6 +8,7 @@ import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.IndicationNodeFactory
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.foundation.text.selection.TextSelectionColors
@@ -35,30 +36,50 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
 /**
- * Ölçüler ve biçimler. Kenar payı telefonda 16 dp (prototip `--gl/--gr`); levhalar büyük yarıçaplı,
- * satırlar orta, düğme ve çubuklar hap biçimli. Dokunma hedefleri en az 48 dp (SAHNE.md §3.1).
+ * Ölçüler ve biçimler. Kenar payı telefonda 16 dp (prototip `--gl/--gr`); dokunma hedefleri en az 48 dp (SAHNE.md
+ * §3.1). Köşe (DEFTER.md §3.3): her yüzey [kose] 4 dp (kart, satır pulu, düğme, tost, pencere, alt çubuk, etiket);
+ * yalnız simgeli düğme, tamamlama dairesi ve takvim noktaları tam daire ([daire]). SAHNE.md'nin 26 / 20 / 14 / 34 dp
+ * köşeleri ve hap biçimi öldü: eski adlar ([levhaYaricapi], [satirYaricapi], [kapakYaricapi], [levha], [satir],
+ * [hap]) çağrı yerleri derlensin diye kalır ve hepsi 4 dp'dir.
+ *
+ * Gölgeler (DEFTER.md §3.3; renk `Sahne.defter.golge`, bkz. `bilesen/Kagit.kt` `Modifier.kagitGolgesi`):
+ * [golge1] iş kartı, koçan, satır pulu; [golge2] büyük kart, Spot kartı; [golge3] alt çubuk, tost; [golge4] pencere.
+ * Taslak gölgesizdir.
  */
 @Immutable
 data class SahneOlculer(
     val kenar: Dp = 16.dp,
     val aralik: Dp = 10.dp,
     val bolumAraligi: Dp = 26.dp,
-    val levhaYaricapi: Dp = 26.dp,
-    val satirYaricapi: Dp = 20.dp,
-    val kapakYaricapi: Dp = 34.dp,
+    /** Tek köşe yarıçapı (DEFTER.md §3.3). */
+    val koseYaricapi: Dp = 4.dp,
+    val levhaYaricapi: Dp = koseYaricapi,
+    val satirYaricapi: Dp = koseYaricapi,
+    val kapakYaricapi: Dp = koseYaricapi,
     val dokunma: Dp = 48.dp,
     /**
      * Yuvarlak simge düğmesinin görünür dairesi (SAHNE.md §3.7, §3.8: 46 dp). Dokunma alanı dairenin
      * çevresindeki kutudur ve en az [dokunma] (`YuvarlakDugme`). Tek kaynak: `YUVARLAK_DUGME_GORUNUR` buradan okur.
      */
     val yuvarlakDugme: Dp = 46.dp,
-    /** Alt çubuğun yüksekliği (6 dp iç pay + 48 dp öğe + 6 dp); içerik altına bu kadar ve sistem çubuğu kadar pay bırakır. */
-    val cubukYuksekligi: Dp = 60.dp,
+    /** Alt çubuğun (cilt şeridi, DEFTER.md §6.11) yüksekliği: 8 dp + 48 dp öğe + 8 dp. İçerik altına bu kadar ve sistem çubuğu kadar pay bırakır. */
+    val cubukYuksekligi: Dp = 64.dp,
     val cubukAltPayi: Dp = 14.dp,
+    val golge1: Dp = 2.dp,
+    val golge2: Dp = 3.dp,
+    val golge3: Dp = 6.dp,
+    val golge4: Dp = 8.dp,
 ) {
+    /** Her yüzeyin biçimi: 4 dp köşe. */
+    val kose get() = RoundedCornerShape(koseYaricapi)
+
+    /** Tam daire: yalnız simgeli düğme, tamamlama dairesi, takvim noktaları. */
+    val daire get() = CircleShape
     val levha get() = RoundedCornerShape(levhaYaricapi)
     val satir get() = RoundedCornerShape(satirYaricapi)
-    val hap get() = RoundedCornerShape(percent = 50)
+
+    /** Eski hap biçimi; artık [kose] (hap biçimi kalmadı, DEFTER.md §13.3). */
+    val hap get() = kose
 }
 
 val LocalSahneRenkleri = staticCompositionLocalOf { SahneRenkleri.Acik }
@@ -70,15 +91,20 @@ val LocalSahneOlculer = staticCompositionLocalOf { SahneOlculer() }
 /** Varsayılan yazı stili: [Metin] ve [BasicText] bunu taban alır (renk dahil). */
 val LocalSahneMetinStili = staticCompositionLocalOf { TextStyle.Default }
 
-/** Temaya erişim: `Sahne.renk.zemin`, `Sahne.yazi.selam`, `Sahne.hareket.yay()`, `Sahne.olcu.kenar`. */
+/**
+ * Temaya erişim: `Sahne.defter.murekkep`, `Sahne.yazi.selam`, `Sahne.hareket.kagit()`, `Sahne.olcu.kose`.
+ * [defter] tek renk takımıdır (DEFTER.md §3.1); [renk] eski adların defter değerlerine eşlenmiş hâlidir.
+ */
 object Sahne {
+    /** Defter renkleri; açık/koyu seçimi [LocalSahneRenkleri]'nden (bir alt ağaç açık temaya zorlanırsa bu da açılır). */
+    val defter: DefterRenkleri @Composable @ReadOnlyComposable get() = DefterRenkleri.tema(LocalSahneRenkleri.current.koyu)
     val renk: SahneRenkleri @Composable @ReadOnlyComposable get() = LocalSahneRenkleri.current
     val yazi: SahneYazi @Composable @ReadOnlyComposable get() = LocalSahneYazi.current
     val kulisYazi: KulisYazi @Composable @ReadOnlyComposable get() = LocalKulisYazi.current
     val hareket: SahneHareket @Composable @ReadOnlyComposable get() = LocalSahneHareket.current
     val olcu: SahneOlculer @Composable @ReadOnlyComposable get() = LocalSahneOlculer.current
 
-    /** Bir levha renginin bu temadaki takımı. */
+    /** Bir levha renginin bu temadaki takımı (aşama 1'de hepsi aynı kâğıt takımı). */
     @Composable @ReadOnlyComposable
     fun levha(r: LevhaRengi): LevhaTakimi = r.takim(LocalSahneRenkleri.current.koyu)
 }
@@ -98,8 +124,10 @@ fun SahneTema(
 ) {
     val renk = if (koyu) SahneRenkleri.Koyu else SahneRenkleri.Acik
     val yazi = SahneYazi.Varsayilan
-    val iz = remember(renk, hareket) { BasmaIzi(renk.murekkep, hareket) }
-    val secim = remember(renk) { TextSelectionColors(handleColor = renk.murekkep, backgroundColor = renk.vurgu.copy(alpha = 0.45f)) }
+    val defter = DefterRenkleri.tema(koyu)
+    val iz = remember(defter, hareket) { BasmaIzi(defter.murekkep, hareket) }
+    // Seçim mavi kalemle (plan rengi değil, kalem izi: el ile işaretlenmiş yer).
+    val secim = remember(defter) { TextSelectionColors(handleColor = defter.murekkep, backgroundColor = defter.maviKalem.copy(alpha = 0.30f)) }
     CompositionLocalProvider(
         LocalSahneRenkleri provides renk,
         LocalSahneYazi provides yazi,
@@ -149,8 +177,9 @@ fun YaziRengi(renk: Color, icerik: @Composable () -> Unit) {
 }
 
 /**
- * Dokunma izi. Material dalgası yerine: basılınca içerik %3 küçülür ve yayla geri döner (hareket azaltılmışsa
- * küçülme yerine hafif karartma), klavye ya da erişilebilirlik odağında yuvarlak çerçeve çizilir.
+ * Dokunma izi. Material dalgası yerine: basılınca içerik %3 küçülür (kâğıt %97'ye iner, DEFTER.md §3.5) ve yayla geri
+ * döner (hareket azaltılmışsa küçülme yerine hafif karartma); klavye ya da erişilebilirlik odağında 3 dp mürekkep
+ * çerçeve çizilir: köşesi 4 dp, kare olmayan yüzeyde; kare (daire düğme) yüzeyde daire.
  */
 class BasmaIzi(private val odakRengi: Color, private val hareket: SahneHareket) : IndicationNodeFactory {
     override fun create(interactionSource: InteractionSource): DelegatableNode =
@@ -201,9 +230,13 @@ private class BasmaIziDugumu(
         }
         if (odakta) {
             val k = 3.dp.toPx()
+            val kare = kotlin.math.abs(size.width - size.height) < 0.5f
+            val yaricap = if (kare) size.minDimension / 2f else minOf(size.minDimension / 2f, 4.dp.toPx() + k / 2f)
             drawRoundRect(
                 color = odakRengi,
-                cornerRadius = CornerRadius(minOf(size.minDimension / 2f, 26.dp.toPx())),
+                topLeft = androidx.compose.ui.geometry.Offset(k / 2f, k / 2f),
+                size = androidx.compose.ui.geometry.Size(size.width - k, size.height - k),
+                cornerRadius = CornerRadius(yaricap),
                 style = Stroke(width = k),
             )
         }

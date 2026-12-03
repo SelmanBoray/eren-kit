@@ -1,9 +1,18 @@
 package dev.eren.ajanda.ekran.sahne.bilesen
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.CompositionLocalProvider
+import dev.eren.ajanda.ekran.sahne.tema.BasmaIzi
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.layout.positionInRoot
+import dev.eren.ajanda.ekran.sahne.tema.kagit
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,7 +37,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -46,11 +54,14 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
- * Alt çubuk (SAHNE.md §3.5): ekranın altında ortalı, yüzen mürekkep hap. Seçili sekmenin arkasında zemin
- * renginde %16'lık bir leke yayla kayar; sağda vurgu renginde "yeni kayıt" düğmesi.
+ * Alt çubuk (DEFTER.md §6.11; davranış SAHNE.md §3.5): defterin **cilt şeridi**. Ekranın altında ortalı `cilt`
+ * (= `murekkep`) şerit, 4 dp köşe, `golge3`, 64 dp (6 dp yan, 8 dp üst/alt pay + 48 dp öğe). Sekmeler `ciltYazi`
+ * simge ve yazı; seçili olmayanlar %72. Seçili sekmenin içeriğinin altında 2 dp el çizimi alt çizgi ([elAltCizgisi],
+ * `ciltYazi`) `kagit()` yayıyla sekmeden sekmeye kayar. Sağda **kâğıt etiket** "+" (56 × 48, `kagit` + doku, 4 dp, içinde
+ * 24 dp `maviKalem` artı, çizgi 2.4 dp): artı = plana ekle.
  *
- * Üç sekme yazılarıyla 360 dp'ye sığmaz: yalnız seçili sekme yazısını gösterir, ötekiler simgedir
- * (seçim değişince yazı yayla açılır). Yazı ölçeği 1.3 ve üstündeyse hiçbir sekme yazı göstermez
+ * Üç sekme yazılarıyla 360 dp'ye sığmaz: yalnız seçili sekme yazısını gösterir, ötekiler simgedir (seçim değişince
+ * yazı açılır). Yazı ölçeği 1.3 ve üstündeyse hiçbir sekme yazı göstermez ve seçili sekme yalnız alt çizgiyle belirir
  * (SAHNE.md §10.2). TalkBack her sekmeyi adıyla, `Role.Tab` ve seçili durumuyla okur.
  *
  * Konum ve sistem çubuğu payı çağıranın işi (bkz. `SahneKok`).
@@ -61,42 +72,48 @@ fun SahneCubugu(
     onSekme: (Hedef.Sekme) -> Unit,
     onYeni: () -> Unit,
     modifier: Modifier = Modifier,
+    artiEtkilesimi: MutableInteractionSource? = null,
 ) {
-    val renk = Sahne.renk
+    val d = Sahne.defter
+    val olcu = Sahne.olcu
     val hareket = Sahne.hareket
     val yaziYok = LocalDensity.current.fontScale >= 1.3f
-    // Sekmelerin çubuk içindeki yeri (px): leke bunlara kayar.
-    val yerler = remember { mutableStateMapOf<Hedef.Sekme, Pair<Int, Int>>() }
-    val lekeX = remember { Animatable(0f) }
-    val lekeG = remember { Animatable(0f) }
+    // Sekme içeriklerinin (simge + yazı) kökteki yatay yeri ve genişliği (px); alt çizgi bunlara kayar.
+    val yerler = remember { mutableStateMapOf<Hedef.Sekme, Pair<Float, Int>>() }
+    val kutuX = remember { mutableFloatStateOf(0f) }
+    val cizgiX = remember { Animatable(0f) }
+    val cizgiG = remember { Animatable(0f) }
     val hedefYer = yerler[secili]
     LaunchedEffect(hedefYer) {
         val (x, g) = hedefYer ?: return@LaunchedEffect
-        if (lekeG.value == 0f) {
-            lekeX.snapTo(x.toFloat()); lekeG.snapTo(g.toFloat())
+        if (cizgiG.value == 0f) {
+            cizgiX.snapTo(x); cizgiG.snapTo(g.toFloat())
         } else {
-            launch { lekeX.animateTo(x.toFloat(), hareket.yay()) }
-            launch { lekeG.animateTo(g.toFloat(), hareket.yay()) }
+            launch { cizgiX.animateTo(x, hareket.kagit()) }
+            launch { cizgiG.animateTo(g.toFloat(), hareket.kagit()) }
         }
     }
     Box(
         modifier
-            .clip(Sahne.olcu.hap)
-            .background(renk.murekkep)
-            .padding(6.dp),
+            .kagitGolgesi(olcu.golge3, olcu.kose)
+            .clip(olcu.kose)
+            .background(d.cilt)
+            .onPlaced { kutuX.floatValue = it.positionInRoot().x }
+            .padding(horizontal = 6.dp, vertical = 8.dp),
     ) {
-        if (lekeG.value > 0f) {
-            val d = LocalDensity.current
+        if (cizgiG.value > 0f) {
+            val yog = LocalDensity.current
             Box(
                 Modifier
-                    .offset { IntOffset(lekeX.value.roundToInt(), 0) }
-                    .width(with(d) { lekeG.value.toDp() })
-                    .height(48.dp)
-                    .clip(Sahne.olcu.hap)
-                    .background(renk.zemin.copy(alpha = 0.16f)),
+                    .offset { IntOffset((cizgiX.value - kutuX.floatValue - with(yog) { 6.dp.toPx() }).roundToInt(), with(yog) { 38.dp.roundToPx() }) }
+                    .width(with(yog) { cizgiG.value.toDp() })
+                    .height(6.dp)
+                    .elAltCizgisi(d.ciltYazi, tohum = "cubuk"),
             )
         }
-        Row(
+        // Odak çerçevesi cilt üstünde temanın mürekkebiyle görünmez (cilt = mürekkep): sekmelerde `ciltYazi`.
+        val sekmeIzi = remember(d, hareket) { BasmaIzi(d.ciltYazi, hareket) }
+        CompositionLocalProvider(LocalIndication provides sekmeIzi) { Row(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -110,25 +127,25 @@ fun SahneCubugu(
                             .then(if (sec) Modifier.weight(1f, fill = false) else Modifier)
                             .height(48.dp)
                             .widthIn(min = 48.dp)
-                            .onPlaced { yerler[s] = it.positionInParent().x.roundToInt() to it.size.width }
-                            .clip(Sahne.olcu.hap)
+                            .clip(olcu.kose)
                             .selectable(selected = sec, role = Role.Tab, onClick = { onSekme(s) })
                             .semantics { contentDescription = s.ad }
-                            .animateContentSize(hareket.yay())
+                            .animateContentSize(hareket.kagit())
                             .padding(horizontal = if (sec && !yaziYok) 18.dp else 14.dp)
                             .alpha(if (sec) 1f else 0.72f),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.Center,
                     ) {
                         // Yazı sığarsa tam görünür, sığmazsa hiç görünmez (yarım "Tari…" yerine yalnız simge).
                         Layout(
+                            modifier = Modifier.onPlaced { yerler[s] = it.positionInRoot().x to it.size.width },
                             content = {
-                                Simge(s.simge(), aciklama = null, modifier = Modifier.requiredSize(20.dp), renk = renk.zemin)
+                                Simge(s.simge(), aciklama = null, modifier = Modifier.requiredSize(20.dp), renk = d.ciltYazi)
                                 if (sec && !yaziYok) {
                                     Metin(
                                         s.ad,
                                         stil = Sahne.yazi.etiket.copy(fontWeight = FontWeight.SemiBold),
-                                        renk = renk.zemin,
+                                        renk = d.ciltYazi,
                                         satirSiniri = 1,
                                         modifier = Modifier.clearAndSetSemantics {},
                                     )
@@ -149,19 +166,34 @@ fun SahneCubugu(
                     }
                 }
             }
-            Box(
-                Modifier
-                    .requiredSize(width = 56.dp, height = 48.dp)
-                    .clip(Sahne.olcu.hap)
-                    .background(renk.vurgu)
-                    // SAHNE.md §10.1: koyu temada vurgu ile açık mürekkep arasında ayrım zayıf; zemin renginde halka.
-                    .then(if (renk.koyu) Modifier.border(2.dp, renk.zemin, Sahne.olcu.hap) else Modifier)
-                    .clickable(role = Role.Button, onClick = onYeni)
-                    .semantics { contentDescription = "Yeni kayıt" },
-                contentAlignment = Alignment.Center,
-            ) {
-                Simge(Simgeler.Arti, aciklama = null, modifier = Modifier.size(24.dp), renk = renk.vurguUstu)
-            }
+            ArtiEtiketi(onYeni, artiEtkilesimi)
+        } }
+    }
+}
+
+/** Artı: kâğıt etiket (56 × 48, `kagit` + doku, 4 dp), içinde `maviKalem` "+" (24 dp, çizgi 2.4 dp). */
+@Composable
+private fun ArtiEtiketi(onYeni: () -> Unit, etkilesim: MutableInteractionSource?) {
+    val d = Sahne.defter
+    // Kâğıt etiket üstünde odak çerçevesi artının kalemiyle (mavi/kâğıt 6.16 / 7.57).
+    val hareket = Sahne.hareket
+    val iz = remember(d, hareket) { BasmaIzi(d.maviKalem, hareket) }
+    Box(
+        Modifier
+            .requiredSize(width = 56.dp, height = 48.dp)
+            .clip(Sahne.olcu.kose)
+            .kagitDokusu(zemin = d.kagit)
+            .clickable(interactionSource = etkilesim, indication = iz, role = Role.Button, onClick = onYeni)
+            .semantics { contentDescription = "Yeni kayıt" },
+        contentAlignment = Alignment.Center,
+    ) {
+        val mavi = d.maviKalem
+        Canvas(Modifier.size(24.dp)) {
+            val k = 2.4.dp.toPx()
+            val u = 4.dp.toPx()
+            val o = size.width / 2f
+            drawLine(mavi, Offset(o, u), Offset(o, size.height - u), strokeWidth = k, cap = StrokeCap.Round)
+            drawLine(mavi, Offset(u, o), Offset(size.width - u, o), strokeWidth = k, cap = StrokeCap.Round)
         }
     }
 }

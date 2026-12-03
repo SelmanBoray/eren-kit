@@ -58,7 +58,7 @@ class BosGunGravuruTest {
         kural.setContent {
             SahneTema(koyu = koyu, hareket = SahneHareket.Azaltilmis) {
                 Column(
-                    Modifier.fillMaxSize().background(Sahne.renk.zemin).sahneGreni().padding(start = 16.dp, end = 16.dp, top = 40.dp),
+                    Modifier.fillMaxSize().kagitDokusu().padding(start = 16.dp, end = 16.dp, top = 40.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Metin("Perşembe, 12 Mart", stil = Sahne.yazi.etiket, renk = Sahne.renk.soluk)

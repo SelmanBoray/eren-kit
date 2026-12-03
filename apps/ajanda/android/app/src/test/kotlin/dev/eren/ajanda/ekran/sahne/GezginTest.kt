@@ -145,19 +145,19 @@ class GezginTest {
         assertEquals(0, az.kademe(3))
         val tam = SahneHareket.Tam
         val yay = tam.yay<Float>() as SpringSpec
-        // SAHNE.md §4: YAY = sönüm 0.65, sertlik 200; oturan = 0.8 / 220.
-        assertEquals(0.65f, yay.dampingRatio)
-        assertEquals(200f, yay.stiffness)
+        // DEFTER.md §3.5: YAY = kâğıt yayı, sönüm 0.82, sertlik 240; oturan = 0.8 / 220.
+        assertEquals(0.82f, yay.dampingRatio)
+        assertEquals(240f, yay.stiffness)
         assertEquals(220f, (tam.oturma<Float>() as SpringSpec).stiffness)
         assertEquals(140 + 2 * 90, tam.kademe(2, ilkMs = 140))
     }
 
     @Test
     fun koyuTemadaYalnizLevhaZeminiDegisir() {
+        // DEFTER.md §3.1: renkli levhalar öldü; her levha temanın aynı kâğıt takımını alır.
         for (r in LevhaRengi.entries) {
-            val a = r.takim(koyu = false)
-            val k = r.takim(koyu = true)
-            assertEquals(a.copy(zemin = k.zemin), k)
+            assertEquals(LevhaRengi.KOBALT.takim(koyu = false), r.takim(koyu = false))
+            assertEquals(LevhaRengi.KOBALT.takim(koyu = true), r.takim(koyu = true))
         }
     }
 

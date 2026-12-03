@@ -127,7 +127,8 @@ class FormEkranTest {
         assertEquals("genel", cizim())
         kural.mainClock.advanceTimeBy(200)
         assertEquals("dis", cizim())
-        assertNotEquals(dev.eren.ajanda.ekran.sahne.tema.LevhaRengi.KUM.takim(false).zemin.toArgb(), zeminRengi())
+        // DEFTER.md §3.1: levha renkleri kâğıda döndü; çizim değişir, zemin aynı kâğıt kalır.
+        assertEquals(dev.eren.ajanda.ekran.sahne.tema.LevhaRengi.KUM.takim(false).zemin.toArgb(), zeminRengi())
         // Örnek hap: başlığı doldurur, çizim beklemeden gelir.
         baslik().performTextReplacement("")
         kural.mainClock.advanceTimeBy(1000)

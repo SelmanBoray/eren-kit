@@ -142,7 +142,7 @@ class BitisSaatiTest {
     private fun haplar(koyu: Boolean = false) {
         kural.setContent {
             SahneTema(koyu = koyu, hareket = SahneHareket.Azaltilmis) {
-                Box(Modifier.fillMaxSize().background(Sahne.renk.zemin).sahneGreni().padding(16.dp)) {
+                Box(Modifier.fillMaxSize().kagitDokusu().padding(16.dp)) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         BitenHapi("Formu imzala", LevhaRengi.CAM, {}, saat = "09:12")
                         BitenHapi("Vitamin", LevhaRengi.GOK, {})

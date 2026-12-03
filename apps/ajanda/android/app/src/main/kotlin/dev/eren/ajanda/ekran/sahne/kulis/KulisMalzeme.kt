@@ -53,6 +53,8 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.eren.ajanda.R
+import dev.eren.ajanda.ekran.sahne.bilesen.dosemeFircasi
+import dev.eren.ajanda.ekran.sahne.bilesen.kagitDokusu as ortakKagitDokusu
 import dev.eren.ajanda.ekran.sahne.tema.KulisRenkleri
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
@@ -121,30 +123,20 @@ object KulisGorselleri {
     val KAYNAK_PIL = R.drawable.kulis_kaynak_pil
 }
 
-/** Kulis köşesi: 4 dp (Sahne levhasının 26 dp'sinden bilerek uzak; §3.2). */
-val KulisKose = RoundedCornerShape(4.dp)
-
-/**
- * Gri gravürü ikili tona çevirir (§11 "Kullanım"): siyah → mürekkep, beyaz → kâğıt kart (ikisi de açık temanın
- * değeri; gravür koyu temada negatife dönmez), sonra [parlaklik] ile çarpar (koyu tema 0.82; kapak 0.85).
+/*
+ * Ortak kâğıt malzemesi DEFTER.md §4 ile `bilesen/Kagit.kt`'ye taşındı. Aşağıdaki adlar Kulis kodu (ve Kulis'i içe
+ * aktaran öteki dosyalar) değişmeden derlensin diye yalnız yönlendirir; D5 Kulis'i ortak adlara bağlayınca kalkar.
  */
-fun gravurSuzgeci(parlaklik: Float, koyu: Color = KulisRenkleri.GravurKoyu, acik: Color = KulisRenkleri.GravurAcik): ColorFilter {
-    val w = floatArrayOf(0.299f, 0.587f, 0.114f)
-    fun satir(k: Float, a: Float): FloatArray {
-        val e = (a - k) * parlaklik
-        return floatArrayOf(e * w[0], e * w[1], e * w[2], 0f, k * 255f * parlaklik)
-    }
-    return ColorFilter.colorMatrix(
-        ColorMatrix(
-            satir(koyu.red, acik.red) + satir(koyu.green, acik.green) + satir(koyu.blue, acik.blue) +
-                floatArrayOf(0f, 0f, 0f, 1f, 0f),
-        ),
-    )
-}
 
-/** Renkli görselin parlaklığı (koyu temada kapak ×0.85); 1'de süzgeç yok. */
-fun parlaklikSuzgeci(parlaklik: Float): ColorFilter? =
-    if (parlaklik >= 0.999f) null else ColorFilter.colorMatrix(ColorMatrix().apply { setToScale(parlaklik, parlaklik, parlaklik, 1f) })
+/** Kulis köşesi: 4 dp (= [dev.eren.ajanda.ekran.sahne.bilesen.KagitKose]). */
+val KulisKose = dev.eren.ajanda.ekran.sahne.bilesen.KagitKose
+
+/** Bkz. [dev.eren.ajanda.ekran.sahne.bilesen.gravurSuzgeci]. */
+fun gravurSuzgeci(parlaklik: Float, koyu: Color = KulisRenkleri.GravurKoyu, acik: Color = KulisRenkleri.GravurAcik): ColorFilter =
+    dev.eren.ajanda.ekran.sahne.bilesen.gravurSuzgeci(parlaklik, koyu, acik)
+
+/** Bkz. [dev.eren.ajanda.ekran.sahne.bilesen.parlaklikSuzgeci]. */
+fun parlaklikSuzgeci(parlaklik: Float): ColorFilter? = dev.eren.ajanda.ekran.sahne.bilesen.parlaklikSuzgeci(parlaklik)
 
 /** Görselin parlaklığını saydamlığa çevirir: beyaz saydam, siyah dolu (mürekkep maskesi, §3.2 damga). */
 private val PARLAKLIK_SAYDAMLIGA = ColorFilter.colorMatrix(
@@ -158,37 +150,10 @@ private val PARLAKLIK_SAYDAMLIGA = ColorFilter.colorMatrix(
     ),
 )
 
-private val GRI = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
-
+/** Bkz. [dev.eren.ajanda.ekran.sahne.bilesen.kagitDokusu]. */
 @Composable
-private fun dosemeFircasi(@DrawableRes id: Int): ShaderBrush {
-    val resim = ImageBitmap.imageResource(id)
-    return remember(resim) { ShaderBrush(ImageShader(resim, TileMode.Repeated, TileMode.Repeated)) }
-}
-
-/**
- * Kâğıt zemin (§3.2): [zemin] rengi ve K7 kâğıt dokusu döşenmiş. Açıkta doku [doku] saydamlığında üstte (dokunun
- * ortalaması kâğıt rengidir); koyuda gri tonlu doku `Screen` ile %6. Kart için `zemin = kagitKart, doku = 0.5f`.
- * [kayma]: dokunun başlangıcı (komşu yüzeyle desen dikişsiz eşlensin diye; yırtık kenar kullanır).
- */
-@Composable
-fun Modifier.kagitDokusu(zemin: Color = Sahne.kulisRenk.kagit, doku: Float = 1f, kayma: Offset = Offset.Zero): Modifier {
-    val r = Sahne.kulisRenk
-    val firca = dosemeFircasi(KulisGorselleri.KAGIT)
-    return drawBehind { kagitCiz(zemin, firca, r.koyu, doku, kayma) }
-}
-
-private fun DrawScope.kagitCiz(zemin: Color, firca: ShaderBrush, koyu: Boolean, doku: Float, kayma: Offset) {
-    drawRect(zemin)
-    translate(kayma.x, kayma.y) {
-        val alan = Size(size.width, size.height)
-        if (koyu) {
-            drawRect(firca, topLeft = Offset(-kayma.x, -kayma.y), size = alan, alpha = 0.06f, colorFilter = GRI, blendMode = BlendMode.Screen)
-        } else {
-            drawRect(firca, topLeft = Offset(-kayma.x, -kayma.y), size = alan, alpha = doku)
-        }
-    }
-}
+fun Modifier.kagitDokusu(zemin: Color = Sahne.kulisRenk.kagit, doku: Float = 1f, kayma: Offset = Offset.Zero): Modifier =
+    ortakKagitDokusu(zemin, doku, kayma)
 
 /**
  * Sahne zemini için K8 greni (§14.2; Sahne dokunuşu için hazır): açıkta `Multiply` %4, koyuda `Screen` %5.
@@ -203,83 +168,23 @@ fun Modifier.kulisGreni(): Modifier {
     }
 }
 
-/**
- * Kâğıt kart (§3.2): 4 dp köşe, `kagitKart` + doku %50, hafif gölge; [egim] derece (−3…+3, kayıt anahtarından
- * sabit tohumla verilir; her açılışta aynı).
- */
+/** Bkz. [dev.eren.ajanda.ekran.sahne.bilesen.KagitKart] (varsayılanları Kulis'in kartıdır). */
 @Composable
 fun KagitKart(
     modifier: Modifier = Modifier,
     egim: Float = 0f,
     icerik: @Composable BoxScope.() -> Unit,
-) {
-    val r = Sahne.kulisRenk
-    Box(
-        modifier
-            .graphicsLayer { rotationZ = egim }
-            .shadow(2.dp, KulisKose, ambientColor = r.golge, spotColor = r.golge)
-            .clip(KulisKose)
-            .kagitDokusu(zemin = r.kagitKart, doku = 0.5f),
-        content = icerik,
-    )
-}
+) = dev.eren.ajanda.ekran.sahne.bilesen.KagitKart(modifier = modifier, egim = egim, icerik = icerik)
 
-/**
- * Yırtık kâğıt kenarı (K16; §3.2, §5.1): kâğıdın kapağa bindiği üst kenar. Görselin biçimi (alfa) kâğıt rengi ve
- * dokusuyla boyanır; doku alttaki kâğıtla dikişsiz devam eder. Geniş ekranda yatay döşenir.
- */
+/** Bkz. [dev.eren.ajanda.ekran.sahne.bilesen.YirtikKenar]. */
 @Composable
-fun YirtikKenar(modifier: Modifier = Modifier, zemin: Color = Sahne.kulisRenk.kagit, doku: Float = 1f) {
-    val r = Sahne.kulisRenk
-    val kenar = ImageBitmap.imageResource(KulisGorselleri.YIRTIK)
-    val firca = dosemeFircasi(KulisGorselleri.KAGIT)
-    Box(
-        modifier
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-            .drawBehind {
-                // Doku, kenarın altında başlayan kâğıdın deseniyle aynı yerden: kâğıdın başı bu kutunun altıdır.
-                kagitCiz(zemin, firca, r.koyu, doku, Offset(0f, size.height))
-                val olcek = size.height / kenar.height
-                val g = kenar.width * olcek
-                val adet = ceil(size.width / g).toInt().coerceAtLeast(1)
-                val bas = (size.width - g * adet) / 2f
-                for (i in 0 until adet) {
-                    drawImage(
-                        kenar,
-                        dstOffset = IntOffset(floor(bas + i * g).toInt(), 0),
-                        dstSize = IntSize(ceil(g).toInt() + 1, size.height.toInt() + 1),
-                        blendMode = BlendMode.DstIn,
-                    )
-                }
-            },
-    )
-}
+fun YirtikKenar(modifier: Modifier = Modifier, zemin: Color = Sahne.kulisRenk.kagit, doku: Float = 1f) =
+    dev.eren.ajanda.ekran.sahne.bilesen.YirtikKenar(modifier, zemin, doku)
 
-/**
- * Koçan kenarı (K11; §5.5): delikli dikey şerit, delikler solda; [zemin] ile boyanır, dikey döşenir. Koçanın sol
- * kenarına konur (genişlik 14 dp).
- */
+/** Bkz. [dev.eren.ajanda.ekran.sahne.bilesen.KocanKenari]. */
 @Composable
-fun KocanKenari(modifier: Modifier = Modifier, zemin: Color = Sahne.kulisRenk.kagitKart) {
-    val serit = ImageBitmap.imageResource(KulisGorselleri.KOCAN_KENAR)
-    val boya = remember(zemin) { ColorFilter.tint(zemin, BlendMode.SrcIn) }
-    Box(
-        modifier.clipToBounds().drawBehind {
-            val olcek = size.width / serit.width
-            val h = serit.height * olcek
-            var y = 0f
-            while (y < size.height) {
-                drawImage(
-                    serit,
-                    dstOffset = IntOffset(0, floor(y).toInt()),
-                    dstSize = IntSize(size.width.toInt(), ceil(h).toInt() + 1),
-                    colorFilter = boya,
-                )
-                y += h
-            }
-        },
-    )
-}
+fun KocanKenari(modifier: Modifier = Modifier, zemin: Color = Sahne.kulisRenk.kagitKart) =
+    dev.eren.ajanda.ekran.sahne.bilesen.KocanKenari(modifier, zemin)
 
 /**
  * Damga (§3.2, §5.9): K10 çerçeve + yazı, ikisi birlikte K10b mürekkep dokusuyla maskelenir; renk kırmızı kalem
@@ -341,10 +246,7 @@ fun Damga(
     }
 }
 
-/**
- * Gravür (gri görsel, ikili ton; §11 "Kullanım"). Dekoratiftir ([aciklama] `null`); yalnız anlam taşıyan gravüre
- * (öğreniyor durumundaki suflör) açıklama verilir.
- */
+/** Bkz. [dev.eren.ajanda.ekran.sahne.bilesen.Gravur]. */
 @Composable
 fun Gravur(
     @DrawableRes id: Int,
@@ -353,17 +255,7 @@ fun Gravur(
     contentScale: ContentScale = ContentScale.Crop,
     alignment: Alignment = Alignment.Center,
     parlaklik: Float = Sahne.kulisRenk.gravurParlakligi,
-) {
-    val suzgec = remember(parlaklik) { gravurSuzgeci(parlaklik) }
-    Image(
-        bitmap = ImageBitmap.imageResource(id),
-        contentDescription = aciklama,
-        modifier = modifier,
-        contentScale = contentScale,
-        alignment = alignment,
-        colorFilter = suzgec,
-    )
-}
+) = dev.eren.ajanda.ekran.sahne.bilesen.Gravur(id, modifier, aciklama, contentScale, alignment, parlaklik)
 
 /**
  * Kapakların çözülmüş hâli, süreç boyu (en son kullanılan [EN_COK] kapak: açık gün ve iki komşusu). Kapaklar
