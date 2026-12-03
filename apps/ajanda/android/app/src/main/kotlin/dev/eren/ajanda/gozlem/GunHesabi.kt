@@ -91,6 +91,8 @@ data class GunGirdisi(
     val ajanda: AjandaVerisi?,
     /** Çalan medya; `null`: kaynak çalışmıyor. */
     val medya: MedyaVerisi? = null,
+    /** PC kayıtları (`PcHesabi.kt`); `null`: PC kaynağı çalışmıyor. */
+    val pc: PcVerisi? = null,
 )
 
 /**
@@ -175,6 +177,17 @@ object GunHesabi {
         g.adim?.let { kapsamYaz(Kaynak.ADIM, it) }
         g.sarj?.let { kapsamYaz(Kaynak.SARJ, it) }
         g.medya?.let { kapsamYaz(Kaynak.MEDYA, it.olaylar) }
+        // PC: bilinen dönemler `pc_hal` ile dilimlerin birleşimi (PcHesabi); telefon hesabına yalnız uykuda karışır.
+        val pcGun = g.pc?.let { PcHesabi.gun(it, gun, gozlenen) }
+        if (pcGun != null) {
+            if (pcGun.kapsamlar.isNotEmpty()) {
+                kapsam[Kaynak.PC] = pcGun.kapsamlar.maxBy { it.sureMs }
+                kapsamlar[Kaynak.PC] = pcGun.kapsamlar
+            }
+            kapsamOrani[Kaynak.PC] = pcGun.kapsamlar.sumOf { it.sureMs }.toDouble() / gozlenen.sureMs
+            pcGun.gozlemBasi?.let { gozlemBasi[Kaynak.PC] = it }
+        }
+        val pcUyaniklik = pcGun?.takeIf { !it.saat.uyusmuyor }?.uyaniklik.orEmpty()
 
         // ---- medya: oturumlar güne kırpılır; ekran hesabına karışmaz
         val medyaVar = g.medya != null && kapsam.containsKey(Kaynak.MEDYA)
@@ -213,8 +226,11 @@ object GunHesabi {
         fun uyku(uyanisGunu: LocalDate): UykuTahmini? = ekranParcalari
             .mapNotNull { uykuBul(it.oturumlar, it.kapsam, uyanisGunu, g.dilim, tumSarj, adimAraliklari, g.simdiMs) }
             .maxByOrNull { it.bitMs - it.basMs }
-        val sabahUyku = if (ekranVar) uyku(g.tarih) else null
-        val aksamUyku = if (ekranVar && tamamlandi) uyku(g.tarih.plusDays(1)) else null
+        // Telefonun bloğu ("ilk el alma" ve "son kullanım" bundan) ve PC kullanımı çıkarılmış uyku (§6.5).
+        val hamSabah = if (ekranVar) uyku(g.tarih) else null
+        val hamAksam = if (ekranVar && tamamlandi) uyku(g.tarih.plusDays(1)) else null
+        val sabahUyku = PcHesabi.uykuDuzelt(hamSabah, pcUyaniklik)
+        val aksamUyku = PcHesabi.uykuDuzelt(hamAksam, pcUyaniklik)
         val uykular = listOfNotNull(sabahUyku, aksamUyku).filter { it.bitMs > gunBasi && it.basMs < gunSonu }.distinct()
         val gunOturumlari = oturumlar.filter { it.basMs in gunBasi until gunSonu }
         val elAlmalar = if (ekranVar) gunOturumlari.map { it.basMs } else emptyList()
@@ -259,6 +275,10 @@ object GunHesabi {
             kabaAdimlar = kabaAdimlar,
             medya = medya,
             gozlemBasi = gozlemBasi,
+            pcDilimleri = pcGun?.dilimler.orEmpty(),
+            pcHalleri = pcGun?.haller.orEmpty(),
+            pcMedya = pcGun?.medya.orEmpty(),
+            pcSaatUyusmuyor = pcGun?.saat?.uyusmuyor ?: false,
         )
 
         // ---- özet
@@ -277,13 +297,13 @@ object GunHesabi {
         val dort = ZonedDateTime.of(g.tarih, LocalTime.of(4, 0), g.dilim).toInstant().toEpochMilli()
         val ilkElAlmaMs = when {
             !ekranVar -> null
-            sabahUyku != null && !sabahUyku.suruyor && sabahUyku.bitMs in gunBasi until gunSonu -> sabahUyku.bitMs
+            hamSabah != null && !hamSabah.suruyor && hamSabah.bitMs in gunBasi until gunSonu -> hamSabah.bitMs
             else -> gunOturumlari.firstOrNull { it.basMs >= dort }?.basMs
         }
         val ogle = ZonedDateTime.of(g.tarih, LocalTime.NOON, g.dilim).toInstant().toEpochMilli()
         val sonKullanimMs = when {
             !ekranVar || !tamamlandi -> null
-            aksamUyku != null && aksamUyku.basMs >= ogle -> aksamUyku.basMs
+            hamAksam != null && hamAksam.basMs >= ogle -> hamAksam.basMs
             else -> oturumlar.filter { it.bitMs in (ogle + 1)..gunSonu }.maxOfOrNull { it.bitMs }
         }
         val ozet = GunOzeti(
@@ -317,6 +337,9 @@ object GunHesabi {
             } else null,
             adimBelirsiz = if (gunAdim != null) belirsizPay.roundToInt() else null,
             medyaDk = if (medyaVar) dakika(MedyaHesabi.toplamMs(medya, gun)) else null,
+            pc = pcGun?.let { p ->
+                PcHesabi.ozet(p, g.dilim, if (ekranVar) dilimler.map { Aralik(it.basMs, it.bitMs) } else null, if (ekranVar) kapsamlar[Kaynak.EKRAN].orEmpty() else null)
+            },
         )
         return Sonuc(halka, ozet, null)
     }
@@ -871,7 +894,14 @@ object GunHesabi {
     // "O an ne yapıyordu"
     // =============================================================================================================
 
+    /** O anın telefon cevabı; PC çalışıyorsa [AnCevabi.pc] eklenir (telefon kısmı PC'den etkilenmez). */
     fun neYapiyordu(h: GunHalkasi, ms: Long): AnCevabi {
+        val c = telefonCevabi(h, ms)
+        val pc = PcHesabi.an(h, ms) ?: return c
+        return c.copy(pc = pc)
+    }
+
+    private fun telefonCevabi(h: GunHalkasi, ms: Long): AnCevabi {
         val saat = { x: Long -> TurkceMetin.saat(h.yerel(x).toLocalTime()) }
         val aralikMetni = { a: Long, b: Long -> "${saat(a)}–${saat(b)}" }
         if (ms > h.simdiMs) return AnCevabi(ms, AnTuru.GELECEK, "Bu an henüz gelmedi", null, null)

@@ -135,6 +135,8 @@ data class AnCevabi(
     val aralik: Aralik?,
     val uygulama: UygulamaBilgisi? = null,
     val isler: List<BitenIs> = emptyList(),
+    /** O an PC (okuma satırı: [PcAni.okumaSatiri]); PC çalışmıyorsa ya da söylenecek bir şey yoksa `null`. */
+    val pc: PcAni? = null,
 )
 
 /**
@@ -175,6 +177,14 @@ data class GunHalkasi(
     val kabaAdimlar: List<AdimDilimi> = emptyList(),
     val medya: List<MedyaOturumu> = emptyList(),
     val gozlemBasi: Map<Kaynak, Long> = emptyMap(),
+    /** PC'de öndeki uygulama dilimleri (telefon saatinde, güne kırpılmış; `PcHesabi.kt` başı); PC çalışmıyorsa boş. */
+    val pcDilimleri: List<CihazDilimi> = emptyList(),
+    /** PC'nin kanıtlanmış hâlleri (izlendi, kilitli, uyku, kapalı), güne kırpılmış. */
+    val pcHalleri: List<CihazHali> = emptyList(),
+    /** PC'de adı gelen video ve müzik ([Cihaz.PC]); telefonun [medya]'sından ayrı. */
+    val pcMedya: List<MedyaOturumu> = emptyList(),
+    /** PC saati telefonla 5 dakikadan çok ayrı: iki cihazı karşılaştıran okuma yapılmaz. */
+    val pcSaatUyusmuyor: Boolean = false,
 ) {
     /** [ms] anında [k] gözleniyor muydu ([kapsamlar]; yoksa [kapsam]). */
     fun gozlendi(k: Kaynak, ms: Long): Boolean = (kapsamlar[k] ?: listOfNotNull(kapsam[k])).any { it.icerir(ms) }
@@ -293,6 +303,11 @@ data class GunOzeti(
      * eklenmez. [Kaynak.MEDYA] çalışmıyorsa ya da o gün hiç gözlenmediyse `null`.
      */
     val medyaDk: Int? = null,
+    /**
+     * PC'nin günü ([PcGunOzeti]); PC çalışmıyorsa ya da günün hiçbir anı PC'den bilinmiyorsa `null`. [ekranDk]'ya
+     * eklenmez (cihazlar arası toplam yok).
+     */
+    val pc: PcGunOzeti? = null,
 ) {
     /**
      * Günlere güvenle yazılabilen adım: [adim], belirsiz payı ([adimBelirsiz]) onda biri aşmıyorsa; aşıyorsa `null`

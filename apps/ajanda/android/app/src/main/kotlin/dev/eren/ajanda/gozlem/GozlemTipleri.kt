@@ -25,6 +25,13 @@ enum class Kaynak(
 
     /** Telefonda çalan medya (bildirim dinleyicisi üstünden medya oturumları; `Medya.kt`). */
     MEDYA("medya", "Çalan medya", "Bu telefonda çalan videonun ve müziğin adı. Bildirimlerin okunmaz."),
+
+    /**
+     * PC kullanımı (`/gozlem`'den gelen `PC` defteri; `PcHesabi.kt`). Telefonda toplanmaz: anahtarı kanalındır
+     * (`PcKanali.ayarIste`), verisi `PcKanali.sil` ile gider; motorun kaynak listesinde ([GozlemMotoru.kaynaklar])
+     * yer almaz. Hesaba girmesi için anahtar açık ve defterde en az bir kayıt olmalı.
+     */
+    PC("pc", "PC kullanımı", "PC'de öndeki uygulama, projelerin ve commit'lerin. Medya sitelerinin ve oynatıcıların pencere başlığı dışında başlık saklanmaz."),
     ;
 
     companion object {

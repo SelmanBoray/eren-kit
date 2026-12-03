@@ -85,6 +85,8 @@ object Gozlem {
             m.kaynakDegisince = { isiAyarla(u, m) }
             // Kulis açılınca PC'nin günlüğü bayatsa arka planda çekilir (çizim beklemez; PcKanali).
             m.kulisAcilinca = { PcKanali.gerekirseCek(u) }
+            m.pcAcilinca = { acik -> PcKanali.ayarIste(u, acik) }
+            m.pcSilinince = { PcKanali.sil(u, SilKapsami.PC) }
         }
     }
 

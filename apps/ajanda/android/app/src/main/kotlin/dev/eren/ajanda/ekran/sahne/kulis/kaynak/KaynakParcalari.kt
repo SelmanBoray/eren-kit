@@ -89,6 +89,8 @@ internal fun gravuru(k: Kaynak): Int = when (k) {
     Kaynak.SARJ -> KulisGorselleri.KAYNAK_PIL
     // Çalan medyanın kendi gravürü henüz yok: suflör gravürü (sahnenin altından dinleyen) kullanılır.
     Kaynak.MEDYA -> KulisGorselleri.SUFLER
+    // PC satırının gravürü K5b'de seçilir; şimdilik nötr.
+    Kaynak.PC -> KulisGorselleri.SUFLER
 }
 
 /**

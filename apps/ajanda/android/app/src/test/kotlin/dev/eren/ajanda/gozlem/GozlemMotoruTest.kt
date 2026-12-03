@@ -117,7 +117,8 @@ class GozlemMotoruTest {
         assertEquals(Hafta.baslangic(GUN), k.hafta.baslangic)
         assertEquals("ilk_perde", k.hafta.ad.anahtar)
         assertNotNull(k.icgoruler.ogreniyor)
-        assertEquals(Kaynak.entries.size, k.kaynaklar.size)
+        // PC'nin satır durumu kanalındır (PcKanali.durum); motorun listesi telefon kaynaklarıdır.
+        assertEquals(Kaynak.entries.count { it != Kaynak.PC }, k.kaynaklar.size)
         assertEquals(k.seriler.size, SeriTuru.entries.size)
         assertTrue(motor.gecmis().isNotEmpty())
     }
