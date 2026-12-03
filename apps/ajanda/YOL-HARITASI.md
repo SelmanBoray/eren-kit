@@ -7,7 +7,8 @@ tek yerde toplar. Bir kol, bu dosya ile `apps/phone/docs/AJANDA.md` (ürün söz
 
 Kod bu belgeyle çelişirse kod ve sözleşme kazanır; çelişkiyi koordinatöre bildirin, belge düzeltilir.
 
-Son güncelleme: 2026-12-03 (Defter geçişi ana dalda; bu belge commit'inden önceki ana dal ucu `d29db21`).
+Son güncelleme: 2026-12-03 akşamı (Defter geri alındı: Sahne eski görünüşünde, Kulis ve Ezber kâğıtta; aşağıda "Defter").
+Önceki: 2026-12-03 (Defter geçişi ana dalda; ana dal ucu `d29db21`).
 Önceki: 2026-11-29 (Kulis ana dalda; ana dal ucu `ff69c79`).
 
 ## İçindekiler
@@ -24,7 +25,7 @@ Son güncelleme: 2026-12-03 (Defter geçişi ana dalda; bu belge commit'inden ö
 
 ---
 
-## 1. Bugünkü durum (2026-11-29; Defter satırı 2026-12-03)
+## 1. Bugünkü durum (2026-11-29; Defter satırı 2026-12-03, akşam geri alındı)
 
 | Parça | Durum |
 |---|---|
@@ -35,16 +36,16 @@ Son güncelleme: 2026-12-03 (Defter geçişi ana dalda; bu belge commit'inden ö
 | Takvim: Kotlin ekranı (üçüncü sekme) | Ana dalda; bu telefonda kurulu (takvim sekmeli sürüm) |
 | Ana dalda (`17f7fc2`), canlıya ve telefona kurulmadı | D5'in servis dilimi (çok sürümlü çözücü, bağlantı başına sürüm, aşağı uyarlama) ve gözden geçirme düzeltmeleri; D1 (yerel kip: göç 4, yerel yazar, yerel geçmiş, koparma, yerelden bağlanma); D2 (eşleşmeyi kaldırma artık koparmadır, başka servise geçiş veri düşürmez); harness H2 (kurulum soyutlaması); 27-28 Kasım gecesi girenler: H1 (`5c6759f`, harness'tan bağımsız tasdik çerçevesi), T5 süreç eşitliği (`d7bf303`; tasdikin süreç kimliği köprünün ebeveyn süreciyle eşitse tüketilir, bağlantılar arası "bağ" makinesi kalktı, kalıcı kilit yolu kapandı), sözleşme v3 (`3600780`; ayrıntı, bağlantılar, simge, ekler, bölge/varış, ek yedeği servis dilimi, Rust'ta sürüm pazarlığı ve erteleme) ve düzeltme turları (`ad8cb2d`, `b9b5da0`, `17f7fc2`), Codex "yalnız taslak" uyarlayıcısı (`ab3fdd1`), köprü düzeltmeleri ve H4.0 altın kayıtlar (`f9c9952`, `052b147`), Sahne arayüzü (`03766ed`) |
 | 28 Kasım gündüz ve akşam ana dala girenler (hepsi origin'de; canlıya ve telefona kurulmadı) | Kol B R1b (`aee56dd`): geçmiş yoklaması gerçek çekirdekte, ret satırında geri alınabilir/atıldı bayrağı ve v3 özeti, v2'de bölünen eklemenin reddi, silinecek kaydın v3'ü, eski yedekte v3 yokluğu "bilinmiyor", gövdesiz düzeltme reddi. Kol C L1 (`85f5dcd`): liste birleşimi (serviste ve Rust'ta üç yönlü birleşim, `liste_birlesimi` yeteneği ve gönderim anı kapısı, `baglanti_ekle` / `baglanti_cikar`, geri almanın servis birleşimine dayanması) ve `bolge` / `bolge_konumu`'nun serviste tek çift olması. Kol U U3 (`41071a2`): Sahne'de fotoğraf hattı, mezura, ayrıntı ve form çekirdeğe bağlı, izin anı, H1-H9, gözden geçirme düzeltmeleri (katmanın iki kez kapanması, "Bugün"ün gün değişiminde yenilenmesi) ve geçiş kartı (çekirdeğe yazmıyor). Mezura düzeltmesi (`bdab410`): adım dışı saat yazarak giriş alanı değiştirilmeden kapanınca kaymıyor. Kol C geri alma düzeltmesi (L1 G2, birleştirme `8ea518d`): eskimiş temelde atıp geri almada PC'nin atmadan önceki değer değişikliği korunur, PC'nin çıkardığı öğe geri gelmez; doğmamış kaydın liste satırında taban doğum halinden yakalanır; tabansız girdide tekil alan atma sonrasıyla denetlenir. Telefon tabanı meta `liste_temelleri` içinde saklar; göç yok, kablo biçimi ve köprü yüzeyi değişmedi. Kapı 4 bununla kapandı |
-| Sahne sürpriz paketi (28.11 gecesi, `a29b458`, origin'de; 28.11 ~23:30'da telefona gönderildi) | Kullanıcının arayüz ve özellik eklemede verdiği yaratıcılık serbestliğiyle (28.11) yapıldı; yalnız Sahne'de üç parça: Işık (gök rengi, gün şeridi ve levha gölgeleri gerçek güneşi izler; salt görüntü; Defter geçişiyle zemin rengi ve gölge izleme kalktı, yerine gök madalyonu ve saat cetveli), Spot (tarihsiz bir işi önerir; "Bugüne al" veri yazan tek yeni yol, yalnız kaydın zamanını sürüm 2 alanıyla yazar), Perde (19:00-24:00 "Günü kapat" gün sonu kapanışı; salt görüntü). Kapı koşulları değişmedi. Ayrıntı: bölüm 4A |
+| Sahne sürpriz paketi (28.11 gecesi, `a29b458`, origin'de; 28.11 ~23:30'da telefona gönderildi) | Kullanıcının arayüz ve özellik eklemede verdiği yaratıcılık serbestliğiyle (28.11) yapıldı; yalnız Sahne'de üç parça: Işık (gök rengi, gün şeridi ve levha gölgeleri gerçek güneşi izler; salt görüntü), Spot (tarihsiz bir işi önerir; "Bugüne al" veri yazan tek yeni yol, yalnız kaydın zamanını sürüm 2 alanıyla yazar), Perde (19:00-24:00 "Günü kapat" gün sonu kapanışı; salt görüntü). Kapı koşulları değişmedi. Ayrıntı: bölüm 4A |
 | Kulis (29.11, `586aeba`, origin'de) | Ajanda'nın gün istatistiği yüzü; tasarım belgesi `tasarim/KULIS.md`. Cihazda kalan gözlem motoru (`android/.../gozlem/`: telefon kullanımı, adım, şarj ve ajanda kayıtlarından gün/hafta özeti, rekorlar, seriler, içgörüler, Türkçe gün anlatısı) ve Kulis ekranı (`ekran/sahne/kulis/`: kapak görseli, başlık ve gün hikâyesi, 24 saatlik gün halkası, koçanlar, plan ve gerçek, kadro, suflörün notları, rekorlar ve seriler, haftanın afişi (cihazda kalır, paylaşma yok), Kulisin kaynakları ve izin akışı, geçmişi silme dahil). Giriş noktaları: Perde'deki "Kulise geç" (G1), Bugün başındaki Kulis koçanı (G2), Bugün'de aşağı çekme (G3), Takvim'de gün başlığındaki koçan (G4). Yeni yazı takımı gömülü (Besley, Ysabeau Office, Kalam; Bricolage Grotesque kaldırıldı) ve 23 gömülü görsel (kamu malı ve CC0; künyeler `tasarim/LISANSLAR.md`'de). Doğrulama (koordinatörün kendi koşusu, `586aeba` ile aynı `apps/ajanda` ağacında): `testDebugUnitTest` 1796 test, 0 hata, 2 atlanan; `verifyRoborazziDebug` ve `assembleDebug` yeşil. İki bağımsız gözden geçirme (motor/veri/izin ve arayüz/bağlama): engel bulunmadı, önemli kusurlar aynı gün düzeltildi. Yeni manifest girdileri ve Play etkisi: bölüm 5; açık kalanlar: bölüm 8; ayrıntı: bölüm 4A |
-| Defter geçişi (03.12, `d29db21`, origin'de) | Sahne'nin bütün yüzeyleri renkli levhalardan kâğıt, mürekkep ve gravüre geçti; tasarım sözleşmesi `tasarim/DEFTER.md`, uygulamanın belgeden ayrıldığı yerler ve durum §18'de. Kullanıcı kararları (2026-12-03): Kulis stili uygulamanın tamamına taşınır, renk yalnız kalem işaretlerinde kalır, vektör çizimler kamu malı gravüre döner, eski View ekranları giydirilmez, kaldırılır. 29 gravür (Sears, Roebuck Catalogue No. 104, 1897; Public Domain Mark; künyeler `tasarim/LISANSLAR.md`); vektör takım, `LevhaRengi` ve `patlama` silindi. Doğrulama (şefin koşusu): `testDebugUnitTest` 2012 test, 0 başarısız, 2 atlanan; `verifyRoborazziDebug` ve `assembleDebug` yeşil; iki bağımsız gözden geçirme engel bulmadı. Debug APK'lar Telegram'dan gönderildi (`eb4075c`, ardından `d29db21`); cihazda henüz denenmedi. Kalanlar (U4, K, simge, cihaz denemeleri): bölüm 8; ayrıntı: bölüm 4A |
+| Defter geçişi (03.12, `d29db21`; aynı akşam GERİ ALINDI) | **Geri alındı (2026-12-03 akşamı, kullanıcı kararı: "ui stilini eskiye çevirsene tamamen yenisini beğenmedim").** Sahne `6363be7^` görünüşüne döndü (renkli levhalar, vektör çizimler, `LevhaRengi`, patlama); 29 gravür silindi; Kulis ve Ezber kâğıtta kalır, ortak kâğıt parçaları `ekran/sahne/kagit/` paketinde; `KULIS.md` §1.1'in malzeme ayrımı yeniden geçerli. Geri almadan önceki kayıt: Sahne'nin bütün yüzeyleri renkli levhalardan kâğıt, mürekkep ve gravüre geçti; tasarım sözleşmesi `tasarim/DEFTER.md`, uygulamanın belgeden ayrıldığı yerler ve durum §18'de. Kullanıcı kararları (2026-12-03): Kulis stili uygulamanın tamamına taşınır, renk yalnız kalem işaretlerinde kalır, vektör çizimler kamu malı gravüre döner, eski View ekranları giydirilmez, kaldırılır. 29 gravür (Sears, Roebuck Catalogue No. 104, 1897; Public Domain Mark; künyeler `tasarim/LISANSLAR.md`); vektör takım, `LevhaRengi` ve `patlama` silindi. Doğrulama (şefin koşusu): `testDebugUnitTest` 2012 test, 0 başarısız, 2 atlanan; `verifyRoborazziDebug` ve `assembleDebug` yeşil; iki bağımsız gözden geçirme engel bulmadı. Debug APK'lar Telegram'dan gönderildi (`eb4075c`, ardından `d29db21`); cihazda henüz denenmedi. Kalanlar (U4, K, simge, cihaz denemeleri): bölüm 8; ayrıntı: bölüm 4A |
 | v3 durumu | Ana dalda; servis bağlantı başına sürüm konuşur. Asistan araçlarındaki v3 alanları `ajanda_arac_v3` ayarıyla açılır, varsayılan kapalı. Açılması için aşağıdaki "v3 kapısı" kapanmalı |
 | Codex uyarlayıcısı | Ana dalda (`ab3fdd1`): ikinci harness Codex CLI; köprü `--uyarlayici codex`, her kayıt taslak doğar; kurulum yalnız yönerge gösterir. Köprü hello "merdiveni"nin düşüşü daraltıldı |
-| Sahne arayüzü (Kol U) | Ana dalda (`03766ed`), yalnız debug derlemesindeki ikinci başlatıcıdan ("Ajanda Sahne") açılır; release'te etkinlik dışa kapalı. Compose zemini, 29 gravürlük takım (03.12'de vektör çizim takımının yerine geçti; Defter satırı) ve başlıktan çizim önerisi, gerçek veriye bağlı Bugün, Takvim ve Tarihsizler ekranları. U3 ile (`41071a2`) ayrıntı, form, mezura ve fotoğraf hattı da çekirdeğe bağlı; ayarlar yer tutucu. Kapı koşulları gözden geçirmede doğrulandı: Sahne yalnız debug başlatıcısında; v3'e yazan yüz ve "Bekleyen değişikliği at / Yeniden uygula" bağlı değil (`FormKapisi.V3_YAZMA_ACIK` ve `V3_YOLU_BAGLI` kapalı); fotoğraf ekleme kapalı |
+| Sahne arayüzü (Kol U) | Ana dalda (`03766ed`), yalnız debug derlemesindeki ikinci başlatıcıdan ("Ajanda Sahne") açılır; release'te etkinlik dışa kapalı. Compose zemini, 29 çizimlik takım (03.12'de gravüre geçip aynı gün geri döndü; Defter satırı) ve başlıktan çizim önerisi, gerçek veriye bağlı Bugün, Takvim ve Tarihsizler ekranları. U3 ile (`41071a2`) ayrıntı, form, mezura ve fotoğraf hattı da çekirdeğe bağlı; ayarlar yer tutucu. Kapı koşulları gözden geçirmede doğrulandı: Sahne yalnız debug başlatıcısında; v3'e yazan yüz ve "Bekleyen değişikliği at / Yeniden uygula" bağlı değil (`FormKapisi.V3_YAZMA_ACIK` ve `V3_YOLU_BAGLI` kapalı); fotoğraf ekleme kapalı |
 | Canlı servis ve telefon sürümleri | DEĞİŞMEDİ: canlı servis hâlâ PC oturumu yolunun kurulduğu sürümde; telefondaki uygulama takvim sekmeli v2 sürümde. Sonraki canlı kurulum sözleşme v3 ile birlikte planlanıyor |
 | Telefona gönderilen deneme APK'ları | Telegram'dan, koordinatör: 28.11 gece `cfb0687` (ilk Sahne), ardından `60ca53d` (çizimli; tamamlama dokunuş anında, tekrarlı işte seri korunur). İkisi de v3 ÖNCESİ çekirdekle derlendi; yerel şema göçü 4'ü (yerel kip) getirir. Takvim'li APK, Kol U'nun üç düzeltmesi (yanlış örnek, art arda işlem, süresi dolan geri al) kapanınca gönderilecek. Telefon gözlemleri bekleniyor. Sahne dalı artık v3 çekirdeğini içerdiği için sıradaki APK v3 çekirdeğiyle gelir; v3 çekirdeğinin gerçek telefonda canlı v2 servisle ilk çalışması ayrı ve kullanıcıya açıkça söylenen bir adımdır. 28.11 ~20:15: kullanıcının onayıyla `ajanda-sahne-8ea518d.apk` gönderildi (v3 çekirdeğin canlı v2 servisle ilk çalışması). Telefon o akşam servise bağlanamadı; neden uygulama ya da servis değil, telefonun Tailscale tüneli (servis günlüğüne telefondan hiçbir deneme düşmedi, ping zaman aşımı). Kullanıcının telefonda Tailscale'i açması bekleniyor; sonuç doğrulanmadı. 28.11 ~23:30: sürpriz paketli debug APK (`a29b458` ağacı) Telegram'dan gönderildi. 29.11 ~15:00: kullanıcının onayıyla koordinatör Kulis'li debug APK'yı (`586aeba`, `ajanda-kulis-586aeba.apk`, 18,6 MB) gönderdi; cihazda henüz denenmedi |
 | Dallarda süren işler | Kol C: kapı 4'ün geri alma düzeltmesi ana dala girdi (`8ea518d`); dalda süren iş yok, sırada D8. Kol B: E1 (`ajanda-yerel-e1`; tasarım kararları ve derlenmemiş, sınanmamış çekirdek ara commit'i `c91926a`) ve `C:\eren-kit-yerel` ağacında (dal `ajanda-yerel-r1c`) commit'lenmemiş 12 dosyalık yarım iş; devralınması kullanıcı teyidini bekliyor. Kapı 1'in kalan kısmı başlamadı. Kol H: onay bekleyen işler. Ayrıntı: bölüm 7.1 |
-| Arayüz yönü | Üç yönlü prototipten kullanıcı "Sahne"yi seçti (bölüm 4A); Sahne ve U3 ana dalda (yukarıda); 03.12'den beri Sahne kâğıt ve gravürle ("Defter", yukarıda); Kol U'da sırada R1 yüzlerinin bağlanması, U4 ve eski ekranların kaldırılması (K) |
+| Arayüz yönü | Üç yönlü prototipten kullanıcı "Sahne"yi seçti (bölüm 4A); Sahne ve U3 ana dalda (yukarıda); 03.12'de denenen kâğıt ve gravür görünüşü ("Defter", yukarıda) aynı gün geri alındı; Kol U'da sırada R1 yüzlerinin bağlanması, U4 ve eski ekranların kaldırılması (K) |
 | Bölge ölçüm uygulaması (`apps/ajanda-bolge-olcum`) | Ana dalda; telefonda kurulu (kullanıcı 2026-11-28'de teyit etti; 4 günlük kısa plan), rapor bekleniyor |
 | Alarm ölçüm uygulaması (`apps/ajanda-olcum`) | Telefonda kurulu; günlüğü bekleniyor |
 | Bağımsız kip, sürüm uyumu, bölge hatırlatması, yayın derlemesi | Tasarım bitti (bu belge). Sürüm uyumu (v3) ana dalda; yerel kipin büyük kısmı kodlandı (D1-D6, R1 ve R1b ana dalda). Bölge hatırlatmasının telefon tarafı ve yayın derlemesi başlamadı |
@@ -580,8 +581,7 @@ Sahne'de:
 
 - **Işık** (`ekran/sahne/isik/`): Bugün'de gök rengi, gün şeridi ("şimdi" güneş/hilal, saatli işler nokta,
   gün doğumu/batımı satırı) ve levha gölgeleri gerçek güneşi izler (saat ve mevsim). Konum izni yok, sabit
-  varsayılan konum kullanılır. Salt görüntü. (03.12 Defter geçişiyle zeminin renklenmesi ve gölgelerin güneşi
-  izlemesi kalktı; yerine gök madalyonu ve saat cetveli. Aşağıda "Defter".)
+  varsayılan konum kullanılır. Salt görüntü.
 - **Spot** (`ekran/sahne/spot/`): tarihsiz işlerden birini önerir ("Şimdi şunu yapsan?"). Bugün'de yalnız
   07:00-19:00 arasında, gün yoğun değilken ve sıradaki saatli işe en az 20 dakika varken kendiliğinden yanar;
   Tarihsizler'de "Spot ışığı" düğmesiyle her saatte çağrılır. "Bugüne al" işi saatsiz olarak bugüne taşır,
@@ -634,9 +634,18 @@ yazıldı; §9'daki kullanıcı kararlarından 1-5 ve 8 kabul edildi. K1 çalan 
 main'e birleşti (K1 iki gözden geçirme ve iki düzeltme turundan, K3 de aynı turlardan geçti). K3 varsayılan kapalı
 ve canlı makineye kurulmadı (kurulum kullanıcıya sorulacak); K1 cihazda hiç çalışmadı. Sırada: K2 Health Connect
 (kullanıcıya soru: Health Connect'e uyku yazan saat ya da uygulama var mı), K4 telefona teslim, cihaz bulguları.
-Vektör levhaların gravürle değişmesi 03.12'de yapıldı (aşağıda "Defter"). Ayrıntı bölüm 8'de.
+Vektör levhaların gravürle değişmesi 03.12'de yapıldı ve aynı akşam kullanıcı kararıyla geri alındı; vektör
+çizimler kalır (aşağıda "Defter"). Ayrıntı bölüm 8'de.
 
-### Defter (kâğıt, mürekkep ve gravür; 2026-12-03, `d29db21`)
+### Defter (kâğıt, mürekkep ve gravür; 2026-12-03, `d29db21`; aynı akşam GERİ ALINDI)
+
+**Geri alındı (2026-12-03 akşamı).** Kullanıcı Defter'li sürümü telefonunda görünce: "ui stilini eskiye çevirsene
+tamamen yenisini beğenmedim"; seçimi: Sahne dünkü görünüşüne döner, Kulis ve Ezber sayfası kâğıtta kalır. Sahne'nin
+yüzleri ve görüntü referansları `6363be7^` hâline döndü; vektör çizim takımı, `LevhaRengi` ve patlama geri geldi;
+29 gravür, iş kartı, kalem izli Sahne bileşenleri ve kâğıt katalog görüntüleri silindi. Kulis ve Ezber'in kullandığı
+kâğıt parçaları (`Kagit`, kalem izleri, kâğıt düğme, not kâğıdı, tost fişi) `ekran/sahne/kagit/` paketindedir ve
+yalnız Kulis tarafı içindir (`KULIS.md` §1.1). Defter'den kalanlar: Kulis'in `kagitHizli` yayı (Kulis görüntüleri
+değişmesin diye) ve formda seçeneğe dokunsal tık. Aşağıdaki kayıt tarih olarak kalır.
 
 Sahne'nin bütün yüzeyleri renkli levhalardan Kulis'in kâğıt, mürekkep ve gravür diline geçti. Tasarım
 sözleşmesi `tasarim/DEFTER.md`; uygulamanın belgeden bilinçli ayrıldığı yerler ve dilimlerin durumu §18'de
@@ -986,8 +995,7 @@ bölüm 7'nin başındaki nottadır. Öteki kurallar geçerlidir.
   sayılıyordu.
 - (d) Yazma işi beklenmedik bir Error atarsa "yazıyor" bayrağı açık kalır ve kart kapatılamaz.
   `finally` ile sıfırlamak ortak hata politikasını değiştirir; ayrı karar.
-- (e) Işığın `dropShadow` gölgesi ve Perde'nin hareket ayarları gerçek cihazda denenmedi. (Gölge Defter D1'le,
-  `3b0c1fc`, kalktı; Perde'nin hareket ayarları hâlâ denenmedi.)
+- (e) Işığın `dropShadow` gölgesi ve Perde'nin hareket ayarları gerçek cihazda denenmedi.
 - (f) Işık sabit konum kullandığı için yurt dışında gök saate uymayabilir.
 
 **Kulis (`586aeba` gözden geçirmesi; bilerek ertelendi)**
@@ -1009,7 +1017,7 @@ bölüm 7'nin başındaki nottadır. Öteki kurallar geçerlidir.
 - (e) Uygulama simgesi hâlâ sistemin yer tutucusu (`@android:drawable/ic_menu_agenda`).
 - (f) Sahne için dokunuş 2-5 yapıldı (`KULIS.md` §14; 6 zaten `586aeba` ile girmişti); Spot "Geri al" açığı
   kapandı (yukarıdaki Sahne sürpriz paketi başlığında (a)). Sahne'deki vektör levha çizimlerinin kamu malı
-  gravürlerle değiştirilmesi KAPANDI (Defter geçişi, 03.12; aşağıda "Defter").
+  gravürlerle değiştirilmesi 03.12'de yapıldı, aynı akşam kullanıcı kararıyla geri alındı; vektör çizimler kalır.
 - (g) Kalam yazı tipi 427 KB (çoğu Devanagari); alt küme ayrı karar.
 - (h) Uyarlamadan bilerek bırakılanlar: halkanın çizimi, lejantı, gün dökümü ve TalkBack özeti gözlenmeyen
   dönemi ayırt etmiyor ("bilinmiyor" yalnız okuma satırında).
@@ -1017,7 +1025,7 @@ bölüm 7'nin başındaki nottadır. Öteki kurallar geçerlidir.
 - (j) Motorun `kabaAdimlar`'ı halkada çizilmiyor.
 - (k) Motorun `enHareketliGun`'ü ham adımla seçiliyor; düzeltmesi motorda.
 - (l) "Adım, yaklaşık" yazısı ve plan dipnotu hiçbir görüntüde ve cihazda görülmedi.
-- (m) Takvim'in boş gün kartı vektör kaldı (Defter D2'yle, `5ce8ebd`, gravüre döndü); Perde'de sırma, zemin, lamba
+- (m) Takvim'in boş gün kartı vektör kaldı; Perde'de sırma, zemin, lamba
   ve gül de vektör.
 - (n) Hafta kuralı iki yerde (`KulisEsleyici` ve `PerdeMalzemesi`); ortaklaştırılabilir.
 
@@ -1030,7 +1038,7 @@ bölüm 7'nin başındaki nottadır. Öteki kurallar geçerlidir.
 - Sırada: K2 Health Connect (kullanıcıya soru: Health Connect'e uyku yazan saat ya da uygulama var mı), K4
   telefona teslim (açık karar: günlük kimliği yenilenince telefonun PC defterini atıp en çok 60 günü geri alması,
   K4 tasarlanırken kullanıcıya sorulacak), cihaz bulguları. (Sahne'deki vektör levhaların gravürle değişmesi 03.12'de
-  yapıldı.)
+  yapıldı, aynı akşam geri alındı.)
 - Açık kalanlar: `kulis_kaynak_medya` gravürü yok (geçici olarak suflör gravürünün köşesi); K1 geri çağrıları hâlâ
   ana iş parçacığında (cihazsız taşınmadı); PC servisinde `dis-dunya.test.ts › tekilKilit.al` testi canlı servis
   çalışırken bu makinede düşer (dal kaynaklı değil). Cihazda doğrulanacakların listesi `KULIS-KAYNAKLAR.md` §10'da.
@@ -1051,19 +1059,14 @@ bölüm 7'nin başındaki nottadır. Öteki kurallar geçerlidir.
   APK `d5ee84e` telefona `adb` ile kuruldu (mağaza dışı kurulumu sistem engelliyordu); bildirim erişimi verildi,
   dinleyici bağlandı.
 
-**Defter geçişi (`d29db21`; açık kalanlar)**
+**Defter geri alındıktan sonra (2026-12-03 akşamı; açık kalanlar)**
 
-- U4: Ayarlar sayfaları ve Silinenler (`tasarim/AYARLAR.md`; `DEFTER.md` §12.3).
-- K: eski ekranların kaldırılması. Önce `alarm/Bildirimler.kt`'nin `AnaEkran` hedefi düzeltilmeli; Sahne'nin
-  release'e çıkma kararı kullanıcıda (`DEFTER.md` §17.3).
+- U4: Ayarlar sayfaları ve Silinenler (`tasarim/AYARLAR.md`); Defter'in kâğıt biçimi geçersiz, Sahne diliyle yapılır.
+- K: eski View ekranlarının kaldırılması (03.12 kararı; görünüşten bağımsız). Önce `alarm/Bildirimler.kt`'nin
+  `AnaEkran` hedefi düzeltilmeli; Sahne'nin release'e çıkma kararı kullanıcıda.
 - Uygulama simgesi (yukarıda Kulis (e)): kullanıcıya soruldu, cevap yok.
-- `HapDugme` adının değişmesi (belgelerle birlikte); `kulis/KulisMalzeme.kt`'deki yönlendirme sarmalayıcılarının
-  kaldırılması.
-- Gerçek telefonda denenecekler: gravürün ilk karede boş plaka göstermesi; kadifenin OLED'de kırmızısı; bilet
-  koçanının görünürlüğü; Spot lekesinin kayarken gecikmesi; büyük yazıda Takvim'de seçili gün elipsi; form
-  seçeneğindeki tık titreşimi.
-- Zayıf gravürler: koyu temada `kamp` taslak pulu ve `bitki`; anlamca `dogum_gunu`, `fatura`, `kargo`.
-- Durum şeridindeki "Gör" düğmesinin dokunma hedefinin 48 dp olup olmadığı doğrulanmadı.
+- `kulis/KulisMalzeme.kt`'deki yönlendirme sarmalayıcıları `ekran/sahne/kagit/`'e doğrudan bağlanarak kaldırılabilir.
+- Geri alınmış Sahne cihazda henüz görülmedi (yalnız Robolectric görüntüleri `6363be7^` ile karşılaştırıldı).
 
 **Sahne: ileri güne konan kayıt**
 

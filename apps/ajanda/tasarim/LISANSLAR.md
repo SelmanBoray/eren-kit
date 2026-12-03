@@ -75,6 +75,12 @@ parçaları): lisansı doğrulanabilir, düz zeminde, yırtık uçlu bir bant ş
 Photo Directory CC0 adayı odak dışı ve tek parça; Commons'taki kamu malı bant fotoğrafları sahne içinde ya
 da kesik uçlu). Dosya üretilmedi; kodla çizilmez (§3.2).
 
+### Defter gravürleri (kaldırıldı, 2026-12-03)
+
+`DEFTER.md` programı için eklenen 29 gravür (`gravur_*.webp`; Sears, Roebuck Catalogue No. 104, 1897; Public
+Domain Mark) program kullanıcı kararıyla geri alınınca uygulamadan çıkarıldı; hiçbiri gömülü değildir. Künyeleri
+`7e3c7e1` commit'indeki bu dosyada durur (yeniden kullanılırsa oradan alınır).
+
 ## Uygulamanın açık kaynak lisansları ekranı
 
 Uygulama, içerdiği bütün açık kaynak bileşenlerin listesini ve lisans metinlerini Ayarlar > "Açık kaynak
