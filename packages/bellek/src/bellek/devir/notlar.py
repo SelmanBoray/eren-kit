@@ -207,7 +207,10 @@ def _baglam_metni(n) -> str:
 
 
 def _oto_icerik(ozet: dict) -> str:
-    baslik = _tek_satir(ozet.get("baslik"), 120) or "adsız oturum"
+    # Not modelin bağlamına girer (konu dizinde): sabit metin İngilizce. Alıntılanan
+    # istemler veridir, çevrilmez. Okuyucu yalnız ön bilgiyi ayrıştırır; eski Türkçe
+    # gövdeli notlar da aynen okunur.
+    baslik = _tek_satir(ozet.get("baslik"), 120) or "untitled session"
     proje = _tek_satir(ozet.get("cwd"), 200) or "-"
     tarih = _tek_satir(ozet.get("son_zaman")) or _simdi_iso()
     on = [
@@ -224,20 +227,20 @@ def _oto_icerik(ozet: dict) -> str:
     ilk = _tek_satir(ozet.get("ilk_istem"), 300)
     son = _tek_satir(ozet.get("son_istem"), 300)
     if ilk:
-        govde.append(f"İlk istem: {ilk}")
+        govde.append(f"First prompt: {ilk}")
     if son and son != ilk:
-        govde.append(f"Son istem: {son}")
+        govde.append(f"Last prompt: {son}")
     dosyalar = [_tek_satir(d, 150) for d in (ozet.get("duzenlenen") or []) if d]
     if dosyalar:
-        govde.append("Düzenlenen dosyalar:")
+        govde.append("Edited files:")
         govde.extend(f"- {d}" for d in dosyalar[:15])
         if len(dosyalar) > 15:
             govde.append(f"- … (+{len(dosyalar) - 15})")
     b = _baglam_metni(ozet.get("son_baglam"))
     if b:
-        govde.append(f"Son bağlam: {b}")
+        govde.append(f"Last context: {b}")
     if ozet.get("istek_sayisi") not in (None, ""):
-        govde.append(f"İstek sayısı: {_tek_satir(ozet.get('istek_sayisi'))}")
+        govde.append(f"Requests: {_tek_satir(ozet.get('istek_sayisi'))}")
     m = _tek_satir(ozet.get("son_model"), 80)
     if m:
         govde.append(f"Model: {m}")
