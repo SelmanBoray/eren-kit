@@ -47,8 +47,9 @@ kapsam:ajanda
 Önek ve `kanal:` satırı öteki kanallarınkinden farklıdır: `/gozlem` ya da `/ajanda` imzası burada geçmez. Servis
 denetimleri sırasıyla: uzak adres Tailscale aralığında ve PC'nin kendisi değil (`ip_uyusmuyor`), cihaz kayıtlı
 (`cihaz_bilinmiyor`), kapsamı `ajanda` (`kanal_desteklenmiyor`; sunucu imzası üretilmeden), imza (`imza_gecersiz`),
-bağlantının adresi eşleşmedeki adres (`ip_uyusmuyor`). Kimlik sonrası her çerçevede cihaz kaydı taze okunur;
-eşleşme kaldırılmışsa `cihaz_bilinmiyor` + kapanış (ayrıca 2 saniyelik yoklama).
+bağlantının adresi eşleşmedeki adres (`ip_uyusmuyor`). Kimlik sonrası her çerçeve geldiğinde ve sıradaki her iş
+başlamadan önce cihaz kaydı taze okunur; eşleşme kaldırılmışsa `cihaz_bilinmiyor` + kapanış, iş yapılmaz (ayrıca 2
+saniyelik yoklama).
 
 **Taşıma (istemci kuralı).** `/gozlem` ile aynı: `permessage-deflate` istenmez; gelen mesaj 1 MiB'ı aşarsa ya da
 okunmamış mesaj 4'ü geçerse istemci bağlantıyı keser. Servis her yukarı çerçeveye en çok bir yanıt yollar; istenmeden
@@ -109,7 +110,7 @@ Ortak biçimler:
 | `saglik` | `{uyku_bas, uyku_bit: -720..1440, 15'in katı \| null; adim: 0-200 000 \| null}`; uyku uçları özet gününün 00:00'ına göredir, önceki akşam eksidir (-60 = önceki gün 23:00) | Sağlık |
 | `bildirimler` | `{uygulamalar: en çok 20 × {ad: Ad, adet}, konusmalar: en çok 5 × {ad: Ad, adet}}`; konuşma adı yerine kararlı takma ad ("konuşma 4") ya da kullanıcının verdiği ad | Bildirimler |
 | `planlar` | en çok 20 × `{tarih: Gün, dk: Saat15 \| null, tur: Kod, yol: "kendiliginden" \| "fis", durum: "eklendi" \| "bekliyor" \| "onaylandi" \| "reddedildi" \| "geri_alindi", konusma: Ad \| null}` | Planlar (§4.9) |
-| `ezber` | `{taze: en çok 30 × {tur, anahtar}, yanlis: en çok 50 × anahtar}`. `tur` ∈ `rutin.yer rutin.is yer.sure ilgi.medya ilgi.site ilgi.proje ilgi.oyun konusma ritim.uyanma ritim.yatma ritim.ilk_dokunus degisim`. Anahtar: bu türlerden biriyle başlar, ardından en çok 8 `:`'lı parça (parça 1-48, tek satır, `:` içermez), toplam en çok 160; içinde `arama` geçemez | Ezber |
+| `ezber` | `{taze: en çok 30 × {tur, anahtar}, yanlis: en çok 50 × anahtar}`. `tur` ∈ `rutin.yer rutin.is yer.sure ilgi.medya ilgi.site ilgi.proje ilgi.oyun konusma ritim.uyanma ritim.yatma ritim.ilk_dokunus degisim`. Anahtar: bu türlerden biriyle başlar, ardından en çok 8 `:`'lı parça (parça 1-48, tek satır, `:` içermez), toplam en çok 160; hiçbir parçası `ilgi.arama` olamaz (büyük/küçük harf fark etmez; adın içinde "arama" harfleri, ör. "Karaman", geçebilir) | Ezber |
 | `kisaltildi` | boolean: gövde sınıra sığmadığı için telefon listeleri kısalttı | §5.2 boyut kuralı |
 
 Asla girmez (şemada alanı yok): ileti metni, koordinat, 15 dakikadan ince an, pencere başlığı, uygulamanın ajanda
@@ -121,7 +122,9 @@ kayıtları, arama sorguları (`ilgi.arama` maddesi ve aramaya dayanan anahtar d
 `kisaltildi: true` yazar. Gün sonu kapsamı %10'un altındaysa telefon özeti hiç yollamaz (EZBER.md §5.2).
 
 **Gün penceresi.** PC'nin UTC gününe göre 30 gün geriden 1 gün ileriye kadar olan `gun` kabul edilir; dışındaki
-`gecersiz_mesaj` + kapanış alır ve yazılmaz. Telefon 7 günden eski bekleyen özeti zaten atar (EZBER.md §5.8).
+`gecersiz_mesaj` + kapanış alır ve yazılmaz. Telefon 7 günden eski bekleyen özeti zaten atar (EZBER.md §5.8). Pencere
+telefonun yerel gününü her saat diliminde (UTC-12 … UTC+14) kapsar: "önceki gün" PC'nin UTC gününe göre en çok bir gün
+geridedir. Pencere aynı zamanda bir cihazın PC'de tutabileceği özet sayısını sınırlar (en çok 32 gün dosyası).
 
 ## Rıza (`ayar`)
 
@@ -161,13 +164,14 @@ yalnız anahtar açıkken yazılır.
 |---|---|---|
 | `sil` | `gelen\` (bütün özetler), `notlar.jsonl`, yarım yazım artıkları: dosyalar diskten silinir | `durum.json` (anahtar, son not sırası) |
 | `ayar{acik:false}` | Hiçbir şey (EZBER.md §5.7: silme ayrı seçimdir ve kapatma penceresinde işaretli gelir) | Her şey; ama anahtar kapalıyken PC özet kabul etmez, not yazmaz ve okuma yolu (Z12) özet göremez |
-| Eşleşme kaldırıldı (`eren cihaz kaldir`) | Cihazın bütün alanı, `durum.json` dahil (açılışta ve saatlik bakımda) | Hiçbir şey; yeniden eşleşen cihaz rızasız başlar |
+| Eşleşme kaldırıldı (`eren cihaz kaldir`) | Cihazın bütün alanı, `durum.json` dahil (açılışta ve saatlik bakımda: kaldırmadan sonra en çok bir saat diskte kalır, ama hiçbir bağlantı ona ulaşamaz) | Hiçbir şey; yeniden eşleşen cihaz PC'den yeni bir `device_id` alır, yani yeni ve rızasız bir alanla başlar |
 | 30 gün | O günden eski `gelen\<gün>.json` (her yazımda ve saatlik bakımda) | Notlar (en çok 2 000, eskisi düşer) |
 
 - Kapatma akışı (EZBER.md §5.7): telefon `ayar{acik:false}`, kullanıcı seçtiyse ardından `sil` yollar ve her birinin
   `tamam`'ını bekler. PC'ye ulaşılamıyorsa istekler kalıcı kuyruğa girer ve ilk bağlantıda yollanır.
 - `sil` tekrarı zararsızdır (`tamam` döner). Çökmeye dayanıklıdır: PC önce silme işaretini yazar, sonra dosyaları
-  siler, sonra işareti kaldırır; yarıda kalırsa işaret dururken özet kabul edilmez ve bakım silmeyi bitirir.
+  siler, sonra işareti kaldırır; yarıda kalırsa işaret dururken özet kabul edilmez, notlar verilmez (`notlar` boş
+  döner) ve bakım silmeyi bitirir. Silme yarıda `ic_hata` aldıysa telefon `sil`'i kuyrukta tutar ve yeniden yollar.
 - Sağlayıcıya (asistanın modeline) ulaşmış olanı hiçbir silme geri alamaz; uygulama bunu rıza ve kapatma metninde
   söyler.
 
@@ -192,7 +196,7 @@ yalnız bu kanala özgü `kapali`.
 |---|---|---|---|
 | `kapali` | anahtar PC'de bu cihaz için kapalı; özet yazılmadı | 1008 | "İstemci kuralı"na göre `ayar` yollar ya da anahtarı kapalı gösterir; özeti kuyrukta tutar |
 | `protokol_uyumsuz` | `v` 1 değil | 1002 | "PC servisi güncel değil" |
-| `gecersiz_mesaj` | şemaya uymayan ya da bilinmeyen çerçeve; gün penceresi dışı; bir sınır aşıldı | 1008 | hata (istemci hatası); şemaya uymayan özeti atar |
+| `gecersiz_mesaj` | şemaya uymayan ya da bilinmeyen çerçeve; gün penceresi dışı; bir sınır aşıldı | 1008 | hata (istemci hatası). Telefon her özeti yollamadan önce aynı şemayla denetler ("Vektörler"); yerelde geçerli bir özete gelen `gecersiz_mesaj` sınır ya da gün penceresidir: özet kuyrukta kalır, sonraki bağlantıda yeniden denenir (7 gün kuralı yine geçerli) |
 | `mesaj_cok_buyuk` | çözücü sınırı | 1009 | hata |
 | `zaman_asimi` | 10 sn'de kimlik bitmedi | 1008 | sonra yeniden dene |
 | `ic_hata` | PC'de disk ya da iç hata | 1011 | sonra yeniden dene; özet kuyrukta kalır |
@@ -216,7 +220,10 @@ ozet\c<32 onaltılık>\gelen\<gün>.json  {surum, gun, alindi_ms, govde}
 ozet\c<32 onaltılık>\notlar.jsonl      satır başına bir not, sıra artan
 ```
 
-Her yazım geçici dosyaya (`.yaziliyor`) yapılır, diske indirilir, sonra adına taşınır. `durum.json` yoksa,
+Her yazım geçici dosyaya (`.yaziliyor`) yapılır, diske indirilir, sonra adına taşınır; Windows'ta dosya bir an
+kilitliyse (virüs tarayıcısı, dizinleyici: EPERM/EBUSY) taşıma ve silme birkaç kez yeniden denenir, olmazsa işlem
+`ic_hata` alır (rıza ya da silme sessizce düşmez; telefon yeniden yollar). Bağ izlenmez: `ozet\` ya da altındaki bir
+dizin bağ (junction, sembolik bağ) ise hiçbir şey yazılmaz, okunmaz, silinmez. `durum.json` yoksa,
 okunamıyorsa ya da başka cihazın kimliğini taşıyorsa anahtar kapalı sayılır ve bakım o alanı siler. Ajanda
 deposundan (`eren.db`) ve Kulis günlüğünden (`kulis\`) ayrıdır.
 
@@ -233,13 +240,26 @@ EZBER.md §5.3'ün dört değişmezi ve onları sabitleyen testler:
    `ozet-bagimlilik.test.ts` "değişmez 3" (iki test); `/gozlem` kanalı özet çerçevesini `gecersiz_mesaj` ile reddeder
    (`ozet-kanal.test.ts`, `protocol/test/ozet.test.ts`).
 4. **Özet deposunu yalnız `ana`, özet kanalını yalnız `gateway` içe aktarır; konuşma, asistan araçları, köprü ve
-   işler aktarmaz.** `ozet-bagimlilik.test.ts` "değişmez 4" (dört test). Z12 tek bir okuyucuyu (okuma işi) bilerek
-   açacak ve bu testin izinli listesine yalnız onu ekleyecek.
+   işler aktarmaz.** `ozet-bagimlilik.test.ts` "değişmez 4": servisin bütün dosyalarının içe aktarma kapanışı (tip
+   aktarması, tek tırnak ve dinamik aktarma dahil; kök listesi yok) özet deposuna, kanala, `ana`'ya, `gateway`'e ve
+   özet diskini kurabilen `dis-dunya`'ya yalnız izinli dosyalardan ulaşır; adı dizgeyle kurulan aktarma
+   (`import(ifade)`, `require`, `createRequire`, `eval`) ve özet klasörüne doğrudan dosya yolu yalnız izinli yerlerde
+   geçer; denetimin kendisi bu yolların her biriyle sınanır. Z12 tek bir okuyucuyu (okuma işi) bilerek açacak ve bu
+   testin izinli kümelerine yalnız onu ekleyecek.
 
 Ek olarak şemanın kapalılığı `protocol/test/ozet.test.ts`'te yapısından sabitlenir: her nesne katı, her dizi
 sınırlı, her sayı tam sayı (koordinat sığmaz), her metin izinli kısa biçimlerden biri ve hiçbiri çok satırlı metin
 kabul etmez; alan adlarında `metin`, `sorgu`, `baslik`, `enlem` ... yok; geçerli özetin her nesnesine eklenen bu tür
 alan reddedilir.
+
+**Şemanın sınırı (açıkça).** Şema bir metnin *ad* olduğunu kanıtlayamaz. Ad alanları (en çok 85 tane × 48) ve ezber
+anahtarlarının parçaları (en çok 80 anahtar × 160) tek satırlık serbest metindir; bir ileti cümlesi ya da arama
+sorgusu 48 karaktere sığarsa şema onu reddetmez. Şemanın verdiği güvence kapasitedir: çok satırlı metin, koordinat,
+ince zaman serisi ve 16 KiB'ı aşan gövde taşınamaz; sayılar sınırlı tam sayılardır (gizli kanal olarak kapasiteleri
+de sınırlıdır). "İleti metni ve arama sorgusu özete girmez" sözünü telefonun özet kurucusu tutar: adları yalnız
+kendi kaynaklarından alır (uygulamanın görünen adı, medya oturumunun kanal/sanatçı alanı, PC'nin proje adı,
+kullanıcının verdiği yer ve konuşma adı, kararlı takma ad) ve EZBER.md §6.4 (d) testi özet çerçevelerini sahte bir
+mesajın ayırt edici parçası için tarar. Bu güvence telefonda sınanır, PC'de sınanamaz.
 
 ## Vektörler
 
