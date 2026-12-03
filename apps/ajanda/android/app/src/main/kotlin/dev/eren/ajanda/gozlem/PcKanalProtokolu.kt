@@ -720,6 +720,10 @@ object KanalJson {
                 while (i < s.length && s[i] in '0'..'9') i++
             }
             val t = s.substring(bas, i)
+            // Sözleşmenin sayıları en çok 2^53-1'dir (16 hane); bundan çok uzun damga güvenli tam sayı olamaz ve
+            // BigDecimal'e verilmez: binlerce haneli damgada çözme ve sondaki sıfırları atma saniyelerce sürer (bir
+            // çerçeve kimlikten önce de gelir). Kesirli sayı olarak döner; şema tam sayı isteyen alanda reddeder.
+            if (t.length > AZAMI_SAYI_DAMGASI) return t.toDouble()
             val bd = try {
                 BigDecimal(t)
             } catch (_: NumberFormatException) {
@@ -731,4 +735,7 @@ object KanalJson {
     }
 
     private val GUVENLI = BigDecimal.valueOf(GozlemKanali.AZAMI_SAYI)
+
+    /** BigDecimal'e verilen en uzun sayı damgası (karakter). */
+    private const val AZAMI_SAYI_DAMGASI = 40
 }

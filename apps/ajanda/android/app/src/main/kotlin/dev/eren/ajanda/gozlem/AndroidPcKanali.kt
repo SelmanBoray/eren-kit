@@ -7,18 +7,27 @@ import dev.eren.ajanda.CekirdekErisimi
 import dev.eren.ajanda.cekirdek.EslesmeDurumu
 import dev.eren.ajanda.kimlik.AndroidKeystoreAnahtari
 import dev.eren.ajanda.kimlik.PcAnahtari
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import okio.ByteString
+import java.io.FilterInputStream
+import java.io.IOException
+import java.io.InputStream
+import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.Proxy
+import java.net.Socket
 import java.security.SecureRandom
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
+import javax.net.SocketFactory
 
 /**
  * `/gozlem` istemcisinin Android kabuğu (mantık [PcKanalIstemcisi]'nde ve sınanır).
@@ -93,13 +102,13 @@ object PcKanali {
         yurutucu.execute { bitince(calistir(istemci(u))) }
     }
 
-    /** Saatlik iş: kaynak açıksa ya da kuyrukta istek varsa ve ağ varsa çeker; değilse hemen [bitince]. */
+    /** Saatlik iş: eşleşme varsa, kaynak açıksa ya da kuyrukta istek varsa ve ağ varsa çeker; değilse hemen [bitince]. */
     internal fun saatlikCek(context: Context, bitince: () -> Unit) {
         val u = context.applicationContext
         yurutucu.execute {
             try {
                 val ist = istemci(u)
-                if (ist.saatlikGerekli() && agVar(u)) calistir(ist)
+                if (ist.cekmeGerekli() && agVar(u)) calistir(ist)
             } catch (e: Exception) {
                 Log.w(ETIKET, "saatlik çekme düştü (${e.javaClass.simpleName})")
             } finally {
@@ -108,7 +117,7 @@ object PcKanali {
         }
     }
 
-    /** Saatlik işin PC için kurulu kalması gerekiyor mu (dosya okur). */
+    /** Saatlik işin PC için kurulu kalması gerekiyor mu (dosya okur; [PcKanalIstemcisi.saatlikGerekli]). */
     internal fun saatlikGerekli(context: Context): Boolean = try {
         istemci(context).saatlikGerekli()
     } catch (e: Exception) {
@@ -216,8 +225,20 @@ internal class AndroidPcKimligi(private val context: Context) : PcKimligi {
  * OkHttp WebSocket'i [GozlemSoketi]'ne bağlar (Android'e bağlı değil; JVM testi gerçek soketle sınar). `ag/`'deki
  * `OkHttpSoketAcici` ile aynı güvenlik kararları (vekil yok, yönlendirme izlenmez, yeniden deneme yok); ondan farkı
  * yükseltmenin HTTP 404'le reddini ayırmasıdır (eski servis: "PC servisi güncel değil").
+ *
+ * Bellek sınırı (özel ağ kapalıyken eşleşmedeki adrese PC olmayan bir şey yanıt verebilir; kimlikten önce de):
+ * - OkHttp'nin gelen mesaj sınırı yoktur, mesajı bütünüyle belleğe alıp öyle verir. Soketin okuma ucu sayılır:
+ *   son mesajdan beri [azamiMesajBayt]'tan fazlası okunursa (tek mesaj, ya da mesaj vermeyen denetim çerçevesi seli)
+ *   bağlantı G/Ç hatasıyla düşer ([SoketKapanisi.Hata]); mesaj belleğe bütünüyle hiç girmez.
+ * - OkHttp 4.12 `permessage-deflate` ister ve sınırsız açar (`MessageInflater`; 16 KiB 16 MiB olur). İstenmez;
+ *   karşı taraf yine de dayatırsa yanıttaki uzantı başlığı atılır, sıkıştırılmış çerçeve "beklenmeyen rsv1"
+ *   olarak bağlantıyı düşürür.
+ * - Okunmamış mesaj sayısı istemcide sınırlıdır ([PcKanalIstemcisi.AZAMI_BEKLEYEN_MESAJ]).
  */
-class OkHttpGozlemSoketAcici(private val sureMs: Long = 15_000) : GozlemSoketAcici {
+class OkHttpGozlemSoketAcici(
+    private val sureMs: Long = 15_000,
+    private val azamiMesajBayt: Long = AZAMI_MESAJ_BAYT,
+) : GozlemSoketAcici {
     private val istemci: OkHttpClient by lazy {
         OkHttpClient.Builder()
             .connectTimeout(sureMs, TimeUnit.MILLISECONDS)
@@ -227,17 +248,31 @@ class OkHttpGozlemSoketAcici(private val sureMs: Long = 15_000) : GozlemSoketAci
             .followRedirects(false)
             .followSslRedirects(false)
             .retryOnConnectionFailure(false)
+            .addInterceptor(SikistirmaYok)
             .build()
     }
 
     override fun ac(adres: String, dinleyici: GozlemSoketDinleyicisi): GozlemSoketi {
         require(adres.startsWith("ws://")) { "yalnız ws:// adresi" }
-        val ws = istemci.newWebSocket(Request.Builder().url(adres).build(), object : WebSocketListener() {
-            override fun onOpen(webSocket: WebSocket, response: Response) = dinleyici.acildi()
-            override fun onMessage(webSocket: WebSocket, text: String) = dinleyici.mesaj(text)
+        // Her bağlantının kendi sayacı ve soket fabrikası (bağlantı havuzu ve iş parçacıkları ortak kalır).
+        val sayac = GelenSayaci(azamiMesajBayt)
+        val baglanti = istemci.newBuilder().socketFactory(SayanSoketFabrikasi(sayac)).build()
+        val ws = baglanti.newWebSocket(Request.Builder().url(adres).build(), object : WebSocketListener() {
+            override fun onOpen(webSocket: WebSocket, response: Response) {
+                sayac.sifirla()
+                dinleyici.acildi()
+            }
+
+            override fun onMessage(webSocket: WebSocket, text: String) {
+                sayac.sifirla()
+                dinleyici.mesaj(text)
+            }
 
             /** İkili çerçeve sözleşmede yok: şemaya uymayan çerçeve gibi. */
-            override fun onMessage(webSocket: WebSocket, bytes: ByteString) = dinleyici.mesaj("")
+            override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
+                sayac.sifirla()
+                dinleyici.mesaj("")
+            }
 
             override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
                 dinleyici.kapandi(SoketKapanisi.Kapanis(code))
@@ -258,4 +293,71 @@ class OkHttpGozlemSoketAcici(private val sureMs: Long = 15_000) : GozlemSoketAci
             override fun iptal() = ws.cancel()
         }
     }
+
+    companion object {
+        /**
+         * Tek mesajın soketten okunan en çok baytı: en uzun aşağı çerçeve ([GozlemKanali.AZAMI_ASAGI] UTF-16 birimi)
+         * UTF-8'de en çok 3 katıdır (960 KiB); üstüne çerçeve başlığı ve okuma tamponu payı.
+         */
+        const val AZAMI_MESAJ_BAYT = 1L shl 20
+    }
+}
+
+/** `permessage-deflate` istenmez; karşı taraf dayatırsa OkHttp'ye gösterilmez (o zaman açmaz, bağlantıyı düşürür). */
+private object SikistirmaYok : Interceptor {
+    private const val UZANTI = "Sec-WebSocket-Extensions"
+
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val yanit = chain.proceed(chain.request().newBuilder().removeHeader(UZANTI).build())
+        return if (yanit.header(UZANTI) == null) yanit else yanit.newBuilder().removeHeader(UZANTI).build()
+    }
+}
+
+/** Son mesajdan beri soketten okunan bayt; sınırı aşınca okuma G/Ç hatası verir. */
+private class GelenSayaci(private val sinir: Long) {
+    private val okunan = AtomicLong()
+
+    fun ekle(n: Long) {
+        if (okunan.addAndGet(n) > sinir) throw IOException("gelen mesaj sınırı aşıldı")
+    }
+
+    fun sifirla() = okunan.set(0)
+}
+
+private class SayanGiris(ic: InputStream, private val sayac: GelenSayaci) : FilterInputStream(ic) {
+    override fun read(): Int = super.read().also { if (it >= 0) sayac.ekle(1) }
+
+    override fun read(b: ByteArray, off: Int, len: Int): Int = super.read(b, off, len).also { if (it > 0) sayac.ekle(it.toLong()) }
+
+    override fun skip(n: Long): Long = super.skip(n).also { if (it > 0) sayac.ekle(it) }
+}
+
+private class SayanSoket(private val sayac: GelenSayaci) : Socket() {
+    private var giris: InputStream? = null
+
+    @Synchronized
+    override fun getInputStream(): InputStream = giris ?: SayanGiris(super.getInputStream(), sayac).also { giris = it }
+}
+
+/** OkHttp bağlanmamış soket ister ([createSocket]); ötekiler tamlık için. */
+private class SayanSoketFabrikasi(private val sayac: GelenSayaci) : SocketFactory() {
+    override fun createSocket(): Socket = SayanSoket(sayac)
+
+    override fun createSocket(host: String?, port: Int): Socket =
+        createSocket().apply { connect(InetSocketAddress(host, port)) }
+
+    override fun createSocket(host: String?, port: Int, yerel: InetAddress?, yerelPort: Int): Socket =
+        createSocket().apply {
+            bind(InetSocketAddress(yerel, yerelPort))
+            connect(InetSocketAddress(host, port))
+        }
+
+    override fun createSocket(host: InetAddress?, port: Int): Socket =
+        createSocket().apply { connect(InetSocketAddress(host, port)) }
+
+    override fun createSocket(adres: InetAddress?, port: Int, yerel: InetAddress?, yerelPort: Int): Socket =
+        createSocket().apply {
+            bind(InetSocketAddress(yerel, yerelPort))
+            connect(InetSocketAddress(adres, port))
+        }
 }
