@@ -141,23 +141,30 @@ data class PcGunOzeti(
 data class PcAni(val dilim: CihazDilimi?, val hal: PcHalTuru?, val saatUyusmuyor: Boolean) {
     val bilinmiyor: Boolean get() = dilim == null && hal == null
 
-    /** Cümle parçası: "PC'de Editör", "PC kilitliydi", "PC bu aralıkta görünmüyor". */
+    /**
+     * Cümle parçası, ekranda olduğu gibi gösterilir: "Bilgisayarda Editör", "Bilgisayar kilitliydi", "Bilgisayar bu
+     * aralıkta görünmüyor". Kullanıcı metni kuralı (D6, `KullaniciMetniTest`): makine "bilgisayar"dır, "PC" yazılmaz.
+     */
     val metin: String
         get() = when {
-            dilim != null -> "PC'de ${dilim.ad}"
-            hal == PcHalTuru.IZLENDI -> "PC açıktı, kullanılmıyordu"
-            hal == PcHalTuru.KILITLI -> "PC kilitliydi"
-            hal == PcHalTuru.UYKU -> "PC uykudaydı"
-            hal == PcHalTuru.KAPALI -> "PC kapalıydı"
-            else -> "PC bu aralıkta görünmüyor"
+            dilim != null -> "Bilgisayarda ${dilim.ad}"
+            hal == PcHalTuru.IZLENDI -> "Bilgisayar açıktı, kullanılmıyordu"
+            hal == PcHalTuru.KILITLI -> "Bilgisayar kilitliydi"
+            hal == PcHalTuru.UYKU -> "Bilgisayar uykudaydı"
+            hal == PcHalTuru.KAPALI -> "Bilgisayar kapalıydı"
+            else -> "Bilgisayar bu aralıkta görünmüyor"
         }
 
     /**
-     * Halka okumasının tek satırı (§7.5, en çok iki cihaz): telefonda da bir uygulama öndeyse "PC'de {uygulama};
-     * telefonda {uygulama}.", yoksa "{[metin]}.". Saatler uyuşmuyorsa iki cihaz yan yana yazılmaz.
+     * Halka okumasının tek satırı (§7.5, en çok iki cihaz): telefonda da bir uygulama öndeyse "Bilgisayarda
+     * {uygulama}; telefonda {uygulama}.", yoksa "{[metin]}.". Saatler uyuşmuyorsa iki cihaz yan yana yazılmaz.
      */
-    fun okumaSatiri(telefon: AnCevabi): String {
-        val tel = telefon.uygulama?.ad?.takeIf { telefon.tur == AnTuru.TELEFON && dilim != null && !saatUyusmuyor }
+    fun okumaSatiri(telefon: AnCevabi): String =
+        okumaSatiri(telefon.uygulama?.ad?.takeIf { telefon.tur == AnTuru.TELEFON })
+
+    /** [okumaSatiri]'nın telefonda öndeki uygulamanın adıyla biçimi (halka kendi okumasını kurar; `null`: telefon boşta). */
+    fun okumaSatiri(telefonUygulamasi: String?): String {
+        val tel = telefonUygulamasi?.takeIf { dilim != null && !saatUyusmuyor }
         return if (tel != null) "$metin; telefonda $tel." else "$metin."
     }
 }
