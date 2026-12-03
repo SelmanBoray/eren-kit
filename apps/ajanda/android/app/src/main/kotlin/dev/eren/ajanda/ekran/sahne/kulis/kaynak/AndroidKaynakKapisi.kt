@@ -197,6 +197,16 @@ internal class AndroidKaynakKapisi(
         }
     }
 
+    /** Uygulamanın eşleştirme ekranı (Bugün'deki bağlantı penceresinin "Eşleştir"iyle aynı); dönüşte satır yeniden okunur. */
+    override fun eslestirmeyiAc(): Boolean = try {
+        dev.eren.ajanda.kimlik.EslestirmeEkrani.ac(context)
+        true
+    } catch (_: ActivityNotFoundException) {
+        false
+    } catch (_: SecurityException) {
+        false
+    }
+
     override fun pcDinle(dinle: (yeniVeri: Boolean) -> Unit): () -> Unit {
         val ana = Handler(Looper.getMainLooper())
         val d: (CekmeSonucu) -> Unit = { s ->

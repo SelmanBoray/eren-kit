@@ -1,6 +1,8 @@
 package dev.eren.ajanda.ekran.sahne.kulis
 
 import dev.eren.ajanda.ekran.sahne.kulis.halka.HalkaEsleyici
+import dev.eren.ajanda.ekran.sahne.kulis.halka.PC_PAKET_ONEKI
+import dev.eren.ajanda.gozlem.Cihaz
 import dev.eren.ajanda.gozlem.GunGorunumu
 import dev.eren.ajanda.gozlem.GunOzeti
 import dev.eren.ajanda.gozlem.HaftaGorunumu
@@ -154,6 +156,11 @@ object KulisEsleyici {
             kadro = o.enCokUygulamalar.filter { it.tur.sayilir }.take(5).map { u ->
                 val oturum = g.halka.ekranDilimleri.count { it.paket == u.paket && it.sureMs >= KADRO_EN_KISA_MS }
                 KadroSatiri(u.paket, u.ad, KulisGrubu.turden(u.tur), u.dakika, oturum)
+            } + o.pc?.enCok.orEmpty().filter { it.tur.sayilir }.take(5).map { u ->
+                // Bilgisayar satırı (KULIS-KAYNAKLAR.md §7.3): kadro cihazlar arası en uzun beştir; anahtar önekli
+                // (telefon paketiyle karışmasın, halkada yalnız bilgisayar dilimleri vurgulansın).
+                val oturum = g.halka.pcDilimleri.count { it.kimlik == u.paket && it.sureMs >= KADRO_EN_KISA_MS }
+                KadroSatiri(PC_PAKET_ONEKI + u.paket, u.ad, KulisGrubu.turden(u.tur), u.dakika, oturum, Cihaz.PC)
             },
             rekorlar = rekorlar.filter { it.tarih == tarih },
             ilkDokunusDk = o.ilkElAlmaDk,

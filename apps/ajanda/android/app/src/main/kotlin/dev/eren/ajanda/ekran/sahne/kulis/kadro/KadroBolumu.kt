@@ -132,8 +132,11 @@ internal fun KadroBolumu(baglam: KulisYuvaBaglami, giris: KadroGirisi) {
 
     val oyuncular = remember(gun.kadro) { KadroHesap.diz(gun.kadro) }
     val suruyor = !gun.kapanmis
-    val ozet = remember(gun.kocanlar.acilis, gun.ilkDokunusDk, gun.sonEkranDk, suruyor) {
-        KadroMetni.ozet(gun.kocanlar.acilis, gun.ilkDokunusDk, gun.sonEkranDk, suruyor)
+    val ozet = remember(gun.kocanlar.acilis, gun.ilkDokunusDk, gun.sonEkranDk, suruyor, gun.gorunum.ozet.pc) {
+        val pc = gun.gorunum.ozet.pc
+        val pcCumlesi = KadroMetni.pcCumlesi(pc?.ilk?.toLocalTime(), pc?.son?.toLocalTime())
+        listOfNotNull(KadroMetni.ozet(gun.kocanlar.acilis, gun.ilkDokunusDk, gun.sonEkranDk, suruyor), pcCumlesi)
+            .joinToString(" ").ifEmpty { null }
     }
     val secili = vurgu.paket(tarih)?.takeIf { p -> oyuncular.any { it.paket == p } }
     // Sayfa atılınca (gün uzaklaşınca, Kulis kapanınca) seçim de gider: halka eski seçimi taşımasın.
@@ -288,7 +291,7 @@ private fun OyuncuSatiri(
             .heightIn(min = SATIR_BOYU)
             .belirme(t, sira)
             .selectable(selected = seciliMi, onClick = { onSec(o.paket) })
-            .semantics { contentDescription = KadroMetni.okunus(o) }
+            .semantics { contentDescription = KadroMetni.cihazliOkunus(o) }
             .testTag(kadroSatiriEtiketi(o.paket)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -296,6 +299,7 @@ private fun OyuncuSatiri(
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f).clearAndSetSemantics { }) {
             Metin(o.ad, stil = y.satirAd, renk = if (o.adBilinmiyor) r.kursun else r.murekkep, satirSiniri = 1)
+            o.cihaz?.let { Metin(it, stil = y.kucuk, renk = r.kursun, satirSiniri = 1) }
             Spacer(Modifier.height(4.dp))
             Cubuk(o.grup, { oran }, { KadroHesap.cubukIlerlemesi(t(), sira) }, { soluk })
         }

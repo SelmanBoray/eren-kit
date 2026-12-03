@@ -49,6 +49,7 @@ fun HalkaLejanti(
     renk: HalkaRenkleri = halkaRenkleri(),
     medya: Boolean = false,
     medyaBoslugu: Boolean = false,
+    pc: Boolean = false,
 ) {
     val stil = Sahne.kulisYazi.kucuk
     Column(
@@ -79,6 +80,8 @@ fun HalkaLejanti(
                 }
             }
         }
+        // Üçüncü satır (KULIS-KAYNAKLAR.md §7.1), yalnız bilgisayar izi varsa: iç içe izlerin sırası, metinle.
+        if (pc) Metin(HalkaMetni.LEJANT_CIHAZLAR, stil = stil, renk = renk.kursun)
     }
 }
 

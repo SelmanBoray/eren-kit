@@ -3,8 +3,11 @@ package dev.eren.ajanda.ekran.sahne.kulis.kocan
 import androidx.compose.runtime.Immutable
 import dev.eren.ajanda.ekran.sahne.kulis.KaynakHali
 
-/** Dört koçan, ızgaradaki sırasıyla (§5.5): sol üst ekran, sağ üst açılış, sol alt adım, sağ alt iş. */
-enum class KocanTuru { EKRAN, ACILIS, ADIM, IS }
+/**
+ * Koçanlar, ızgaradaki sırasıyla (§5.5): sol üst ekran, sağ üst açılış, sol alt adım, sağ alt iş; bilgisayar kaynağı
+ * çalışıyorsa beşincisi bilgisayar (KULIS-KAYNAKLAR.md §7.2), tam genişlikte.
+ */
+enum class KocanTuru { EKRAN, ACILIS, ADIM, IS, PC }
 
 /**
  * Bir koçanın çizilmeye hazır hâli ([KocanHesap.kocanlar] kurar; arayüz hesap yapmaz).

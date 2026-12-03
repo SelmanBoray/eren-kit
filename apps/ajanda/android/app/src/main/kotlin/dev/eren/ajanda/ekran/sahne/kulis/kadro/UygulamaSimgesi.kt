@@ -101,6 +101,11 @@ internal object UygulamaSimgeleri {
  */
 @Composable
 internal fun UygulamaSimgesi(paket: String, basHarf: String, modifier: Modifier = Modifier) {
+    // Bilgisayar satırı: simge taşınmaz (KULIS-KAYNAKLAR.md §7.3), hemen baskı harfi.
+    if (paket.startsWith(dev.eren.ajanda.ekran.sahne.kulis.halka.PC_PAKET_ONEKI)) {
+        Box(modifier.size(SIMGE_BOYU).clearAndSetSemantics { }, contentAlignment = Alignment.Center) { BaskiHarfi(basHarf) }
+        return
+    }
     val pm = LocalContext.current.packageManager
     val px = with(LocalDensity.current) { SIMGE_BOYU.roundToPx() }
     val hareket = Sahne.hareket

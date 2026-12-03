@@ -194,7 +194,7 @@ class KocanEtkilesimTest {
         assertTrue("ekran $e", e in 1 until m[0].deger!!)
         assertTrue("iş $i <= ekranın oranı", i.toFloat() / m[3].deger!! <= e.toFloat() / m[0].deger!!)
         ilerle(1_200)
-        KocanTuru.entries.forEachIndexed { n, t -> assertEquals(m[n].deger, kocan(t).gosterilen()) }
+        m.forEach { k -> assertEquals(k.deger, kocan(k.tur).gosterilen()) }
     }
 
     @Test

@@ -272,7 +272,7 @@ internal fun KulisinKaynaklari(
     val pcSatiri = pc?.let { PcSatiri.satir(it, bugun, dilim) }
 
     @Composable
-    fun Kart(s: KaynakSatiri, i: Int) = KaynakKarti(
+    fun Kart(s: KaynakSatiri, i: Int, girisOynasin: Boolean = true) = KaynakKarti(
         satir = s,
         sira = i,
         kademe = kademe,
@@ -283,6 +283,7 @@ internal fun KulisinKaynaklari(
         onGeriAl = { if (!kapi.ayarlariAc(s.kaynak)) durum.bildiri = KaynakMetni.AYAR_ACILAMADI },
         onAltAnahtar = { if (s.kaynak == Kaynak.PC) pcAyarla(true, it) else adlariSakla(it) },
         onIkinciDugme = { if (!kapi.uygulamaBilgisiniAc()) durum.bildiri = KaynakMetni.AYAR_ACILAMADI },
+        girisOynasin = girisOynasin,
     )
 
     KulisBolumu(KulisMetin.KULISIN_KAYNAKLARI, modifier.testTag(KAYNAKLAR_ETIKETI)) {
@@ -299,7 +300,9 @@ internal fun KulisinKaynaklari(
         if (pcSatiri != null) {
             Spacer(Modifier.height(22.dp))
             KaynakGrubuBasligi(PcMetni.BILGISAYAR_GRUBU, Modifier.padding(bottom = 8.dp).testTag(KAYNAK_GRUBU_BILGISAYAR))
-            Kart(pcSatiri, satirlar.size)
+            // Bilgisayar satırı kapıdan sonra gelir (dosya okuması): "görününce düşen" giriş, bölüm zaten görünürken
+            // gelen karta bildirim ulaşmadığı için onu boş yer olarak bırakıyordu. Satır yerinde belirir.
+            Kart(pcSatiri, satirlar.size, girisOynasin = false)
             Spacer(Modifier.height(14.dp))
             Metin(PcMetni.BILGISAYAR_SOZU, stil = y.kucuk, renk = r.kursun)
         }

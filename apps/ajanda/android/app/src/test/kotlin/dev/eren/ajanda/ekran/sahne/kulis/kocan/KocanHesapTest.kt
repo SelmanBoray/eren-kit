@@ -227,7 +227,8 @@ class KocanHesapTest {
     fun doluGun_dortKocanDoluVeDonebilir() {
         val s = KocanOrnekleri.sayfalar()
         val l = KocanHesap.kocanlar(s.bugun, s)
-        assertEquals(KocanTuru.entries, l.map { it.tur })
+        // Bilgisayar kaynağı yok: dört koçan, bilgisayar koçanı çizilmez.
+        assertEquals(KocanTuru.entries - KocanTuru.PC, l.map { it.tur })
         l.forEach {
             assertNotNull("${it.tur} değeri", it.deger)
             assertNull(it.eksik)

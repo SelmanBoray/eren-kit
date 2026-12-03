@@ -111,16 +111,17 @@ internal fun KaynakKarti(
     onGeriAl: () -> Unit,
     onAltAnahtar: (Boolean) -> Unit = {},
     onIkinciDugme: () -> Unit = {},
+    girisOynasin: Boolean = true,
 ) {
     val r = Sahne.kulisRenk
     val y = Sahne.kulisYazi
     val h = Sahne.hareket
     val k = satir.kaynak
     var oynadi by rememberSaveable(k) { mutableStateOf(false) }
-    val giris = remember { Animatable(if (h.azalt || oynadi) 1f else 0f) }
+    val giris = remember { Animatable(if (h.azalt || oynadi || !girisOynasin) 1f else 0f) }
     var gorunur by remember { mutableStateOf(false) }
     LaunchedEffect(gorunur) {
-        if (!gorunur || oynadi || h.azalt) return@LaunchedEffect
+        if (!gorunur || oynadi || h.azalt || !girisOynasin) return@LaunchedEffect
         oynadi = true
         delay(kademe.al(withFrameMillis { it }))
         giris.animateTo(1f, h.kagit())

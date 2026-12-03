@@ -111,7 +111,8 @@ object PcMetni {
 
     const val ESLESMEDI = "Eren servisiyle eşleşmedi."
     const val ESLES = "Eren servisiyle eşleş"
-    const val ESLESME_YOLU = "Eşleştirme, Ajanda'nın ayarlarındaki bağlantı bölümünden yapılır."
+    /** Eşleştirme ekranı açılamadıysa: aynı ekranın öteki girişi (Bugün'deki "Eren servisi bağlantısı" penceresi). */
+    const val ESLESME_YOLU = "Eşleştirme ekranı açılamadı; Bugün sayfasındaki Eren servisi bağlantısı penceresinden de eşleşebilirsin."
     const val SERVIS_ESKI = "Bilgisayardaki Eren servisi bu kaynağı henüz tanımıyor; servis güncellenince açılabilir."
     const val KAPALI = "Kapalı; bilgisayar bir şey toplamıyor. Telefona gelmiş olan, sen silene dek durur."
     const val ACMA_BEKLIYOR = "Açıldı; istek bilgisayara ilk bağlantıda gidecek."
