@@ -192,6 +192,8 @@ data class EzberGunu(
     val medya: List<EzberMedya> = emptyList(),
     val olcumler: Map<String, Double> = emptyMap(),
     val medyaAdsizDk: Int? = null,
+    /** Günün konuşma başına bildirim sayıları (`KonusmaUretici.kt`); bildirim kaynağı o gün gözlenmediyse boş. */
+    val konusmalar: List<EzberKonusma> = emptyList(),
 ) {
     /** Biten gün ve kaynağın kapsamı en az [EzberHesabi.GOZLENEN_ORAN]. */
     fun gozlendi(k: Kaynak): Boolean = tamamlandi && (kapsam[k] ?: 0.0) >= EzberHesabi.GOZLENEN_ORAN

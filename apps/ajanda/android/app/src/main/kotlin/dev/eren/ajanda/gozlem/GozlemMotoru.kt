@@ -64,7 +64,49 @@ class GozlemMotoru(
         val acik = kayit.acikMi(k)
         val izin = kaynaklar.izin(k)
         val medya = if (k == Kaynak.MEDYA && acik && izin == IzinDurumu.VAR) medyaDurumu(im) else null
-        KaynakDurumu(k, acik, izin, ilk, im.sonMs, medya)
+        val bildirim = if (k == Kaynak.BILDIRIM && acik && izin == IzinDurumu.VAR) bildirimDurumu(im) else null
+        KaynakDurumu(k, acik, izin, ilk, im.sonMs, medya, bildirim)
+    }
+
+    /** Bildirim dinleyicisinin bağlantısı ve son günün sayımı (kaynak satırı; cihazda konuşmanın gelip gelmediği). */
+    private fun bildirimDurumu(im: GozlemKayitlari.Imlec): BildirimDurumu {
+        val simdiMs = saat().toInstant().toEpochMilli()
+        val (n, k) = BildirimDefteri(depo).sonSayim(simdiMs, GozlemToplayici.GUN_MS)
+        return BildirimDurumu(kaynaklar.bildirim?.bagliBeri() != null, im.kapsam.lastOrNull()?.bitMs, n, k)
+    }
+
+    /**
+     * Dinleyiciden: sayılan bildirimler; [anlar] boşsa yalnız "bağlıyım" yoklaması ([GozlemToplayici.bildirimlerEtkili]).
+     * Kulis'in gün hesabını etkilemez (önbellek düşmez).
+     */
+    fun bildirimler(anlar: List<BildirimAni>, bagliBeriMs: Long) {
+        etkile(toplayici.bildirimlerEtkili(anlar, bagliBeriMs))
+    }
+
+    /**
+     * Ezber için: son [enCokGun] günün (bugün dahil) bildirim sayıları ve kapsamı, eskiden yeniye. Kaynak çalışmıyorsa
+     * (kapalı ya da izinsiz) boş: kapalı kaynak hesaplara girmez.
+     */
+    fun bildirimGunleri(enCokGun: Long = GECMIS_GUN): List<BildirimGunu> {
+        if (!toplayici.calisiyor(Kaynak.BILDIRIM)) return emptyList()
+        val simdi = saat()
+        val kapsam = kayit.imlec(Kaynak.BILDIRIM).kapsam
+        val ilk = kapsam.firstOrNull()?.basMs ?: return emptyList()
+        val bas = maxOf(Instant.ofEpochMilli(ilk).atZone(simdi.zone).toLocalDate(), simdi.toLocalDate().minusDays(enCokGun))
+        return BildirimDefteri(depo).gunler(bas, simdi.toLocalDate(), simdi.zone, simdi.toInstant().toEpochMilli(), kapsam)
+    }
+
+    /** Adı bilinen konuşmalar: kimlik -> görünen ad (ömrü dolan ad yoktur). */
+    fun bildirimKonusmaAdlari(): Map<String, String> = BildirimDefteri(depo).adlar().mapValues { it.value.ad }
+
+    /**
+     * Ezber'in "Unut"u: bir konuşmanın ham satırları, günlük sayıları ve adı silinir. [yalnizSay] doğruysa silmez, sayar.
+     * Toplamayla aynı kilitte. Döner: satır sayısı.
+     */
+    fun bildirimKonusmasiniSil(kimlik: String, yalnizSay: Boolean = false): Int {
+        val n = synchronized(toplayici) { BildirimDefteri(depo).konusmayiSil(kimlik, yalnizSay) }
+        etkile(ToplamaEtkisi())
+        return n
     }
 
     /** Dinleyicinin bağlantısı ve son günün uygulama başına dökümü (cihazda hangi meta verinin geldiğini okumak için). */
@@ -581,8 +623,8 @@ class GozlemMotoru(
             )
         }
 
-        /** Çalışan kaynakların en eski verisinin günü. */
-        fun ilkVeriGunu(): LocalDate? = calisan.mapNotNull { k ->
+        /** Çalışan kaynakların en eski verisinin günü (bildirim sayıları gün hesabına girmez: onlar sayılmaz). */
+        fun ilkVeriGunu(): LocalDate? = calisan.filter { it != Kaynak.BILDIRIM }.mapNotNull { k ->
             if (k == Kaynak.PC) pcIlkMs?.let { pcSaati?.telefona(it) } else imlec(k).ilkMs
         }.minOrNull()
             ?.let { Instant.ofEpochMilli(it).atZone(dilim).toLocalDate() }

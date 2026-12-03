@@ -20,7 +20,8 @@ object EzberGozlem {
     fun girdi(motor: GozlemMotoru): EzberGirdisi {
         val sonuclar = motor.gunSonuclari(EzberHesabi.GIRDI_GUN)
         val dilim = sonuclar.lastOrNull()?.halka?.dilim ?: ZonedDateTime.now().zone
-        return EzberGirdisi(motor.bugun(), sonuclar.map(::gun), kaynakBasi(motor, dilim))
+        val gunler = KonusmaGirdisi.ekle(sonuclar.map(::gun), motor.bildirimGunleri(EzberHesabi.GIRDI_GUN), motor.bildirimKonusmaAdlari())
+        return EzberGirdisi(motor.bugun(), gunler, kaynakBasi(motor, dilim))
     }
 
     /** Kaynak başına elde tutulan en eski verinin günü ([dilim]'de); verisi olmayan kaynak yok. */
@@ -70,15 +71,19 @@ object EzberGozlem {
         )
     }
 
-    /** "Unut"un gözlemdeki ham verisi: `ilgi.medya`'da o kanalın ya da sanatçının oturumlarının ad satırları. */
+    /**
+     * "Unut"un gözlemdeki ham verisi: `ilgi.medya`'da o kanalın ya da sanatçının oturumlarının ad satırları; `konusma`'da
+     * o konuşmanın bildirim satırları, günlük sayıları ve adı.
+     */
     class HamVeri(private val motor: () -> GozlemMotoru) : EzberHamVerisi {
         override fun nesneVerisi(tur: MaddeTuru, nesne: String?, sil: Boolean): Int {
+            if (tur == MaddeTuru.KONUSMA && !nesne.isNullOrBlank()) return motor().bildirimKonusmasiniSil(nesne, yalnizSay = !sil)
             if (tur != MaddeTuru.ILGI_MEDYA || nesne.isNullOrBlank()) return 0
             val hedef = EzberSesi.normal(nesne)
             return motor().medyaAdlariniSil(yalnizSay = !sil) { a -> a.sanatci?.let(EzberSesi::normal) == hedef }
         }
 
         /** Medyada adın bütün ad satırları silinir: aynı kanıt kalmaz, unutma özeti gerekmez. */
-        override fun kanitiSiler(tur: MaddeTuru): Boolean = tur == MaddeTuru.ILGI_MEDYA
+        override fun kanitiSiler(tur: MaddeTuru): Boolean = tur == MaddeTuru.ILGI_MEDYA || tur == MaddeTuru.KONUSMA
     }
 }

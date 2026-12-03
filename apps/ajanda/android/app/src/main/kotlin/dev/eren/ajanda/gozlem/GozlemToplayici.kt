@@ -55,6 +55,8 @@ data class GozlemKaynaklari(
     val sarj: SarjOkuyucu? = null,
     val ajanda: AjandaOkuyucu? = null,
     val medya: MedyaOkuyucu? = null,
+    /** Bildirim sayıları (`Bildirim.kt`); `null`: bu yapıda yok. */
+    val bildirim: BildirimOkuyucu? = null,
 ) {
     fun izin(k: Kaynak): IzinDurumu = when (k) {
         Kaynak.EKRAN -> kullanim?.izin() ?: IzinDurumu.CIHAZDA_YOK
@@ -62,6 +64,7 @@ data class GozlemKaynaklari(
         Kaynak.SARJ -> if (sarj != null) IzinDurumu.VAR else IzinDurumu.CIHAZDA_YOK
         Kaynak.AJANDA -> if (ajanda != null) IzinDurumu.VAR else IzinDurumu.CIHAZDA_YOK
         Kaynak.MEDYA -> medya?.izin() ?: IzinDurumu.CIHAZDA_YOK
+        Kaynak.BILDIRIM -> bildirim?.izin() ?: IzinDurumu.CIHAZDA_YOK
         // Telefonda izin gerektirmez; eşleşme ve anahtar kanalındır (`PcKanalDurumu`).
         Kaynak.PC -> IzinDurumu.VAR
     }
@@ -145,6 +148,8 @@ class GozlemToplayici(
                         n
                     }
                     Kaynak.MEDYA -> medyaTopla(ms, guvenilen, dokun)
+                    // Kulis'in gün hesabına girmez: dokunmaz (önbellek düşmez).
+                    Kaynak.BILDIRIM -> bildirimTopla(ms, guvenilen)
                     Kaynak.PC -> 0
                 }
             } catch (e: Exception) {
@@ -226,6 +231,9 @@ class GozlemToplayici(
         val gun = Math.floorDiv(ms, GUN_MS)
         var budanan: Aralik? = null
         if (guvenilen != null && gun != sonBudamaGunu) {
+            // Bildirim sayıları: biten günler sayıya çevrilir (kaynak kapalıyken de), sonra ham satırların ve konuşma
+            // adlarının kısa ömrü (EZBER.md §3.2). Kulis'in gün hesabına girmez.
+            BildirimDefteri(kayit.depo).bakim(ms, saat().zone, guvenilen)
             kayit.depo.buda(guvenilen - HAM_SAKLAMA_GUN * GUN_MS)
             // Video ve müzik adlarının ömrü kısadır: ad gider, oturumun süresi ve uygulaması kalır.
             val adSiniri = guvenilen - MEDYA_AD_SAKLAMA_GUN * GUN_MS
@@ -254,6 +262,7 @@ class GozlemToplayici(
     fun kaynagiAc(k: Kaynak, acik: Boolean) {
         kayit.acikYaz(k, acik, simdiMs())
         if (k == Kaynak.MEDYA) medyaSifirla()
+        if (k == Kaynak.BILDIRIM) bildirimSonYazim = null
     }
 
     /**
@@ -266,6 +275,7 @@ class GozlemToplayici(
         kayit.depo.sil(k)
         if (k == Kaynak.AJANDA) ajandaParmagi = null
         if (k == Kaynak.MEDYA) medyaSifirla()
+        if (k == Kaynak.BILDIRIM) bildirimSonYazim = null
     }
 
     /** Şarj alıcısından: an kesindir. */
@@ -478,6 +488,59 @@ class GozlemToplayici(
     /** Ad saklamayı açar ya da kapatır (toplamayla aynı kilitte; kapatmak yazılmış adları silmez). */
     @Synchronized
     fun medyaAdlariniSakla(sakla: Boolean) = kayit.medyaAdlariYaz(sakla)
+
+    // ---- bildirim (Bildirim.kt) -----------------------------------------------------------------------------------
+
+    /**
+     * Saatlik yoklama: dinleyici bağlıysa kapsam şimdiye uzar ve biten günler sayıya çevrilir; değilse sistemden
+     * yeniden bağlaması istenir (kapsam uzamaz: sonrası bilinmez).
+     */
+    private fun bildirimTopla(ms: Long, guvenilen: Long?): Int {
+        val okuyucu = kaynaklar.bildirim ?: return 0
+        val bagli = okuyucu.bagliBeri()
+        if (bagli == null) {
+            okuyucu.yenidenBagla()
+            return 0
+        }
+        bildirimKapsami(ms, bagli, guvenilen, kayit.geriDoldurmaSiniri(Kaynak.BILDIRIM))
+        BildirimDefteri(kayit.depo).ozetle(ms, saat().zone)
+        return 0
+    }
+
+    /** Dinleyici [bagliBeriMs]'ten beri bağlı: kapsam [ms]'e uzar (yeni bağlantı yeni dönemdir; [medyaKapsami] gibi). */
+    private fun bildirimKapsami(ms: Long, bagliBeriMs: Long, guvenilen: Long?, sinir: Long?) {
+        val im = kayit.imlec(Kaynak.BILDIRIM)
+        val bas = minOf(maxOf(bagliBeriMs, sinir ?: Long.MIN_VALUE), ms)
+        kayit.imlecYaz(Kaynak.BILDIRIM, im.ilerlet(ms, guvenilen, okunanBas = bas, ilkAday = bas))
+        bildirimSonYazim = bagliBeriMs to ms
+    }
+
+    /** Bu süreçte bildirim kapsamının son yazıldığı bağlantı ve an (boş yoklamaları seyreltmek için). */
+    private var bildirimSonYazim: Pair<Long, Long>? = null
+
+    /**
+     * Dinleyiciden: sayılan bildirimler ([anlar] boşsa yalnız "bağlıyım" yoklaması). Kaynak çalışmıyorsa (kapalı ya da
+     * izinsiz) **hiçbir şey yazılmaz**. Kullanıcının çizdiği sınırdan ([GozlemKayitlari.geriDoldurmaSiniri]) önce
+     * damgalanmış bildirim yazılmaz. Boş yoklama aynı bağlantının son yazımından [YOKLAMA_EN_SIK_MS] geçmeden gelirse
+     * hiçbir şey yapmaz. Kulis'in gün hesabına girmediği için etkisi boştur.
+     */
+    @Synchronized
+    internal fun bildirimlerEtkili(anlar: List<BildirimAni>, bagliBeriMs: Long): ToplamaEtkisi {
+        val simdi = simdiMs()
+        if (anlar.isEmpty()) {
+            val son = bildirimSonYazim
+            if (son != null && son.first == bagliBeriMs && simdi - son.second in 0 until YOKLAMA_EN_SIK_MS) return ToplamaEtkisi()
+        }
+        if (!calisiyor(Kaynak.BILDIRIM)) return ToplamaEtkisi()
+        val sinir = kayit.geriDoldurmaSiniri(Kaynak.BILDIRIM)
+        val gecerli = anlar.filter { sinir == null || it.anMs >= sinir }
+        val ms = maxOf(simdi, gecerli.maxOfOrNull { it.anMs } ?: Long.MIN_VALUE)
+        // Hiçbir şey yazılmadan önce (saat sıçraması; bkz. guvenilenSaat).
+        val guvenilen = guvenilenSaat(ms)
+        BildirimDefteri(kayit.depo).yaz(gecerli, ms)
+        bildirimKapsami(ms, bagliBeriMs, guvenilen, sinir)
+        return ToplamaEtkisi()
+    }
 
     // ---- ajanda --------------------------------------------------------------------------------------------------
 

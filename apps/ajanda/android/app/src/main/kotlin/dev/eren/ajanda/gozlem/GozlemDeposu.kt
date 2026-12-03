@@ -24,6 +24,12 @@ enum class Defter(val anahtar: String, val kaynak: Kaynak?, val esitlenir: Boole
     /** Medya oturumlarının adları (başlık, sanatçı, içerik uzunluğu); ömrü kısadır ([GozlemDeposu.buda]). */
     MEDYA_AD("medya-ad", Kaynak.MEDYA),
 
+    /** Sayılan bildirimler: an, paket, kategori, konuşma kimliği (metin ve ad taşımaz); ömrü 30 gün (`BildirimDefteri`). */
+    BILDIRIM("bildirim", Kaynak.BILDIRIM),
+
+    /** Biten günlerin bildirim sayıları (gün, paket, konuşma kimliği, sayı); ham satır gidince sayılar kalır. */
+    BILDIRIM_GUN("bildirim-gun", Kaynak.BILDIRIM),
+
     /** PC kayıtları (dilim adsız, hâl, commit); satır gövdesi kaydın kimlik JSON'u. Ömür 400 gün. */
     PC("pc", null, esitlenir = true),
 

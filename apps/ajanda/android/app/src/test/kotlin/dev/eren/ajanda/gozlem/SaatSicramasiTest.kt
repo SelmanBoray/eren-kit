@@ -28,7 +28,8 @@ class SaatSicramasiTest {
     private val sarj = SahteSarj()
     private val ajanda = SahteAjanda()
     private val medya = SahteMedya(bagli = null)
-    private val kaynaklar = GozlemKaynaklari(kullanim, adim, sarj, ajanda, medya)
+    private val bildirim = BildirimTest.SahteBildirim()
+    private val kaynaklar = GozlemKaynaklari(kullanim, adim, sarj, ajanda, medya, bildirim)
     private val motor = GozlemMotoru(depo, kaynaklar, saat)
 
     private fun t(g: Int, s: String): ZonedDateTime = ZonedDateTime.of(gun0.plusDays(g.toLong()), LocalTime.parse(s), IST)
@@ -54,6 +55,8 @@ class SaatSicramasiTest {
     private fun gecmisiKur(): Gecmis {
         val is0 = isi("a1", gun = gun0.plusDays(3))
         ajanda.tum = listOf(is0)
+        // Bildirim sayıları varsayılan kapalıdır: senaryo onu da açar (defterleri ve dönemleri de korunmalı).
+        motor.kaynagiAc(Kaynak.BILDIRIM, true)
         for (g in 0..SON_GUN) {
             val bagli = ms(g, "09:00")
             medya.bagli = bagli
@@ -67,6 +70,8 @@ class SaatSicramasiTest {
                 ),
                 bagli,
             )
+            bildirim.bagli = bagli
+            motor.bildirimler(listOf(BildirimAni(ms(g, "09:30"), "ornek.mesaj", "msg", "ornek-kisayol", "Örnek Grup")), bagli)
             val gun = gun0.plusDays(g.toLong())
             kullanim.olaylar.addAll(oturum("${gun}T10:00", "${gun}T10:30", "ornek.video"))
             adim.okuma = AdimOkumasi(1_000L * (g + 1), 3_600_000L + g * GozlemToplayici.GUN_MS, 1)
