@@ -374,7 +374,7 @@ describe("gözlem: kimlik", () => {
     durum.kimliksiz = d.hataKodu;
 
     const e = new Ist(o.ws.baglan("/gozlem", IP1));
-    e.yolla({ v: 2, type: "hello", device_id: "aj-1", client_nonce: NONCE });
+    e.yolla({ v: 3, type: "hello", device_id: "aj-1", client_nonce: NONCE });
     durum.surum = e.hataKodu;
 
     const f = new Ist(o.ws.baglan("/gozlem", IP1));

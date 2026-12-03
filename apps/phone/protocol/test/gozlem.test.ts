@@ -16,6 +16,10 @@ import {
   GOZLEM_KANAL_HATALARI,
   GOZLEM_KAYIT_TIPLERI,
   GOZLEM_SINIRLARI,
+  GOZLEM_ALAN_DESENI,
+  GOZLEM_CERCEVE_SEMALARI,
+  GOZLEM_SURUM_KAYIT_TIPLERI,
+  GOZLEM_SURUMLERI,
   GOZLEM_SURUMU,
   GOZLEM_YUKARI_SEMALARI,
   gozlemAsagiCoz,
@@ -35,11 +39,13 @@ import {
   Nonce,
   OpakId,
 } from "../src/index.ts";
-import type { ImzaRolu } from "../src/index.ts";
+import type { GozlemSurumNo, ImzaRolu } from "../src/index.ts";
 
-type Oge = { ad: string; ham: string; gecerli: boolean; tur?: string; kod?: string };
+/** `baglanti`: çözücüye verilen sabitlenmiş bağlantı sürümü; yoksa ilk çerçeve gibi bütün sürümler. */
+type Oge = { ad: string; ham: string; gecerli: boolean; tur?: string; kod?: string; baglanti?: GozlemSurumNo };
 interface Dosya {
   surum: number;
+  surumler: number[];
   asagi: Oge[];
   yukari: Oge[];
   imza: {
@@ -51,10 +57,10 @@ interface Dosya {
 
 const dosya = JSON.parse(readFileSync(new URL("../vektorler/gozlem-mesaj.json", import.meta.url), "utf8")) as Dosya;
 
-const dene = (yon: Oge[], coz: (ham: string) => { ok: boolean; mesaj?: { type: string }; kod?: string }): void => {
+const dene = (yon: Oge[], coz: (ham: string, baglanti?: GozlemSurumNo) => { ok: boolean; mesaj?: { type: string }; kod?: string }): void => {
   assert.ok(yon.length > 0);
   for (const o of yon) {
-    const s = coz(o.ham);
+    const s = coz(o.ham, o.baglanti);
     if (o.gecerli) {
       assert.equal(s.ok, true, o.ad);
       assert.equal(s.mesaj?.type, o.tur, o.ad);
@@ -66,8 +72,9 @@ const dene = (yon: Oge[], coz: (ham: string) => { ok: boolean; mesaj?: { type: s
 };
 
 describe("gözlem vektörleri", () => {
-  it("sürüm 1, adlar yön içinde tekil", () => {
+  it("sürüm en yenisi, sürüm kümesi servisinkiyle aynı, adlar yön içinde tekil", () => {
     assert.equal(dosya.surum, GOZLEM_SURUMU);
+    assert.deepEqual(dosya.surumler, [...GOZLEM_SURUMLERI]);
     for (const yon of [dosya.asagi, dosya.yukari]) assert.equal(new Set(yon.map((o) => o.ad)).size, yon.length);
   });
 
@@ -129,7 +136,7 @@ describe("gözlem kimliği ve kapsam", () => {
   it("kayıt kaynağı", () => {
     for (const o of dosya.asagi.filter((x) => x.gecerli && x.tur === "parca")) {
       for (const k of GozlemKaydi.array().parse((JSON.parse(o.ham) as { kayitlar: unknown[] }).kayitlar)) {
-        const beklenen = k.tip === "pc_dilim" || k.tip === "pc_hal" || k.tip === "commit" ? "pc" : k.kaynak;
+        const beklenen = "kaynak" in k ? k.kaynak : "pc";
         assert.equal(gozlemKaydiKaynagi(k), beklenen);
       }
     }
@@ -162,9 +169,18 @@ describe("yukarı şema: serbest metin ve gözlem verisi taşıyamaz (§3.4 a)",
     for (const s of Object.values(GOZLEM_YUKARI_SEMALARI)) assert.ok(GozlemYukari.options.includes(s as never));
   });
 
-  it("her alan kimlik, kapalı liste, mantıksal ya da tam sayıdır; dizi ve iç içe nesne yok; nesne katı", () => {
+  it("her sürümün yukarı birleşimi tam olarak kendi listesidir", () => {
+    for (const v of GOZLEM_SURUMLERI) {
+      const t = GOZLEM_CERCEVE_SEMALARI[v];
+      assert.equal(t.Yukari.options.length, Object.keys(t.yukariSemalari).length, `v${v}`);
+      for (const s of Object.values(t.yukariSemalari)) assert.ok(t.Yukari.options.includes(s as never), `v${v}`);
+    }
+  });
+
+  it("her alan kimlik, kapalı liste, mantıksal ya da tam sayıdır; dizi ve iç içe nesne yok; nesne katı (bütün sürümler)", () => {
     const ihlaller: string[] = [];
-    for (const [tur, sema] of Object.entries(GOZLEM_YUKARI_SEMALARI)) {
+    const hepsi = GOZLEM_SURUMLERI.flatMap((v) => Object.entries(GOZLEM_CERCEVE_SEMALARI[v].yukariSemalari).map(([t, s]) => [`v${v}.${t}`, s] as const));
+    for (const [tur, sema] of hepsi) {
       const def = (sema as unknown as Sema)._zod.def;
       if (def.catchall?._zod.def.type !== "never") ihlaller.push(`${tur}: katı değil`);
       for (const [alan, s] of Object.entries(def.shape ?? {})) {
@@ -208,10 +224,66 @@ describe("yukarı şema: serbest metin ve gözlem verisi taşıyamaz (§3.4 a)",
     }
   });
 
+  it("sürüm 2'nin yukarı eki yalnız `ayar.siteler` (mantıksal)", () => {
+    const alanlar = (v: GozlemSurumNo) =>
+      Object.fromEntries(Object.entries(GOZLEM_CERCEVE_SEMALARI[v].yukariSemalari).map(([t, s]) => [t, Object.keys((s as unknown as Sema)._zod.def.shape ?? {}).sort()]));
+    const v1 = alanlar(1);
+    const v2 = alanlar(2);
+    assert.deepEqual({ ...v2, ayar: v2["ayar"]?.filter((a) => a !== "siteler") }, v1);
+    assert.ok(v2["ayar"]?.includes("siteler"));
+  });
+
   it("aşağı türleri (parca, tamam, welcome) yukarıda tanınmaz", () => {
     for (const o of dosya.asagi.filter((x) => x.gecerli)) {
       const s = gozlemYukariCoz(o.ham);
       assert.equal(s.ok, false, o.ad);
     }
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Z10 (sürüm 2): site ve arama kayıtları. Sayfa adresi ve başlığı kabloya sığmaz; eski sürüm onları görmez.
+// ---------------------------------------------------------------------------------------------
+
+describe("sürüm 2: pc_ziyaret ve pc_arama", () => {
+  it("sürüm 1'in kayıt birleşimi değişmedi; yeni tipler yalnız sürüm 2'de", () => {
+    assert.deepEqual([...GOZLEM_SURUM_KAYIT_TIPLERI[1]].sort(), ["commit", "kaynak_hali", "oturum", "pc_dilim", "pc_hal", "sayac"]);
+    assert.deepEqual([...GOZLEM_SURUM_KAYIT_TIPLERI[2]].sort(), [...GOZLEM_KAYIT_TIPLERI].sort());
+    const z = { tip: "pc_ziyaret", sira: 1, an_ms: 1, son_ms: 1, alan: "ornek.com", adet: 1 };
+    assert.equal(GOZLEM_CERCEVE_SEMALARI[1].Kayit.safeParse(z).success, false);
+    assert.equal(GOZLEM_CERCEVE_SEMALARI[2].Kayit.safeParse(z).success, true);
+  });
+
+  it("alan deseni: kayıt edilebilir alan; adres parçası, IP, tek etiket ve büyük harf tutmaz", () => {
+    for (const iyi of ["ornek.com", "ornek.com.tr", "a-b.co", "xn--rnek-zoa.com", "ornek.xn--p1ai"]) assert.ok(GOZLEM_ALAN_DESENI.test(iyi), iyi);
+    for (const kotu of [
+      "ornek",
+      "ornek.com/",
+      "ornek.com/yol",
+      "ornek.com?q=1",
+      "ornek.com#x",
+      "ornek.com:443",
+      "kul@ornek.c",
+      "https://ornek.com",
+      "198.51.100.7",
+      "[::1]",
+      "-ornek.com",
+      "ornek-.com",
+      "ornek..com",
+      ".ornek.com",
+      "Ornek.com",
+      "örnek.com",
+      "ornek.com ",
+      "a.b",
+      `${"a".repeat(64)}.com`,
+    ]) {
+      assert.equal(GOZLEM_ALAN_DESENI.test(kotu), false, kotu);
+    }
+  });
+
+  it("anahtar sırası: kayıt kimliği sıra dışı bütün alanlardır", () => {
+    const k = GozlemKaydi.parse({ tip: "pc_arama", sira: 9, an_ms: 5, motor: "bing", sorgu: "{sorgu}" });
+    assert.equal(gozlemKaydiAnahtari(k), '{"an_ms":5,"motor":"bing","sorgu":"{sorgu}","tip":"pc_arama"}');
+    assert.equal(gozlemKaydiKaynagi(k), "pc");
   });
 });
