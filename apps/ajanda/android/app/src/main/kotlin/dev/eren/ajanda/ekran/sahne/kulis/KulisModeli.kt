@@ -3,6 +3,7 @@ package dev.eren.ajanda.ekran.sahne.kulis
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import dev.eren.ajanda.ekran.sahne.tema.KulisRenkleri
+import dev.eren.ajanda.gozlem.Cihaz
 import dev.eren.ajanda.gozlem.GunGorunumu
 import dev.eren.ajanda.gozlem.GunOzeti
 import dev.eren.ajanda.gozlem.HaftaGorunumu
@@ -265,7 +266,15 @@ data class PlanSatiriModeli(
  * üstü; uygulama içi etkinlik geçişi dilimi bölmez), yani "9 oturum" halkada dokuz dilim demektir.
  */
 @Immutable
-data class KadroSatiri(val paket: String, val ad: String, val grup: KulisGrubu, val dk: Int, val oturum: Int)
+data class KadroSatiri(
+    val paket: String,
+    val ad: String,
+    val grup: KulisGrubu,
+    val dk: Int,
+    val oturum: Int,
+    /** Satırın cihazı (KULIS-KAYNAKLAR.md §7.3); bilgisayar satırının [paket]'i `PC_PAKET_ONEKI` ile başlar. */
+    val cihaz: Cihaz = Cihaz.TELEFON,
+)
 
 /**
  * Haftanın afişi kartının özeti (§5.10). Ad ve alt satır motorun hafta adından.

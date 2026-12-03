@@ -11,6 +11,16 @@ import java.util.Locale
  * Satırdaki süre kesin biçimdedir ("1 sa 05 dk"); TalkBack açık söyler ("1 saat 5 dakika"). Saf; birim testli.
  */
 object KadroMetni {
+    /** Bilgisayar satırının cihaz etiketi (D6: ekranda "PC" yazılmaz). */
+    const val BILGISAYAR = "bilgisayar"
+
+    /** Özetin ikinci cümlesi (§7.3), bilgisayar kullanıldıysa: "Bilgisayarda ilk 10:02, son 19:40." */
+    fun pcCumlesi(ilk: LocalTime?, son: LocalTime?): String? =
+        if (ilk == null || son == null) null else "Bilgisayarda ilk ${TurkceMetin.saat(ilk)}, son ${TurkceMetin.saat(son)}."
+
+    /** Satırın TalkBack okunuşu, cihazıyla: bilgisayar satırı "…, bilgisayarda." diye biter. */
+    fun cihazliOkunus(o: KadroOyuncusu): String =
+        if (o.cihaz == null) okunus(o) else "${okunus(o).removeSuffix(".")}, ${o.cihaz}da."
     /** Satırdaki süre (`deger`, `tnum`): "45 dk", "1 sa 05 dk", "2 sa 00 dk"; bir dakikadan azsa "1 dk'dan az". */
     fun sure(dk: Int): String {
         if (dk < 1) return "1 dk'dan az"

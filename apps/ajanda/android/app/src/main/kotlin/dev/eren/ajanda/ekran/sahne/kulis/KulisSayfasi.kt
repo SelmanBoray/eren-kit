@@ -449,7 +449,9 @@ private fun KulisSayfalariIcerigi(
             )
         }
         yuvalar.ustKatman?.let { ustKatman ->
-            val ust = remember(gorunenGun, sayfalar, acikKatman) { KulisUstBaglami(gorunenGun, sayfalar, acikKatman, katmanKapat) }
+            val ust = remember(gorunenGun, sayfalar, acikKatman) {
+                KulisUstBaglami(gorunenGun, sayfalar, acikKatman, katmanKapat, kaynaklaraGit = { katmanKapat(); kaynaklaraGit(sayfaNo) })
+            }
             ustKatman(ust)
         }
     }
@@ -573,6 +575,7 @@ private fun KulisGunSayfasi(
         } else {
             yuvalar.suflorunNotlari?.let { y -> BolumYeri { y(baglam) } }
         }
+        yuvalar.ezber?.let { y -> BolumYeri { y(baglam) } }
         yuvalar.rekorlar?.let { y -> BolumYeri { y(baglam) } }
         if (afis != null && !afis.ustte) yuvalar.afisKarti?.let { y -> BolumYeri { y(baglam) } }
         yuvalar.kaynaklar?.let { y -> with(izleyici) { BolumYeri(Modifier.yer(SayfaIzleyici.KAYNAKLAR)) { y(baglam) } } }

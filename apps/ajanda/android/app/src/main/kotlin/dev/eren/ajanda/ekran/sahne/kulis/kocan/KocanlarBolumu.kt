@@ -44,7 +44,7 @@ internal const val SAYMA_BASLANGICI_MS = 420L
 internal const val SAYMA_KADEMESI_MS = 60L
 
 /** Koçanların el ile yapıştırılmış eğikliği (derece; sabit, her açılışta aynı). */
-private val EGIMLER = floatArrayOf(-0.6f, 0.45f, 0.35f, -0.5f)
+private val EGIMLER = floatArrayOf(-0.6f, 0.45f, 0.35f, -0.5f, 0.25f)
 
 /**
  * Koçanlar (KULIS.md §5.5): günün dört sayısı, 2 × 2 bilet koçanı (10 dp ara; 390 dp ekranda 154 × 104 dp). Yazı

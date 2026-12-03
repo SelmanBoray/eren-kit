@@ -45,6 +45,14 @@ internal class HalkaSahnesi(val gun: HalkaGunu) {
             if (a.adim <= 0) null else HalkaHesap.aci((a.basDk + a.bitDk) / 2.0, L) to oranlar[i]
         }
     }
+    /** Bilgisayar izi (§7.1): bilinen aralıkların oluğu ve öndeki uygulamaların yayları; bilinmeyen yer çizilmez. */
+    val pcVar: Boolean = gun.pc != null
+    val pcBilinen: List<Pair<Float, Float>> = gun.pc?.bilinen.orEmpty().mapNotNull { HalkaHesap.kirpikAci(it.basDk, it.bitDk, L) }
+    val pcYaylar: List<CizimYayi> = gun.pc?.let {
+        val bosluk = Math.toDegrees((HalkaOlcu.BOSLUK / HalkaOlcu.PC_R).toDouble()).toFloat()
+        HalkaHesap.cizimAcilari(HalkaHesap.sadelestir(it.dilimler), L, bosluk)
+    }.orEmpty()
+    val gravurR: Float = HalkaOlcu.gravur(pcVar)
     val etiketler: List<Pair<String, Float>> = HalkaMetni.etiketDakikalari(gun).map { (ad, dk) -> ad to HalkaHesap.aci(dk.toDouble(), L) }
 
     /** Bugünde şimdinin açısı (izler buraya kadar); geçmiş günde 360. */
@@ -136,6 +144,24 @@ internal fun DrawScope.halkaCiz(s: HalkaSahnesi, h: HalkaCizimHali, renk: HalkaR
         }
     }
 
+    // Bilgisayar izi: yalnız bilinen aralıkta oluk, üstüne dilimler. Bilinmeyen aralık kâğıt kalır ("kapalı" değil).
+    if (s.pcVar) {
+        val pcR = HalkaOlcu.PC_R * b
+        val pcK = HalkaOlcu.PC_K * b
+        s.pcBilinen.forEach { (bas, bit) -> kirp(bas, bit, acikAci)?.let { yay(it.first, it.second, pcR, pcK, renk.oluk) } }
+        val pcDiger = digerFircasi(renk, 3f * b)
+        s.pcYaylar.forEach { y ->
+            val (bas, bit) = kirp(y.bas, y.bit, acikAci) ?: return@forEach
+            val soluk = h.vurguPaket != null && h.vurguPaket !in y.paketler
+            if (y.grup == HalkaGrubu.DIGER) {
+                if (soluk) yay(bas, bit, pcR, pcK, renk.diger.copy(alpha = 0.22f)) else yay(bas, bit, pcR, pcK, pcDiger)
+            } else {
+                val r = renk.grup(y.grup)
+                yay(bas, bit, pcR, pcK, if (soluk) r.copy(alpha = 0.22f) else r)
+            }
+        }
+    }
+
     // Ekran izi: oluk, sonra dilimler.
     val ekranR = HalkaOlcu.EKRAN_R * b
     val ekranK = HalkaOlcu.EKRAN_K * b
@@ -200,7 +226,7 @@ internal fun DrawScope.halkaCiz(s: HalkaSahnesi, h: HalkaCizimHali, renk: HalkaR
     }
 
     // Gravürün kâğıt kart çerçevesi.
-    drawCircle(renk.kartZemini, radius = (HalkaOlcu.GRAVUR - HalkaOlcu.CERCEVE / 2f) * b, center = c, style = Stroke(HalkaOlcu.CERCEVE * b))
+    drawCircle(renk.kartZemini, radius = (s.gravurR - HalkaOlcu.CERCEVE / 2f) * b, center = c, style = Stroke(HalkaOlcu.CERCEVE * b))
 
     // Şimdi ucu / tutamak.
     val g = h.tutamakGorunur.coerceIn(0f, 1f)

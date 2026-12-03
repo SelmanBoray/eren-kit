@@ -5,6 +5,7 @@ import dev.eren.ajanda.ekran.sahne.kulis.KadroSatiri
 import dev.eren.ajanda.ekran.sahne.kulis.KulisGrubu
 import dev.eren.ajanda.ekran.sahne.kulis.halka.HalkaGrubu
 import dev.eren.ajanda.ekran.sahne.tema.SahneHareket
+import dev.eren.ajanda.gozlem.Cihaz
 import java.util.Locale
 
 /**
@@ -24,6 +25,8 @@ data class KadroOyuncusu(
     val dk: Int,
     val oturum: Int,
     val oran: Float,
+    /** Cihaz etiketi (KULIS-KAYNAKLAR.md §7.3): bilgisayar satırında "bilgisayar"; telefonda `null` (yazılmaz). */
+    val cihaz: String? = null,
 )
 
 /** Kadronun saf hesapları: sıralama, kırpma, oran, ad tahmini, grup ve giriş çizelgesi. Birim testli. */
@@ -53,6 +56,7 @@ object KadroHesap {
                 dk = s.dk,
                 oturum = s.oturum,
                 oran = oran(s.dk, enUzun),
+                cihaz = if (s.cihaz == Cihaz.PC) KadroMetni.BILGISAYAR else null,
             )
         }
     }

@@ -30,6 +30,9 @@ import dev.eren.ajanda.ekran.sahne.kulis.KulisSayfalari
 import dev.eren.ajanda.ekran.sahne.kulis.varsayilanKulisYuvalari
 import dev.eren.ajanda.ekran.sahne.kulis.kagitDokusu
 import dev.eren.ajanda.ekran.sahne.kulis.kagitEtiketi
+import dev.eren.ajanda.ekran.sahne.kulis.kaynak.LocalKaynakKapisi
+import dev.eren.ajanda.ekran.sahne.kulis.kaynak.PcOrnekleri
+import dev.eren.ajanda.ekran.sahne.kulis.kaynak.SahtePcKapisi
 import dev.eren.ajanda.ekran.sahne.kulis.rekor.DamgaTitresimi
 import dev.eren.ajanda.ekran.sahne.kulis.rekor.LocalDamgaTitresimi
 import dev.eren.ajanda.ekran.sahne.tema.SahneHareket
@@ -71,7 +74,8 @@ class AfisGoruntuTest {
         kural.mainClock.autoAdvance = false
         kural.setContent {
             SahneTema(koyu = koyu, hareket = hareket) {
-                CompositionLocalProvider(LocalDamgaTitresimi provides DamgaTitresimi { }) { icerik() }
+                // Kaynaklar bölümünün kapısı sabit (eşleşmemiş bilgisayar): cihazın kanal dosyasına ve G/Ç zamanlamasına bağlı kalmasın.
+                CompositionLocalProvider(LocalDamgaTitresimi provides DamgaTitresimi { }, LocalKaynakKapisi provides remember { SahtePcKapisi(PcOrnekleri.eslesmedi) }) { icerik() }
             }
         }
     }

@@ -62,7 +62,11 @@ object KaynakMetni {
     const val SILINECEKLER_MEDYALI =
         "Silinecekler: telefon kullanımı, adım ve şarj kayıtları, çalan medya kayıtları ve adları, işlerin bitiş izi, rekor damgaları ve gizlediğin not türleri."
 
-    fun silinecekler(medya: Boolean): String = if (medya) SILINECEKLER_MEDYALI else SILINECEKLER
+    fun silinecekler(medya: Boolean, pc: Boolean = false): String {
+        val s = if (medya) SILINECEKLER_MEDYALI else SILINECEKLER
+        // Bilgisayardan gelenler "işlerin bitiş izi"nden önce sayılır (cihaz kayıtları bir arada).
+        return if (pc) s.replace(", işlerin bitiş izi", ", ${PcMetni.SILINECEKLER_PARCASI}, işlerin bitiş izi") else s
+    }
 
     /**
      * Verisi olan kaynağın izni sistemden geri alınmış: Kulis izinsiz hâliyle açılır; kullanıcı toplanmış olanın
@@ -90,7 +94,7 @@ object KaynakMetni {
         Kaynak.ADIM -> KulisMetin.ADIMLAR
         Kaynak.SARJ -> KulisMetin.SARJ
         Kaynak.MEDYA -> KulisMetin.CALAN_MEDYA
-        Kaynak.PC -> k.ad
+        Kaynak.PC -> PcMetni.AD
     }
 
     fun aciklama(k: Kaynak): String = when (k) {
@@ -99,7 +103,7 @@ object KaynakMetni {
         Kaynak.ADIM -> ADIM_ACIKLAMASI
         Kaynak.SARJ -> SARJ_ACIKLAMASI
         Kaynak.MEDYA -> MEDYA_ACIKLAMASI
-        Kaynak.PC -> k.aciklama
+        Kaynak.PC -> PcMetni.ACIKLAMA
     }
 
     fun cihazdaYok(k: Kaynak): String = when (k) {
@@ -108,7 +112,7 @@ object KaynakMetni {
         Kaynak.SARJ -> "Bu telefon şarj bilgisini vermiyor."
         Kaynak.AJANDA -> "Ajanda kayıtları şu an okunamıyor."
         Kaynak.MEDYA -> "Bu telefon çalan medyayı vermiyor."
-        Kaynak.PC -> "Eren servisiyle eşleşmedi."
+        Kaynak.PC -> PcMetni.ESLESMEDI
     }
 
     /** "bugün 18:40'tan", "dün 18:40'tan", "9 Mart 18:40'tan" (o günün saatiyle). */

@@ -100,10 +100,10 @@ class PcMotorTest {
         // PC süresi telefonun ekran süresine eklenmez.
         assertEquals(40, bugun.ozet.ekranDk)
         assertEquals("Uydurma video", bugun.halka.pcMedya.single().baslik)
-        assertTrue(bugun.anlati.metin, bugun.anlati.metin.contains("PC"))
+        assertTrue(bugun.anlati.metin, bugun.anlati.metin.contains("bilgisayar"))
         val c = m.neYapiyordu(zaman("2026-03-12T10:10"))
-        assertEquals("PC'de Editör; telefonda Akış.", c.pc!!.okumaSatiri(c))
-        assertEquals("PC kapalıydı", m.neYapiyordu(zaman("2026-03-12T19:00")).pc!!.metin)
+        assertEquals("Bilgisayarda Editör; telefonda Akış.", c.pc!!.okumaSatiri(c))
+        assertEquals("Bilgisayar kapalıydı", m.neYapiyordu(zaman("2026-03-12T19:00")).pc!!.metin)
         assertEquals(470, k.hafta.sayilar.pcDk)
         val gecmis = m.gecmis()
         assertEquals(ilk, gecmis.first().tarih)
