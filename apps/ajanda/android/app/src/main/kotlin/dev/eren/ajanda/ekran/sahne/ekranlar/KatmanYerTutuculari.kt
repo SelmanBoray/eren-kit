@@ -1,6 +1,5 @@
 package dev.eren.ajanda.ekran.sahne.ekranlar
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,7 +23,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
@@ -33,6 +31,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.eren.ajanda.R
 import dev.eren.ajanda.ekran.sahne.bilesen.YuvarlakDugme
+import dev.eren.ajanda.ekran.sahne.bilesen.defterSatiri
+import dev.eren.ajanda.ekran.sahne.bilesen.kagitDokusu
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import dev.eren.ajanda.ekran.sahne.tema.Simge
@@ -42,6 +42,9 @@ import dev.eren.ajanda.ekran.sahne.tema.Simgeler
  * Ayarlar yer tutucusu: başlık ve satırlar. "Açık kaynak lisansları" APK'ya giren bütün açık kaynak
  * bileşenlerin listesini ve lisans metinlerini gösterir ([LISANS_METINLERI]; Play Store için lisansların
  * uygulamada görünmesi; SAHNE.md / LISANSLAR.md).
+ *
+ * Defter (DEFTER.md §6.15, künye sayfası): sayfa kâğıdı + doku; satırlar zeminsiz **çizgili sayfa** satırı (64 dp en az,
+ * altında 1 px `cizgi`), ad `satirAd` `murekkep`, açıklama `kursun`; lisans metni `kucuk` `kursun`.
  */
 @Composable
 fun AyarlarYerTutucu(onKapat: () -> Unit, modifier: Modifier = Modifier) {
@@ -51,20 +54,22 @@ fun AyarlarYerTutucu(onKapat: () -> Unit, modifier: Modifier = Modifier) {
         if (!lisans) emptyList()
         else LISANS_METINLERI.map { id -> context.resources.openRawResource(id).bufferedReader().use { it.readText() } }
     }
-    Box(modifier.fillMaxSize().background(Sahne.renk.zemin)) {
+    Box(modifier.fillMaxSize().kagitDokusu()) {
         Column(
             Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(sayfaPayi(ust = 76.dp, alt = 40.dp)),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Metin("Ayarlar", stil = Sahne.yazi.ayrintiBasligi, modifier = Modifier.padding(start = 2.dp, bottom = 14.dp).semantics { heading() })
+            Metin(
+                "Ayarlar", stil = Sahne.yazi.ayrintiBasligi, renk = Sahne.defter.murekkep,
+                modifier = Modifier.padding(start = 2.dp, bottom = 14.dp).semantics { heading() },
+            )
             AyarSatiri("Eşleştirme", "Bilgisayarla bağlantı", onClick = {})
             AyarSatiri("Bildirimler", "Hatırlatmalar ve izinler", onClick = {})
             AyarSatiri("Açık kaynak lisansları", "Kullanılan kitaplıklar ve yazı tipleri", onClick = { lisans = !lisans })
             for (metin in metinler) {
-                Metin(metin, stil = Sahne.yazi.kucuk, renk = Sahne.renk.soluk, modifier = Modifier.padding(horizontal = 2.dp, vertical = 8.dp))
+                Metin(metin, stil = Sahne.yazi.kucuk, renk = Sahne.defter.kursun, modifier = Modifier.padding(horizontal = 2.dp, vertical = 8.dp))
             }
         }
         YuvarlakDugme(
@@ -110,17 +115,16 @@ private fun AyarSatiri(ad: String, aciklama: String, onClick: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
-            .clip(Sahne.olcu.satir)
-            .background(Sahne.renk.yuz)
+            .defterSatiri(solBosluk = 0.dp)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 2.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Metin(ad, stil = Sahne.yazi.satirAd)
-            Metin(aciklama, stil = Sahne.yazi.etiket, renk = Sahne.renk.soluk)
+            Metin(ad, stil = Sahne.yazi.satirAd, renk = Sahne.defter.murekkep)
+            Metin(aciklama, stil = Sahne.yazi.etiket, renk = Sahne.defter.kursun)
         }
-        Simge(Simgeler.Ileri, aciklama = null, modifier = Modifier.padding(start = 8.dp).height(20.dp), renk = Sahne.renk.soluk)
+        Simge(Simgeler.Ileri, aciklama = null, modifier = Modifier.padding(start = 8.dp).height(20.dp), renk = Sahne.defter.kursun)
     }
 }
 
