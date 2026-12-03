@@ -67,6 +67,34 @@ describe("kulis bağımlılıkları (§3.4 b)", () => {
     assert.deepEqual(ihlaller, []);
   });
 
+  // K4: gözlem verisi Kulis'ten yalnız `/gozlem` kanal modülüne (`gateway-gozlem.ts`) akar; `ana.ts` yüzü bağlar.
+  it("gateway-gozlem.ts'i yalnız gateway.ts aktarır; o da yalnız protokolü ve sözleşmenin tiplerini alır", () => {
+    const ihlaller: string[] = [];
+    for (const yol of dosyalar) {
+      if (yol === "gateway.ts" || yol === "gateway-gozlem.ts") continue;
+      for (const a of aktarimlar(yol)) if (a.hedef.endsWith("gateway-gozlem.ts")) ihlaller.push(`${yol} -> ${a.hedef}`);
+    }
+    for (const a of aktarimlar("gateway-gozlem.ts")) {
+      if (a.hedef === "@eren/protocol" || (a.hedef === "./sozlesme.ts" && a.yalnizTip)) continue;
+      ihlaller.push(`gateway-gozlem.ts -> ${a.hedef}`);
+    }
+    assert.deepEqual(ihlaller, []);
+  });
+
+  it("asistan araçlarının, köprünün ve konuşmanın içe aktarma kapanışında Kulis ve gözlem kanalı yok (§3.4 b)", () => {
+    const kokler = dosyalar.filter((y) => /^(?:konusma|ajanda-araclar|ajanda-kopru-sunucu|kopru|kopru-sunucu|kanca|isler|planlar|sohbetler|depo|ajanda|ajanda-pc)\.ts$/.test(y));
+    assert.ok(kokler.length >= 10, kokler.join(","));
+    const gorulen = new Set<string>();
+    const yuru = (yol: string): void => {
+      if (gorulen.has(yol) || !dosyalar.includes(yol)) return;
+      gorulen.add(yol);
+      for (const a of aktarimlar(yol)) if (a.hedef.startsWith("./")) yuru(a.hedef.slice(2));
+    };
+    for (const k of kokler) yuru(k);
+    const sizan = [...gorulen].filter((y) => kulisMi(y) || y === "gateway-gozlem.ts" || y === "gateway.ts" || y === "ana.ts");
+    assert.deepEqual(sizan, []);
+  });
+
   it("yoklayıcı betiği diske yazmaz ve ağa çıkmaz", () => {
     const betik = readFileSync(join(KAYNAK, "kulis-yoklayici.ps1"), "utf8");
     // BOM'suz dosyayı Windows PowerShell 5.1 ANSI okur: yalnız ASCII.
