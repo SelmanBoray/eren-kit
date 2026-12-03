@@ -279,6 +279,31 @@ describe("özet: sınırlar, yoklama, iç hata", () => {
     assert.deepEqual(a.son(), { v: 1, type: "error", code: "cihaz_bilinmiyor" });
   });
 
+  it("sırada bekleyen iş, çalışmadan önce eşleşmesi kalkmışsa yapılmaz (yoklamayı beklemeden)", async () => {
+    const s = sahteOzet();
+    let birak: () => void = () => undefined;
+    const yuz: OzetKanalYuzu = {
+      ...s.yuz,
+      notlar: (id, sonra) => {
+        s.cagrilar.push(`notlar ${id} ${sonra}`);
+        return new Promise((coz) => {
+          birak = () => coz({ kayitlar: [], son_sira: 0, devami: false });
+        });
+      },
+    };
+    const o = await kur({ ozet: yuz });
+    const a = await o.giris();
+    a.yolla({ v: 1, type: "notlar_iste", sonra_sira: 0 });
+    a.yolla({ v: 1, type: "ozet", gun: "2026-12-02", govde: GOVDE });
+    await bosalt();
+    // Çerçeve geldiğinde cihaz eşleşmişti; iş sıraya girdi. Şimdi eşleşme kalkar (yoklama henüz koşmadı).
+    assert.equal(o.depo.cihazKaldir("aj-1").sonuc, "kaldirildi");
+    birak();
+    await bosalt();
+    assert.equal(s.cagrilar.some((c) => c.startsWith("ozetYaz")), false, s.cagrilar.join(","));
+    assert.deepEqual(a.son(), { v: 1, type: "error", code: "cihaz_bilinmiyor" });
+  });
+
   it("depo hatası `ic_hata` ile kapanır; hata metni günlüğe girmez", async () => {
     const o = await kur({ ozet: sahteOzet({ patla: true }).yuz });
     const a = await o.giris();

@@ -168,6 +168,8 @@ export const ozetKanaliKur = (d: OzetKanaliBagimliliklari): OzetKanali => {
           return reddet(g, "gecersiz_mesaj");
         }
         try {
+          // Çerçeve geldiğinde yetki vardı; iş sırada beklerken eşleşme kalkmış olabilir (yoklama 2 sn'de bir).
+          if (g.kimlik !== null && !yetkiSuruyor(g.kimlik)) return reddet(g, "cihaz_bilinmiyor");
           await f();
         } catch (e) {
           hataYaz(olay, e);
