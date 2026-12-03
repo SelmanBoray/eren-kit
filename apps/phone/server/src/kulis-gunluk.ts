@@ -70,8 +70,16 @@ export interface KulisGunlugu {
   pcDurumuYaz(pc: PcDurumu): Promise<void>;
   /** Kanalın teslim onayı (§5.3 değişmez 4): `sira`'ya kadar olanlar teslim alındı. */
   teslimAl(sira: number, simdiMs: number): Promise<void>;
-  /** `sira`'dan sonraki kayıtlar, en çok `azami` (kanal için). */
+  /** `sira`'dan sonraki kayıtlar, sıra artan, en çok `azami` (kanal için). */
   sonra(sira: number, azami: number): Promise<SiraliKayit[]>;
+  /**
+   * Kanalın silme isteği (§5.3 `sil`): `suzgec`'in tuttuğu kayıtlar gün dosyalarından silinir (dosya boşalırsa
+   * dosya da). Sıra sayacı, günlük kimliği ve teslim geçmişi kalır: telefonun imleci geçerli kalır. Silinen
+   * kayıt sayısını döner.
+   */
+  sil(suzgec: (k: SiraliKayit) => boolean): Promise<number>;
+  /** Günlük kimliğini yeniler; teslim geçmişi boşalır (telefon baştan çeker, kayıtlar silinmez). */
+  kimlikYenile(kimlik: string): Promise<void>;
   /** Ömür kurallarını uygular; silinen kayıt sayısını döner. */
   temizle(simdiMs: number): Promise<number>;
   durum(): KulisDurumu;
@@ -422,14 +430,52 @@ export function kulisGunluguKur(b: { disk: KulisDiski; rastgeleKimlik: () => str
     sonra: (sira, azami) =>
       sirala(async () => {
         const liste: SiraliKayit[] = [];
-        for (const gun of Object.keys(d.dosyalar).sort()) {
-          if ((d.dosyalar[gun]?.son ?? 0) <= sira) continue;
+        // Dosyalar ilk sıralarına göre okunur (saat geri alınınca gün adı sırası sıra numarası sırası değildir).
+        // Elde `azami` kayıt varken ilk sırası onların en büyüğünden büyük olan dosya hiçbirinin yerini alamaz.
+        const gunler = Object.entries(d.dosyalar)
+          .filter(([, a]) => a.son > sira)
+          .sort(([, x], [, y]) => x.ilk - y.ilk);
+        for (const [gun, a] of gunler) {
+          if (liste.length >= azami) {
+            liste.sort((x, y) => x.sira - y.sira);
+            if (a.ilk > (liste[azami - 1] as SiraliKayit).sira) break;
+          }
           for (const k of satirlariCoz((await disk.oku(dosyaAdi(gun))) ?? "")) {
             if (k.sira > sira) liste.push(k);
           }
-          if (liste.length >= azami) break;
         }
         return liste.sort((x, y) => x.sira - y.sira).slice(0, Math.max(0, azami));
+      }),
+    sil: (suzgec) =>
+      sirala(async () => {
+        const dosyalar = { ...d.dosyalar };
+        let silinen = 0;
+        for (const gun of Object.keys(dosyalar).sort()) {
+          const tum = satirlariCoz((await disk.oku(dosyaAdi(gun))) ?? "");
+          const kalan = tum.filter((k) => !suzgec(k));
+          if (kalan.length === tum.length) continue;
+          silinen += tum.length - kalan.length;
+          if (kalan.length === 0) {
+            await disk.sil(dosyaAdi(gun));
+            delete dosyalar[gun];
+          } else {
+            await disk.atomikYaz(dosyaAdi(gun), kalan.map((k) => `${satirKur(k.sira, k)}\n`).join(""));
+            const onceki = dosyalar[gun] as { ilk: number; son: number };
+            dosyalar[gun] = { ilk: Math.min(...kalan.map((k) => k.sira)), son: onceki.son };
+          }
+          // Dosya yeniden yazıldı ya da silindi: sonu artık yarım satır değil.
+          yarim.delete(gun);
+        }
+        if (silinen > 0) {
+          d = { ...d, dosyalar };
+          await durumYaz();
+        }
+        return silinen;
+      }),
+    kimlikYenile: (kimlik) =>
+      sirala(async () => {
+        d = { ...d, gunluk_id: kimlik, teslim: [] };
+        await durumYaz();
       }),
     temizle: (simdiMs) => sirala(() => temizle(simdiMs)),
     durum: () => d,

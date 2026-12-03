@@ -51,6 +51,7 @@ import type {
   DisDunya,
   FiilIsleyiciler,
   Gateway,
+  GozlemYuzu,
   Gunluk,
   GunlukAlanlari,
   IsYoneticisi,
@@ -129,6 +130,11 @@ export interface ServisGirdisi {
    * geçici dizinli port ve işleyici verir (sahte dünyanın süreci `aracCalistir` çalıştırmaz).
    */
   medya?: { dosya: MedyaDosyaPortu; isleyici: MedyaIsleyici };
+  /**
+   * Kulis K4: `/gozlem` kanalının gözlem yüzü (`giris` Kulis modülünün `gozlem`'ini verir). Verilmezse
+   * `/gozlem` dinlenmez; testler ve eski çağıranlar değişmez.
+   */
+  gozlem?: GozlemYuzu;
 }
 
 export interface Servis {
@@ -249,6 +255,7 @@ export function servisKur({
   ajandaEkTekduzeSaat,
   ajandaAracV3 = false,
   medya: medyaSecenegi,
+  gozlem,
 }: ServisGirdisi): Servis {
   const { saat, zamanlayici, rastgele, dosya, surec, sistem, ws, boru, http, anahtar, transkript } = dunya;
   const gunluk = gunlukYap(dunya);
@@ -421,6 +428,8 @@ export function servisKur({
     ...(ajanda !== null && { ajanda: ajandaEkleri === null ? ajanda : ajandaEkliYuz(ajanda, ajandaEkleri) }),
     // Medya dalgası (S5): `medya1` bağlantılarında `media_*`, `ekler` ön denetimi, `media_state` yayını.
     ...(medya !== null && { medya }),
+    // Kulis K4: `/gozlem` yolu, sınırı, yetki yoklaması ve kapanışı gateway'de; veri Kulis'ten doğrudan kanala.
+    ...(gozlem !== undefined && { gozlem }),
   });
 
   const fiiller = fiilleriKur({ ayar, planlar, isler, cihaz, sohbetler });
@@ -629,6 +638,11 @@ const giris = async (): Promise<void> => {
       process.exit(0);
     }
 
+    // Kulis PC gözlemi (KULIS-KAYNAKLAR.md §5.1): servisin öteki modüllerinden bağımsızdır, hiçbiri onu içe
+    // aktarmaz. `<kok>\kulis\ayar.json` PC anahtarını açmadıkça yoklayıcı başlamaz ve dosya oluşmaz
+    // (varsayılan kapalı). Hiçbir yolu atmaz: hatası servisi düşürmez. K4: gateway yalnız `gozlem` yüzünü
+    // görür (`/gozlem` kanalı); yüz `baslat`'tan önce de çalışır (günlük diskten okunur).
+    const kulis = kulisKur({ saat: dunya.saat, zamanlayici: dunya.zamanlayici, gunluk: g, ...kulisDisKur({ veriKoku: kok, ortam }) });
     // Ek yedeği deposu veri kökünün altında: kökün izni (yukarıda denetlendi) alt klasöre geçer.
     const servis = servisKur({
       dunya,
@@ -638,11 +652,8 @@ const giris = async (): Promise<void> => {
       ajandaEkKotaBayt: ayar.ajandaEkKotaBayt,
       ajandaEkTekduzeSaat: tekduzeSaatKur(),
       ajandaAracV3: ayar.ajandaAracV3,
+      gozlem: kulis.gozlem,
     });
-    // Kulis PC gözlemi (KULIS-KAYNAKLAR.md §5.1): servisin öteki modüllerinden bağımsızdır, hiçbiri onu içe
-    // aktarmaz. `<kok>\kulis\ayar.json` PC anahtarını açmadıkça yoklayıcı başlamaz ve dosya oluşmaz
-    // (varsayılan kapalı). Hiçbir yolu atmaz: hatası servisi düşürmez.
-    const kulis = kulisKur({ saat: dunya.saat, zamanlayici: dunya.zamanlayici, gunluk: g, ...kulisDisKur({ veriKoku: kok, ortam }) });
     let kapaniyor = false;
     // Sinyal ve IPC aynı nazik yolu kullanır: 30 sn sınırı, kapanış sonrası `exit(0)`, takılırsa `exit(1)`.
     const kapat = (alanlar: GunlukAlanlari): void => {

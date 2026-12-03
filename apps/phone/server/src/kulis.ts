@@ -8,11 +8,18 @@
  * - Yoklayıcı ölürse artan beklemeyle yeniden başlatılır; iki dakika susarsa öldürülüp yeniden başlatılır.
  * - Dakikada bir denetim noktası yazılır: servis öldürülse de (Windows kapanışı) kayıp en çok bir dakikadır.
  * - Hiçbir yol atmaz: bu modülün hatası servisi düşürmez, yalnız `kulis` olayı olarak günlüğe düşer.
+ *   İstisna `gozlem` yüzü (K4, `/gozlem` kanalı): aynı iş sırasında koşar ama hatayı çağırana (kanala) verir.
  */
 import { dilimMakinesiKur, VARSAYILAN_DILIM_AYARI } from "./kulis-dilim.ts";
 import { boslukSinifla, GUC_AZAMI_BOSLUK_MS, GUC_GERIYE_BAKIS_MS, gucOlaylariCoz } from "./kulis-guc.ts";
 import { durumCoz, kulisGunluguKur } from "./kulis-gunluk.ts";
-import { KULIS_AYAR_DOSYASI, KULIS_DURUM_DOSYASI, KULIS_GUNLUK_DIZINI, KULIS_SABITLERI } from "./kulis-tipler.ts";
+import {
+  KULIS_AYAR_DOSYASI,
+  KULIS_DURUM_DOSYASI,
+  KULIS_GUNLUK_DIZINI,
+  KULIS_GUNLUK_KIMLIGI,
+  KULIS_SABITLERI,
+} from "./kulis-tipler.ts";
 import { ornekCoz } from "./kulis-tur.ts";
 import type { DilimMakinesi } from "./kulis-dilim.ts";
 import type {
@@ -20,10 +27,11 @@ import type {
   KulisFabrikasi,
   KulisKayit,
   KulisKurallari,
+  SiraliKayit,
   YoklayiciSureci,
   ZamanAraligi,
 } from "./kulis-tipler.ts";
-import type { GunlukAlanlari, IptalEt } from "./sozlesme.ts";
+import type { GozlemYuzu, GunlukAlanlari, IptalEt } from "./sozlesme.ts";
 
 const MODUL = "kulis";
 const DAKIKA_MS = 60_000;
@@ -35,6 +43,14 @@ const YENIDEN_AZAMI_MS = 5 * 60_000;
 const SAGLAM_MS = 60_000;
 /** İşlenmeyi bekleyen en çok örnek (5 saniyede bir örnekle 40 dakikadan fazlası); aşan örnek atılır. */
 const AZAMI_BEKLEYEN_ORNEK = 500;
+
+const bos = (): void => undefined;
+
+/** Kanala bildirilen kaynak anahtarları (bu dilimde yalnız PC kaynağı var). */
+const kaynakHalleri = (a: KulisAyari) => [{ kaynak: "pc" as const, acik: a.pc.acik, basliklar: a.pc.basliklar }];
+
+/** Kaydın kaynağı PC mi (`pc_dilim`, `pc_hal`; §5.3). Bu dilimin bütün kayıtları PC'nindir. */
+const pcKaydiMi = (k: SiraliKayit): boolean => k.tip === "pc_dilim" || k.tip === "pc_hal";
 
 export const KULIS_KAPALI: KulisAyari = { pc: { acik: false, basliklar: true } };
 
@@ -315,7 +331,80 @@ export const kulisKur: KulisFabrikasi = (b) => {
     }
   };
 
+  // ------------------------------------------------------------------------------------------
+  // `/gozlem` kanalının yüzü (K4)
+  // ------------------------------------------------------------------------------------------
+
+  /** Yoklayıcıyla aynı sırada koşar; `sirala`'dan farkı sonucu ve hatayı çağırana vermesi. */
+  const kanalda = <T>(f: () => Promise<T>): Promise<T> => {
+    const p = kuyruk.then(f);
+    kuyruk = p.then(bos, bos);
+    return p;
+  };
+
+  const ayarOku = async (): Promise<KulisAyari> => kulisAyariCoz(await b.disk.oku(KULIS_AYAR_DOSYASI));
+
+  /**
+   * Kanal için günlüğü hazırlar. Yoklayıcı çalışıyorsa bellekteki günlük günceldir. Çalışmıyorsa diskten
+   * yeniden okunur (kullanıcı elle silmiş olabilir); diskte günlükten iz yoksa `false` ve hiçbir dosya oluşmaz.
+   * Elle bozulmuş günlük kimliği (kanalın biçimine uymayan) yenilenir: telefon baştan çeker, kayıt silinmez.
+   */
+  const kanalGunlugu = async (): Promise<boolean> => {
+    if (makine === null) {
+      const izYok =
+        (await b.disk.oku(KULIS_DURUM_DOSYASI)) === null && (await b.disk.listele(KULIS_GUNLUK_DIZINI)).length === 0;
+      if (izYok) return false;
+      await gunluguYukle();
+    }
+    if (!KULIS_GUNLUK_KIMLIGI.test(gunlugu.durum().gunluk_id)) {
+      await gunlugu.kimlikYenile(b.rastgeleKimlik());
+      b.gunluk.uyari(MODUL, "gunluk_kimligi_yenilendi", { neden: "bicim" });
+    }
+    return true;
+  };
+
+  const gozlem: GozlemYuzu = {
+    ozet: () =>
+      kanalda(async () => {
+        const kaynaklar = kaynakHalleri(await ayarOku());
+        if (!(await kanalGunlugu())) return { gunluk_id: null, son_sira: 0, kaynaklar };
+        const d = gunlugu.durum();
+        return { gunluk_id: d.gunluk_id, son_sira: d.sira, kaynaklar };
+      }),
+    oku: ({ gunluk_id, sonra_sira, azami }) =>
+      kanalda(async () => {
+        if (!(await kanalGunlugu())) return { gunluk_id: null, sonra_sira: 0, kayitlar: [], devami: false };
+        const id = gunlugu.durum().gunluk_id;
+        // Kimlik tutmuyorsa imleç başka bir günlüğündür: onay yok, baştan (§5.3 değişmez 2).
+        const sonra = gunluk_id === id ? sonra_sira : 0;
+        if (sonra > 0) await gunlugu.teslimAl(sonra, b.saat.simdiMs());
+        const liste = await gunlugu.sonra(sonra, azami + 1);
+        return { gunluk_id: id, sonra_sira: sonra, kayitlar: liste.slice(0, azami), devami: liste.length > azami };
+      }),
+    ayarla: ({ acik, basliklar }) =>
+      kanalda(async () => {
+        const simdiki = await ayarOku();
+        const yeni: KulisAyari = { pc: { acik, basliklar: basliklar ?? simdiki.pc.basliklar } };
+        await b.disk.atomikYaz(KULIS_AYAR_DOSYASI, kulisAyariYaz(yeni));
+        await uygula(yeni);
+        b.gunluk.bilgi(MODUL, "kanal_ayar", { acik: yeni.pc.acik, basliklar: yeni.pc.basliklar });
+        return kaynakHalleri(yeni);
+      }),
+    sil: (kaynak) =>
+      kanalda(async () => {
+        const kaynaklar = kaynakHalleri(await ayarOku());
+        if (!(await kanalGunlugu())) return kaynaklar;
+        // Açık dilim silme anından öncesini taşır: atılır, yoklayıcı yeni bir makineyle sürer.
+        if (makine !== null) makine = dilimMakinesiKur(VARSAYILAN_DILIM_AYARI, null);
+        const silinen = await gunlugu.sil((k) => kaynak === undefined || pcKaydiMi(k));
+        await gunlugu.pcDurumuYaz({ calisiyor: makine !== null, son_ornek_ms: null, acik: [] });
+        b.gunluk.bilgi(MODUL, "kanal_sil", { silinen });
+        return kaynaklar;
+      }),
+  };
+
   return {
+    gozlem,
     baslat() {
       if (dakikaIptal === null && !kapandi) {
         dakikaIptal = b.zamanlayici.herAralik(DAKIKA_MS, () => {

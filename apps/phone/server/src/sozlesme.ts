@@ -24,6 +24,9 @@ import type {
   AjandaYerelAn,
   AnCevirici,
   CihazKapsami,
+  GozlemKaydi,
+  GozlemKaynakHali,
+  GozlemYukariKaynagi,
   KayitDurumu,
   KayitTuru,
   TurKokeni,
@@ -308,7 +311,7 @@ export interface SistemPortu {
  * Ajanda dalgası: `/ajanda` eklendi (`docs/AJANDA.md`). Gerçekleme (`dis-dunya.ts` `WS_YOLLARI`) yolu
  * yalnız `WsSunucuIstegi.azamiCerceve["/ajanda"]` verilmişse dinler; verilmemişse yükseltme reddedilir.
  */
-export type WsYolu = "/sohbet" | "/cihaz" | "/ajanda";
+export type WsYolu = "/sohbet" | "/cihaz" | "/ajanda" | "/gozlem";
 
 export interface WsBaglantisi {
   readonly yol: WsYolu;
@@ -331,9 +334,10 @@ export interface WsSunucuIstegi {
   port: number;
   /**
    * Bayt sınırı, `ws` `maxPayload`. Ajanda dalgası: `/ajanda` isteğe bağlıdır (eski çağıranlar iki yolu
-   * verir); yoksa `/ajanda` dinlenmez. Gateway `AJANDA_AZAMI_CERCEVE.KANAL` verir.
+   * verir); yoksa `/ajanda` dinlenmez. Gateway `AJANDA_AZAMI_CERCEVE.KANAL` verir. Kulis K4: `/gozlem` de
+   * isteğe bağlıdır; gateway yalnız gözlem yüzü verilmişse `GOZLEM_AZAMI_CERCEVE.YUKARI` verir.
    */
-  azamiCerceve: Readonly<Record<"/sohbet" | "/cihaz", number>> & Readonly<Partial<Record<"/ajanda", number>>>;
+  azamiCerceve: Readonly<Record<"/sohbet" | "/cihaz", number>> & Readonly<Partial<Record<"/ajanda" | "/gozlem", number>>>;
   /**
    * Kimlik doğrulanana dek (`kimlikDogrulandi`) karşı uçtan okunacak en çok bayt (yükseltme isteği
    * hariç, WebSocket çerçeve başlıkları dahil). Aşılınca bağlantı çerçevenin tamamı beklenmeden
@@ -2318,6 +2322,11 @@ export interface GatewayBagimliliklari {
    * Canlı `media_state` `veriyolu` `medya_durumu`'ndan.
    */
   medya?: GatewayMedyaYuzu;
+  /**
+   * Kulis K4: `/gozlem` kanalının tek okuyucusu (PC gözlem günlüğü; gerçeği `kulis.ts`, `ana` bağlar). Yoksa
+   * `/gozlem` dinlenmez (`azamiCerceve["/gozlem"]` verilmez), davranış bugünküyle aynı.
+   */
+  gozlem?: GozlemYuzu;
   cihaz: Pick<CihazYoneticisi, "baglandi">;
   kilit: Pick<LimitKilidi, "durum">;
   sistem: Pick<SistemPortu, "tailscaleAdresi">;
@@ -2331,6 +2340,50 @@ export interface GatewayBagimliliklari {
 }
 
 export type GatewayFabrikasi = (b: GatewayBagimliliklari) => Gateway;
+
+// ---------------------------------------------------------------------------------------------
+// Kulis K4: `/gozlem` kanalının gözlem yüzü (`docs/GOZLEM.md`, KULIS-KAYNAKLAR.md §5.3)
+// ---------------------------------------------------------------------------------------------
+
+/** `welcome`'ın gövdesi. `gunluk_id` `null`: PC'de günlük yok (hiç dosya oluşturulmaz). */
+export interface GozlemOzeti {
+  readonly gunluk_id: string | null;
+  readonly son_sira: number;
+  readonly kaynaklar: readonly GozlemKaynakHali[];
+}
+
+export interface GozlemOkumaIstegi {
+  /** Telefonun bildiği günlük kimliği; günlüğünkiyle aynıysa `sonra_sira`'ya kadarı teslim alınmış sayılır. */
+  readonly gunluk_id: string | null;
+  readonly sonra_sira: number;
+  /** 1..`GOZLEM_SINIRLARI.PARCA_ADET`. */
+  readonly azami: number;
+}
+
+export interface GozlemOkumasi {
+  readonly gunluk_id: string | null;
+  /** Okumanın geçerli imleci: kimlik aynıysa isteğin `sonra_sira`'sı, değilse 0. */
+  readonly sonra_sira: number;
+  /** Sıra artan, en çok `azami`. Gateway her birini kablo şemasından geçirir; tutmayan atlanır. */
+  readonly kayitlar: readonly GozlemKaydi[];
+  /** `kayitlar`'dan sonra günlükte kayıt var. */
+  readonly devami: boolean;
+}
+
+/**
+ * Gözlem günlüğünün kanala açılan yüzü. Bütün yöntemler günlüğün tek iş sırasında koşar (yoklayıcıyla
+ * çakışmaz). Hata atabilir; gateway yalnız hata türünü günlüğe yazar. Gözlem verisi bu yüzden yalnız
+ * `/gozlem` bağlantısına gider: depoya, servis günlüğüne ve hata metnine girmez (§3.3).
+ */
+export interface GozlemYuzu {
+  ozet(): Promise<GozlemOzeti>;
+  /** Teslim onayı ve okuma tek adımda (`iste`). */
+  oku(istek: GozlemOkumaIstegi): Promise<GozlemOkumasi>;
+  /** Kaynak anahtarını yazar ve hemen uygular; güncel anahtarları döner. */
+  ayarla(ayar: { readonly kaynak: GozlemYukariKaynagi; readonly acik: boolean; readonly basliklar?: boolean | undefined }): Promise<readonly GozlemKaynakHali[]>;
+  /** PC'deki kopyayı siler (`kaynak` yoksa bütün kaynaklar); güncel anahtarları döner. */
+  sil(kaynak: GozlemYukariKaynagi | undefined): Promise<readonly GozlemKaynakHali[]>;
+}
 
 // ---------------------------------------------------------------------------------------------
 // eslestir: yerel `eren eslestir` komutu

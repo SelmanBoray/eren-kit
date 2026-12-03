@@ -3,13 +3,19 @@
  * sabitlerdir. `sozlesme.ts` ortak dosyadır; Kulis'in tipleri bilerek burada durur: gözlem modülünü asistan
  * araçları ve konuşma içe aktarmaz (§3.4 b; `test/kulis-bagimlilik.test.ts` sabitler).
  */
-import type { Gunluk, IptalEt, SaatPortu } from "./sozlesme.ts";
+import type { GozlemYuzu, Gunluk, IptalEt, SaatPortu } from "./sozlesme.ts";
 
 /** Veri kökünün altındaki klasör; ajanda deposundan (`eren.db`) ayrıdır. */
 export const KULIS_KLASORU = "kulis";
 export const KULIS_AYAR_DOSYASI = "ayar.json";
 export const KULIS_DURUM_DOSYASI = "durum.json";
 export const KULIS_GUNLUK_DIZINI = "gunluk";
+/**
+ * Kanalın kabul ettiği günlük kimliği biçimi (`@eren/protocol` `GOZLEM_GUNLUK_KIMLIGI_DESENI` ile aynı; Kulis
+ * modülleri protokolü içe aktarmaz, `test/gozlem-kanal.test.ts` eşitliği sabitler). Gerçek `rastgeleKimlik` hep
+ * bunu üretir; elle bozulmuş kimlik kanalda yenilenir.
+ */
+export const KULIS_GUNLUK_KIMLIGI = /^[0-9a-f]{16}$/;
 
 export const KULIS_SABITLERI = {
   /** Yoklama aralığı (§4.3). */
@@ -171,6 +177,11 @@ export interface Kulis {
   ayarla(ayar: KulisAyari): Promise<void>;
   /** Açık dilimi yazar, yoklayıcıyı durdurur. Hiç atmaz. */
   kapat(): Promise<void>;
+  /**
+   * `/gozlem` kanalının yüzü (K4; `ana` gateway'e verir). Yöntemleri yoklayıcıyla aynı iş sırasında koşar ve
+   * hata atabilir (kanal `ic_hata` döner). Kaynak kapalıyken ve diskte günlük yokken hiçbir dosya oluşturmaz.
+   */
+  readonly gozlem: GozlemYuzu;
 }
 
 export type KulisFabrikasi = (b: KulisBagimliliklari) => Kulis;
