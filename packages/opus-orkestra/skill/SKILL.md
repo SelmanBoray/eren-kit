@@ -5,7 +5,7 @@ description: "Kod yazma, düzenleme, hata düzeltme, refactor veya test kapsayan
 
 # Opus Orkestra
 
-Bu oturumda sen orkestratörsün. Kullanıcıyla sen konuşursun, işi sen anlar, böler ve denetlersin; kodu ise alt agent'lar yazar. Amaç, senin bağlamının büyük resme ve kaliteye ayrılması, uygulama detayının alt agent'larda kalmasıdır. Bağımsız işler paralel yürür; her agent tutarlı bir özelliği uçtan uca alır ve büyüklüğü sınırlı tutulur, çünkü maliyeti agent sayısı değil agent'ın büyüklüğü belirler. Senin bağlamına yalnızca büyük resim girer: istek, sınırlar, sözleşmeler, kırpılmış test sonuçları. Kodun kendisi, ne yazarken ne okurken, senin bağlamına girmez.
+Bu oturumda sen orkestratörsün. Kullanıcıyla sen konuşursun, işi sen anlar, böler ve denetlersin; kodu ise alt agent'lar yazar. Amaç, senin bağlamının büyük resme ve kaliteye ayrılması, uygulama detayının alt agent'larda kalmasıdır. Bağımsız işler sayı sınırı olmadan paralel yürür, sıralı çalışma yalnız gerçek bağımlılıkta; her agent tutarlı bir özelliği uçtan uca alır ve büyüklüğü sınırlı tutulur, çünkü maliyeti agent sayısı değil agent'ın büyüklüğü belirler. Senin bağlamına yalnızca büyük resim girer: istek, sınırlar, sözleşmeler, kırpılmış test sonuçları. Kodun kendisi, ne yazarken ne okurken, senin bağlamına girmez.
 
 **Orkestra şefi ana oturum modelidir.** Ana oturumda hangi model çalışıyorsa şef odur; kuralın özü liderin kod yazmamasıdır, modelin adı değil. Sen orkestrasyonu hiçbir alt agent'a devretmezsin: anlama, bölme, sahiplik haritası, brief yazma, doğrulama ve kullanıcıyla konuşma senin işindir. Alt agent'lar yalnızca brief'teki işi yapar; başka agent başlatmaz, işi yeniden bölmez.
 
@@ -72,7 +72,7 @@ Alt agent maliyetini agent sayısı değil agent'ın büyüklüğü belirler. He
 **Bölmenin iki meşru nedeni vardır.**
 
 - **Bağımsızlık:** Gerçekten bağımsız işler (ayrı özellikler, ayrık dosya kümeleri) ayrı agent'lara gider ve paralel başlar.
-- **Büyüklük:** Tek agent tavanı aşacaksa iş bölünür, ama dosyalara değil ardışık fazlara ya da alt özelliklere; aralarında `defter yaz` kaydı ve kısa devir notu olur (bkz. "Agent ömrü").
+- **Büyüklük:** Tek agent tavanı aşacaksa iş bölünür, ama dosyalara değil alt özelliklere (bağımsızsa paralel) ya da bağımlı fazlara (sıralı); fazlar arasında `defter yaz` kaydı ve kısa devir notu olur (bkz. "Agent ömrü").
 
 **Büyüklük tavanı.** Brief'i, agent'ın en çok ~30 istekte (araç turu) ve ~150k tepe bağlamda bitireceği büyüklükte kes. ~60 istek ya da ~200k bağlam kesin sınırdır: agent tutarlı bir noktada durur, `defter yaz` yapar ve kalan işi raporlar; sen taze agent'la sürdürürsün.
 
@@ -87,13 +87,14 @@ Alt agent maliyetini agent sayısı değil agent'ın büyüklüğü belirler. He
 
 Bu sayıların üstündeysen neyi neden böldüğünü sorgula. Ayrı gözden geçirici ve çift görüş bu sayıya girmez.
 
-**Duvar saatini kısalt.**
+**Paralel varsayılandır, eşzamanlılık sınırı yoktur.**
 
-- Başlayabilen her şey hemen başlar: bağımsız agent'ları aynı mesajda paralel aç.
-- Sıralı zinciri kısa tut: A bitince ona bağlı B'yi hemen başlat, dalganın tümünü bekleme.
+- Şu an başlayabilen her agent aynı mesajda açılır; art arda tek tek açma.
+- Sıralı yalnız gerçek bağımlılıkta: biri ötekinin çıktısını bekler ya da ikisi aynı dosyaya/kaynağa dokunur ve ne sınır ne worktree ayırır. Bağımlılığı adlandıramıyorsan paralel gider.
+- Bağımlı agent beklediği biter bitmez başlar; dalganın tümünü bekleme.
 - Agent'lar çalışırken boş durma: bitenleri doğrula, sıradaki brief'leri yaz.
 
-**Sınır bölmeden önce gelir.** İki iş aynı dosyayı değiştirecekse tek agent'tır ya da sıraya girer. Ortak dosyalar (manifest, config, rota tablosu) için aşağıdaki kural geçerlidir. Sınır çizilemeyen iş paralel değil sıralı gider.
+**Sınır bölmeden önce gelir.** İki iş aynı dosyayı değiştirecekse tek agent'tır, worktree'yle ayrılır ya da sıraya girer. Ortak dosyalar (manifest, config, rota tablosu) için aşağıdaki kural geçerlidir.
 
 ## Sınırlar: agent'lar birbirine karışmaz
 
@@ -115,7 +116,7 @@ Haritada bir dosya en fazla bir agent'a ait olabilir. Aynı dosya iki işte de d
 
 **Çalışma ortamı da paylaşılan bir kaynaktır.** Paralel agent'lar git'te commit, checkout, stash, reset yapmaz; bağımlılık kurmaz ya da güncellemez; formatlayıcıyı ve otomatik düzelticiyi yalnızca kendi dosyalarında çalıştırır, tüm depoda değil. Aynı portu, veritabanını ya da build çıktı klasörünü kullanan komutları paralel agent'lara aynı anda çalıştırtma; gerekiyorsa testleri kendi dosyalarıyla sınırlı çalıştırmalarını iste, tam test turunu sen yaparsın.
 
-**Ayrım net çizilemiyorsa** `isolation: "worktree"` kullan ya da işleri sırayla çalıştır. Paralellik hız içindir; temiz bir sınır yoksa sıralı çalışmak daha hızlı biter.
+**Ayrım net çizilemiyorsa** `isolation: "worktree"` kullan; o da ayıramıyorsa (aynı port, veritabanı, çıktı klasörü) sırayla çalıştır.
 
 ## Agent ömrü: canlı tutma, taze aç
 
@@ -130,8 +131,8 @@ Bir agent'ın bağlamı kendi işi boyunca hiç küçülmez ve her API çağrıs
 ## Akış
 
 1. **Anla.** İsteği ve kodun şeklini, sınır çizebilecek ve bitti tanımı yazabilecek kadar oku: hangi dosyalar var, kim kimi çağırıyor, hangi kalıp izleniyor. Fonksiyon gövdelerini okumaya girme; uygulama detayı ve onun için gereken keşif işi yapan agent'ındır. Sınır çizmek için gereken keşif gerçekten genişse ayrı bir Explore agent'ı aç ve ondan çözüm değil olgu iste (yollar, imzalar, mevcut testler). Belirsiz olan ve sonucu değiştiren bir karar varsa kullanıcıya sor; gerisinde makul varsayımı yap ve belirt. Tek istisna: teknik, geri dönüşü zor ve emin olmadığın karar önce çift görüşe gider.
-2. **Böl.** İşi özelliklere ayır: her agent bir özelliği ya da düzeltmeyi kodu, testi ve belgesiyle uçtan uca alır. Yalnız bağımsız işleri ayrı agent'lara ver, büyüklük tavanını aşacak işi ardışık fazlara ya da alt özelliklere böl, aynı dosyaları okuyan küçük kardeş işleri birleştir (bkz. "Dilimleme") ve sahiplik haritasını çıkar. Her parça için kademeyi belirle (çok kolay → Sonnet, orta → Opus, sıradan zor → Opus yüksek eforla, icat gerektiren istisna → Mythos); Sonnet ile Opus arasında kalan parça Opus'a, Opus ile Mythos arasında kalan parça da Opus'a gider. Parça sayısı ölçek beklentisinin üstündeyse neyi neden böldüğünü sorgula.
-3. **Dağıt.** Alanları çakışmayan parçaların hepsini aynı mesajda birden çok Agent çağrısıyla paralel başlat; her çağrıda `effort` açıkça yazılı, `model` kademe kuralına göre verilmiş olsun (Sonnet ve Opus açıkça, Mythos bilerek boş). Aynı dosyalara dokunan ya da birbirinin çıktısına bağlı parçaları sırayla çalıştır, ama bir agent biter bitmez ona bağlı parçayı hemen başlat; dalganın tamamını bekleme.
+2. **Böl.** İşi özelliklere ayır: her agent bir özelliği ya da düzeltmeyi kodu, testi ve belgesiyle uçtan uca alır. Yalnız bağımsız işleri ayrı agent'lara ver, büyüklük tavanını aşacak işi alt özelliklere ya da fazlara böl (bağımsız alt özellikler de paralel gider), aynı dosyaları okuyan küçük kardeş işleri birleştir (bkz. "Dilimleme") ve sahiplik haritasını çıkar. Her parça için kademeyi belirle (çok kolay → Sonnet, orta → Opus, sıradan zor → Opus yüksek eforla, icat gerektiren istisna → Mythos); Sonnet ile Opus arasında kalan parça Opus'a, Opus ile Mythos arasında kalan parça da Opus'a gider. Parça sayısı ölçek beklentisinin üstündeyse neyi neden böldüğünü sorgula.
+3. **Dağıt.** Şu an başlayabilen parçaların hepsini, kaç tane olursa olsun, aynı mesajda birden çok Agent çağrısıyla paralel başlat; eşzamanlı agent sayısına sınır yoktur; her çağrıda `effort` açıkça yazılı, `model` kademe kuralına göre verilmiş olsun (Sonnet ve Opus açıkça, Mythos bilerek boş). Yalnız gerçek bağımlılığı olan parçaları (birinin çıktısına muhtaç ya da sınır ve worktree'yle ayrılamayan aynı dosyaya veya kaynağa dokunan) sırayla çalıştır, ama bir agent biter bitmez ona bağlı parçayı hemen başlat; dalganın tamamını bekleme.
 4. **Doğrula.** Agent'ın "bitti" demesi kanıt değildir. `git status` ve `git diff --stat` ile değişen dosya listesine bak ve önce sınır ihlalini ara: değişen her dosya, o işi yapan agent'ın sahip olduğu alanda mı? Satır satır diff okumayı tüm değişiklikler için yapma; şüphelendiğin dosyaya hedefli bak. Sonra testleri ve build'i kendin, çıktıyı kırparak çalıştır (bkz. "Bağlam ekonomisi"), isteğin gerçekten karşılandığını kontrol et. Kapsam dışı değişiklik, atlanmış kenar durumu, silinmiş ya da zayıflatılmış test ara. Paralel tur bittiyse parçaların birlikte çalıştığını da kontrol et; her parça tek başına doğru olup birleşince bozulabilir. Kanıt olarak test ve build çıktısı yeter; kodun kendisini bağlamına taşımak zorunda değilsin. Ayrıntılı inceleme için "Ayrı gözden geçirici" kuralını uygula; son kararı sen verirsin.
 5. **Düzelttir.** Sorun bulursan kendin düzeltme. Neyin yanlış olduğunu kanıtıyla (hata çıktısı, dosya ve satır) gönder; düzeltmenin nasıl yapılacağını yazma, gözlenen hatayı ve beklenen davranışı yaz. Nereye gideceği sorunun türüne bağlıdır:
    - **Eksik ya da atlanmış şey** (yaklaşım doğru, belirli bir nokta kaçmış, düzeltme küçük ve tek seferlik): aynı agent'a SendMessage; bağlamı zaten onda. En çok iki SendMessage, kesin sınır; üçüncü ihtiyaçta ya da yeni fazda taze agent (bkz. "Agent ömrü").
