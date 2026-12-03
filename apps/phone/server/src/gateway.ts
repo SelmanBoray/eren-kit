@@ -10,6 +10,8 @@
  * (canlı ve telafi) `olayiYetenegeGoreYansit`'ten geçer. `medya` yoksa davranış medya öncesiyle aynı.
  * Kulis K4: `/gozlem` yalnız `gozlem` bağımlılığı verilmişse dinlenir ve `gateway-gozlem.ts`'e devredilir
  * (`docs/GOZLEM.md`). Gateway gözlem verisini görmez; yalnız yolu, sınırı, yetki yoklamasını ve kapanışı verir.
+ * Ezber Z11: `/ozet` yalnız `ozet` bağımlılığı verilmişse dinlenir ve `gateway-ozet.ts`'e devredilir
+ * (`docs/OZET.md`); gateway özeti görmez, `/gozlem`'deki gibi yalnız yolu, sınırı, yoklamayı ve kapanışı verir.
  */
 import {
   AJANDA_AZAMI_CERCEVE,
@@ -19,6 +21,7 @@ import {
   EslestirmeQr,
   GOZLEM_AZAMI_CERCEVE,
   KAPSAM_ESLESTIRME_KANALI,
+  OZET_AZAMI_CERCEVE,
   kanalKapsamdaMi,
   kimlikImzaMetni,
   olayiYetenegeGoreYansit,
@@ -46,6 +49,8 @@ import { ajandaKanaliKur } from "./gateway-ajanda.ts";
 import type { AjandaEslestirmeIstegi, AjandaKanali } from "./gateway-ajanda.ts";
 import { gozlemKanaliKur } from "./gateway-gozlem.ts";
 import type { GozlemKanali } from "./gateway-gozlem.ts";
+import { ozetKanaliKur } from "./gateway-ozet.ts";
+import type { OzetKanali } from "./gateway-ozet.ts";
 import { gatewayMedyaKur, medyaIsterMi, welcomeYetenekleri } from "./gateway-medya.ts";
 import type { GatewayMedya } from "./gateway-medya.ts";
 import type {
@@ -253,6 +258,7 @@ export const gatewayKur: GatewayFabrikasi = ({
   ajanda,
   medya,
   gozlem,
+  ozet,
   cihaz,
   kilit,
   sistem,
@@ -346,6 +352,7 @@ export const gatewayKur: GatewayFabrikasi = ({
     // `/ajanda` bağlantıları kendi kümesindedir; denetim aynı aralıkta.
     ajandaKanali?.yetkiYokla();
     gozlemKanali?.yetkiYokla();
+    ozetKanali?.yetkiYokla();
   };
 
   // ------------------------------------------------------------------------------------------
@@ -679,6 +686,12 @@ export const gatewayKur: GatewayFabrikasi = ({
       ? null
       : gozlemKanaliKur({ depo, gozlem, anahtar, rastgele, saat, zamanlayici, gunluk, elSikismaMs: EL_SIKISMA_MS, uzakIzinli });
 
+  // Ezber Z11: `/ozet` kanalı. Bağımlılık yoksa hiç kurulmaz; yol dinlenmez ve gelen bağlantı kapanır.
+  const ozetKanali: OzetKanali | null =
+    ozet === undefined
+      ? null
+      : ozetKanaliKur({ depo, ozet, anahtar, rastgele, saat, zamanlayici, gunluk, elSikismaMs: EL_SIKISMA_MS, uzakIzinli });
+
   // Medya dalgası: `medya` yoksa hiç kurulmaz; o zaman `media_*` `yetkisiz`, `ekler` `gecersiz_mesaj` olur.
   const medyaYolu: GatewayMedya | null =
     medya === undefined ? null : gatewayMedyaKur({ medya, gunluk, baglantilar: sohbetBaglantilari });
@@ -933,6 +946,12 @@ export const gatewayKur: GatewayFabrikasi = ({
       else gozlemKanali.baglantiAl(b);
       return;
     }
+    if (b.yol === "/ozet") {
+      // Savunma: `ozet` yokken yol dinlenmez; yine de gelirse çerçeve işlenmez.
+      if (ozetKanali === null) b.kapat(1008, "kanal_desteklenmiyor");
+      else ozetKanali.baglantiAl(b);
+      return;
+    }
     const g: Baglanti = {
       b,
       kanal: b.yol === "/sohbet" ? "sohbet" : "cihaz",
@@ -973,6 +992,7 @@ export const gatewayKur: GatewayFabrikasi = ({
           "/cihaz": AZAMI_CERCEVE.CIHAZ,
           ...(ajandaKanali !== null && { "/ajanda": AJANDA_AZAMI_CERCEVE.KANAL }),
           ...(gozlemKanali !== null && { "/gozlem": GOZLEM_AZAMI_CERCEVE.YUKARI }),
+          ...(ozetKanali !== null && { "/ozet": OZET_AZAMI_CERCEVE.YUKARI }),
         },
         kimlikOncesiAzamiBayt: KIMLIK_ONCESI_AZAMI_BAYT,
         ipBasinaAzamiBaglanti: IP_BASINA_AZAMI_BAGLANTI,
@@ -1037,6 +1057,7 @@ export const gatewayKur: GatewayFabrikasi = ({
       for (const g of [...baglantilar]) baglantiKapat(g, 1001, "kapaniyor");
       ajandaKanali?.kapat();
       gozlemKanali?.kapat();
+      ozetKanali?.kapat();
       const eski = sunucu;
       sunucu = null;
       dinlenenAdres = null;

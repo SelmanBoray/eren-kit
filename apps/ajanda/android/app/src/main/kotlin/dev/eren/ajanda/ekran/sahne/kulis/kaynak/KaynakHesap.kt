@@ -82,6 +82,8 @@ object KaynakHesap {
         Kaynak.ADIM -> k.adim
         Kaynak.SARJ -> k.sarj
         Kaynak.MEDYA -> k.medya
+        // PC satırı K5b'de (kanalın durumundan); bu liste onu henüz göstermez.
+        Kaynak.PC -> KaynakHali.CIHAZDA_YOK
     }
 
     /** Kaynağın depodaki ilk verisinin günü (yerel gün); veri yoksa `null`. */
@@ -189,6 +191,7 @@ object KaynakHesap {
         Kaynak.SARJ -> k.copy(sarj = hal)
         Kaynak.MEDYA -> k.copy(medya = hal)
         Kaynak.AJANDA -> k
+        Kaynak.PC -> k
     }
 
     /** "Adları sakla" anahtarı hemen yer değiştirsin diye: medya durumunun ad saklaması değişmiş kopya. */

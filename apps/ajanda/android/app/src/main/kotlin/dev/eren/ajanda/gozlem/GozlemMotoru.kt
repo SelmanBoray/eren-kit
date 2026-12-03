@@ -36,6 +36,7 @@ class GozlemMotoru(
 ) {
     private val kayit = GozlemKayitlari(depo)
     private val toplayici = GozlemToplayici(kayit, kaynaklar, saat)
+    private val pcDefteri = PcDefteri(depo)
 
     /**
      * Bir kaynak açılıp kapandıktan sonra çağrılır (Android kabuğu saatlik işi buna göre kurar ya da iptal eder).
@@ -52,8 +53,11 @@ class GozlemMotoru(
 
     // ---- kaynaklar -----------------------------------------------------------------------------------------------
 
-    /** Kaynakların açık/kapalı, izin ve veri durumu (izin kartı). */
-    fun kaynaklar(): List<KaynakDurumu> = Kaynak.entries.map { k ->
+    /**
+     * Telefon kaynaklarının açık/kapalı, izin ve veri durumu (izin kartı). [Kaynak.PC] burada yoktur: durumu kanalın
+     * (`PcKanali.durum`), hesaba girip girmediği [pcCalisiyor].
+     */
+    fun kaynaklar(): List<KaynakDurumu> = Kaynak.entries.filter { it != Kaynak.PC }.map { k ->
         val im = kayit.imlec(k)
         val ilk = Defter.entries.filter { it.kaynak == k && it != Defter.IS }.mapNotNull { depo.ilkAn(it) }.minOrNull()
             ?: if (k == Kaynak.AJANDA) im.ilkMs else null
@@ -119,6 +123,21 @@ class GozlemMotoru(
      * geçen ekran süresi geri gelmez; o günler bilinmez kalır).
      */
     fun kaynagiAc(k: Kaynak, acik: Boolean) {
+        if (k == Kaynak.PC) {
+            // PC'nin anahtarı kanalındır: istek kuyruğa girer, PC'ye ilk bağlantıda gider (`PcKanali.ayarIste`).
+            try {
+                pcAcilinca?.invoke(acik)
+            } catch (e: Exception) {
+                // kabuk isteği yazamadıysa anahtar eski hâlinde kalır
+            }
+            onbellegiBosalt()
+            try {
+                kaynakDegisince?.invoke()
+            } catch (e: Exception) {
+                // Kabuk işi kuramadıysa bir sonraki uygulama açılışı kurar.
+            }
+            return
+        }
         toplayici.kaynagiAc(k, acik)
         onbellegiBosalt()
         // Kapalıyken başlamış ve hâlâ çalan içerik, yeniden açılınca yeni bir "başladı" ile yazılsın.
@@ -138,9 +157,20 @@ class GozlemMotoru(
      * istenir ki silme anından sonrası, çalan içerik sürdükçe, "gözlendi ama bir şey çalmadı" görünmesin.
      */
     fun kaynagiSil(k: Kaynak) {
-        toplayici.kaynagiSil(k)
-        onbellegiBosalt()
-        if (k == Kaynak.MEDYA) medyayiYenidenEsle()
+        if (k == Kaynak.PC) {
+            // Telefondaki kopya hemen, PC'deki ilk bağlantıda silinir (`PcKanali.sil`).
+            try {
+                pcSilinince?.invoke()
+            } catch (e: Exception) {
+                // kabuk silemediyse veri durur; kullanıcı yeniden dener
+            }
+            onbellegiBosalt()
+        } else {
+            toplayici.kaynagiSil(k)
+            onbellegiBosalt()
+            if (k == Kaynak.MEDYA) medyayiYenidenEsle()
+        }
+        // PC dahil her kaynak için bir kez (Ezber'in PC'ye dayanan maddesi yok; orada etkisizdir).
         try {
             kaynakSilinince?.invoke(k)
         } catch (e: Exception) {
@@ -212,6 +242,17 @@ class GozlemMotoru(
     @Volatile
     var kulisAcilinca: (() -> Unit)? = null
 
+    /** `kaynagiAc(Kaynak.PC, acik)`: kabuk kanala iletir (`PcKanali.ayarIste`). Atarsa yutulur. */
+    @Volatile
+    var pcAcilinca: ((Boolean) -> Unit)? = null
+
+    /** `kaynagiSil(Kaynak.PC)`: kabuk kanala iletir (`PcKanali.sil`). Atarsa yutulur. */
+    @Volatile
+    var pcSilinince: (() -> Unit)? = null
+
+    /** PC kaynağı hesaba giriyor mu: kanalın anahtarı açık ve telefonda PC kaydı var (dosya okur). */
+    fun pcCalisiyor(): Boolean = toplayici.calisiyor(Kaynak.PC)
+
     /** Kulis'in ana ekranı: bugün, bu hafta, rekorlar, seriler, içgörüler ve kaynaklar tek geçişte. */
     fun kulis(): KulisOzeti {
         try {
@@ -281,8 +322,10 @@ class GozlemMotoru(
      * - **Ajanda kısmı** (çekirdekten; ucuz): ajanda değişince ([ajandaNesli]) önbellekteki gün atılmaz, yalnız
      *   ajandaya bağlı alanları yenilenir ([GunHesabi.ajandaYenile]).
      * - Medya adlarının ömrü dolunca ([ToplamaEtkisi.budanan]) yalnız adı silinen günler düşer.
-     * - Dilim, çalışan kaynaklar (ayar ya da izin) değişince, kaynak silinince ya da depo motorun dışından
-     *   değiştirilince hepsi boşalır.
+     * - Dilim, çalışan kaynaklar (ayar ya da izin), PC'nin etkin saat farkı değişince, kaynak silinince ya da yerel
+     *   depo motorun dışından değiştirilince hepsi boşalır.
+     * - PC'den gelen veri ([GozlemDeposu.uzakDegisimler]) yalnız okuma penceresi değişen satırlara uzanan günleri
+     *   düşürür (geç gelen PC verisi geçmişin tamamını yeniden hesaplatmaz); PC çalışmıyorsa hiçbirini.
      *
      * [nesil] hesabı etkileyen her değişimde artar: değişim sırasında okunan veriyle yapılmış hesap önbelleğe yazılmaz.
      */
@@ -290,10 +333,14 @@ class GozlemMotoru(
 
     private val onbellekKilidi = Any()
     private val gunOnbellegi = HashMap<LocalDate, GunKaydi>()
-    private var onbellekAnahtari: Pair<ZoneId, Set<Kaynak>>? = null
+
+    private data class OnbellekAnahtari(val dilim: ZoneId, val calisan: Set<Kaynak>, val pcSaati: PcSaati?)
+
+    private var onbellekAnahtari: OnbellekAnahtari? = null
     private var nesil = 0L
     private var ajandaNesli = 0L
-    private var bilinenSurum = depo.surum
+    private var bilinenSurum = depo.yerelSurum
+    private var bilinenUzakSurum = depo.uzakSurum
 
     /** İş olaylarının bütünü (her hesap geçişinde yüzlerce gün kovası yeniden okunmasın); ajanda değişince düşer. */
     private var olayOnbellegi: List<IsOlayi>? = null
@@ -310,7 +357,7 @@ class GozlemMotoru(
                 olayOnbellegi = null
             }
             val bas = e.telefonBas
-            val dilim = onbellekAnahtari?.first
+            val dilim = onbellekAnahtari?.dilim
             if (bas != null) {
                 if (bas == Long.MIN_VALUE || dilim == null) gunOnbellegi.clear()
                 else gunOnbellegi.keys.removeAll { gunSonu(it, dilim) + ETKI_PAYI_MS > bas }
@@ -321,7 +368,7 @@ class GozlemMotoru(
                 if (dilim == null) gunOnbellegi.clear()
                 else gunOnbellegi.keys.removeAll { gunSonu(it, dilim) > budanan.basMs && it.atStartOfDay(dilim).toInstant().toEpochMilli() < budanan.bitMs }
             }
-            bilinenSurum = depo.surum
+            bilinenSurum = depo.yerelSurum
         }
     }
 
@@ -331,7 +378,8 @@ class GozlemMotoru(
             ajandaNesli++
             gunOnbellegi.clear()
             olayOnbellegi = null
-            bilinenSurum = depo.surum
+            bilinenSurum = depo.yerelSurum
+            bilinenUzakSurum = depo.uzakSurum
         }
     }
 
@@ -343,18 +391,38 @@ class GozlemMotoru(
     }
 
     /** Hesap geçişinin başında. Döner: (nesil, ajanda nesli). */
-    private fun onbellegiAc(dilim: ZoneId, calisan: Set<Kaynak>, bugun: LocalDate): Pair<Long, Long> = synchronized(onbellekKilidi) {
-        val anahtar = dilim to calisan
-        if (onbellekAnahtari != anahtar || depo.surum != bilinenSurum) {
+    private fun onbellegiAc(anahtar: OnbellekAnahtari, bugun: LocalDate): Pair<Long, Long> = synchronized(onbellekKilidi) {
+        val uzakSurum = depo.uzakSurum
+        if (onbellekAnahtari != anahtar || depo.yerelSurum != bilinenSurum) {
             nesil++
             gunOnbellegi.clear()
             olayOnbellegi = null
             onbellekAnahtari = anahtar
-            bilinenSurum = depo.surum
+            bilinenSurum = depo.yerelSurum
+            bilinenUzakSurum = uzakSurum
+        } else if (uzakSurum != bilinenUzakSurum) {
+            val pcSaati = anahtar.pcSaati
+            // PC çalışmıyorsa uzak defter hesaba girmez: hiçbir gün değişmedi.
+            if (pcSaati != null) {
+                nesil++
+                val degisimler = depo.uzakDegisimler(bilinenUzakSurum)
+                if (degisimler == null) gunOnbellegi.clear()
+                else gunOnbellegi.keys.removeAll { g -> degisimler.any { pcEtkiler(g, it, anahtar.dilim, pcSaati) } }
+            }
+            bilinenUzakSurum = uzakSurum
         }
         val enEski = bugun.minusDays(GECMIS_GUN + 60)
         gunOnbellegi.keys.removeAll { it.isBefore(enEski) }
         nesil to ajandaNesli
+    }
+
+    /** PC saatindeki [a] aralığında anı olan bir satır [gun]'ün PC okuma penceresine ([PcHesabi.pencere]) düşer mi. */
+    private fun pcEtkiler(gun: LocalDate, a: Aralik, dilim: ZoneId, s: PcSaati): Boolean {
+        val p = PcHesabi.pencere(gun.atStartOfDay(dilim).toInstant().toEpochMilli(), gunSonu(gun, dilim))
+        // Pay: saat farkının yuvarlanması ve gün sınırı için bol.
+        val bas = s.telefona(a.basMs) - ETKI_PAYI_MS
+        val bit = s.telefona(a.bitMs) + ETKI_PAYI_MS
+        return bas < p.bitMs && bit > p.basMs
     }
 
     private fun onbellekten(tarih: LocalDate): GunKaydi? = synchronized(onbellekKilidi) { gunOnbellegi[tarih] }
@@ -372,8 +440,41 @@ class GozlemMotoru(
         val bugun: LocalDate = simdi.toLocalDate()
         private val calisan = Kaynak.entries.filter { toplayici.calisiyor(it) }.toSet()
 
+        /** PC çalışıyorsa saat farkı (önbelleğin anahtarına girer); değilse `null`. */
+        private val pcSaati: PcSaati? = if (Kaynak.PC in calisan) PcSaati.hamdan(PcKanalKaydi.oku(depo).saatFarkiMs) else null
+
         // Veri okunmadan önce alınır: okuma sırasında bir değişim olursa bu geçişin hesabı önbelleğe yazılmaz.
-        private val nesiller = onbellegiAc(dilim, calisan, bugun)
+        private val nesiller = onbellegiAc(OnbellekAnahtari(dilim, calisan, pcSaati), bugun)
+        private val pcIlkMs by lazy { depo.ilkAn(Defter.PC) }
+
+        /** PC defterinin UTC gün kovaları (her kova bir geçişte bir kez çözülür; son [PC_KOVA_SAYISI] kova bellekte). */
+        private val pcKovalari = object : LinkedHashMap<Long, List<UzakKayit>>(32, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, List<UzakKayit>>?): Boolean = size > PC_KOVA_SAYISI
+        }
+
+        /** Günün PC girdisi: pencere ([PcHesabi.pencere]) PC saatine çevrilip kovalardan okunur. */
+        private fun pcVerisi(gunBasi: Long, gunSonu: Long, s: PcSaati): PcVerisi {
+            val p = PcHesabi.pencere(gunBasi, gunSonu)
+            val bas = s.pcye(p.basMs)
+            val bit = s.pcye(p.bitMs)
+            val dilimler = ArrayList<PcDilimi>()
+            val haller = ArrayList<PcHali>()
+            var k = Math.floorDiv(bas, PcHesabi.GUN_MS)
+            val son = Math.floorDiv(bit - 1, PcHesabi.GUN_MS)
+            while (k <= son) {
+                val kova = pcKovalari.getOrPut(k) { pcDefteri.kayitlar(k * PcHesabi.GUN_MS, (k + 1) * PcHesabi.GUN_MS) }
+                for (r in kova) {
+                    if (r.anMs < bas || r.anMs >= bit) continue
+                    when (r) {
+                        is PcDilimi -> dilimler += r
+                        is PcHali -> haller += r
+                        else -> Unit
+                    }
+                }
+                k++
+            }
+            return PcVerisi(dilimler, haller, s, pcIlkMs)
+        }
         private val durumlar by lazy { kaynaklar() }
         private val uygulamalar by lazy { kayit.uygulamalar() }
         private val medyaUygulamalari by lazy { kayit.medyaUygulamalari() }
@@ -441,6 +542,7 @@ class GozlemMotoru(
                 medya = if (Kaynak.MEDYA in calisan) {
                     MedyaVerisi(medyaPenceresi(medyaDonemleri, genisBas, genisSon), kayit.medyaAdlari(genisBas, genisSon), medyaUygulamalari)
                 } else null,
+                pc = pcSaati?.let { pcVerisi(gunBasi, gunSonu, it) },
             )
             return GunHesabi.hesapla(girdi)
         }
@@ -480,7 +582,9 @@ class GozlemMotoru(
         }
 
         /** Çalışan kaynakların en eski verisinin günü. */
-        fun ilkVeriGunu(): LocalDate? = calisan.mapNotNull { imlec(it).ilkMs }.minOrNull()
+        fun ilkVeriGunu(): LocalDate? = calisan.mapNotNull { k ->
+            if (k == Kaynak.PC) pcIlkMs?.let { pcSaati?.telefona(it) } else imlec(k).ilkMs
+        }.minOrNull()
             ?.let { Instant.ofEpochMilli(it).atZone(dilim).toLocalDate() }
 
         fun gecmis(): List<GunOzeti> {
@@ -517,5 +621,8 @@ class GozlemMotoru(
          * [GunHesabi.SONRA_MS] sonrasına dek satır okur ve açık kalan oturum [GunHesabi.AZAMI_OTURUM_MS] uzayabilir.
          */
         const val ETKI_PAYI_MS = GunHesabi.SONRA_MS + GunHesabi.AZAMI_OTURUM_MS
+
+        /** Bir hesap geçişinde bellekte tutulan PC kovası (gün penceresi ~5 kova; hafta ve geçmiş sırayla ilerler). */
+        const val PC_KOVA_SAYISI = 16
     }
 }

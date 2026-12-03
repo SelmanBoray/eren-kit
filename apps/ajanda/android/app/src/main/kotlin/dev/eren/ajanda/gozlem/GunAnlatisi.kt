@@ -53,7 +53,10 @@ object GunAnlatisi {
         val b = Bilgi(o, plan, halka)
         // Gün bittiyse kapanış (son ekran ve gecenin uykusu) ayrı paragraftır: oradaki saatler gece yarısını aşabilir
         // ve arayüzün hikâye çözücüsü saatleri paragraf başına yorumlar.
-        val gun = listOfNotNull(acilis(b, s), isler(b, s), donum(b)).joinToString(" ")
+        val yuvalar = listOfNotNull(acilis(b, s), isler(b, s), donum(b))
+        // PC cümlesi (KULIS-KAYNAKLAR.md §7.5) eskileri itmez: yalnız yer varsa ve dönüm PC'yi zaten anmadıysa.
+        val pc = if (yuvalar.size < 3 && yuvalar.none { "; o sırada PC" in it }) pcCumlesi(b) else null
+        val gun = (yuvalar + listOfNotNull(pc)).joinToString(" ")
         val gece = listOfNotNull(kapanis(b, s), uyku(b)).joinToString(" ")
         val paragraflar = (if (b.tamam) listOf(gun, gece) else listOf("$gun $gece".trim())).filter { it.isNotBlank() }
         return Anlati(
@@ -117,7 +120,8 @@ object GunAnlatisi {
             ekranBilinir && b.ufukMs >= ogleBit && (o.elAlma ?: 0) >= 3 && b.ekranDk(ogleBas, ogleBit) <= 15 -> "Ekransız bir öğle."
             b.tasinan.size >= 2 && biten <= 1 -> if (b.tamam) "Erteleme günüydü; olur böyle." else "Bugün erteleme günü; olur böyle."
             b.toplam >= 3 && biten == b.toplam && b.tasinan.isEmpty() -> if (b.tamam) "Yarına bir şey kalmadı." else "Yarına şimdilik bir şey kalmadı."
-            biten == 0 && b.toplam == 0 && b.tasinan.isEmpty() && (o.elAlma ?: 0) == 0 && (o.adim ?: 0) < 500 -> bosBaslik(o)
+            biten == 0 && b.toplam == 0 && b.tasinan.isEmpty() && (o.elAlma ?: 0) == 0 && (o.adim ?: 0) < 500 &&
+                (o.pc?.dk ?: 0) < UZUN_BLOK_DK -> bosBaslik(o)
             b.tamam -> "${TurkceMetin.gunAdi(o.tarih)} böyle geçti."
             // "Gün şimdilik … gidiyor" kapanış yuvasında; başlık onu tekrarlamaz.
             else -> "${TurkceMetin.gunAdi(o.tarih)} henüz sürüyor."
@@ -227,7 +231,7 @@ object GunAnlatisi {
             )
         }
         b.h.odakBloklari.filter { it.tur == OdakTuru.SESSIZ && it.sureDk >= SESSIZ_ARA_DK }.maxByOrNull { it.sureDk }?.let { a ->
-            adaylar += Aday(a.sureDk / 150.0, "${arasi(b.saat(a.basMs), b.saat(a.bitMs))} telefon hiç açılmadı.")
+            adaylar += Aday(a.sureDk / 150.0, pcKenarda(b, a) ?: "${arasi(b.saat(a.basMs), b.saat(a.bitMs))} telefon hiç açılmadı.")
         }
         b.plan?.satirlar.orEmpty().filter { it.bitisKesin && it.farkDk != null && abs(it.farkDk) >= SAPMA_DK }.maxByOrNull { abs(it.farkDk!!) }?.let { p ->
             val f = p.farkDk!!
@@ -239,6 +243,42 @@ object GunAnlatisi {
         val a = b.o.adim
         if (a != null && a > 0 && b.o.ekranDk == null && (b.o.kapsam[Kaynak.ADIM] ?: 0.0) >= 0.3) return "Gün boyu ${TurkceMetin.sayi(a)} adım attın."
         return null
+    }
+
+    // ---- PC (KULIS-KAYNAKLAR.md §7.5) -----------------------------------------------------------------------------
+
+    /**
+     * Telefonsuz ara PC'de geçtiyse (aranın en az yarısı PC dilimi; saatler uyuşuyorsa): "Telefon {süre} kenardaydı;
+     * o sırada PC'de {uygulama}." Uygulama aranın PC süresinin en az yarısını tutmuyorsa "o sırada PC başındaydın".
+     */
+    private fun pcKenarda(b: Bilgi, a: OdakBlogu): String? {
+        val p = b.o.pc ?: return null
+        if (p.saatUyusmuyor) return null
+        val ara = Aralik(a.basMs, a.bitMs)
+        if (PcHesabi.sureIcinde(b.h.pcDilimleri, ara) * 2 < ara.sureMs) return null
+        val ad = PcHesabi.baskinAd(b.h.pcDilimleri, ara)
+        val sure = TurkceMetin.insanSuresi(a.sureDk)
+        return if (ad != null) "Telefon $sure kenardaydı; o sırada PC'de $ad." else "Telefon $sure kenardaydı; o sırada PC başındaydın."
+    }
+
+    /**
+     * Günün en uzun PC bloğu (en az [UZUN_BLOK_DK]): "Öğleden sonra iki buçuk saat PC başındaydın; çoğu {uygulama}."
+     * Blok sürüyorsa: "14:05'ten beri PC başındasın; çoğu {uygulama}." Uygulama bloğun yarısını tutmuyorsa ek yok.
+     */
+    private fun pcCumlesi(b: Bilgi): String? {
+        val blok = b.o.pc?.enUzunBlok ?: return null
+        val dk = (blok.sureMs / 60_000).toInt()
+        if (dk < UZUN_BLOK_DK) return null
+        val ad = PcHesabi.baskinAd(b.h.pcDilimleri, blok)
+        val suruyor = !b.tamam && blok.bitMs >= b.ufukMs - 5 * 60_000L
+        val bas = if (suruyor) {
+            "${TurkceMetin.andan(b.saat(blok.basMs))} beri PC başındasın"
+        } else {
+            val t = b.saat(blok.basMs)
+            val bolum = if (t.hour < 4) "Gece" else bolumAdi(t).let { if (it == "Öğle") "Öğlen" else it }
+            "$bolum ${TurkceMetin.insanSuresi(dk)} PC başındaydın"
+        }
+        return buyuk(if (ad != null) "$bas; çoğu $ad." else "$bas.")
     }
 
     /** "14:05–15:40 arası"; gece yarısında biten aralık "23:10'dan gece yarısına kadar" (00:00 yazılmaz). */

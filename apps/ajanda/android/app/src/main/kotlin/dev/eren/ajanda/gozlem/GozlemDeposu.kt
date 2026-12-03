@@ -82,9 +82,56 @@ interface GozlemDeposu {
     /** Her yazımda artar; hesap önbellekleri bununla bayatlar. */
     val surum: Long
 
-    /** [at]'ın doğru döndüğü satırları siler (Ezber'in "Unut"u: bir nesnenin ham verisi). Döner: silinen satır sayısı. */
+    /**
+     * Yerel (telefonun) içeriğin sürümü: uzak defterlere ([Defter.kaynak] `null`) ve kanalın tablosuna
+     * ([PcKanalKaydi.TABLO]) yazım bunu artırmaz; onları [uzakSurum] ve [uzakDegisimler] izler. Motor bütün önbelleğini
+     * yalnız bu değişince atar; PC'den gelen veri yalnız etkilediği günleri düşürür.
+     */
+    val yerelSurum: Long get() = surum
+
+    /** Uzak defterlerin değişim sayacı. */
+    val uzakSurum: Long get() = 0L
+
+    /**
+     * [uzakSurum] [sonra] iken bu yana uzak defterlerde eklenen ya da silinen satırların anlarını (satır anı, PC saati)
+     * kapsayan aralıklar. Satırı, anı okuduğu aralığa düşen hesap okur: aralıkla kesişmeyen okuma değişmemiştir.
+     * `null`: bilinmiyor (günlük o kadar geriyi tutmuyor): hepsi değişmiş say.
+     */
+    fun uzakDegisimler(sonra: Long): List<Aralik>? = null
+
+    /**
+     * [at]'ın doğru döndüğü satırları siler (Ezber'in "Unut"u: bir nesnenin ham verisi). Döner: silinen satır sayısı.
+     * Silme, öteki yazımlar gibi sürümleri ilerletir: telefon defterinde [yerelSurum], uzak defterde [uzakSurum] (silinen
+     * satırların anlarını kapsayan aralıkla, [uzakDegisimler]).
+     */
     fun ayikla(defter: Defter, at: (HamSatir) -> Boolean): Int
 }
+
+/** Uzak defter değişimlerinin kısa günlüğü (depo kilidinde kullanılır). */
+internal class UzakDegisimGunlugu(private val azami: Int = 256) {
+    private val kayitlar = ArrayDeque<Pair<Long, Aralik>>()
+
+    @Volatile
+    var surum = 0L
+        private set
+
+    fun ekle(a: Aralik) {
+        surum++
+        kayitlar.addLast(surum to a)
+        while (kayitlar.size > azami) kayitlar.removeFirst()
+    }
+
+    fun sonra(s: Long): List<Aralik>? {
+        if (s == surum) return emptyList()
+        if (s > surum) return null
+        val ilk = kayitlar.firstOrNull()?.first ?: return null
+        if (s + 1 < ilk) return null
+        return kayitlar.filter { it.first > s }.map { it.second }
+    }
+}
+
+/** Kanalın tablosu mu (yazımı yerel sürümü artırmaz). */
+internal fun uzakTablo(ad: String): Boolean = ad == PcKanalKaydi.TABLO
 
 /** Tablo ve satır gövdelerinde sekme ve satır sonu kaçışı (saf). */
 object TsvKacis {
@@ -139,6 +186,15 @@ class DosyaGozlemDeposu(private val kok: File) : GozlemDeposu {
     private var _surum = 0L
     override val surum: Long get() = _surum
 
+    @Volatile
+    private var _yerel = 0L
+    override val yerelSurum: Long get() = _yerel
+    private val uzak = UzakDegisimGunlugu()
+    override val uzakSurum: Long get() = uzak.surum
+
+    @Synchronized
+    override fun uzakDegisimler(sonra: Long): List<Aralik>? = uzak.sonra(sonra)
+
     private companion object {
         /** İmleç tablolarının ad eki (`<kaynak>-imlec`). */
         const val IMLEC_EKI = "-imlec"
@@ -152,6 +208,8 @@ class DosyaGozlemDeposu(private val kok: File) : GozlemDeposu {
     override fun ekle(defter: Defter, satirlar: List<HamSatir>): Int {
         if (satirlar.isEmpty()) return 0
         var yeni = 0
+        var enErken = Long.MAX_VALUE
+        var enGec = Long.MIN_VALUE
         for ((gun, grup) in satirlar.groupBy { kovaGunu(it.anMs) }) {
             val f = kovaDosyasi(defter, gun)
             f.parentFile?.mkdirs()
@@ -165,6 +223,8 @@ class DosyaGozlemDeposu(private val kok: File) : GozlemDeposu {
                 if (mevcut.add(satir)) {
                     eklenecek.append(satir).append('\n')
                     bu++
+                    enErken = minOf(enErken, s.anMs)
+                    enGec = maxOf(enGec, s.anMs)
                 }
             }
             if (bu > 0) {
@@ -181,7 +241,10 @@ class DosyaGozlemDeposu(private val kok: File) : GozlemDeposu {
                 yeni += bu
             }
         }
-        if (yeni > 0) _surum++
+        if (yeni > 0) {
+            _surum++
+            if (defter.kaynak == null) uzak.ekle(Aralik(enErken, enGec + 1)) else _yerel++
+        }
         return yeni
     }
 
@@ -250,6 +313,7 @@ class DosyaGozlemDeposu(private val kok: File) : GozlemDeposu {
         if (icerik.isEmpty()) {
             f.delete()
             _surum++
+            if (!uzakTablo(ad)) _yerel++
             return
         }
         dizin.mkdirs()
@@ -276,6 +340,7 @@ class DosyaGozlemDeposu(private val kok: File) : GozlemDeposu {
             Files.move(gecici.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING)
         }
         _surum++
+        if (!uzakTablo(ad)) _yerel++
     }
 
     @Synchronized
@@ -293,6 +358,7 @@ class DosyaGozlemDeposu(private val kok: File) : GozlemDeposu {
         for (d in Defter.entries) if (d.kaynak == kaynak) defterDizini(d).deleteRecursively()
         tabloDizini().listFiles()?.filter { it.name.startsWith("${kaynak.anahtar}-") }?.forEach { it.delete() }
         _surum++
+        _yerel++
     }
 
     @Synchronized
@@ -304,13 +370,27 @@ class DosyaGozlemDeposu(private val kok: File) : GozlemDeposu {
     private fun budaIc(defterler: List<Defter>, oncesiMs: Long) {
         val sinir = kovaGunu(oncesiMs)
         var silindi = false
+        var yerelSilindi = false
+        var uzakIlk: LocalDate? = null
+        var uzakSon: LocalDate? = null
         for (d in defterler) {
             defterDizini(d).listFiles()?.forEach { f ->
                 val gun = runCatching { LocalDate.parse(f.name.removeSuffix(".tsv")) }.getOrNull()
-                if (gun != null && gun.isBefore(sinir)) silindi = f.delete() || silindi
+                if (gun != null && gun.isBefore(sinir) && f.delete()) {
+                    silindi = true
+                    if (d.kaynak != null) yerelSilindi = true
+                    else {
+                        if (uzakIlk == null || gun.isBefore(uzakIlk)) uzakIlk = gun
+                        if (uzakSon == null || gun.isAfter(uzakSon)) uzakSon = gun
+                    }
+                }
             }
         }
         if (silindi) _surum++
+        if (yerelSilindi) _yerel++
+        val ilk = uzakIlk
+        val son = uzakSon
+        if (ilk != null && son != null) uzak.ekle(Aralik(ilk.toEpochDay() * GUN_MS, (son.toEpochDay() + 1) * GUN_MS))
     }
 
     /**
@@ -321,12 +401,19 @@ class DosyaGozlemDeposu(private val kok: File) : GozlemDeposu {
     @Synchronized
     override fun ayikla(defter: Defter, at: (HamSatir) -> Boolean): Int {
         var silinen = 0
+        var enErken = Long.MAX_VALUE
+        var enGec = Long.MIN_VALUE
         defterDizini(defter).listFiles()?.filter { it.isFile && it.name.endsWith(".tsv") }?.forEach { f ->
             val satirlar = f.readLines(Charsets.UTF_8).filter { it.isNotEmpty() }
             val kalan = satirlar.filterNot { satir ->
                 val sekme = satir.indexOf('\t')
                 val an = if (sekme > 0) satir.substring(0, sekme).toLongOrNull() else null
-                an != null && at(HamSatir(an, satir.substring(sekme + 1)))
+                val gider = an != null && at(HamSatir(an, satir.substring(sekme + 1)))
+                if (gider && an != null) {
+                    enErken = minOf(enErken, an)
+                    enGec = maxOf(enGec, an)
+                }
+                gider
             }
             if (kalan.size == satirlar.size) return@forEach
             silinen += satirlar.size - kalan.size
@@ -350,7 +437,10 @@ class DosyaGozlemDeposu(private val kok: File) : GozlemDeposu {
                 Files.move(gecici.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING)
             }
         }
-        if (silinen > 0) _surum++
+        if (silinen > 0) {
+            _surum++
+            if (defter.kaynak == null) uzak.ekle(Aralik(enErken, enGec + 1)) else _yerel++
+        }
         return silinen
     }
 }
@@ -365,19 +455,35 @@ class BellekGozlemDeposu : GozlemDeposu {
     private var _surum = 0L
     override val surum: Long get() = _surum
 
+    @Volatile
+    private var _yerel = 0L
+    override val yerelSurum: Long get() = _yerel
+    private val uzak = UzakDegisimGunlugu()
+    override val uzakSurum: Long get() = uzak.surum
+
+    @Synchronized
+    override fun uzakDegisimler(sonra: Long): List<Aralik>? = uzak.sonra(sonra)
+
     @Synchronized
     override fun ekle(defter: Defter, satirlar: List<HamSatir>): Int {
         val liste = defterler.getOrPut(defter) { ArrayList() }
         val gorulen = anahtarlar.getOrPut(defter) { HashSet() }
         var yeni = 0
+        var enErken = Long.MAX_VALUE
+        var enGec = Long.MIN_VALUE
         for (s in satirlar) {
             val t = s.copy(govde = s.govde.replace('\n', ' '))
             if (gorulen.add("${t.anMs}\t${t.govde}")) {
                 liste.add(t)
                 yeni++
+                enErken = minOf(enErken, t.anMs)
+                enGec = maxOf(enGec, t.anMs)
             }
         }
-        if (yeni > 0) _surum++
+        if (yeni > 0) {
+            _surum++
+            if (defter.kaynak == null) uzak.ekle(Aralik(enErken, enGec + 1)) else _yerel++
+        }
         return yeni
     }
 
@@ -395,6 +501,7 @@ class BellekGozlemDeposu : GozlemDeposu {
     override fun tabloYaz(ad: String, icerik: Map<String, String>) {
         if (icerik.isEmpty()) tablolar.remove(ad) else tablolar[ad] = LinkedHashMap(icerik)
         _surum++
+        if (!uzakTablo(ad)) _yerel++
     }
 
     @Synchronized
@@ -405,6 +512,7 @@ class BellekGozlemDeposu : GozlemDeposu {
         }
         tablolar.keys.removeAll { it.startsWith("${kaynak.anahtar}-") }
         _surum++
+        _yerel++
     }
 
     @Synchronized
@@ -416,6 +524,9 @@ class BellekGozlemDeposu : GozlemDeposu {
     private fun budaIc(yalniz: Defter?, oncesiMs: Long) {
         val sinir = kovaGunu(oncesiMs)
         var degisti = false
+        var yerelDegisti = false
+        var uzakBas = Long.MAX_VALUE
+        var uzakSon = Long.MIN_VALUE
         for ((d, liste) in defterler) {
             if (yalniz != null && d != yalniz) continue
             val silinecek = liste.filter { kovaGunu(it.anMs).isBefore(sinir) }
@@ -423,9 +534,16 @@ class BellekGozlemDeposu : GozlemDeposu {
                 liste.removeAll(silinecek.toSet())
                 anahtarlar[d]?.removeAll(silinecek.map { "${it.anMs}\t${it.govde}" }.toSet())
                 degisti = true
+                if (d.kaynak != null) yerelDegisti = true
+                else {
+                    uzakBas = minOf(uzakBas, kovaGunu(silinecek.minOf { it.anMs }).toEpochDay() * GUN_MS)
+                    uzakSon = maxOf(uzakSon, (kovaGunu(silinecek.maxOf { it.anMs }).toEpochDay() + 1) * GUN_MS)
+                }
             }
         }
         if (degisti) _surum++
+        if (yerelDegisti) _yerel++
+        if (uzakSon > uzakBas) uzak.ekle(Aralik(uzakBas, uzakSon))
     }
 
     @Synchronized
@@ -436,6 +554,7 @@ class BellekGozlemDeposu : GozlemDeposu {
         liste.removeAll(silinecek.toSet())
         anahtarlar[defter]?.removeAll(silinecek.map { "${it.anMs}\t${it.govde}" }.toSet())
         _surum++
+        if (defter.kaynak == null) uzak.ekle(Aralik(silinecek.minOf { it.anMs }, silinecek.maxOf { it.anMs } + 1)) else _yerel++
         return silinecek.size
     }
 }

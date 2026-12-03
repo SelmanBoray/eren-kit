@@ -62,6 +62,8 @@ data class GozlemKaynaklari(
         Kaynak.SARJ -> if (sarj != null) IzinDurumu.VAR else IzinDurumu.CIHAZDA_YOK
         Kaynak.AJANDA -> if (ajanda != null) IzinDurumu.VAR else IzinDurumu.CIHAZDA_YOK
         Kaynak.MEDYA -> medya?.izin() ?: IzinDurumu.CIHAZDA_YOK
+        // Telefonda izin gerektirmez; eşleşme ve anahtar kanalındır (`PcKanalDurumu`).
+        Kaynak.PC -> IzinDurumu.VAR
     }
 }
 
@@ -108,7 +110,8 @@ class GozlemToplayici(
     private val kaynaklar: GozlemKaynaklari,
     private val saat: () -> ZonedDateTime,
 ) {
-    fun calisiyor(k: Kaynak): Boolean = kayit.acikMi(k) && kaynaklar.izin(k) == IzinDurumu.VAR
+    fun calisiyor(k: Kaynak): Boolean =
+        if (k == Kaynak.PC) PcKaynagi.calisiyor(kayit.depo) else kayit.acikMi(k) && kaynaklar.izin(k) == IzinDurumu.VAR
 
     /** Son ajanda okumasının parmak izi (bellekte): aynı kaldıkça ajandaya bağlı hesaplar yenilenmez. */
     private var ajandaParmagi: Int? = null
@@ -129,7 +132,8 @@ class GozlemToplayici(
         var ajandaDegisti = false
         val dokun = { t: Long -> telefonBas = minOf(telefonBas ?: t, t) }
         for (k in Kaynak.entries) {
-            if (!calisiyor(k)) continue
+            // PC telefonda toplanmaz: kayıtlarını kanal çeker (`PcKanali`).
+            if (k == Kaynak.PC || !calisiyor(k)) continue
             try {
                 yeni[k] = when (k) {
                     Kaynak.EKRAN -> ekranTopla(ms, guvenilen, dokun)
@@ -141,6 +145,7 @@ class GozlemToplayici(
                         n
                     }
                     Kaynak.MEDYA -> medyaTopla(ms, guvenilen, dokun)
+                    Kaynak.PC -> 0
                 }
             } catch (e: Exception) {
                 hatali.add(k)
