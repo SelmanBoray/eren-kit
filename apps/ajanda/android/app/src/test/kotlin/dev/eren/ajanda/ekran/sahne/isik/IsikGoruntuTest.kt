@@ -28,6 +28,7 @@ import dev.eren.ajanda.ekran.sahne.bilesen.IsKarti
 import dev.eren.ajanda.ekran.sahne.bilesen.LevhaBoyu
 import dev.eren.ajanda.ekran.sahne.bilesen.TamamlaDugmesi
 import dev.eren.ajanda.ekran.sahne.bilesen.gravurYuvasiOnbellekli
+import dev.eren.ajanda.ekran.sahne.bilesen.kagitDokusu
 import dev.eren.ajanda.ekran.sahne.bugun.BugunCekirdegi
 import dev.eren.ajanda.ekran.sahne.bugun.GUN
 import dev.eren.ajanda.ekran.sahne.bugun.sahteDepo
@@ -49,10 +50,10 @@ import java.time.ZonedDateTime
 
 /**
  * Işığın görüntüleri: günün altı anı (şafak, sabah, öğle, altın saat, alacakaranlık, gece) açık temada, üçü
- * koyu temada; mevsim farkı için Haziran'da 20:00; gerçek Bugün ekranının arkasında gök (iki an).
+ * koyu temada; mevsim farkı için Haziran'da 20:00; ışığı bağlı gerçek Bugün ekranı (iki an).
  *
- * "Vitrin", ışığın bağlandığı Bugün'ün önizlemesidir: başın altında [GunSeridi], levhalarda [isikGolgesi],
- * hepsi [IsikSahnesi] içinde. Levhalar ve yazılar Sahne'nin kendi bileşenleridir.
+ * "Vitrin", ışığın bağlandığı Bugün'ün önizlemesidir: kâğıt sayfa, başın altında [GunSeridi] (gök madalyonu ve
+ * saat cetveli, DEFTER.md §6.2), altında kâğıt kartlar. Kartlar ve yazılar Sahne'nin kendi bileşenleridir.
  *
  * Kaydet:  gradlew recordRoborazziDebug --tests "dev.eren.ajanda.ekran.sahne.isik.*"
  */
@@ -82,7 +83,7 @@ class IsikGoruntuTest {
         val isik = gunIsigi(ZonedDateTime.of(tarih, LocalTime.parse(saat), tr))
         kural.setContent {
             SahneTema(hareket = SahneHareket.Tam) {
-                Box(Modifier.fillMaxSize().background(Sahne.renk.zemin)) {
+                Box(Modifier.fillMaxSize().kagitDokusu()) {
                     IsikSahnesi(isik, Modifier.fillMaxSize()) { Vitrin(isik, bas) }
                 }
             }
@@ -104,7 +105,7 @@ class IsikGoruntuTest {
             IsKarti(
                 "Arabayı yıkat", "14:45", LevhaBoyu.BUYUK, onAc = {},
                 cizim = gravurYuvasiOnbellekli("araba"),
-                modifier = Modifier.padding(top = 10.dp).fillMaxWidth().isikGolgesi(LevhaRengi.KOBALT),
+                modifier = Modifier.padding(top = 10.dp).fillMaxWidth(),
                 kose = { Daire("Arabayı yıkat", LevhaRengi.KOBALT) },
             )
             // Bugün'ün mozaiği 1.5 ve üstü yazıda tek sütuna geçer; vitrin o ölçekte yan yana kare çizmez.
@@ -112,13 +113,13 @@ class IsikGoruntuTest {
                 IsKarti(
                     "Kargo teslimi", "Öğleden sonra", LevhaBoyu.KARE, onAc = {},
                     cizim = gravurYuvasiOnbellekli("kargo"),
-                    modifier = Modifier.weight(1f).isikGolgesi(LevhaRengi.DOMATES),
+                    modifier = Modifier.weight(1f),
                     kose = { Daire("Kargo teslimi", LevhaRengi.DOMATES, 42) },
                 )
                 IsKarti(
                     "Market alışverişi", "Akşam", LevhaBoyu.KARE, onAc = {},
                     cizim = gravurYuvasiOnbellekli("market"),
-                    modifier = Modifier.weight(1f).isikGolgesi(LevhaRengi.HARDAL),
+                    modifier = Modifier.weight(1f),
                     kose = { Daire("Market alışverişi", LevhaRengi.HARDAL, 42) },
                 )
             }
@@ -174,10 +175,8 @@ class IsikGoruntuTest {
         val isik = gunIsigi(simdi)
         kural.setContent {
             SahneTema(hareket = SahneHareket.Tam) {
-                Box(Modifier.fillMaxSize().background(Sahne.renk.zemin)) {
-                    IsikSahnesi(isik, Modifier.fillMaxSize()) {
-                        BugunEkrani(depo, GUN, onKayit = {}, onAyarlar = {})
-                    }
+                Box(Modifier.fillMaxSize().kagitDokusu()) {
+                    BugunEkrani(depo, GUN, onKayit = {}, onAyarlar = {}, isik = isik)
                 }
             }
         }

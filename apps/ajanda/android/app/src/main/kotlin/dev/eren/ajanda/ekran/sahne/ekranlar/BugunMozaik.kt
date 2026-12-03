@@ -7,6 +7,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,6 +21,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
@@ -32,6 +34,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import dev.eren.ajanda.ekran.sahne.bilesen.BirincilDugme
 import dev.eren.ajanda.ekran.sahne.bilesen.Boyama
 import dev.eren.ajanda.ekran.sahne.bilesen.HapDugme
 import dev.eren.ajanda.ekran.sahne.bilesen.KompaktSatir
@@ -40,11 +43,12 @@ import dev.eren.ajanda.ekran.sahne.bilesen.LevhaBoyu
 import dev.eren.ajanda.ekran.sahne.bilesen.SagaCek
 import dev.eren.ajanda.ekran.sahne.bilesen.TamamlaDugmesi
 import dev.eren.ajanda.ekran.sahne.bilesen.gravurYuvasiOnbellekli
+import dev.eren.ajanda.ekran.sahne.bilesen.kagitDokusu
+import dev.eren.ajanda.ekran.sahne.bilesen.kagitKaymasi
 import dev.eren.ajanda.ekran.sahne.bilesen.kesikCerceve
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import dev.eren.ajanda.ekran.sahne.veri.BugunKaydi
-import dev.eren.ajanda.ekran.sahne.isik.isikGolgesi
 import dev.eren.ajanda.ekran.sahne.veri.LevhaHali
 import dev.eren.ajanda.ekran.sahne.veri.MozaikBicimi
 import dev.eren.ajanda.ekran.sahne.veri.MozaikParcasi
@@ -56,7 +60,7 @@ internal enum class Giris {
     /** Hareketsiz: yerinde. */
     YOK,
 
-    /** Açılış (§5.1): sırayla, aşağıdan, hafif eğik ve küçük. */
+    /** Açılış (DEFTER.md §7.1): sırayla (70 ms kademe), 16 dp aşağıdan oturarak. */
     ACILIS,
 
     /** Yeniden dizde yeni gelen (§5.3): küçükten, eğik. */
@@ -73,7 +77,7 @@ internal fun Modifier.giris(giris: Giris, sira: Int): Modifier {
     val karar = remember { if (hareket.uzamsal) giris else Giris.YOK }
     val p = remember { Animatable(if (karar == Giris.YOK) 1f else 0f) }
     LaunchedEffect(Unit) {
-        if (karar == Giris.ACILIS) delay(140L + sira * 90L)
+        if (karar == Giris.ACILIS) delay(ACILIS_ILK_MS + sira * ACILIS_KADEME_MS)
         if (p.value < 1f) p.animateTo(1f, hareket.yay())
     }
     val d = LocalDensity.current
@@ -82,11 +86,8 @@ internal fun Modifier.giris(giris: Giris, sira: Int): Modifier {
         val v = p.value
         alpha = v.coerceIn(0f, 1f)
         when (karar) {
-            Giris.ACILIS -> {
-                translationY = (1f - v) * with(d) { 46.dp.toPx() }
-                scaleX = 0.88f + 0.12f * v; scaleY = scaleX
-                rotationZ = -2.5f * (1f - v)
-            }
+            // Kâğıt oturur (DEFTER.md §7.1 "Açılış"): 16 dp aşağıdan, `kagit()` yayıyla; ölçek ve dönme yok.
+            Giris.ACILIS -> translationY = (1f - v) * with(d) { 16.dp.toPx() }
             Giris.YENI -> {
                 scaleX = 0.5f + 0.5f * v; scaleY = scaleX
                 rotationZ = -6f * (1f - v)
@@ -215,8 +216,6 @@ private fun AcikLevha(k: BugunKaydi, boy: LevhaBoyu, siradaki: Boolean, h: Bugun
         tamam = tamam,
         sekil = Sahne.olcu.levha,
         onTamamla = { h.tamamla(k, !tamam, levha = true) },
-        // Güneşin karşısına levhanın renginde gölge (ışık bağlıysa; nötrde hiçbir şey).
-        modifier = Modifier.isikGolgesi(k.renk),
     ) {
         IsKarti(
             baslik = k.baslik,
@@ -227,7 +226,6 @@ private fun AcikLevha(k: BugunKaydi, boy: LevhaBoyu, siradaki: Boolean, h: Bugun
             kayitId = k.paylasimKimligi,
             isaret = if (k.gecti) "Geçti" else null,
             yikama = h.yikama[k.anahtar] ?: 0f,
-            patlama = h.patlama[k.anahtar] ?: 0f,
             kilitli = kilitli,
             canli = canli,
             imzaOynasin = imza,
@@ -285,35 +283,54 @@ private fun TaslakLevha(k: BugunKaydi, h: BugunHareketleri, onKayit: (BugunKaydi
 }
 
 /**
- * Yoğun günde birden çok öneri: tek karakalem levha, "Asistanın N önerisi"; içinde yatay kaydırılan
- * karakalem levhalar, her birinde Onayla / Vazgeç; başta "Hepsini onayla" (§9).
+ * Yoğun günde birden çok öneri (DEFTER.md §5.7): tek **aydınger yaprak** (aydınger + doku, 1.5 dp kesikli kurşun
+ * kenar, gölgesiz), başlık "Asistanın N önerisi" Besley `kursun`, "Hepsini onayla" birincil düğme; içinde yatay
+ * kaydırılan taslak kartlar, her birinde Onayla / Vazgeç (SAHNE.md §9). Kart en çok 300 dp, dar ekranda yaprağın içine
+ * sığar; kaydırma penceresi kesikli kenarın içinde biter (kartlar kenarın üstüne binmez).
  */
 @Composable
 private fun OneriGrubu(kayitlar: List<BugunKaydi>, h: BugunHareketleri, onKayit: (BugunKaydi) -> Unit) {
-    val renk = Sahne.renk
-    Column(
+    val d = Sahne.defter
+    BoxWithConstraints(
         Modifier
             .fillMaxWidth()
-            .kesikCerceve(renk.soluk, Sahne.olcu.levhaYaricapi.value)
-            .padding(top = 16.dp, bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .clip(Sahne.olcu.kose)
+            .kagitDokusu(zemin = d.aydinger, doku = 0.5f, kayma = remember { kagitKaymasi("oneriler") })
+            .kesikCerceve(d.kursun, Sahne.olcu.koseYaricapi.value),
     ) {
-        Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Metin(
-                "Asistanın ${kayitlar.size} önerisi",
-                stil = Sahne.yazi.levhaGenis,
-                modifier = Modifier.weight(1f).semantics { heading() },
-            )
-            HapDugme("Hepsini onayla", onClick = { h.onayla(kayitlar) }, onayDugmesi = true)
-        }
-        Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            for (k in kayitlar) key(k.anahtar) { TaslakLevha(k, h, onKayit, Modifier.width(300.dp)) }
+        val kartEni = minOf(ONERI_KARTI_EN_COK, maxWidth - ONERI_PAYI * 2)
+        Column(Modifier.padding(top = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Metin(
+                    "Asistanın ${kayitlar.size} önerisi",
+                    stil = Sahne.yazi.levhaGenis,
+                    renk = d.kursun,
+                    modifier = Modifier.weight(1f).semantics { heading() },
+                )
+                BirincilDugme("Hepsini onayla", onClick = { h.onayla(kayitlar) }, boy = 40.dp)
+            }
+            // Kaydırma penceresi kesikli kenarın içinde biter: kaydırılan kartlar kenarın üstüne binmez.
+            Row(
+                Modifier
+                    .padding(horizontal = KESIK_KENAR_PAYI)
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = ONERI_PAYI - KESIK_KENAR_PAYI),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                for (k in kayitlar) key(k.anahtar) { TaslakLevha(k, h, onKayit, Modifier.width(kartEni)) }
+            }
         }
     }
 }
+
+private const val ACILIS_ILK_MS = 140L
+
+/** Kulis `YAZILIS_KADEME_MS` ile aynı (DEFTER.md §7.1). */
+private const val ACILIS_KADEME_MS = 70L
+
+private val ONERI_KARTI_EN_COK = 300.dp
+private val ONERI_PAYI = 12.dp
+private val KESIK_KENAR_PAYI = 3.dp
 
 /** Yoğun günün sırasındaki ve yaklaşan günlerdeki kompakt satır. */
 @Composable

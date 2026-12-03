@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -11,16 +12,23 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
@@ -45,6 +53,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.layout.layout
@@ -52,6 +62,8 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -64,19 +76,21 @@ import dev.eren.ajanda.ekran.sahne.bilesen.AraBaslik
 import dev.eren.ajanda.ekran.sahne.bilesen.BitenHapi
 import dev.eren.ajanda.ekran.sahne.bilesen.BosGunGravuru
 import dev.eren.ajanda.ekran.sahne.bilesen.bitisSaati
-import dev.eren.ajanda.ekran.sahne.bilesen.DurumSeridi
 import dev.eren.ajanda.ekran.sahne.bilesen.DurumTonu
 import dev.eren.ajanda.ekran.sahne.bilesen.GecisKarti
 import dev.eren.ajanda.ekran.sahne.bilesen.GecisPenceresi
-import dev.eren.ajanda.ekran.sahne.bilesen.GostergeHapi
-import dev.eren.ajanda.ekran.sahne.bilesen.HapDugme
+import dev.eren.ajanda.ekran.sahne.bilesen.HataNotu
+import dev.eren.ajanda.ekran.sahne.bilesen.IkincilDugme
+import dev.eren.ajanda.ekran.sahne.bilesen.KagitKart
 import dev.eren.ajanda.ekran.sahne.bilesen.KalanKarti
-import dev.eren.ajanda.ekran.sahne.bilesen.LevhaFiguru
+import dev.eren.ajanda.ekran.sahne.bilesen.KocanKenari
+import dev.eren.ajanda.ekran.sahne.bilesen.NotKagidi
 import dev.eren.ajanda.ekran.sahne.bilesen.TostAlani
 import dev.eren.ajanda.ekran.sahne.bilesen.TostDurumu
 import dev.eren.ajanda.ekran.sahne.bilesen.YuvarlakDugme
 import dev.eren.ajanda.ekran.sahne.bilesen.gravurYuvasiOnbellekli
-import dev.eren.ajanda.ekran.sahne.bilesen.kesikCerceve
+import dev.eren.ajanda.ekran.sahne.bilesen.kagitKaymasi
+import dev.eren.ajanda.ekran.sahne.bilesen.kartKenari
 import dev.eren.ajanda.ekran.sahne.isik.GunSeridi
 import dev.eren.ajanda.ekran.sahne.kulis.KOCAN_TAM_EN
 import dev.eren.ajanda.ekran.sahne.isik.Isik
@@ -87,7 +101,6 @@ import dev.eren.ajanda.ekran.sahne.perde.GunuKapatDugmesi
 import dev.eren.ajanda.ekran.sahne.spot.SpotDeposu
 import dev.eren.ajanda.ekran.sahne.spot.SpotModeli
 import dev.eren.ajanda.ekran.sahne.spot.SpotSahnesi
-import dev.eren.ajanda.ekran.sahne.tema.LevhaRengi
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import dev.eren.ajanda.ekran.sahne.tema.Simgeler
@@ -127,8 +140,8 @@ class BugunEylemleri(
  * [depo] `null` ise yer tutucu örneklerle çizilir (iskelet testleri); işlemler veriyi değiştirmez.
  *
  * Sahnenin günü ([dev.eren.ajanda.ekran.sahne.SahneSaati]; üçü de `SahneKok`'tan, aynı saatten):
- * - [isik]: ekran günün göğünün içindedir ([IsikSahnesi]); başın altında gün şeridi, levhalarda güneşin gölgesi.
- *   [Isik.Notr]: hiçbiri çizilmez, ekran ışıksız hâlinin aynısıdır.
+ * - [isik]: başın altında gün şeridi (gök madalyonu ve saat cetveli, DEFTER.md §6.2). Zemin renklenmez, kart gölgesi
+ *   sabittir. [Isik.Notr]: şerit çizilmez.
  * - [onGunuKapat]: akşam (perde açılabilirken) verilir; davet gün şeridinin gece yarısı ucunun altında durur.
  * - [spot], [spotVakti]: gündüz, günün verisi okunmuş ve gün yoğun değilken ışık kendiliğinden yanmayı dener (boş an
  *   kuralı depoda); yanarsa kartı mozaiğin (ya da boş günün) altında durur, günün işlerinin önüne geçmez.
@@ -217,7 +230,7 @@ fun BugunEkrani(
     val gunNoktalari = remember(model.acikler, model.bitenler) { seritNoktalari(model.acikler + model.bitenler) }
 
     val cekme = rememberKulisCekmesi(onKulis)
-    IsikSahnesi(isik, modifier.fillMaxSize().kulisCekmesi(cekme), acilis = acilis.tuket(AcilisHareketi.Parca.ISIK)) {
+    IsikSahnesi(isik, modifier.fillMaxSize().kulisCekmesi(cekme)) {
         LazyColumn(
             Modifier.fillMaxSize(),
             state = rememberLazyListState(),
@@ -290,12 +303,14 @@ fun BugunEkrani(
             }
             item(key = "son") { Spacer(Modifier.height(1.dp)) }
         }
+        // Tost alt çubuğun 10 dp üstünde (DEFTER.md §6.12): çubuğun alt payı + boyu + 10 dp.
+        val olcu = Sahne.olcu
         TostAlani(
             tost,
             Modifier
                 .align(Alignment.BottomCenter)
                 .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(start = 16.dp, end = 16.dp, bottom = 96.dp),
+                .padding(start = 16.dp, end = 16.dp, bottom = olcu.cubukAltPayi + olcu.cubukYuksekligi + TOST_CUBUK_ARASI),
         )
         KulisCekmeKagidi(cekme)
     }
@@ -326,7 +341,7 @@ fun BugunEkrani(
  */
 @Stable
 internal class AcilisHareketi(bas: Boolean, mozaik: Boolean, isik: Boolean = bas) {
-    /** [ISIK]: sahnenin göğü yavaşça yanar (ışık bağlıysa; nötrde hiçbir şey çizilmez). */
+    /** [ISIK]: eskiden göğün yanması; gök kalktı, kayıt biçimi (üç değer) değişmesin diye parça durur. */
     enum class Parca { BAS, MOZAIK, ISIK }
 
     private val bekleyen = BooleanArray(3).also { it[0] = bas; it[1] = mozaik; it[2] = isik }
@@ -400,19 +415,20 @@ private fun BugunBasi(
                 translationY = (1f - giris.value) * with(d) { 18.dp.toPx() }
             },
     ) {
+        val d = Sahne.defter
         if (kulisKocani == null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Metin(model.tarih, stil = Sahne.yazi.etiket, renk = Sahne.renk.soluk, modifier = Modifier.weight(1f), satirSiniri = 2)
-                GostergeHapi(g.kisa, g.ton.sahne(), onClick = onDurum, modifier = Modifier.padding(start = 8.dp))
+                Metin(model.tarih, stil = Sahne.yazi.etiket, renk = d.kursun, modifier = Modifier.weight(1f), satirSiniri = 2)
+                BaglantiDurumu(g.kisa, g.ton.sahne(), onClick = onDurum, modifier = Modifier.padding(start = 8.dp))
                 YuvarlakDugme(Simgeler.Ayar, aciklama = "Ayarlar", onClick = onAyarlar, modifier = Modifier.padding(start = 4.dp))
             }
         } else {
             BasSatiri(
-                tarih = { Metin(model.tarih, stil = Sahne.yazi.etiket, renk = Sahne.renk.soluk, satirSiniri = 2) },
+                tarih = { Metin(model.tarih, stil = Sahne.yazi.etiket, renk = d.kursun, satirSiniri = 2) },
                 kocan = kulisKocani,
                 sag = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        GostergeHapi(g.kisa, g.ton.sahne(), onClick = onDurum)
+                        BaglantiDurumu(g.kisa, g.ton.sahne(), onClick = onDurum)
                         YuvarlakDugme(Simgeler.Ayar, aciklama = "Ayarlar", onClick = onAyarlar, modifier = Modifier.padding(start = 4.dp))
                     }
                 },
@@ -422,6 +438,7 @@ private fun BugunBasi(
             Metin(
                 model.cumle,
                 stil = Sahne.yazi.gunBasligi,
+                renk = d.murekkep,
                 modifier = Modifier
                     .padding(top = 6.dp)
                     .graphicsLayer { alpha = cumleAlfa.value }
@@ -429,7 +446,7 @@ private fun BugunBasi(
             )
         }
         if (model.alt.isNotEmpty()) {
-            Metin(model.alt, stil = Sahne.yazi.govde, renk = Sahne.renk.soluk, modifier = Modifier.padding(top = 10.dp))
+            Metin(model.alt, stil = Sahne.yazi.govde, renk = d.kursun, modifier = Modifier.padding(top = 10.dp))
         }
         // Işık yoksa şerit hiç çizilmez; akşamın daveti yine de başta kalır.
         if (isik.notr) {
@@ -479,19 +496,65 @@ internal fun DurumGostergesi.Ton.sahne(): DurumTonu = when (this) {
     DurumGostergesi.Ton.UYARI -> DurumTonu.UYARI
 }
 
+/**
+ * Bağlantı durumu (DEFTER.md §6.1, §10.4): zeminsiz; solda 8 dp işaret (bağlı `murekkep` dolu, sürüyor `kursun` dolu,
+ * çevrimdışı `kursun` halka, uyarı `kirmiziKalem` dolu), yanında kısa metin Ysabeau 14 sp `kursun` (uyarıda
+ * `kirmiziKalem`). Dokunma alanı 48 dp; dokununca durum penceresi. TalkBack: "Eren servisi bağlantısı: <metin>",
+ * eylem "Ayrıntı" (eski göstergeyle aynı).
+ */
+@Composable
+private fun BaglantiDurumu(kisa: String, ton: DurumTonu, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val d = Sahne.defter
+    Row(
+        modifier
+            .heightIn(min = Sahne.olcu.dokunma)
+            .widthIn(max = 200.dp)
+            .clip(Sahne.olcu.kose)
+            .clickable(role = Role.Button, onClickLabel = "Ayrıntı", onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = "Eren servisi bağlantısı: $kisa" }
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        DurumIsareti(ton)
+        Metin(
+            kisa, stil = Sahne.yazi.levhaAlt,
+            renk = if (ton == DurumTonu.UYARI) d.kirmiziKalem else d.kursun,
+            satirSiniri = 1,
+            modifier = Modifier.clearAndSetSemantics {},
+        )
+    }
+}
+
+/** 8 dp durum işareti: dolu nokta ya da (çevrimdışı) halka; renk tek başına anlam taşımaz (biçim + metin). */
+@Composable
+private fun DurumIsareti(ton: DurumTonu, modifier: Modifier = Modifier) {
+    val d = Sahne.defter
+    val renk = when (ton) {
+        DurumTonu.IYI -> d.murekkep
+        DurumTonu.SURUYOR, DurumTonu.CEVRIMDISI -> d.kursun
+        DurumTonu.UYARI -> d.kirmiziKalem
+    }
+    Box(
+        modifier
+            .size(8.dp)
+            .then(if (ton == DurumTonu.CEVRIMDISI) Modifier.border(1.5.dp, renk, CircleShape) else Modifier.background(renk, CircleShape)),
+    )
+}
+
 /** Eski ana ekranın şeritleri: eşleşme yok, hatırlatma sorunu, gönderilemeyenler. */
 private fun LazyListScope.durumSeritleri(model: BugunModeli, eylemler: BugunEylemleri, onDurum: () -> Unit) {
     if (!model.yuklendi) return
     val d = model.durum
     if (!d.eslesmeVar) {
         item(key = "serit-eslesme") {
-            DurumSeridi("Eren servisiyle eşleşmedi; kayıtlar yalnız bu telefonda.", "Eşleştir", DurumTonu.CEVRIMDISI, eylemler.eslestir, ogeHareketi())
+            NotSeridi("Eren servisiyle eşleşmedi; kayıtlar yalnız bu telefonda.", "Eşleştir", DurumTonu.CEVRIMDISI, eylemler.eslestir, ogeHareketi())
         }
     }
     val h = d.hatirlatmaSeridi
     if (h != null && d.hatirlatmaSeritMetni != null) {
         item(key = "serit-hatirlatma") {
-            DurumSeridi(
+            NotSeridi(
                 "Hatırlatmalar çalmayabilir: ${d.hatirlatmaSeritMetni}", h.dugme, DurumTonu.UYARI,
                 { eylemler.hatirlatmaCoz(h) }, ogeHareketi(), onGovde = onDurum,
             )
@@ -499,7 +562,52 @@ private fun LazyListScope.durumSeritleri(model: BugunModeli, eylemler: BugunEyle
     }
     if (d.retler.isNotEmpty()) {
         item(key = "serit-ret") {
-            DurumSeridi("${d.retler.size} değişiklik Eren servisine gönderilemedi.", "Gör", DurumTonu.UYARI, onDurum, ogeHareketi(), onGovde = onDurum)
+            NotSeridi("${d.retler.size} değişiklik Eren servisine gönderilemedi.", "Gör", DurumTonu.UYARI, onDurum, ogeHareketi(), onGovde = onDurum)
+        }
+    }
+}
+
+/**
+ * Durum şeridi (DEFTER.md §6.1): sayfaya iliştirilmiş not kâğıdı ([NotKagidi], üst kenarı yırtık). Başında 8 dp durum
+ * işareti (uyarıda `kirmiziKalem` nokta; uzun metin kırmızı okunmasın diye metin hep `murekkep`), eylem ikincil düğme.
+ * Metne dokunmak [onGovde] (varsa). Yazı ölçeği ≥ 1.3'te düğme metnin altına iner (metin dar sütuna sıkışmasın).
+ * TalkBack: metin bir düğüm ("Ayrıntı" eylemiyle), düğme "<düğme>: <metin>" (eski şeritle aynı).
+ */
+@Composable
+private fun NotSeridi(
+    metin: String,
+    dugme: String,
+    ton: DurumTonu,
+    onDugme: () -> Unit,
+    modifier: Modifier = Modifier,
+    onGovde: (() -> Unit)? = null,
+) {
+    val d = Sahne.defter
+    val alta = LocalDensity.current.fontScale >= 1.3f
+    val govde: @Composable (Modifier) -> Unit = { m ->
+        Row(
+            m
+                .clip(Sahne.olcu.kose)
+                .then(if (onGovde != null) Modifier.clickable(onClickLabel = "Ayrıntı", onClick = onGovde) else Modifier)
+                .padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            DurumIsareti(ton, Modifier.padding(top = 7.dp))
+            Metin(metin, stil = Sahne.yazi.etiket, renk = d.murekkep, modifier = Modifier.weight(1f))
+        }
+    }
+    val eylem: @Composable (Modifier) -> Unit = { m ->
+        IkincilDugme(dugme, onClick = onDugme, renk = d.murekkep, boy = 40.dp, modifier = m.semantics { contentDescription = "$dugme: $metin" })
+    }
+    NotKagidi(modifier.fillMaxWidth(), kayma = remember(metin) { kagitKaymasi(metin) }) {
+        if (alta) {
+            govde(Modifier.fillMaxWidth())
+            eylem(Modifier.align(Alignment.End))
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                govde(Modifier.weight(1f))
+                eylem(Modifier)
+            }
         }
     }
 }
@@ -547,26 +655,38 @@ private fun Modifier.kenaraTas(kenar: Dp): Modifier = layout { m, c ->
     layout(c.maxWidth, p.height) { p.place(-k, 0) }
 }
 
-/** Bölüm başlığı ve sağında küçük metin düğmesi ("Gizle"). */
+/**
+ * Bölüm başlığı ve sağında metin bağlantısı ("Gizle"; DEFTER.md §4.2: Ysabeau 600 `murekkep`, 3 dp aşağıda 1 dp alt
+ * çizgi). Dokunma alanı 48 dp; TalkBack eylemi "<bölüm>: <düğme>".
+ */
 @Composable
 private fun BolumBasligi(ad: String, sayi: Int, dugme: String, onDugme: () -> Unit, modifier: Modifier = Modifier) {
+    val renk = Sahne.defter.murekkep
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
         AraBaslik("$ad · $sayi", Modifier.weight(1f))
         Box(
             Modifier
-                .padding(bottom = 0.dp)
                 .heightIn(min = Sahne.olcu.dokunma)
-                .clip(Sahne.olcu.hap)
+                .clip(Sahne.olcu.kose)
                 .clickable(role = Role.Button, onClickLabel = "$ad: $dugme", onClick = onDugme)
-                .padding(horizontal = 12.dp),
+                .padding(horizontal = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Metin(dugme, stil = Sahne.yazi.etiket.copy(fontWeight = FontWeight.SemiBold), renk = Sahne.renk.murekkep)
+            Metin(
+                dugme,
+                stil = Sahne.yazi.etiket.copy(fontWeight = FontWeight.SemiBold),
+                renk = renk,
+                modifier = Modifier.drawBehind {
+                    val k = 1.dp.toPx()
+                    val y = size.height + 3.dp.toPx() - k / 2f
+                    drawLine(renk, Offset(0f, y), Offset(size.width, y), strokeWidth = k)
+                },
+            )
         }
     }
 }
 
-/** Bitenler (§3.4, §9): hap'lar; yoğun günde 6'yı geçerse ilk 5 + "ve N iş daha". */
+/** Bitenler (DEFTER.md §5.5, SAHNE.md §9): koçanlar; yoğun günde 6'yı geçerse ilk 5 + "ve N iş daha" koçanı. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Bitenler(
@@ -610,46 +730,52 @@ private fun Bitenler(
     }
 }
 
+/**
+ * "ve N iş daha" (SAHNE.md §9): bitenlerin koçanıyla aynı kâğıt (DEFTER.md §5.5): 44 dp, sol kenarda 8 dp delikli
+ * koçan kenarı, `kagitKart`, `golge1`; içinde tik yerine yalnız söz, `kursun`. Dokunma alanı 48 dp; dokununca hepsi.
+ */
 @Composable
 private fun BitenFazlasi(n: Int, onClick: () -> Unit) {
-    // Görünür hap 44 dp; dokunma alanı 48 dp (§3.1, G6).
     Box(
         Modifier
             .heightIn(min = Sahne.olcu.dokunma)
-            .clip(Sahne.olcu.hap)
+            .clip(Sahne.olcu.kose)
             .clickable(role = Role.Button, onClickLabel = "Hepsini göster", onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Box(
-            Modifier
-                .heightIn(min = 44.dp)
-                .clip(Sahne.olcu.hap)
-                .background(Sahne.renk.yuz)
-                .padding(horizontal = 16.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Metin("ve $n iş daha", stil = Sahne.yazi.etiket.copy(fontWeight = FontWeight.SemiBold), renk = Sahne.renk.soluk)
+        Row(Modifier.height(IntrinsicSize.Min)) {
+            KocanKenari(Modifier.width(KOCAN_KENARI).fillMaxHeight())
+            KagitKart(
+                kayma = remember { kagitKaymasi("bitenler-fazlasi") },
+                golge = Sahne.olcu.golge1,
+                kenar = kartKenari(),
+                sekil = KOCAN_SEKLI,
+            ) {
+                Box(Modifier.heightIn(min = 44.dp).padding(start = 10.dp, end = 14.dp), contentAlignment = Alignment.Center) {
+                    Metin("ve $n iş daha", stil = Sahne.yazi.etiket.copy(fontWeight = FontWeight.SemiBold), renk = Sahne.defter.kursun)
+                }
+            }
         }
     }
 }
 
+private val KOCAN_KENARI = 8.dp
+private val KOCAN_SEKLI = RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp)
+
+/** Tost ile alt çubuk arası (DEFTER.md §6.12). */
+private val TOST_CUBUK_ARASI = 10.dp
+
 /**
  * Bugünün takvim günü okunamadı (çekirdek hatası): "boş gün" gösterilmez. Gün cümlesi ve gösterge nedeni
- * söyler; burada yeniden deneme. Okuma düzelince (dakika sayacı, değişiklik, öne geliş) gün kendiliğinden gelir.
+ * söyler; burada yeniden deneme (DEFTER.md §6.13 hata notu: not kâğıdı, kırmızı kalem dikey çizgi, ikincil düğme).
+ * Okuma düzelince (dakika sayacı, değişiklik, öne geliş) gün kendiliğinden gelir.
  */
 @Composable
 private fun GunOkunamadi(onYenidenDene: () -> Unit, modifier: Modifier = Modifier) {
-    val renk = Sahne.renk
-    Row(
-        modifier
-            .fillMaxWidth()
-            .heightIn(min = 96.dp)
-            .kesikCerceve(renk.soluk.copy(alpha = 0.6f), Sahne.olcu.levhaYaricapi.value)
-            .padding(start = 18.dp, end = 12.dp, top = 14.dp, bottom = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Metin("Okuma düzelince bugünün işleri burada görünür.", stil = Sahne.yazi.levhaAlt, renk = renk.soluk, modifier = Modifier.weight(1f))
-        HapDugme("Yeniden dene", onClick = onYenidenDene, onayDugmesi = true)
-    }
+    HataNotu(
+        "Okuma düzelince bugünün işleri burada görünür.",
+        modifier.fillMaxWidth(),
+        eylem = "Yeniden dene",
+        onEylem = onYenidenDene,
+    )
 }

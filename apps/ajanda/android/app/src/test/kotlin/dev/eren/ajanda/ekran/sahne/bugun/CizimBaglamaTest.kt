@@ -160,7 +160,7 @@ class CizimBaglamaTest {
         assertTrue((m.taslaklar + m.acikler).all { it.cizim == "kahve" })
     }
 
-    // --- Hareketi azalt: köpük patlaması ve boyama anında ---
+    // --- Hareketi azalt: üstü çizgi ve mürekkeple geçme anında; köpük artık hiç patlamaz (gravür) ---
 
     private class Kuyruk : Executor {
         val isler = ArrayDeque<Runnable>()
@@ -178,11 +178,11 @@ class CizimBaglamaTest {
         val h = BugunHareketleri(CoroutineScope(kuyruk.asCoroutineDispatcher()), SahneHareket.Azaltilmis, null, titresim)
         val araba = k("araba", varsayilanLevhaRengi("araba")).copy(cizim = "araba")
         h.tamamla(araba, levha = true)
-        // Aynı anda (hiçbir kare beklemeden) patlama bitmiş, bant hiç yok.
-        assertEquals(1f, h.patlama["araba"])
-        assertNull(h.yikama["araba"])
+        // Aynı anda (hiçbir kare beklemeden) başlığın üstü çizgisi tam; vektör köpüğü yok (DEFTER.md §7.1, §7.4).
+        assertEquals(1f, h.yikama["araba"])
+        assertNull(h.patlama["araba"])
         kuyruk.bosalt()
-        assertNull("iş bitince temizlenir", h.patlama["araba"])
+        assertNull("iş bitince temizlenir", h.yikama["araba"])
 
         val taslak = k("t", varsayilanLevhaRengi("araba")).copy(cizim = "araba", hal = LevhaHali.TASLAK)
         h.onayla(listOf(taslak))
@@ -197,6 +197,7 @@ class CizimBaglamaTest {
         val h = BugunHareketleri(CoroutineScope(kuyruk.asCoroutineDispatcher()), SahneHareket.Azaltilmis, null, titresim)
         h.tamamla(k("araba", LevhaRengi.KOBALT).copy(cizim = "araba"), levha = false)
         assertNull(h.patlama["araba"])
+        assertNull("satırın çizgisi tikle gelir; kartın çizgi ilerlemesi yok", h.yikama["araba"])
         kuyruk.bosalt()
     }
 

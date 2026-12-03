@@ -42,7 +42,6 @@ import dev.eren.ajanda.ekran.sahne.tema.SahneTema
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -55,7 +54,7 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 
 /**
- * Işığın sözleşmesi: nötrde ekran bugünkünün piksel piksel aynısı; ışık TalkBack ağacına süs düğümü eklemez,
+ * Işığın sözleşmesi: ışık sahnesi zemine bir şey çizmez (gök rengi kalktı); ışık TalkBack ağacına süs düğümü eklemez,
  * şerit tek cümle okunur; "hareketi azalt"ta açılış ilk karede son hâlinde; dakika saati dışarıdan verilen
  * saati izler.
  */
@@ -98,9 +97,12 @@ class IsikSozlesmeTest {
 
     private enum class Sarma { YOK, NOTR, ISIK }
 
-    /** Gerçek ekran (SahneKok, sahte çekirdek): nötr ışıkla sarılınca pikseller aynı; gerçek ışıkla farklı. */
+    /**
+     * Gerçek ekran (SahneKok, sahte çekirdek): ışık sahnesi zemine hiçbir şey çizmez (DEFTER.md §6.2: gök rengi kalktı,
+     * sayfa kâğıttır); nötr de gerçek ışık da sarınca pikseller aynı.
+     */
     @Test
-    fun notrIsikBugunkuGorunumuAynenVerir() {
+    fun isikSahnesiZemineCizmez() {
         val d = depo()
         var sarma by mutableStateOf(Sarma.YOK)
         kural.setContent {
@@ -108,8 +110,6 @@ class IsikSozlesmeTest {
                 when (sarma) {
                     Sarma.YOK -> SahneKok(bugun = GUN, bugunDeposu = d)
                     Sarma.NOTR -> IsikSahnesi(Isik.Notr, Modifier.fillMaxSize()) { SahneKok(bugun = GUN, bugunDeposu = d) }
-                    // SahneKok zemini kendisi boyar; ışık zeminin üstüne, içeriğin altına düşsün diye içeride değil
-                    // dışarıda ve SahneKok'un üstüne bindirilir (yalnız farkın görünmesi için).
                     Sarma.ISIK -> Box(Modifier.fillMaxSize()) {
                         SahneKok(bugun = GUN, bugunDeposu = d)
                         IsikSahnesi(altin, Modifier.fillMaxSize()) {}
@@ -124,7 +124,7 @@ class IsikSozlesmeTest {
         assertArrayEquals("nötr ışık bir pikseli bile değiştirmemeli", yok, pikseller())
         sarma = Sarma.ISIK
         kural.waitForIdle()
-        assertFalse("gerçek ışık görünmeli (testin duyarlılığı)", yok.contentEquals(pikseller()))
+        assertArrayEquals("gök zemine boyanmamalı", yok, pikseller())
     }
 
     /** Işık açılıp kapanınca (ya da dakika ilerleyince) içerik yeniden kurulmaz: durumu korunur. */
@@ -147,22 +147,19 @@ class IsikSozlesmeTest {
         assertEquals(1, kurulus)
     }
 
-    /** Nötr şerit yer kaplamaz, okunmaz; nötr gölge değiştiricisi aynı değiştiricidir. */
+    /** Nötr şerit yer kaplamaz, okunmaz. */
     @Test
-    fun notrSeritVeGolgeYokHukmunde() {
-        var golge: Modifier? = null
+    fun notrSeritYokHukmunde() {
         kural.setContent {
             SahneTema(koyu = false, hareket = SahneHareket.Tam) {
                 Column {
                     GunSeridi(Isik.Notr, noktalar = listOf(SeritNoktasi(LocalTime.NOON, LevhaRengi.KOBALT)))
                     Box(Modifier.size(10.dp).testTag("alt"))
                 }
-                golge = Modifier.isikGolgesi(LevhaRengi.KOBALT)
             }
         }
         kural.onNodeWithTag("alt").assertTopPositionInRootIsEqualTo(0.dp)
         kural.onAllNodes(hasContentDescription("Gün ışığı", substring = true)).assertCountEquals(0)
-        assertSame(Modifier, golge)
     }
 
     /** Işık TalkBack'in okuduklarını değiştirmez: aynı metinler, aynı açıklamalar, aynı sırada. */
@@ -210,8 +207,8 @@ class IsikSozlesmeTest {
     }
 
     /**
-     * Hareket azaltılmışsa açılış yoktur: ilk karede şerit ve gök son hâlindedir (açılışlı ile açılışsız aynı).
-     * Tam harekette ilk kare farklıdır (açılış gerçekten oynuyor).
+     * Hareket azaltılmışsa açılış yoktur: ilk karede şerit son hâlindedir ("şimdi" yerinde; açılışlı ile açılışsız
+     * aynı). Tam harekette ilk kare farklıdır (açılış gerçekten oynuyor).
      */
     @Test
     fun azaltilmisHareketteIlkKareSonHal() {
@@ -235,7 +232,7 @@ class IsikSozlesmeTest {
                     // Her kurulum yeni bir ağaç: açılış durumları baştan.
                     androidx.compose.runtime.key(k) {
                         SahneTema(koyu = false, hareket = k.first) {
-                            IsikSahnesi(altin, Modifier.fillMaxWidth().height(160.dp), acilis = k.second) {
+                            IsikSahnesi(altin, Modifier.fillMaxWidth().height(160.dp)) {
                                 GunSeridi(altin, Modifier.fillMaxWidth(), acilis = k.second)
                             }
                         }

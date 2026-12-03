@@ -1,11 +1,21 @@
 package dev.eren.ajanda.ekran.sahne.isik
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -13,36 +23,38 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathOperation
-import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import dev.eren.ajanda.ekran.sahne.bilesen.Gravur
+import dev.eren.ajanda.ekran.sahne.kulis.KulisGorselleri
 import dev.eren.ajanda.ekran.sahne.tema.LevhaRengi
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
+import dev.eren.ajanda.ekran.sahne.tema.SahneHareket
 import dev.eren.ajanda.ekran.sahne.veri.BugunKaydi
 import dev.eren.ajanda.ekran.sahne.veri.LevhaHali
 import kotlinx.coroutines.delay
 import java.time.LocalTime
 
-/** Şeritte bir iş: saati ve levhasının rengi. [bitti] ise soluk durur. */
+/** Şeritte bir iş: saati ([renk] eski levha renginden kalır, çizilmez). [bitti] ise kurşunla durur. */
 @Immutable
 data class SeritNoktasi(val saat: LocalTime, val renk: LevhaRengi, val bitti: Boolean = false)
 
 /**
- * Bugünün kayıtlarından şeridin noktaları: zaman satırı saatle başlayanlar ("14:45", "13:00–21:00 @ İş yeri").
+ * Bugünün kayıtlarından şeridin çentikleri: zaman satırı saatle başlayanlar ("14:45", "13:00–21:00 @ İş yeri").
  * Saatsizler ve gün bölümlüler ("Akşam") şeritte yer almaz; taslaklar da (henüz günün parçası değil).
  */
 fun seritNoktalari(kayitlar: List<BugunKaydi>): List<SeritNoktasi> = kayitlar.mapNotNull { k ->
@@ -57,18 +69,18 @@ fun seritNoktalari(kayitlar: List<BugunKaydi>): List<SeritNoktasi> = kayitlar.ma
 private val SAAT_DESENI = Regex("^\\s*(\\d{1,2}):(\\d{2})")
 
 /**
- * Günün şeridi: gece yarısından gece yarısına bugünün göğü, uygulamanın levha renkleriyle boyanmış bir hap.
- * Gün doğumu ve batımı renklerin döndüğü yerdedir (mevsimle kayar). "Şimdi" şeridin üstünde bir ışıktır:
- * gündüz güneş (vurgu sarısı, alçaldıkça turuncu), ufukta yarı batmış güneş, gece hilal. Günün saatli
- * işleri levha renklerinde küçük noktalar olarak durur, saati geçenler solar. Üstünde anın adı ve cümlesi:
- * "Altın saat · Güneş 16:52'de batıyor."
+ * Günün şeridi (DEFTER.md §6.2): sayfanın üst kenarındaki **saat cetveli** ve solunda **gök madalyonu**.
  *
- * - [acilis]: ilk çizimde güneş gece yarısından şimdiye yayla akar (gün buraya kadar böyle geldi).
- *   Hareket azaltılmışsa doğrudan yerindedir.
- * - TalkBack tek düğüm okur: [Isik.okunus] ("Gün ışığı: Altın saat. Güneş 16:52'de batıyor.").
- * - [son]: şeridin altında, gece yarısı ucuna (sağa) yaslanan küçük öğe: Bugün'de akşamın "Günü kapat" daveti (ışık
- *   batınca perde gelir; günün bittiği uçta). Anın satırını daraltmaz; okunuş yazı ve şeritte kalır, öğe kendi
- *   düğümüdür. `null` iken şerit eskisinin aynısıdır.
+ * - Madalyon: 40 dp yuvarlak, Kulis halkasının gök gravürü ([KulisGorselleri.gok], saatin dilimine göre: sabah,
+ *   öğle, akşam, gece), ikili ton, 1 px `kursun` çerçeve. Dilim değişince 600 ms solma; hareket azaltılmışsa anında.
+ * - Cetvel: gece yarısından gece yarısına 2 dp `kursun` çizgi; her 3 saatte 1 × 6 dp `kursun` çentik, altında `kucuk`
+ *   saat ("03" … "21"; büyük yazıda yalnız "06", "12", "18"); gün doğumu ve batımı 8 dp `kursun` halka; günün saatli
+ *   işleri `maviKalem` [dev.eren.ajanda.ekran.sahne.bilesen.Centik] (1.5 × 10 dp; biten iş `kursun`); **şimdi**
+ *   `murekkep` dolu 10 dp daire.
+ * - Üstünde anın adı (`murekkep`) ve cümlesi (`kursun`): "Altın saat · Güneş 16:52'de batıyor." Metin değişmedi.
+ * - [acilis]: ilk çizimde "şimdi" gece yarısından yerine yayla akar. Hareket azaltılmışsa doğrudan yerindedir.
+ * - TalkBack tek düğüm okur: [Isik.okunus]; madalyon dekoratiftir.
+ * - [son]: şeridin altında sağa yaslanan öğe (Bugün'de akşamın "Günü kapat" daveti); kendi düğümüdür.
  * - [isik] nötrse hiçbir şey çizmez, yer kaplamaz.
  */
 @Composable
@@ -80,7 +92,7 @@ fun GunSeridi(
     son: (@Composable () -> Unit)? = null,
 ) {
     if (isik.notr) return
-    val renkler = Sahne.renk
+    val d = Sahne.defter
     val hareket = Sahne.hareket
     val akis = remember { Animatable(if (acilis && hareket.uzamsal) 0f else 1f) }
     LaunchedEffect(hareket.azalt) {
@@ -91,75 +103,78 @@ fun GunSeridi(
             akis.animateTo(1f, hareket.oturma())
         }
     }
-    val gunes = remember(isik) { IsikPaleti.gunes(isik.yukseklik) }
-    val parilti = remember(isik) { IsikPaleti.parilti(isik) }
-    val serit = remember(isik) { isik.seritRenkleri }
-    val simdi = isik.an?.toLocalTime()
     val baslik = buildAnnotatedString {
-        withStyle(SpanStyle(color = renkler.murekkep, fontWeight = FontWeight.SemiBold)) { append(isik.ani.ad) }
-        withStyle(SpanStyle(color = renkler.soluk)) {
+        withStyle(SpanStyle(color = d.murekkep, fontWeight = FontWeight.SemiBold)) { append(isik.ani.ad) }
+        withStyle(SpanStyle(color = d.kursun)) {
             append("  ·  ")
             append(isik.ayrinti)
         }
     }
+    val olcer = rememberTextMeasurer()
+    val etiketStili = Sahne.yazi.kucuk.copy(color = d.kursun)
+    val yogunluk = LocalDensity.current
+    val seyrek = yogunluk.fontScale >= 1.5f
+    val saatler = if (seyrek) SEYREK_SAATLER else SAATLER
+    val etiketler = remember(olcer, etiketStili, saatler) {
+        saatler.map { it to olcer.measure("%02d".format(it), etiketStili) }
+    }
+    val etiketBoyu = etiketler.maxOfOrNull { it.second.size.height } ?: 0
+    val gunes = isik.gunes
     Column(modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = isik.okunus }) {
-            BasicText(baslik, style = Sahne.yazi.etiket)
-            Spacer(Modifier.height(4.dp))
-            Spacer(
-                Modifier
-                    .fillMaxWidth()
-                    .height(SERIT_KUTUSU)
-                    .drawBehind {
-                        val kR = KURS_YARICAPI.toPx()
-                        val halka = HALKA.toPx()
-                        val sol = kR + halka
-                        val sag = size.width - sol
-                        fun x(k: Float) = sol + (sag - sol) * k.coerceIn(0f, 1f)
-                        val y = size.height / 2f
-                        val sh = SERIT_KALINLIGI.toPx()
-                        val ust = Offset(0f, y - sh / 2f)
-                        val boy = Size(size.width, sh)
-                        val kose = CornerRadius(sh / 2f)
-    
-                        if (serit.size >= 2) {
-                            drawRoundRect(Brush.horizontalGradient(serit, startX = sol, endX = sag), ust, boy, kose)
-                        }
-                        // Koyu temada gecenin laciverti zeminden zor seçilir (SAHNE.md §10.1, gece levhası gibi): 1 dp çizgi.
-                        if (renkler.koyu) {
-                            val k = 1.dp.toPx()
-                            drawRoundRect(
-                                renkler.cizgi, Offset(k / 2f, ust.y + k / 2f), Size(size.width - k, sh - k),
-                                CornerRadius((sh - k) / 2f), style = Stroke(k),
-                            )
-                        }
-                        val sx = x(isik.gunKesri * akis.value)
-    
-                        // Günün saatli işleri.
-                        val ic = NOKTA.toPx()
-                        for (n in noktalar) {
-                            val nx = x(n.saat.toSecondOfDay() / 86_400f)
-                            val gecti = n.bitti || (simdi != null && n.saat < simdi)
-                            drawCircle(renkler.zemin, ic + 1.5.dp.toPx(), Offset(nx, y))
-                            drawCircle(n.renk.takim(renkler.koyu).zemin.copy(alpha = if (gecti) 0.45f else 1f), ic, Offset(nx, y))
-                        }
-    
-                        // Şimdi: ışığın kendisi.
-                        val m = Offset(sx, y)
-                        val isin = PARILTI.toPx()
-                        drawCircle(
-                            Brush.radialGradient(
-                                0f to parilti.copy(alpha = 0.55f),
-                                0.5f to parilti.copy(alpha = 0.18f),
-                                1f to parilti.copy(alpha = 0f),
-                                center = m, radius = isin,
-                            ),
-                            radius = isin, center = m,
-                        )
-                        drawCircle(renkler.zemin, kR + halka, m)
-                        kurs(isik.kurs, m, kR, gunes)
-                    },
-            )
+        Row(
+            Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = isik.okunus },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            GokMadalyonu(isik, Modifier.size(MADALYON))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                BasicText(baslik, style = Sahne.yazi.etiket)
+                Spacer(
+                    Modifier
+                        .padding(top = 4.dp)
+                        .fillMaxWidth()
+                        .height(with(yogunluk) { CIZGI_Y + CENTIK_ALTI + ETIKET_ARASI + etiketBoyu.toDp() })
+                        .drawBehind {
+                            val pay = YAN_PAY.toPx()
+                            val sol = pay
+                            val sag = size.width - pay
+                            fun x(k: Float) = sol + (sag - sol) * k.coerceIn(0f, 1f)
+                            fun x(t: LocalTime) = x(t.toSecondOfDay() / 86_400f)
+                            val y = CIZGI_Y.toPx()
+
+                            drawLine(d.kursun, Offset(sol, y), Offset(sag, y), strokeWidth = 2.dp.toPx())
+                            // Üç saatte bir çentik ve saat.
+                            val ck = 1.dp.toPx()
+                            for (h in 0..24 step 3) {
+                                val cx = x(h / 24f)
+                                drawLine(d.kursun, Offset(cx, y), Offset(cx, y + CENTIK_ALTI.toPx()), strokeWidth = ck)
+                            }
+                            val etiketUst = y + (CENTIK_ALTI + ETIKET_ARASI).toPx()
+                            for ((h, yazi) in etiketler) {
+                                val cx = x(h / 24f)
+                                drawText(yazi, topLeft = Offset(cx - yazi.size.width / 2f, etiketUst))
+                            }
+                            // Gün doğumu ve batımı: kurşun halka (içi kâğıt, çizgi halkanın içinden geçmesin).
+                            val hr = HALKA.toPx() / 2f
+                            for (t in listOfNotNull(gunes?.dogus, gunes?.batis)) {
+                                val m = Offset(x(t), y)
+                                drawCircle(d.kagit, hr, m)
+                                drawCircle(d.kursun, hr - 0.75.dp.toPx(), m, style = Stroke(1.5.dp.toPx()))
+                            }
+                            // Günün saatli işleri: plan çentiği (mavi kalem); biten iş kurşun.
+                            val ny = NOKTA_CENTIK.toPx() / 2f
+                            for (n in noktalar) {
+                                val nx = x(n.saat)
+                                drawLine(
+                                    if (n.bitti) d.kursun else d.maviKalem, Offset(nx, y - ny), Offset(nx, y + ny),
+                                    strokeWidth = 1.5.dp.toPx(), cap = StrokeCap.Round,
+                                )
+                            }
+                            // Şimdi: mürekkep dolu daire.
+                            drawCircle(d.murekkep, SIMDI.toPx() / 2f, Offset(x(isik.gunKesri * akis.value), y))
+                        },
+                )
+            }
         }
         // Şeridin gece yarısı ucunun altında: günün kapandığı yer.
         if (son != null) {
@@ -168,29 +183,35 @@ fun GunSeridi(
     }
 }
 
-/** Şimdinin işareti: güneş, yarı batmış güneş ya da hilal. */
-private fun DrawScope.kurs(k: Isik.Kurs, m: Offset, r: Float, gunes: androidx.compose.ui.graphics.Color) {
-    when (k) {
-        Isik.Kurs.GUNES -> drawCircle(gunes, r, m)
-        Isik.Kurs.YARIM -> {
-            drawCircle(gunes, r, m)
-            clipRect(top = m.y) { drawCircle(IsikPaleti.AY_ZEMINI, r, m) }
-        }
-        Isik.Kurs.AY -> {
-            drawCircle(IsikPaleti.AY_ZEMINI, r, m)
-            val ay = Path().apply { addOval(androidx.compose.ui.geometry.Rect(m, r * 0.62f)) }
-            val golge = Path().apply {
-                addOval(androidx.compose.ui.geometry.Rect(Offset(m.x + r * 0.34f, m.y - r * 0.22f), r * 0.56f))
-            }
-            drawPath(Path.combine(PathOperation.Difference, ay, golge), IsikPaleti.AY)
+/**
+ * Gök madalyonu: saatin dilimine göre Kulis gök gravürü, daireye kırpılmış, 1 px `kursun` çerçeve. Dekoratif. Dilim
+ * değişince 600 ms solma; hareket azaltılmışsa anında (DEFTER.md §7.4).
+ */
+@Composable
+private fun GokMadalyonu(isik: Isik, modifier: Modifier = Modifier) {
+    val d = Sahne.defter
+    val hareket = Sahne.hareket
+    val resim = KulisGorselleri.gok(isik.an?.hour ?: 12)
+    Box(modifier.clip(CircleShape).border(1.dp, d.kursun, CircleShape)) {
+        Crossfade(
+            targetState = resim,
+            animationSpec = if (hareket.azalt) snap() else tween(MADALYON_SOLMA_MS, easing = SahneHareket.YUMUSAK),
+            label = "gok",
+        ) { id ->
+            Gravur(id, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }
     }
 }
 
-private val SERIT_KUTUSU = 34.dp
-private val SERIT_KALINLIGI = 12.dp
-private val KURS_YARICAPI = 11.dp
-private val HALKA = 2.5.dp
-private val NOKTA = 3.5.dp
-private val PARILTI = 30.dp
+private val SAATLER = listOf(3, 6, 9, 12, 15, 18, 21)
+private val SEYREK_SAATLER = listOf(6, 12, 18)
+private val MADALYON = 40.dp
+private val YAN_PAY = 6.dp
+private val CIZGI_Y = 8.dp
+private val CENTIK_ALTI = 6.dp
+private val ETIKET_ARASI = 2.dp
+private val HALKA = 8.dp
+private val NOKTA_CENTIK = 10.dp
+private val SIMDI = 10.dp
+private const val MADALYON_SOLMA_MS = 600
 private const val AKIS_GECIKMESI_MS = 160L

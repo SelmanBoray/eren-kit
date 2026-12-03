@@ -34,13 +34,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import dev.eren.ajanda.ekran.sahne.bilesen.YirtikKenar
+import dev.eren.ajanda.ekran.sahne.bilesen.kagitDokusu
 import dev.eren.ajanda.ekran.sahne.kulis.KulisMetin
-import dev.eren.ajanda.ekran.sahne.kulis.YirtikKenar
-import dev.eren.ajanda.ekran.sahne.kulis.kagitDokusu
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import dev.eren.ajanda.ekran.sahne.tema.SahneHareket
-import dev.eren.ajanda.ekran.sahne.tema.kulisRenk
 import kotlinx.coroutines.CoroutineScope
 
 /** Çekilen kâğıdın test etiketi. */
@@ -124,12 +123,14 @@ fun rememberKulisCekmesi(onKulis: (() -> Unit)?): KulisCekmesi? {
 fun Modifier.kulisCekmesi(c: KulisCekmesi?): Modifier = if (c == null) this else nestedScroll(c.baglanti)
 
 /**
- * İnen kâğıt: üstten [KulisCekmesi.cekis] kadar, altı yırtık kenar; sözü eşiğe yaklaştıkça belirir. Dekoratif.
+ * İnen kâğıt: üstten [KulisCekmesi.cekis] kadar, altı yırtık kenar; sözü eşiğe yaklaştıkça belirir (Kalam; eşikte
+ * `murekkep`, öncesinde `kursun`). Sayfayla aynı kâğıt ve ortak belirteçler (`Sahne.defter`, `bilesen/Kagit.kt`):
+ * defterin bir sonraki yaprağı. Dekoratif.
  */
 @Composable
 fun BoxScope.KulisCekmeKagidi(c: KulisCekmesi?) {
     if (c == null) return
-    val r = Sahne.kulisRenk
+    val r = Sahne.defter
     val y = Sahne.kulisYazi
     val kenar = 40.dp
     Box(

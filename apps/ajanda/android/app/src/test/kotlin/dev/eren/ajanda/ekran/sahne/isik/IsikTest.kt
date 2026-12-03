@@ -1,9 +1,7 @@
 package dev.eren.ajanda.ekran.sahne.isik
 
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
+import dev.eren.ajanda.ekran.sahne.kulis.KulisGorselleri
 import dev.eren.ajanda.ekran.sahne.tema.LevhaRengi
-import dev.eren.ajanda.ekran.sahne.tema.SahneRenkleri
 import dev.eren.ajanda.ekran.sahne.veri.BugunKaydi
 import dev.eren.ajanda.ekran.sahne.veri.LevhaHali
 import org.junit.Assert.assertEquals
@@ -16,7 +14,7 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlin.math.abs
 
-/** Işığın saf kısmı: anlar, sözler, gölgenin yönü, kontrast bekçisi, nötr hâl, şeridin noktaları. */
+/** Işığın saf kısmı: anlar, sözler, güneşin yönü, nötr hâl, madalyonun dilimi, şeridin çentikleri. */
 class IsikTest {
     private val tr: ZoneId = ZoneId.of("Europe/Istanbul")
     private val gun = LocalDate.of(2026, 3, 12)
@@ -81,8 +79,8 @@ class IsikTest {
         val b = gunIsigi(an("18:05"))
         assertEquals(a.ani, b.ani)
         assertEquals(a.yukseklik, b.yukseklik, 0.0)
-        assertEquals(a.seritRenkleri, b.seritRenkleri)
-        assertEquals(Isik.SERIT_ORNEGI + 1, a.seritRenkleri.size)
+        assertEquals(a.gunKesri, b.gunKesri)
+        assertEquals(a.ayrinti, b.ayrinti)
     }
 
     @Test
@@ -94,70 +92,22 @@ class IsikTest {
     }
 
     @Test
-    fun golgeGunesinKarsisinaDuser() {
-        val takim = LevhaRengi.KOBALT.takim(false)
-        val sabah = IsikPaleti.golge(gunIsigi(an("08:30")), takim, koyu = false)!!
-        val ogle = IsikPaleti.golge(gunIsigi(an(gunes.tepe)), takim, koyu = false)!!
-        val aksam = IsikPaleti.golge(gunIsigi(an(gunes.batis!!.minusMinutes(25))), takim, koyu = false)!!
-        assertTrue("sabah sağa: ${sabah.dx}", sabah.dx.value > 0f)
-        assertTrue("akşam sola: ${aksam.dx}", aksam.dx.value < 0f)
-        assertTrue(abs(ogle.dx.value) < 0.5f)
-        // Güneş alçaldıkça gölge uzar ve yumuşar; altın saatte koyulaşır.
-        assertTrue(ogle.dy < sabah.dy && ogle.dy < aksam.dy)
-        assertTrue(ogle.yaricap < aksam.yaricap)
-        assertTrue(aksam.alfa > ogle.alfa)
-        // Açık temada gece gölge yok: levhalar bugünkü gibi düz.
-        assertNull(IsikPaleti.golge(gunIsigi(an("22:30")), takim, koyu = false))
-        // Koyu temada gece levha zemine kendi renginde hafifçe yansır.
-        val koyuGece = IsikPaleti.golge(gunIsigi(an("22:30")), LevhaRengi.KOBALT.takim(true), koyu = true)!!
-        assertEquals(LevhaRengi.KOBALT.takim(true).zemin, koyuGece.renk)
-    }
-
-    /**
-     * Kontrast: dört mevsimin günlerinde on dakikada bir, iki temada; zeminin en boyalı yerinde (tepede yıkama
-     * ve parıltının ikisi tam) ikincil yazı ≥ 4.5:1, ana yazı ≥ 7:1 (SAHNE.md §10.1 eşikleri).
-     */
-    @Test
-    fun yazilarHerAndaOkunur() {
-        val gunler = listOf(LocalDate.of(2026, 3, 12), LocalDate.of(2026, 6, 21), LocalDate.of(2026, 9, 23), LocalDate.of(2026, 12, 21))
-        var enDusukSoluk = Double.MAX_VALUE
-        for (koyu in listOf(false, true)) {
-            val r = if (koyu) SahneRenkleri.Koyu else SahneRenkleri.Acik
-            for (g in gunler) for (dk in 0 until 24 * 60 step 10) {
-                val isik = gunIsigi(an(LocalTime.of(dk / 60, dk % 60), g))
-                val z = IsikPaleti.parilti(isik, r).compositeOver(IsikPaleti.yikama(isik, r).compositeOver(r.zemin))
-                val soluk = IsikPaleti.kontrast(r.soluk, z)
-                val murekkep = IsikPaleti.kontrast(r.murekkep, z)
-                enDusukSoluk = minOf(enDusukSoluk, soluk)
-                assertTrue("$g ${isik.an?.toLocalTime()} koyu=$koyu soluk $soluk", soluk >= 4.5)
-                assertTrue("$g ${isik.an?.toLocalTime()} koyu=$koyu mürekkep $murekkep", murekkep >= 7.0)
-            }
-        }
-        assertTrue(enDusukSoluk < 100)
-    }
-
-    /** Işık gerçekten görünür: altın saatte açık temada zemin belirgin biçimde ısınır (bekçi her şeyi silmez). */
-    @Test
-    fun altinSaatGorunur() {
-        val isik = gunIsigi(an(gunes.batis!!.minusMinutes(25)))
-        val r = SahneRenkleri.Acik
-        val z = IsikPaleti.parilti(isik, r).compositeOver(IsikPaleti.yikama(isik, r).compositeOver(r.zemin))
-        // Mavi kanal kırmızıdan belirgin düşük: sıcak bir zemin.
-        assertTrue("zemin $z", z.red - z.blue > 0.08f)
-    }
-
-    @Test
-    fun notrHicbirSeyCizmez() {
+    fun notrOkunmaz() {
         val n = Isik.Notr
         assertTrue(n.notr)
         assertEquals("", n.okunus)
-        for (r in listOf(SahneRenkleri.Acik, SahneRenkleri.Koyu)) {
-            assertEquals(Color.Transparent, IsikPaleti.yikama(n, r))
-            assertEquals(Color.Transparent, IsikPaleti.parilti(n, r))
-            assertEquals(Color.Transparent, IsikPaleti.yildiz(n, r))
-        }
-        assertNull(IsikPaleti.golge(n, LevhaRengi.KUM.takim(false), koyu = false))
-        assertNull(IsikPaleti.golge(n, LevhaRengi.KUM.takim(true), koyu = true))
+        assertNull(n.an)
+    }
+
+    /** Gök madalyonunun dilimi Kulis halkasınınkiyle aynı saatlerde döner (DEFTER.md §6.2). */
+    @Test
+    fun madalyonDilimiKulisleAyni() {
+        val sabah = KulisGorselleri.gok(gunIsigi(an("08:30")).an!!.hour)
+        val ogle = KulisGorselleri.gok(gunIsigi(an("13:00")).an!!.hour)
+        val aksam = KulisGorselleri.gok(gunIsigi(an("18:15")).an!!.hour)
+        val gece = KulisGorselleri.gok(gunIsigi(an("22:30")).an!!.hour)
+        assertEquals(4, setOf(sabah, ogle, aksam, gece).size)
+        assertEquals(gece, KulisGorselleri.gok(gunIsigi(an("03:00")).an!!.hour))
     }
 
     @Test

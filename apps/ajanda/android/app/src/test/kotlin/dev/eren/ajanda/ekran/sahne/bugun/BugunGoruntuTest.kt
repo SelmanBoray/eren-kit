@@ -15,8 +15,12 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.unit.Density
 import com.github.takahirom.roborazzi.captureRoboImage
+import dev.eren.ajanda.cekirdek.EslesmeDurumu
 import dev.eren.ajanda.cekirdek.GunBolumu
+import dev.eren.ajanda.cekirdek.IslemTuru
 import dev.eren.ajanda.cekirdek.KayitDurumu
+import dev.eren.ajanda.cekirdek.KuyrukRetNedeni
+import dev.eren.ajanda.cekirdek.RetGirdisi
 import dev.eren.ajanda.ekran.an
 import dev.eren.ajanda.ekran.gun
 import dev.eren.ajanda.ekran.kayit
@@ -39,7 +43,8 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * Bugün ekranının cihazsız ekran görüntüleri: beş gün (normal, yoğun, taslaklı, boş, bitenli) × açık, koyu,
  * büyük yazı (2.0) ve küçük ekran (320 × 568 dp, yazı 1.3). Sahte çekirdek, sabit an: 12 Mart 2026 14:20.
- * Yoğun ve bitenli günde ayrıca sayfanın aşağısı. Alt çubuğun dokunma hedefleri de burada ölçülür.
+ * Yoğun ve bitenli günde ayrıca sayfanın aşağısı. Ek olarak şeritli gün (eşleşme yok, gönderilemeyen; dört hâlde) ve
+ * çok bitenli yoğun gün ("ve N iş daha" koçanı). Alt çubuğun dokunma hedefleri de burada ölçülür.
  *
  * Kaydet:  gradlew recordRoborazziDebug --tests "dev.eren.ajanda.ekran.sahne.bugun.BugunGoruntuTest"
  */
@@ -53,11 +58,25 @@ class BugunGoruntuTest {
     val kurallar = etkinlik.zincir
     private val kural get() = etkinlik.compose
 
-    enum class Gun { NORMAL, YOGUN, TASLAKLI, BOS, BITENLI }
+    /** [SERITLI]: eşleşme yok ve gönderilemeyen değişiklik şeritleri; [COK_BITENLI]: yoğun günde 8 biten ("ve N iş daha"). */
+    enum class Gun { NORMAL, YOGUN, TASLAKLI, BOS, BITENLI, SERITLI, COK_BITENLI }
 
     private fun BugunCekirdegi.kur(g: Gun) {
         val bugun = GUN.toString()
         when (g) {
+            Gun.SERITLI -> {
+                eslesme = EslesmeDurumu.Yok
+                sahte.ret += RetGirdisi("i1", "kahve", IslemTuru.GUNCELLE, KuyrukRetNedeni.IC_HATA, null, 0)
+                ekle(
+                    kayit("araba", "Arabayı yıkat", an(bugun, "14:45")),
+                    kayit("kahve", "Kahve molası", an(bugun, "15:30")),
+                )
+            }
+            Gun.COK_BITENLI -> {
+                kur(Gun.YOGUN)
+                listOf("Vitamin", "Kahve molası", "Kargo teslimi", "Formu imzala", "Su iç", "Postane", "Bitki sula", "Çamaşır")
+                    .forEachIndexed { i, ad -> ekle(kayit("b$i", ad, an(bugun, "0${i % 8 + 1}:15"), durum = KayitDurumu.TAMAM)) }
+            }
             Gun.NORMAL -> {
                 ekle(
                     kayit("araba", "Arabayı yıkat", an(bugun, "14:45")),
@@ -132,6 +151,11 @@ class BugunGoruntuTest {
     @Test fun taslakliAcik() = ciz(Gun.TASLAKLI, "bugun_taslakli_acik")
     @Test fun bosAcik() = ciz(Gun.BOS, "bugun_bos_acik")
     @Test fun bitenliAcik() = ciz(Gun.BITENLI, "bugun_bitenli_acik", asagi = true)
+    @Test fun seritliAcik() = ciz(Gun.SERITLI, "bugun_seritli_acik")
+    @Test fun cokBitenliAcik() = ciz(Gun.COK_BITENLI, "bugun_cok_bitenli_acik", asagi = true)
+    @Config(qualifiers = "+night") @Test fun seritliKoyu() = ciz(Gun.SERITLI, "bugun_seritli_koyu")
+    @Config(fontScale = 2f) @Test fun seritliBuyukYazi() = ciz(Gun.SERITLI, "bugun_seritli_buyuk_yazi")
+    @Config(qualifiers = KUCUK, fontScale = 1.3f) @Test fun seritliKucukEkran() = ciz(Gun.SERITLI, "bugun_seritli_kucuk_ekran")
 
     @Config(qualifiers = "+night") @Test fun normalKoyu() = ciz(Gun.NORMAL, "bugun_normal_koyu")
     @Config(qualifiers = "+night") @Test fun yogunKoyu() = ciz(Gun.YOGUN, "bugun_yogun_koyu", asagi = true)
