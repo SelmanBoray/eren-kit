@@ -4,7 +4,7 @@
  * eşleşmesi kalkan cihaz ve cihazlar arası ayrım.
  */
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
@@ -235,6 +235,19 @@ describe("özet deposu", () => {
     assert.equal(await depo.ozetYaz("aj-1", "2026-12-02", govde()), "kapali");
     await depo.bakim();
     assert.deepEqual(readdirSync(kok), [a2]);
+  });
+
+  it("silme bağı izlemez: `gelen` bağ (junction) olsa da hedefindeki dosyalar kalır", async () => {
+    const kok = yeniKok();
+    const { depo } = kur(kok);
+    await depo.ayarla("aj-1", true);
+    const dis = join(tmp, `dis${n}`);
+    mkdirSync(dis, { recursive: true });
+    writeFileSync(join(dis, "2026-12-02.json"), "{}");
+    symlinkSync(dis, join(kok, ozetAlanAdi("aj-1"), "gelen"), "junction");
+    await depo.sil("aj-1");
+    assert.equal(existsSync(join(dis, "2026-12-02.json")), true);
+    assert.equal(existsSync(join(kok, ozetAlanAdi("aj-1"), "gelen")), false);
   });
 
   it("gerçek disk portu dizin geçişini ve boş yolu reddeder", async () => {
