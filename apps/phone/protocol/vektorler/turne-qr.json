@@ -1,0 +1,143 @@
+{
+ "surum": 1,
+ "aciklama": "Katılanın (iPad) QR okuması. Sıra: yapı (qr_tanimsiz, qr_surum) → saat → PC → kart → kendi kartı. Geçerli örnekte tanıtanın bag_id'si, güvenlik kodu ve tid. SINAMA ANAHTARI: gerçek değildir, yalnız vektör içindir; türetimi 'eren-turne-test-anahtari-v1/<etiket>' girdili RFC 9180 DeriveKeyPair.",
+ "baglam": {
+  "simdi_ms": 1796288400000,
+  "kendi_bag_id": "24d20b564ef3255a1f97aab81ed1fd4e",
+  "kendi_pc_parmak_izi": "dd4643309fb6860270e48c8aaffdbe8c"
+ },
+ "ornekler": [
+  {
+   "ad": "geçerli",
+   "ham": "{\"t\":\"eren-turne\",\"v\":1,\"tid\":\"4416d8f70ee35ca4\",\"sir\":\"kM+6jq8skEVEPR5zRJriPA==\",\"son\":1796288700000,\"pc\":\"dd4643309fb6860270e48c8aaffdbe8c\",\"kart\":{\"v\":1,\"bag_id\":\"734f1be3b478b53f906aa2f9873c7eba\",\"platform\":\"android\",\"imza_acik\":\"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==\",\"kutu_acik\":\"BHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=\",\"olusma_ms\":1795683600000,\"etiket\":\"Pixel 8\",\"imza\":\"MEUCIQDiqGYOdonRTRqzmrHOrQqI/xX2KZgZ1DOcfDgk8Kr78gIgRgsMt8SROeoF859X/j8pRh5GPKR94eNtkWFKkdov15c=\"}}",
+   "gecerli": true,
+   "tanitan_bag_id": "734f1be3b478b53f906aa2f9873c7eba",
+   "guvenlik_kodu": "97615610",
+   "tid": "4416d8f70ee35ca4"
+  },
+  {
+   "ad": "geçerli, son = şimdi − 5 dk (sınır)",
+   "ham": "{\"t\":\"eren-turne\",\"v\":1,\"tid\":\"4416d8f70ee35ca4\",\"sir\":\"kM+6jq8skEVEPR5zRJriPA==\",\"son\":1796288100000,\"pc\":\"dd4643309fb6860270e48c8aaffdbe8c\",\"kart\":{\"v\":1,\"bag_id\":\"734f1be3b478b53f906aa2f9873c7eba\",\"platform\":\"android\",\"imza_acik\":\"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==\",\"kutu_acik\":\"BHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=\",\"olusma_ms\":1795683600000,\"etiket\":\"Pixel 8\",\"imza\":\"MEUCIQDiqGYOdonRTRqzmrHOrQqI/xX2KZgZ1DOcfDgk8Kr78gIgRgsMt8SROeoF859X/j8pRh5GPKR94eNtkWFKkdov15c=\"}}",
+   "gecerli": true,
+   "tanitan_bag_id": "734f1be3b478b53f906aa2f9873c7eba",
+   "guvenlik_kodu": "97615610",
+   "tid": "4416d8f70ee35ca4"
+  },
+  {
+   "ad": "geçerli, son = şimdi + 15 dk (sınır)",
+   "ham": "{\"t\":\"eren-turne\",\"v\":1,\"tid\":\"4416d8f70ee35ca4\",\"sir\":\"kM+6jq8skEVEPR5zRJriPA==\",\"son\":1796289300000,\"pc\":\"dd4643309fb6860270e48c8aaffdbe8c\",\"kart\":{\"v\":1,\"bag_id\":\"734f1be3b478b53f906aa2f9873c7eba\",\"platform\":\"android\",\"imza_acik\":\"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==\",\"kutu_acik\":\"BHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=\",\"olusma_ms\":1795683600000,\"etiket\":\"Pixel 8\",\"imza\":\"MEUCIQDiqGYOdonRTRqzmrHOrQqI/xX2KZgZ1DOcfDgk8Kr78gIgRgsMt8SROeoF859X/j8pRh5GPKR94eNtkWFKkdov15c=\"}}",
+   "gecerli": true,
+   "tanitan_bag_id": "734f1be3b478b53f906aa2f9873c7eba",
+   "guvenlik_kodu": "97615610",
+   "tid": "4416d8f70ee35ca4"
+  },
+  {
+   "ad": "JSON değil",
+   "ham": "eren-turne:1",
+   "gecerli": false,
+   "kod": "qr_tanimsiz"
+  },
+  {
+   "ad": "başka uygulamanın QR'ı (t yok)",
+   "ham": "{\"v\":1,\"url\":\"https://ornek.com\"}",
+   "gecerli": false,
+   "kod": "qr_tanimsiz"
+  },
+  {
+   "ad": "t yanlış",
+   "ham": "{\"t\":\"eren-pair\",\"v\":1,\"tid\":\"4416d8f70ee35ca4\",\"sir\":\"kM+6jq8skEVEPR5zRJriPA==\",\"son\":1796288700000,\"pc\":\"dd4643309fb6860270e48c8aaffdbe8c\",\"kart\":{\"v\":1,\"bag_id\":\"734f1be3b478b53f906aa2f9873c7eba\",\"platform\":\"android\",\"imza_acik\":\"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==\",\"kutu_acik\":\"BHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=\",\"olusma_ms\":1795683600000,\"etiket\":\"Pixel 8\",\"imza\":\"MEUCIQDiqGYOdonRTRqzmrHOrQqI/xX2KZgZ1DOcfDgk8Kr78gIgRgsMt8SROeoF859X/j8pRh5GPKR94eNtkWFKkdov15c=\"}}",
+   "gecerli": false,
+   "kod": "qr_tanimsiz"
+  },
+  {
+   "ad": "v 2",
+   "ham": "{\"t\":\"eren-turne\",\"v\":2,\"tid\":\"4416d8f70ee35ca4\",\"sir\":\"kM+6jq8skEVEPR5zRJriPA==\",\"son\":1796288700000,\"pc\":\"dd4643309fb6860270e48c8aaffdbe8c\",\"kart\":{\"v\":1,\"bag_id\":\"734f1be3b478b53f906aa2f9873c7eba\",\"platform\":\"android\",\"imza_acik\":\"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==\",\"kutu_acik\":\"BHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=\",\"olusma_ms\":1795683600000,\"etiket\":\"Pixel 8\",\"imza\":\"MEUCIQDiqGYOdonRTRqzmrHOrQqI/xX2KZgZ1DOcfDgk8Kr78gIgRgsMt8SROeoF859X/j8pRh5GPKR94eNtkWFKkdov15c=\"}}",
+   "gecerli": false,
+   "kod": "qr_surum"
+  },
+  {
+   "ad": "tid eksik",
+   "ham": "{\"t\":\"eren-turne\",\"v\":1,\"sir\":\"kM+6jq8skEVEPR5zRJriPA==\",\"son\":1796288700000,\"pc\":\"dd4643309fb6860270e48c8aaffdbe8c\",\"kart\":{\"v\":1,\"bag_id\":\"734f1be3b478b53f906aa2f9873c7eba\",\"platform\":\"android\",\"imza_acik\":\"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==\",\"kutu_acik\":\"BHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=\",\"olusma_ms\":1795683600000,\"etiket\":\"Pixel 8\",\"imza\":\"MEUCIQDiqGYOdonRTRqzmrHOrQqI/xX2KZgZ1DOcfDgk8Kr78gIgRgsMt8SROeoF859X/j8pRh5GPKR94eNtkWFKkdov15c=\"}}",
+   "gecerli": false,
+   "kod": "qr_tanimsiz"
+  },
+  {
+   "ad": "bilinmeyen alan",
+   "ham": "{\"t\":\"eren-turne\",\"v\":1,\"tid\":\"4416d8f70ee35ca4\",\"sir\":\"kM+6jq8skEVEPR5zRJriPA==\",\"son\":1796288700000,\"pc\":\"dd4643309fb6860270e48c8aaffdbe8c\",\"kart\":{\"v\":1,\"bag_id\":\"734f1be3b478b53f906aa2f9873c7eba\",\"platform\":\"android\",\"imza_acik\":\"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==\",\"kutu_acik\":\"BHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=\",\"olusma_ms\":1795683600000,\"etiket\":\"Pixel 8\",\"imza\":\"MEUCIQDiqGYOdonRTRqzmrHOrQqI/xX2KZgZ1DOcfDgk8Kr78gIgRgsMt8SROeoF859X/j8pRh5GPKR94eNtkWFKkdov15c=\"},\"hesap\":\"x\"}",
+   "gecerli": false,
+   "kod": "qr_tanimsiz"
+  },
+  {
+   "ad": "sir 15 bayt",
+   "ham": "{\"t\":\"eren-turne\",\"v\":1,\"tid\":\"4416d8f70ee35ca4\",\"sir\":\"AAAAAAAAAAAAAAAAAAAA\",\"son\":1796288700000,\"pc\":\"dd4643309fb6860270e48c8aaffdbe8c\",\"kart\":{\"v\":1,\"bag_id\":\"734f1be3b478b53f906aa2f9873c7eba\",\"platform\":\"android\",\"imza_acik\":\"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==\",\"kutu_acik\":\"BHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=\",\"olusma_ms\":1795683600000,\"etiket\":\"Pixel 8\",\"imza\":\"MEUCIQDiqGYOdonRTRqzmrHOrQqI/xX2KZgZ1DOcfDgk8Kr78gIgRgsMt8SROeoF859X/j8pRh5GPKR94eNtkWFKkdov15c=\"}}",
+   "gecerli": false,
+   "kod": "qr_tanimsiz"
+  },
+  {
+   "ad": "kart eksik",
+   "ham": "{\"t\":\"eren-turne\",\"v\":1,\"tid\":\"4416d8f70ee35ca4\",\"sir\":\"kM+6jq8skEVEPR5zRJriPA==\",\"son\":1796288700000,\"pc\":\"dd4643309fb6860270e48c8aaffdbe8c\"}",
+   "gecerli": false,
+   "kod": "qr_tanimsiz"
+  },
+  {
+   "ad": "1 200 baytı aşıyor",
+   "ham": "{\"t\":\"eren-turne\",\"v\":1,\"tid\":\"4416d8f70ee35ca4\",\"sir\":\"kM+6jq8skEVEPR5zRJriPA==\",\"son\":1796288700000,\"pc\":\"dd4643309fb6860270e48c8aaffdbe8c\",\"kart\":{\"v\":1,\"bag_id\":\"734f1be3b478b53f906aa2f9873c7eba\",\"platform\":\"android\",\"imza_acik\":\"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==\",\"kutu_acik\":\"BHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=\",\"olusma_ms\":1795683600000,\"etiket\":\"Pixel 8\",\"imza\":\"MEUCIQDiqGYOdonRTRqzmrHOrQqI/xX2KZgZ1DOcfDgk8Kr78gIgRgsMt8SROeoF859X/j8pRh5GPKR94eNtkWFKkdov15c=\",\"dolgu\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}}",
+   "gecerli": false,
+   "kod": "qr_tanimsiz"
+  },
+  {
+   "ad": "süre dolmuş (son = şimdi − 5 dk − 1 ms)",
+   "ham": "{\"t\":\"eren-turne\",\"v\":1,\"tid\":\"4416d8f70ee35ca4\",\"sir\":\"kM+6jq8skEVEPR5zRJriPA==\",\"son\":1796288099999,\"pc\":\"dd4643309fb6860270e48c8aaffdbe8c\",\"kart\":{\"v\":1,\"bag_id\":\"734f1be3b478b53f906aa2f9873c7eba\",\"platform\":\"android\",\"imza_acik\":\"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==\",\"kutu_acik\":\"BHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=\",\"olusma_ms\":1795683600000,\"etiket\":\"Pixel 8\",\"imza\":\"MEUCIQDiqGYOdonRTRqzmrHOrQqI/xX2KZgZ1DOcfDgk8Kr78gIgRgsMt8SROeoF859X/j8pRh5GPKR94eNtkWFKkdov15c=\"}}",
+   "gecerli": false,
+   "kod": "qr_suresi_doldu"
+  },
+  {
+   "ad": "saat uyuşmuyor (son = şimdi + 15 dk + 1 ms)",
+   "ham": "{\"t\":\"eren-turne\",\"v\":1,\"tid\":\"4416d8f70ee35ca4\",\"sir\":\"kM+6jq8skEVEPR5zRJriPA==\",\"son\":1796289300001,\"pc\":\"dd4643309fb6860270e48c8aaffdbe8c\",\"kart\":{\"v\":1,\"bag_id\":\"734f1be3b478b53f906aa2f9873c7eba\",\"platform\":\"android\",\"imza_acik\":\"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==\",\"kutu_acik\":\"BHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=\",\"olusma_ms\":1795683600000,\"etiket\":\"Pixel 8\",\"imza\":\"MEUCIQDiqGYOdonRTRqzmrHOrQqI/xX2KZgZ1DOcfDgk8Kr78gIgRgsMt8SROeoF859X/j8pRh5GPKR94eNtkWFKkdov15c=\"}}",
+   "gecerli": false,
+   "kod": "qr_saat_uyusmuyor"
+  },
+  {
+   "ad": "başka PC",
+   "ham": "{\"t\":\"eren-turne\",\"v\":1,\"tid\":\"4416d8f70ee35ca4\",\"sir\":\"kM+6jq8skEVEPR5zRJriPA==\",\"son\":1796288700000,\"pc\":\"c9f37a335713cdfd09d73992a0e284d7\",\"kart\":{\"v\":1,\"bag_id\":\"734f1be3b478b53f906aa2f9873c7eba\",\"platform\":\"android\",\"imza_acik\":\"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==\",\"kutu_acik\":\"BHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=\",\"olusma_ms\":1795683600000,\"etiket\":\"Pixel 8\",\"imza\":\"MEUCIQDiqGYOdonRTRqzmrHOrQqI/xX2KZgZ1DOcfDgk8Kr78gIgRgsMt8SROeoF859X/j8pRh5GPKR94eNtkWFKkdov15c=\"}}",
+   "gecerli": false,
+   "kod": "qr_baska_pc"
+  },
+  {
+   "ad": "başka PC ve bozuk kart: PC önce",
+   "ham": "{\"t\":\"eren-turne\",\"v\":1,\"tid\":\"4416d8f70ee35ca4\",\"sir\":\"kM+6jq8skEVEPR5zRJriPA==\",\"son\":1796288700000,\"pc\":\"c9f37a335713cdfd09d73992a0e284d7\",\"kart\":{\"v\":1,\"bag_id\":\"734f1be3b478b53f906aa2f9873c7eba\",\"platform\":\"android\",\"imza_acik\":\"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==\",\"kutu_acik\":\"BHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=\",\"olusma_ms\":1795683600000,\"etiket\":\"Pixel 8\",\"imza\":\"MEUCIBBj0o5fbb0C9Nyhg70qrB0b66FBKZ0x2ShHph8fSKmiAiEAs6j11ZDoxH1JNAE1PjHoLZe42C/wgy0oCSkiaLNFucc=\"}}",
+   "gecerli": false,
+   "kod": "qr_baska_pc"
+  },
+  {
+   "ad": "kart imzası tutmuyor",
+   "ham": "{\"t\":\"eren-turne\",\"v\":1,\"tid\":\"4416d8f70ee35ca4\",\"sir\":\"kM+6jq8skEVEPR5zRJriPA==\",\"son\":1796288700000,\"pc\":\"dd4643309fb6860270e48c8aaffdbe8c\",\"kart\":{\"v\":1,\"bag_id\":\"734f1be3b478b53f906aa2f9873c7eba\",\"platform\":\"android\",\"imza_acik\":\"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==\",\"kutu_acik\":\"BHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=\",\"olusma_ms\":1795683600000,\"etiket\":\"Pixel 8\",\"imza\":\"MEUCIBBj0o5fbb0C9Nyhg70qrB0b66FBKZ0x2ShHph8fSKmiAiEAs6j11ZDoxH1JNAE1PjHoLZe42C/wgy0oCSkiaLNFucc=\"}}",
+   "gecerli": false,
+   "kod": "kart_gecersiz"
+  },
+  {
+   "ad": "kart etiketi değiştirilmiş",
+   "ham": "{\"t\":\"eren-turne\",\"v\":1,\"tid\":\"4416d8f70ee35ca4\",\"sir\":\"kM+6jq8skEVEPR5zRJriPA==\",\"son\":1796288700000,\"pc\":\"dd4643309fb6860270e48c8aaffdbe8c\",\"kart\":{\"v\":1,\"bag_id\":\"734f1be3b478b53f906aa2f9873c7eba\",\"platform\":\"android\",\"imza_acik\":\"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==\",\"kutu_acik\":\"BHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=\",\"olusma_ms\":1795683600000,\"etiket\":\"iPad\",\"imza\":\"MEUCIQDiqGYOdonRTRqzmrHOrQqI/xX2KZgZ1DOcfDgk8Kr78gIgRgsMt8SROeoF859X/j8pRh5GPKR94eNtkWFKkdov15c=\"}}",
+   "gecerli": false,
+   "kod": "kart_gecersiz"
+  },
+  {
+   "ad": "kartta bilinmeyen alan",
+   "ham": "{\"t\":\"eren-turne\",\"v\":1,\"tid\":\"4416d8f70ee35ca4\",\"sir\":\"kM+6jq8skEVEPR5zRJriPA==\",\"son\":1796288700000,\"pc\":\"dd4643309fb6860270e48c8aaffdbe8c\",\"kart\":{\"v\":1,\"bag_id\":\"734f1be3b478b53f906aa2f9873c7eba\",\"platform\":\"android\",\"imza_acik\":\"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==\",\"kutu_acik\":\"BHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=\",\"olusma_ms\":1795683600000,\"etiket\":\"Pixel 8\",\"imza\":\"MEUCIQDiqGYOdonRTRqzmrHOrQqI/xX2KZgZ1DOcfDgk8Kr78gIgRgsMt8SROeoF859X/j8pRh5GPKR94eNtkWFKkdov15c=\",\"x\":1}}",
+   "gecerli": false,
+   "kod": "kart_gecersiz"
+  },
+  {
+   "ad": "kart bir dizi",
+   "ham": "{\"t\":\"eren-turne\",\"v\":1,\"tid\":\"4416d8f70ee35ca4\",\"sir\":\"kM+6jq8skEVEPR5zRJriPA==\",\"son\":1796288700000,\"pc\":\"dd4643309fb6860270e48c8aaffdbe8c\",\"kart\":[]}",
+   "gecerli": false,
+   "kod": "kart_gecersiz"
+  },
+  {
+   "ad": "kendi kartı",
+   "ham": "{\"t\":\"eren-turne\",\"v\":1,\"tid\":\"4416d8f70ee35ca4\",\"sir\":\"kM+6jq8skEVEPR5zRJriPA==\",\"son\":1796288700000,\"pc\":\"dd4643309fb6860270e48c8aaffdbe8c\",\"kart\":{\"v\":1,\"bag_id\":\"24d20b564ef3255a1f97aab81ed1fd4e\",\"platform\":\"ios\",\"imza_acik\":\"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEOQ+9wtDDvS6DwC4D1UyfDln6Y4Ppmdw3IIH5GWhHQA5VB/s0/j9IcRZ7bGQ581KZpp5MCjVv1rwJ+AFyAjbzHA==\",\"kutu_acik\":\"BCBGByoTK+N+FweddL0UXgXeDcXuAglHthPWd4ov1JSeareB5MwWVetSV1McGHekX6BmNBpMiDiz3lOuhY/0jOc=\",\"olusma_ms\":1795683600000,\"etiket\":\"Çalışma iPad'i\",\"imza\":\"MEUCIBBj0o5fbb0C9Nyhg70qrB0b66FBKZ0x2ShHph8fSKmiAiEAs6j11ZDoxH1JNAE1PjHoLZe42C/wgy0oCSkiaLNFucc=\"}}",
+   "gecerli": false,
+   "kod": "kendi_karti"
+  }
+ ]
+}

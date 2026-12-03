@@ -1,0 +1,267 @@
+{
+ "surum": 1,
+ "aciklama": "/vestiyer çerçeveleri. Geçersizlerde kod çözücünün kodudur (gecersiz_mesaj, protokol_uyumsuz, mesaj_cok_buyuk). SINAMA ANAHTARI: gerçek değildir, yalnız vektör içindir; türetimi 'eren-turne-test-anahtari-v1/<etiket>' girdili RFC 9180 DeriveKeyPair.",
+ "yukari": [
+  {
+   "ad": "hello",
+   "ham": "{\"v\":1,\"type\":\"hello\",\"device_id\":\"ipad-cihaz-01\",\"client_nonce\":\"UpcgzalnwD9vcy5Pq/9BGgV8R+JWIFIpLMuAyaRZEVc=\"}",
+   "gecerli": true,
+   "tur": "hello"
+  },
+  {
+   "ad": "auth_response",
+   "ham": "{\"v\":1,\"type\":\"auth_response\",\"signature\":\"MEUCIQDhHCAtb/9Ege1NXeJgxAvAirN1wA7ne1hGwiYXWi8BJgIgPfF3DGYjfwIdkRA0hTwmZyk5OMAnGzufDmAF94UO8Bs=\",\"kart\":{\"v\":1,\"bag_id\":\"24d20b564ef3255a1f97aab81ed1fd4e\",\"platform\":\"ios\",\"imza_acik\":\"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEOQ+9wtDDvS6DwC4D1UyfDln6Y4Ppmdw3IIH5GWhHQA5VB/s0/j9IcRZ7bGQ581KZpp5MCjVv1rwJ+AFyAjbzHA==\",\"kutu_acik\":\"BCBGByoTK+N+FweddL0UXgXeDcXuAglHthPWd4ov1JSeareB5MwWVetSV1McGHekX6BmNBpMiDiz3lOuhY/0jOc=\",\"olusma_ms\":1795683600000,\"etiket\":\"Çalışma iPad'i\",\"imza\":\"MEUCIBBj0o5fbb0C9Nyhg70qrB0b66FBKZ0x2ShHph8fSKmiAiEAs6j11ZDoxH1JNAE1PjHoLZe42C/wgy0oCSkiaLNFucc=\"},\"bag_imza\":\"MEYCIQCKO0LDIlLFZFrykySA+iqwEXjJmufPjs8JVcnrBgTlqAIhAKQTKxbOFG+OQfYt5wbW6uTLFcQrL4jZnlt+/cnHlpME\"}",
+   "gecerli": true,
+   "tur": "auth_response"
+  },
+  {
+   "ad": "koy",
+   "ham": "{\"v\":1,\"type\":\"koy\",\"istek_id\":\"k-1\",\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"zarf\":{\"v\":1,\"gonderen\":\"734f1be3b478b53f906aa2f9873c7eba\",\"alici\":\"24d20b564ef3255a1f97aab81ed1fd4e\",\"zarf_id\":\"d7471f0378c5917c6aa09f77cc2453fa\",\"olusma_ms\":1796284800000,\"enc\":\"BNTkani5NdQmEsdh5XP1lxHqD+x4KtM5Zr9uplYEvrHeBzthg717UOZR7Ijtt1XeX0N/BMWYsQfz7igdPSAb+5M=\",\"sifreli\":\"bhvVbFVxPv7pouCHmGwlye9q0+KINTADxKwQxa1pSWYOirOHC/pZDzyQhJNkjbxKp+5+qW9iqGKexuGqTWFh6J/7yOkA5fcPL+1K/QFhLffe0VOo0Jt7jjKRF9iMRugxSr7bzDeLnWSMNqU4t4WEg2YZ9dZC8iIFetqOraf8PGCTLNV283XIcCwyjmYuZVDOcV2O+A3CvStI7cWJM7+XFk9hNParWCKEurQJrKSlufqo6JKOLGnahHaah8jmssumZyL+25P/1c/iDsVuqDuY51SLQsSCirmDl51Yv/UpaNoCPgR5+4iKnjHFWDsdWg/MB4jWXyysANNmFXzskaT2eSj7ln8KIg09Nh1OHSnCu8Vbqrm5hIPJNVC0dLF/uWM7f4qRmNLU6kxYxtUtlQJ0XpNPK9boG36yDX+Hw0d0uAPHLHX9LlhWHvIMZI20GREG/x2VJRDsV13HBcU2C0S57z5Xv57AizHzC3YyoRmOcMu/MvYi8ZoHdnSyDlJAORQzvI3PepL6LAuwc4KkyJYTrn3scmTjq46xYMK3oO3n7r51HgeyROcyzTknmuHK84Y19QBD3IyFVw7qrY9Uc9dUGsXLsM5/sns45sTXnkyiFEzS04JhxkJbgqiUbywe93KeCPgYJkeZmSDtZhuUfrWp77h9vfYIripI0xcuvL69yEdxSp2EZWxu+GKN3WRJfysEOX9phsJ45+gOph9zaIqQT+Ursg1kaW7G0gZNb5nnTHLmlmKsopNCrlHjOOOiSQqBb5BCkLNASzp523PLugZiHtFHKVhqGIsf6qAD2ursHboM8Ih32Tr4vBSci7nJbTjahFub94g4iMYHmw9AAyZM/Ineu96j01p52EsAGu63hqs73h9XsaYTYKietPQtslVlMxrvvLCyKsQbV/tYCkNszYTY64qvQTTTphJRKphZQtt9aB8dvUpjDeU5/gV2RGc5uLnt7wlU5or5d5wqydBx7lz6jkSovg+Kp1YnUhy5YkpdrKhLNVsfBLgL8qgVL1G4DuV3U5a1c46bRAQyaipJCMukCd59rz3kFLejomF5qS6as3b47F/Zq6OrP+pvBc0QN5jM+9kG/Rw7qv8Zv613RIFvYVjHzQz4RacK/mWrVMReEYUniGpPZJDDO9TO++oPFcdhpuSd/3U5p2zqh9pgaMK9oc800gSegBL4yLDdEo9uP7VNLp32l/S4CIj1ju0smgon5YNHPLCone3R1U73uBA/T2HS6rFy1t5dhId2lRhvb8VYdPFmkJwBGTKOtukaIWeiF3G7ytG4utLMyAsW6ilNNzjCllOoa8yKTOb2l9rLmPC/3Q0h/OfcZ7i0EyE8VTRgZ9xH5S/AnIO9F1Qhyh/sgAL8uV4IuayunAX/ZTk=\",\"imza\":\"MEUCIQDbtRyIqPS4dGA1s3NwHnxQyOiFb1QMn3dOM976KJh44AIgWdnNA+kUmX0FJucMe2cus0+Q8rbSuN38dqT1uARO6Yw=\"}}",
+   "gecerli": true,
+   "tur": "koy"
+  },
+  {
+   "ad": "al ilk (kutu_id null)",
+   "ham": "{\"v\":1,\"type\":\"al\",\"kutu_id\":null,\"sonra_sira\":0}",
+   "gecerli": true,
+   "tur": "al"
+  },
+  {
+   "ad": "al onaylı, azami",
+   "ham": "{\"v\":1,\"type\":\"al\",\"kutu_id\":\"8197c0ac02d29e32\",\"sonra_sira\":17,\"azami\":50}",
+   "gecerli": true,
+   "tur": "al"
+  },
+  {
+   "ad": "geri_al hepsi",
+   "ham": "{\"v\":1,\"type\":\"geri_al\",\"istek_id\":\"g-1\"}",
+   "gecerli": true,
+   "tur": "geri_al"
+  },
+  {
+   "ad": "geri_al alıcı ve yuva",
+   "ham": "{\"v\":1,\"type\":\"geri_al\",\"istek_id\":\"g-2\",\"alici\":\"24d20b564ef3255a1f97aab81ed1fd4e\",\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\"}",
+   "gecerli": true,
+   "tur": "geri_al"
+  },
+  {
+   "ad": "v 2",
+   "ham": "{\"v\":2,\"type\":\"hello\",\"device_id\":\"ipad-cihaz-01\",\"client_nonce\":\"UpcgzalnwD9vcy5Pq/9BGgV8R+JWIFIpLMuAyaRZEVc=\"}",
+   "gecerli": false,
+   "kod": "protokol_uyumsuz"
+  },
+  {
+   "ad": "JSON değil",
+   "ham": "{",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "bilinmeyen tür",
+   "ham": "{\"v\":1,\"type\":\"iste\"}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "hello bilinmeyen alan",
+   "ham": "{\"v\":1,\"type\":\"hello\",\"device_id\":\"ipad-cihaz-01\",\"client_nonce\":\"UpcgzalnwD9vcy5Pq/9BGgV8R+JWIFIpLMuAyaRZEVc=\",\"bag_id\":\"24d20b564ef3255a1f97aab81ed1fd4e\"}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "koy alici alanı (zarf.alici kullanılır)",
+   "ham": "{\"v\":1,\"type\":\"koy\",\"istek_id\":\"k-2\",\"alici\":\"24d20b564ef3255a1f97aab81ed1fd4e\",\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"zarf\":{\"v\":1,\"gonderen\":\"734f1be3b478b53f906aa2f9873c7eba\",\"alici\":\"24d20b564ef3255a1f97aab81ed1fd4e\",\"zarf_id\":\"d7471f0378c5917c6aa09f77cc2453fa\",\"olusma_ms\":1796284800000,\"enc\":\"BNTkani5NdQmEsdh5XP1lxHqD+x4KtM5Zr9uplYEvrHeBzthg717UOZR7Ijtt1XeX0N/BMWYsQfz7igdPSAb+5M=\",\"sifreli\":\"bhvVbFVxPv7pouCHmGwlye9q0+KINTADxKwQxa1pSWYOirOHC/pZDzyQhJNkjbxKp+5+qW9iqGKexuGqTWFh6J/7yOkA5fcPL+1K/QFhLffe0VOo0Jt7jjKRF9iMRugxSr7bzDeLnWSMNqU4t4WEg2YZ9dZC8iIFetqOraf8PGCTLNV283XIcCwyjmYuZVDOcV2O+A3CvStI7cWJM7+XFk9hNParWCKEurQJrKSlufqo6JKOLGnahHaah8jmssumZyL+25P/1c/iDsVuqDuY51SLQsSCirmDl51Yv/UpaNoCPgR5+4iKnjHFWDsdWg/MB4jWXyysANNmFXzskaT2eSj7ln8KIg09Nh1OHSnCu8Vbqrm5hIPJNVC0dLF/uWM7f4qRmNLU6kxYxtUtlQJ0XpNPK9boG36yDX+Hw0d0uAPHLHX9LlhWHvIMZI20GREG/x2VJRDsV13HBcU2C0S57z5Xv57AizHzC3YyoRmOcMu/MvYi8ZoHdnSyDlJAORQzvI3PepL6LAuwc4KkyJYTrn3scmTjq46xYMK3oO3n7r51HgeyROcyzTknmuHK84Y19QBD3IyFVw7qrY9Uc9dUGsXLsM5/sns45sTXnkyiFEzS04JhxkJbgqiUbywe93KeCPgYJkeZmSDtZhuUfrWp77h9vfYIripI0xcuvL69yEdxSp2EZWxu+GKN3WRJfysEOX9phsJ45+gOph9zaIqQT+Ursg1kaW7G0gZNb5nnTHLmlmKsopNCrlHjOOOiSQqBb5BCkLNASzp523PLugZiHtFHKVhqGIsf6qAD2ursHboM8Ih32Tr4vBSci7nJbTjahFub94g4iMYHmw9AAyZM/Ineu96j01p52EsAGu63hqs73h9XsaYTYKietPQtslVlMxrvvLCyKsQbV/tYCkNszYTY64qvQTTTphJRKphZQtt9aB8dvUpjDeU5/gV2RGc5uLnt7wlU5or5d5wqydBx7lz6jkSovg+Kp1YnUhy5YkpdrKhLNVsfBLgL8qgVL1G4DuV3U5a1c46bRAQyaipJCMukCd59rz3kFLejomF5qS6as3b47F/Zq6OrP+pvBc0QN5jM+9kG/Rw7qv8Zv613RIFvYVjHzQz4RacK/mWrVMReEYUniGpPZJDDO9TO++oPFcdhpuSd/3U5p2zqh9pgaMK9oc800gSegBL4yLDdEo9uP7VNLp32l/S4CIj1ju0smgon5YNHPLCone3R1U73uBA/T2HS6rFy1t5dhId2lRhvb8VYdPFmkJwBGTKOtukaIWeiF3G7ytG4utLMyAsW6ilNNzjCllOoa8yKTOb2l9rLmPC/3Q0h/OfcZ7i0EyE8VTRgZ9xH5S/AnIO9F1Qhyh/sgAL8uV4IuayunAX/ZTk=\",\"imza\":\"MEUCIQDbtRyIqPS4dGA1s3NwHnxQyOiFb1QMn3dOM976KJh44AIgWdnNA+kUmX0FJucMe2cus0+Q8rbSuN38dqT1uARO6Yw=\"}}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "koy yuva 31 hex",
+   "ham": "{\"v\":1,\"type\":\"koy\",\"istek_id\":\"k-3\",\"yuva\":\"5a731f7069f8d68b872a88ac7dd2d0f\",\"zarf\":{\"v\":1,\"gonderen\":\"734f1be3b478b53f906aa2f9873c7eba\",\"alici\":\"24d20b564ef3255a1f97aab81ed1fd4e\",\"zarf_id\":\"d7471f0378c5917c6aa09f77cc2453fa\",\"olusma_ms\":1796284800000,\"enc\":\"BNTkani5NdQmEsdh5XP1lxHqD+x4KtM5Zr9uplYEvrHeBzthg717UOZR7Ijtt1XeX0N/BMWYsQfz7igdPSAb+5M=\",\"sifreli\":\"bhvVbFVxPv7pouCHmGwlye9q0+KINTADxKwQxa1pSWYOirOHC/pZDzyQhJNkjbxKp+5+qW9iqGKexuGqTWFh6J/7yOkA5fcPL+1K/QFhLffe0VOo0Jt7jjKRF9iMRugxSr7bzDeLnWSMNqU4t4WEg2YZ9dZC8iIFetqOraf8PGCTLNV283XIcCwyjmYuZVDOcV2O+A3CvStI7cWJM7+XFk9hNParWCKEurQJrKSlufqo6JKOLGnahHaah8jmssumZyL+25P/1c/iDsVuqDuY51SLQsSCirmDl51Yv/UpaNoCPgR5+4iKnjHFWDsdWg/MB4jWXyysANNmFXzskaT2eSj7ln8KIg09Nh1OHSnCu8Vbqrm5hIPJNVC0dLF/uWM7f4qRmNLU6kxYxtUtlQJ0XpNPK9boG36yDX+Hw0d0uAPHLHX9LlhWHvIMZI20GREG/x2VJRDsV13HBcU2C0S57z5Xv57AizHzC3YyoRmOcMu/MvYi8ZoHdnSyDlJAORQzvI3PepL6LAuwc4KkyJYTrn3scmTjq46xYMK3oO3n7r51HgeyROcyzTknmuHK84Y19QBD3IyFVw7qrY9Uc9dUGsXLsM5/sns45sTXnkyiFEzS04JhxkJbgqiUbywe93KeCPgYJkeZmSDtZhuUfrWp77h9vfYIripI0xcuvL69yEdxSp2EZWxu+GKN3WRJfysEOX9phsJ45+gOph9zaIqQT+Ursg1kaW7G0gZNb5nnTHLmlmKsopNCrlHjOOOiSQqBb5BCkLNASzp523PLugZiHtFHKVhqGIsf6qAD2ursHboM8Ih32Tr4vBSci7nJbTjahFub94g4iMYHmw9AAyZM/Ineu96j01p52EsAGu63hqs73h9XsaYTYKietPQtslVlMxrvvLCyKsQbV/tYCkNszYTY64qvQTTTphJRKphZQtt9aB8dvUpjDeU5/gV2RGc5uLnt7wlU5or5d5wqydBx7lz6jkSovg+Kp1YnUhy5YkpdrKhLNVsfBLgL8qgVL1G4DuV3U5a1c46bRAQyaipJCMukCd59rz3kFLejomF5qS6as3b47F/Zq6OrP+pvBc0QN5jM+9kG/Rw7qv8Zv613RIFvYVjHzQz4RacK/mWrVMReEYUniGpPZJDDO9TO++oPFcdhpuSd/3U5p2zqh9pgaMK9oc800gSegBL4yLDdEo9uP7VNLp32l/S4CIj1ju0smgon5YNHPLCone3R1U73uBA/T2HS6rFy1t5dhId2lRhvb8VYdPFmkJwBGTKOtukaIWeiF3G7ytG4utLMyAsW6ilNNzjCllOoa8yKTOb2l9rLmPC/3Q0h/OfcZ7i0EyE8VTRgZ9xH5S/AnIO9F1Qhyh/sgAL8uV4IuayunAX/ZTk=\",\"imza\":\"MEUCIQDbtRyIqPS4dGA1s3NwHnxQyOiFb1QMn3dOM976KJh44AIgWdnNA+kUmX0FJucMe2cus0+Q8rbSuN38dqT1uARO6Yw=\"}}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "koy zarf bozuk",
+   "ham": "{\"v\":1,\"type\":\"koy\",\"istek_id\":\"k-4\",\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"zarf\":{\"v\":1,\"gonderen\":\"734f1be3b478b53f906aa2f9873c7eba\",\"alici\":\"24d20b564ef3255a1f97aab81ed1fd4e\",\"zarf_id\":\"d7471f0378c5917c6aa09f77cc2453fa\",\"olusma_ms\":1796284800000,\"enc\":\"BNTkani5NdQmEsdh5XP1lxHqD+x4KtM5Zr9uplYEvrHeBzthg717UOZR7Ijtt1XeX0N/BMWYsQfz7igdPSAb+5M=\",\"sifreli\":\"bhvVbFVxPv7pouCHmGwlye9q0+KINTADxKwQxa1pSWYOirOHC/pZDzyQhJNkjbxKp+5+qW9iqGKexuGqTWFh6J/7yOkA5fcPL+1K/QFhLffe0VOo0Jt7jjKRF9iMRugxSr7bzDeLnWSMNqU4t4WEg2YZ9dZC8iIFetqOraf8PGCTLNV283XIcCwyjmYuZVDOcV2O+A3CvStI7cWJM7+XFk9hNParWCKEurQJrKSlufqo6JKOLGnahHaah8jmssumZyL+25P/1c/iDsVuqDuY51SLQsSCirmDl51Yv/UpaNoCPgR5+4iKnjHFWDsdWg/MB4jWXyysANNmFXzskaT2eSj7ln8KIg09Nh1OHSnCu8Vbqrm5hIPJNVC0dLF/uWM7f4qRmNLU6kxYxtUtlQJ0XpNPK9boG36yDX+Hw0d0uAPHLHX9LlhWHvIMZI20GREG/x2VJRDsV13HBcU2C0S57z5Xv57AizHzC3YyoRmOcMu/MvYi8ZoHdnSyDlJAORQzvI3PepL6LAuwc4KkyJYTrn3scmTjq46xYMK3oO3n7r51HgeyROcyzTknmuHK84Y19QBD3IyFVw7qrY9Uc9dUGsXLsM5/sns45sTXnkyiFEzS04JhxkJbgqiUbywe93KeCPgYJkeZmSDtZhuUfrWp77h9vfYIripI0xcuvL69yEdxSp2EZWxu+GKN3WRJfysEOX9phsJ45+gOph9zaIqQT+Ursg1kaW7G0gZNb5nnTHLmlmKsopNCrlHjOOOiSQqBb5BCkLNASzp523PLugZiHtFHKVhqGIsf6qAD2ursHboM8Ih32Tr4vBSci7nJbTjahFub94g4iMYHmw9AAyZM/Ineu96j01p52EsAGu63hqs73h9XsaYTYKietPQtslVlMxrvvLCyKsQbV/tYCkNszYTY64qvQTTTphJRKphZQtt9aB8dvUpjDeU5/gV2RGc5uLnt7wlU5or5d5wqydBx7lz6jkSovg+Kp1YnUhy5YkpdrKhLNVsfBLgL8qgVL1G4DuV3U5a1c46bRAQyaipJCMukCd59rz3kFLejomF5qS6as3b47F/Zq6OrP+pvBc0QN5jM+9kG/Rw7qv8Zv613RIFvYVjHzQz4RacK/mWrVMReEYUniGpPZJDDO9TO++oPFcdhpuSd/3U5p2zqh9pgaMK9oc800gSegBL4yLDdEo9uP7VNLp32l/S4CIj1ju0smgon5YNHPLCone3R1U73uBA/T2HS6rFy1t5dhId2lRhvb8VYdPFmkJwBGTKOtukaIWeiF3G7ytG4utLMyAsW6ilNNzjCllOoa8yKTOb2l9rLmPC/3Q0h/OfcZ7i0EyE8VTRgZ9xH5S/AnIO9F1Qhyh/sgAL8uV4IuayunAX/ZTk=\"}}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "al azami 101",
+   "ham": "{\"v\":1,\"type\":\"al\",\"kutu_id\":\"8197c0ac02d29e32\",\"sonra_sira\":0,\"azami\":101}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "geri_al istek_id boşluklu",
+   "ham": "{\"v\":1,\"type\":\"geri_al\",\"istek_id\":\"g 1\"}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "auth_response kart bozuk",
+   "ham": "{\"v\":1,\"type\":\"auth_response\",\"signature\":\"MEUCIQDhHCAtb/9Ege1NXeJgxAvAirN1wA7ne1hGwiYXWi8BJgIgPfF3DGYjfwIdkRA0hTwmZyk5OMAnGzufDmAF94UO8Bs=\",\"kart\":{\"v\":1,\"bag_id\":\"734f1be3b478b53f906aa2f9873c7eba\",\"platform\":\"ios\",\"imza_acik\":\"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEOQ+9wtDDvS6DwC4D1UyfDln6Y4Ppmdw3IIH5GWhHQA5VB/s0/j9IcRZ7bGQ581KZpp5MCjVv1rwJ+AFyAjbzHA==\",\"kutu_acik\":\"BCBGByoTK+N+FweddL0UXgXeDcXuAglHthPWd4ov1JSeareB5MwWVetSV1McGHekX6BmNBpMiDiz3lOuhY/0jOc=\",\"olusma_ms\":1795683600000,\"etiket\":\"Çalışma iPad'i\",\"imza\":\"MEUCIBBj0o5fbb0C9Nyhg70qrB0b66FBKZ0x2ShHph8fSKmiAiEAs6j11ZDoxH1JNAE1PjHoLZe42C/wgy0oCSkiaLNFucc=\"},\"bag_imza\":\"MEYCIQCKO0LDIlLFZFrykySA+iqwEXjJmufPjs8JVcnrBgTlqAIhAKQTKxbOFG+OQfYt5wbW6uTLFcQrL4jZnlt+/cnHlpME\"}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  }
+ ],
+ "asagi": [
+  {
+   "ad": "auth_challenge",
+   "ham": "{\"v\":1,\"type\":\"auth_challenge\",\"server_nonce\":\"V5LbdjMHoOx8kPQqjw9ZkNQgzLfof8GnMQEzQe/CFD8=\",\"server_signature\":\"MEUCIQCthXbhoORFtSdFZpgOlRm65me2Gs7kpaGv7DYxidFkggIgeQvAtBJvW2gbrS32euno3GtJi1pLkbbnBw9odVA1IY4=\"}",
+   "gecerli": true,
+   "tur": "auth_challenge"
+  },
+  {
+   "ad": "welcome",
+   "ham": "{\"v\":1,\"type\":\"welcome\",\"kutu_id\":\"8197c0ac02d29e32\",\"son_sira\":5,\"server_time_ms\":1796288400000,\"kota\":{\"azami_bayt\":33554432,\"kullanilan_bayt\":4200,\"azami_zarf\":2000}}",
+   "gecerli": true,
+   "tur": "welcome"
+  },
+  {
+   "ad": "sonuc koy",
+   "ham": "{\"v\":1,\"type\":\"sonuc\",\"istek_id\":\"k-1\",\"ok\":true,\"sira\":6}",
+   "gecerli": true,
+   "tur": "sonuc"
+  },
+  {
+   "ad": "sonuc geri_al",
+   "ham": "{\"v\":1,\"type\":\"sonuc\",\"istek_id\":\"g-1\",\"ok\":true,\"silinen\":2}",
+   "gecerli": true,
+   "tur": "sonuc"
+  },
+  {
+   "ad": "sonuc kota_asildi",
+   "ham": "{\"v\":1,\"type\":\"sonuc\",\"istek_id\":\"k-1\",\"ok\":false,\"code\":\"kota_asildi\"}",
+   "gecerli": true,
+   "tur": "sonuc"
+  },
+  {
+   "ad": "kutu (ikinci zarf bozuk: çerçeve yine geçerli, alıcı zarfı ayrıca reddeder)",
+   "ham": "{\"v\":1,\"type\":\"kutu\",\"kutu_id\":\"8197c0ac02d29e32\",\"zarflar\":[{\"sira\":3,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288340000,\"zarf\":{\"v\":1,\"gonderen\":\"734f1be3b478b53f906aa2f9873c7eba\",\"alici\":\"24d20b564ef3255a1f97aab81ed1fd4e\",\"zarf_id\":\"d7471f0378c5917c6aa09f77cc2453fa\",\"olusma_ms\":1796284800000,\"enc\":\"BNTkani5NdQmEsdh5XP1lxHqD+x4KtM5Zr9uplYEvrHeBzthg717UOZR7Ijtt1XeX0N/BMWYsQfz7igdPSAb+5M=\",\"sifreli\":\"bhvVbFVxPv7pouCHmGwlye9q0+KINTADxKwQxa1pSWYOirOHC/pZDzyQhJNkjbxKp+5+qW9iqGKexuGqTWFh6J/7yOkA5fcPL+1K/QFhLffe0VOo0Jt7jjKRF9iMRugxSr7bzDeLnWSMNqU4t4WEg2YZ9dZC8iIFetqOraf8PGCTLNV283XIcCwyjmYuZVDOcV2O+A3CvStI7cWJM7+XFk9hNParWCKEurQJrKSlufqo6JKOLGnahHaah8jmssumZyL+25P/1c/iDsVuqDuY51SLQsSCirmDl51Yv/UpaNoCPgR5+4iKnjHFWDsdWg/MB4jWXyysANNmFXzskaT2eSj7ln8KIg09Nh1OHSnCu8Vbqrm5hIPJNVC0dLF/uWM7f4qRmNLU6kxYxtUtlQJ0XpNPK9boG36yDX+Hw0d0uAPHLHX9LlhWHvIMZI20GREG/x2VJRDsV13HBcU2C0S57z5Xv57AizHzC3YyoRmOcMu/MvYi8ZoHdnSyDlJAORQzvI3PepL6LAuwc4KkyJYTrn3scmTjq46xYMK3oO3n7r51HgeyROcyzTknmuHK84Y19QBD3IyFVw7qrY9Uc9dUGsXLsM5/sns45sTXnkyiFEzS04JhxkJbgqiUbywe93KeCPgYJkeZmSDtZhuUfrWp77h9vfYIripI0xcuvL69yEdxSp2EZWxu+GKN3WRJfysEOX9phsJ45+gOph9zaIqQT+Ursg1kaW7G0gZNb5nnTHLmlmKsopNCrlHjOOOiSQqBb5BCkLNASzp523PLugZiHtFHKVhqGIsf6qAD2ursHboM8Ih32Tr4vBSci7nJbTjahFub94g4iMYHmw9AAyZM/Ineu96j01p52EsAGu63hqs73h9XsaYTYKietPQtslVlMxrvvLCyKsQbV/tYCkNszYTY64qvQTTTphJRKphZQtt9aB8dvUpjDeU5/gV2RGc5uLnt7wlU5or5d5wqydBx7lz6jkSovg+Kp1YnUhy5YkpdrKhLNVsfBLgL8qgVL1G4DuV3U5a1c46bRAQyaipJCMukCd59rz3kFLejomF5qS6as3b47F/Zq6OrP+pvBc0QN5jM+9kG/Rw7qv8Zv613RIFvYVjHzQz4RacK/mWrVMReEYUniGpPZJDDO9TO++oPFcdhpuSd/3U5p2zqh9pgaMK9oc800gSegBL4yLDdEo9uP7VNLp32l/S4CIj1ju0smgon5YNHPLCone3R1U73uBA/T2HS6rFy1t5dhId2lRhvb8VYdPFmkJwBGTKOtukaIWeiF3G7ytG4utLMyAsW6ilNNzjCllOoa8yKTOb2l9rLmPC/3Q0h/OfcZ7i0EyE8VTRgZ9xH5S/AnIO9F1Qhyh/sgAL8uV4IuayunAX/ZTk=\",\"imza\":\"MEUCIQDbtRyIqPS4dGA1s3NwHnxQyOiFb1QMn3dOM976KJh44AIgWdnNA+kUmX0FJucMe2cus0+Q8rbSuN38dqT1uARO6Yw=\"}},{\"sira\":5,\"yuva\":\"ad4063bd788deb6e33c38277838197a0\",\"konma_ms\":1796288370000,\"zarf\":{\"v\":1,\"bozuk\":true}}],\"son_sira\":5,\"devami\":false}",
+   "gecerli": true,
+   "tur": "kutu"
+  },
+  {
+   "ad": "kutu boş",
+   "ham": "{\"v\":1,\"type\":\"kutu\",\"kutu_id\":\"8197c0ac02d29e32\",\"zarflar\":[],\"son_sira\":5,\"devami\":false}",
+   "gecerli": true,
+   "tur": "kutu"
+  },
+  {
+   "ad": "haber",
+   "ham": "{\"v\":1,\"type\":\"haber\",\"son_sira\":6}",
+   "gecerli": true,
+   "tur": "haber"
+  },
+  {
+   "ad": "error kart_gecersiz",
+   "ham": "{\"v\":1,\"type\":\"error\",\"code\":\"kart_gecersiz\"}",
+   "gecerli": true,
+   "tur": "error"
+  },
+  {
+   "ad": "sonuc ok ve code",
+   "ham": "{\"v\":1,\"type\":\"sonuc\",\"istek_id\":\"k-1\",\"ok\":true,\"code\":\"cok_sik\"}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "sonuc başarısız, code yok",
+   "ham": "{\"v\":1,\"type\":\"sonuc\",\"istek_id\":\"k-1\",\"ok\":false}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "kutu sıra artmıyor",
+   "ham": "{\"v\":1,\"type\":\"kutu\",\"kutu_id\":\"8197c0ac02d29e32\",\"zarflar\":[{\"sira\":5,\"yuva\":\"ad4063bd788deb6e33c38277838197a0\",\"konma_ms\":1796288370000,\"zarf\":{\"v\":1,\"bozuk\":true}},{\"sira\":3,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288340000,\"zarf\":{\"v\":1,\"gonderen\":\"734f1be3b478b53f906aa2f9873c7eba\",\"alici\":\"24d20b564ef3255a1f97aab81ed1fd4e\",\"zarf_id\":\"d7471f0378c5917c6aa09f77cc2453fa\",\"olusma_ms\":1796284800000,\"enc\":\"BNTkani5NdQmEsdh5XP1lxHqD+x4KtM5Zr9uplYEvrHeBzthg717UOZR7Ijtt1XeX0N/BMWYsQfz7igdPSAb+5M=\",\"sifreli\":\"bhvVbFVxPv7pouCHmGwlye9q0+KINTADxKwQxa1pSWYOirOHC/pZDzyQhJNkjbxKp+5+qW9iqGKexuGqTWFh6J/7yOkA5fcPL+1K/QFhLffe0VOo0Jt7jjKRF9iMRugxSr7bzDeLnWSMNqU4t4WEg2YZ9dZC8iIFetqOraf8PGCTLNV283XIcCwyjmYuZVDOcV2O+A3CvStI7cWJM7+XFk9hNParWCKEurQJrKSlufqo6JKOLGnahHaah8jmssumZyL+25P/1c/iDsVuqDuY51SLQsSCirmDl51Yv/UpaNoCPgR5+4iKnjHFWDsdWg/MB4jWXyysANNmFXzskaT2eSj7ln8KIg09Nh1OHSnCu8Vbqrm5hIPJNVC0dLF/uWM7f4qRmNLU6kxYxtUtlQJ0XpNPK9boG36yDX+Hw0d0uAPHLHX9LlhWHvIMZI20GREG/x2VJRDsV13HBcU2C0S57z5Xv57AizHzC3YyoRmOcMu/MvYi8ZoHdnSyDlJAORQzvI3PepL6LAuwc4KkyJYTrn3scmTjq46xYMK3oO3n7r51HgeyROcyzTknmuHK84Y19QBD3IyFVw7qrY9Uc9dUGsXLsM5/sns45sTXnkyiFEzS04JhxkJbgqiUbywe93KeCPgYJkeZmSDtZhuUfrWp77h9vfYIripI0xcuvL69yEdxSp2EZWxu+GKN3WRJfysEOX9phsJ45+gOph9zaIqQT+Ursg1kaW7G0gZNb5nnTHLmlmKsopNCrlHjOOOiSQqBb5BCkLNASzp523PLugZiHtFHKVhqGIsf6qAD2ursHboM8Ih32Tr4vBSci7nJbTjahFub94g4iMYHmw9AAyZM/Ineu96j01p52EsAGu63hqs73h9XsaYTYKietPQtslVlMxrvvLCyKsQbV/tYCkNszYTY64qvQTTTphJRKphZQtt9aB8dvUpjDeU5/gV2RGc5uLnt7wlU5or5d5wqydBx7lz6jkSovg+Kp1YnUhy5YkpdrKhLNVsfBLgL8qgVL1G4DuV3U5a1c46bRAQyaipJCMukCd59rz3kFLejomF5qS6as3b47F/Zq6OrP+pvBc0QN5jM+9kG/Rw7qv8Zv613RIFvYVjHzQz4RacK/mWrVMReEYUniGpPZJDDO9TO++oPFcdhpuSd/3U5p2zqh9pgaMK9oc800gSegBL4yLDdEo9uP7VNLp32l/S4CIj1ju0smgon5YNHPLCone3R1U73uBA/T2HS6rFy1t5dhId2lRhvb8VYdPFmkJwBGTKOtukaIWeiF3G7ytG4utLMyAsW6ilNNzjCllOoa8yKTOb2l9rLmPC/3Q0h/OfcZ7i0EyE8VTRgZ9xH5S/AnIO9F1Qhyh/sgAL8uV4IuayunAX/ZTk=\",\"imza\":\"MEUCIQDbtRyIqPS4dGA1s3NwHnxQyOiFb1QMn3dOM976KJh44AIgWdnNA+kUmX0FJucMe2cus0+Q8rbSuN38dqT1uARO6Yw=\"}}],\"son_sira\":5,\"devami\":false}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "kutu sıra son_sira'yı aşıyor",
+   "ham": "{\"v\":1,\"type\":\"kutu\",\"kutu_id\":\"8197c0ac02d29e32\",\"zarflar\":[{\"sira\":3,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288340000,\"zarf\":{\"v\":1,\"gonderen\":\"734f1be3b478b53f906aa2f9873c7eba\",\"alici\":\"24d20b564ef3255a1f97aab81ed1fd4e\",\"zarf_id\":\"d7471f0378c5917c6aa09f77cc2453fa\",\"olusma_ms\":1796284800000,\"enc\":\"BNTkani5NdQmEsdh5XP1lxHqD+x4KtM5Zr9uplYEvrHeBzthg717UOZR7Ijtt1XeX0N/BMWYsQfz7igdPSAb+5M=\",\"sifreli\":\"bhvVbFVxPv7pouCHmGwlye9q0+KINTADxKwQxa1pSWYOirOHC/pZDzyQhJNkjbxKp+5+qW9iqGKexuGqTWFh6J/7yOkA5fcPL+1K/QFhLffe0VOo0Jt7jjKRF9iMRugxSr7bzDeLnWSMNqU4t4WEg2YZ9dZC8iIFetqOraf8PGCTLNV283XIcCwyjmYuZVDOcV2O+A3CvStI7cWJM7+XFk9hNParWCKEurQJrKSlufqo6JKOLGnahHaah8jmssumZyL+25P/1c/iDsVuqDuY51SLQsSCirmDl51Yv/UpaNoCPgR5+4iKnjHFWDsdWg/MB4jWXyysANNmFXzskaT2eSj7ln8KIg09Nh1OHSnCu8Vbqrm5hIPJNVC0dLF/uWM7f4qRmNLU6kxYxtUtlQJ0XpNPK9boG36yDX+Hw0d0uAPHLHX9LlhWHvIMZI20GREG/x2VJRDsV13HBcU2C0S57z5Xv57AizHzC3YyoRmOcMu/MvYi8ZoHdnSyDlJAORQzvI3PepL6LAuwc4KkyJYTrn3scmTjq46xYMK3oO3n7r51HgeyROcyzTknmuHK84Y19QBD3IyFVw7qrY9Uc9dUGsXLsM5/sns45sTXnkyiFEzS04JhxkJbgqiUbywe93KeCPgYJkeZmSDtZhuUfrWp77h9vfYIripI0xcuvL69yEdxSp2EZWxu+GKN3WRJfysEOX9phsJ45+gOph9zaIqQT+Ursg1kaW7G0gZNb5nnTHLmlmKsopNCrlHjOOOiSQqBb5BCkLNASzp523PLugZiHtFHKVhqGIsf6qAD2ursHboM8Ih32Tr4vBSci7nJbTjahFub94g4iMYHmw9AAyZM/Ineu96j01p52EsAGu63hqs73h9XsaYTYKietPQtslVlMxrvvLCyKsQbV/tYCkNszYTY64qvQTTTphJRKphZQtt9aB8dvUpjDeU5/gV2RGc5uLnt7wlU5or5d5wqydBx7lz6jkSovg+Kp1YnUhy5YkpdrKhLNVsfBLgL8qgVL1G4DuV3U5a1c46bRAQyaipJCMukCd59rz3kFLejomF5qS6as3b47F/Zq6OrP+pvBc0QN5jM+9kG/Rw7qv8Zv613RIFvYVjHzQz4RacK/mWrVMReEYUniGpPZJDDO9TO++oPFcdhpuSd/3U5p2zqh9pgaMK9oc800gSegBL4yLDdEo9uP7VNLp32l/S4CIj1ju0smgon5YNHPLCone3R1U73uBA/T2HS6rFy1t5dhId2lRhvb8VYdPFmkJwBGTKOtukaIWeiF3G7ytG4utLMyAsW6ilNNzjCllOoa8yKTOb2l9rLmPC/3Q0h/OfcZ7i0EyE8VTRgZ9xH5S/AnIO9F1Qhyh/sgAL8uV4IuayunAX/ZTk=\",\"imza\":\"MEUCIQDbtRyIqPS4dGA1s3NwHnxQyOiFb1QMn3dOM976KJh44AIgWdnNA+kUmX0FJucMe2cus0+Q8rbSuN38dqT1uARO6Yw=\"}},{\"sira\":5,\"yuva\":\"ad4063bd788deb6e33c38277838197a0\",\"konma_ms\":1796288370000,\"zarf\":{\"v\":1,\"bozuk\":true}}],\"son_sira\":4,\"devami\":false}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "kutu 101 zarf",
+   "ham": "{\"v\":1,\"type\":\"kutu\",\"kutu_id\":\"8197c0ac02d29e32\",\"zarflar\":[{\"sira\":1,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":2,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":3,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":4,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":5,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":6,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":7,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":8,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":9,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":10,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":11,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":12,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":13,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":14,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":15,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":16,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":17,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":18,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":19,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":20,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":21,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":22,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":23,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":24,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":25,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":26,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":27,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":28,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":29,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":30,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":31,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":32,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":33,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":34,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":35,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":36,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":37,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":38,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":39,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":40,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":41,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":42,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":43,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":44,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":45,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":46,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":47,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":48,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":49,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":50,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":51,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":52,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":53,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":54,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":55,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":56,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":57,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":58,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":59,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":60,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":61,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":62,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":63,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":64,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":65,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":66,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":67,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":68,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":69,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":70,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":71,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":72,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":73,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":74,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":75,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":76,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":77,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":78,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":79,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":80,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":81,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":82,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":83,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":84,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":85,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":86,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":87,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":88,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":89,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":90,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":91,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":92,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":93,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":94,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":95,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":96,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":97,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":98,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":99,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":100,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}},{\"sira\":101,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{}}],\"son_sira\":101,\"devami\":true}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "welcome kutu_id null",
+   "ham": "{\"v\":1,\"type\":\"welcome\",\"kutu_id\":null,\"son_sira\":0,\"server_time_ms\":1796288400000,\"kota\":{\"azami_bayt\":1,\"kullanilan_bayt\":0,\"azami_zarf\":1}}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "error başka kanalın kodu",
+   "ham": "{\"v\":1,\"type\":\"error\",\"code\":\"kapali\"}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "v 2",
+   "ham": "{\"v\":2,\"type\":\"haber\",\"son_sira\":6}",
+   "gecerli": false,
+   "kod": "protokol_uyumsuz"
+  }
+ ],
+ "imza": {
+  "metinler": {
+   "kimlik": [
+    {
+     "girdi": {
+      "rol": "cihaz",
+      "device_id": "ipad-cihaz-01",
+      "client_nonce": "UpcgzalnwD9vcy5Pq/9BGgV8R+JWIFIpLMuAyaRZEVc=",
+      "server_nonce": "V5LbdjMHoOx8kPQqjw9ZkNQgzLfof8GnMQEzQe/CFD8="
+     },
+     "metin": "eren-vestiyer-auth-v1\ncihaz\nkanal:vestiyer\nkapsam:ajanda\nipad-cihaz-01\nUpcgzalnwD9vcy5Pq/9BGgV8R+JWIFIpLMuAyaRZEVc=\nV5LbdjMHoOx8kPQqjw9ZkNQgzLfof8GnMQEzQe/CFD8="
+    },
+    {
+     "girdi": {
+      "rol": "pc",
+      "device_id": "ipad-cihaz-01",
+      "client_nonce": "UpcgzalnwD9vcy5Pq/9BGgV8R+JWIFIpLMuAyaRZEVc=",
+      "server_nonce": "V5LbdjMHoOx8kPQqjw9ZkNQgzLfof8GnMQEzQe/CFD8="
+     },
+     "metin": "eren-vestiyer-auth-v1\npc\nkanal:vestiyer\nkapsam:ajanda\nipad-cihaz-01\nUpcgzalnwD9vcy5Pq/9BGgV8R+JWIFIpLMuAyaRZEVc=\nV5LbdjMHoOx8kPQqjw9ZkNQgzLfof8GnMQEzQe/CFD8="
+    }
+   ],
+   "bag": [
+    {
+     "girdi": {
+      "device_id": "ipad-cihaz-01",
+      "client_nonce": "UpcgzalnwD9vcy5Pq/9BGgV8R+JWIFIpLMuAyaRZEVc=",
+      "server_nonce": "V5LbdjMHoOx8kPQqjw9ZkNQgzLfof8GnMQEzQe/CFD8=",
+      "bag_id": "24d20b564ef3255a1f97aab81ed1fd4e"
+     },
+     "metin": "eren-vestiyer-bag-v1\nipad-cihaz-01\n24d20b564ef3255a1f97aab81ed1fd4e\nUpcgzalnwD9vcy5Pq/9BGgV8R+JWIFIpLMuAyaRZEVc=\nV5LbdjMHoOx8kPQqjw9ZkNQgzLfof8GnMQEzQe/CFD8="
+    }
+   ]
+  },
+  "ornekler": [
+   {
+    "ad": "cihaz kimlik imzası (iPad'in PC eşleşme anahtarı)",
+    "acik_anahtar": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEE+1RZT4lBSSMZz4aCdFF++7oZJyT5jD6HbRL21GpHp6RrI2Z4o79eE6MBzd5jOAS7g77AV5ADT3mBsQSGJ1QHg==",
+    "metin": "eren-vestiyer-auth-v1\ncihaz\nkanal:vestiyer\nkapsam:ajanda\nipad-cihaz-01\nUpcgzalnwD9vcy5Pq/9BGgV8R+JWIFIpLMuAyaRZEVc=\nV5LbdjMHoOx8kPQqjw9ZkNQgzLfof8GnMQEzQe/CFD8=",
+    "imza": "MEUCIQDhHCAtb/9Ege1NXeJgxAvAirN1wA7ne1hGwiYXWi8BJgIgPfF3DGYjfwIdkRA0hTwmZyk5OMAnGzufDmAF94UO8Bs="
+   },
+   {
+    "ad": "PC kimlik imzası",
+    "acik_anahtar": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEYUYe17n0TBJwtuMi1B7QjlTfI+L0sgNmflsNbRNogpNc9L0Jg/RaBWirhU4KYvHFUWEtseDzoZBHgCYD4x2Onw==",
+    "metin": "eren-vestiyer-auth-v1\npc\nkanal:vestiyer\nkapsam:ajanda\nipad-cihaz-01\nUpcgzalnwD9vcy5Pq/9BGgV8R+JWIFIpLMuAyaRZEVc=\nV5LbdjMHoOx8kPQqjw9ZkNQgzLfof8GnMQEzQe/CFD8=",
+    "imza": "MEUCIQCthXbhoORFtSdFZpgOlRm65me2Gs7kpaGv7DYxidFkggIgeQvAtBJvW2gbrS32euno3GtJi1pLkbbnBw9odVA1IY4="
+   },
+   {
+    "ad": "bağ imzası (iPad'in bağ imza anahtarı)",
+    "acik_anahtar": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEOQ+9wtDDvS6DwC4D1UyfDln6Y4Ppmdw3IIH5GWhHQA5VB/s0/j9IcRZ7bGQ581KZpp5MCjVv1rwJ+AFyAjbzHA==",
+    "metin": "eren-vestiyer-bag-v1\nipad-cihaz-01\n24d20b564ef3255a1f97aab81ed1fd4e\nUpcgzalnwD9vcy5Pq/9BGgV8R+JWIFIpLMuAyaRZEVc=\nV5LbdjMHoOx8kPQqjw9ZkNQgzLfof8GnMQEzQe/CFD8=",
+    "imza": "MEYCIQCKO0LDIlLFZFrykySA+iqwEXjJmufPjs8JVcnrBgTlqAIhAKQTKxbOFG+OQfYt5wbW6uTLFcQrL4jZnlt+/cnHlpME"
+   }
+  ]
+ }
+}
