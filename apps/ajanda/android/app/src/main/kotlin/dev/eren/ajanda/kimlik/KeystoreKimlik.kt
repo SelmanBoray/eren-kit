@@ -63,8 +63,12 @@ class KeystoreKimlik internal constructor(
     }
 
     override fun anahtariSil(): Unit = kabuk("anahtar silme") {
-        anahtar.sil()
-        pcAnahtari?.sil()
+        // Cihaz anahtarının silinmesi düşse de PC anahtarının kopyası silinir (hata yine bildirilir).
+        try {
+            anahtar.sil()
+        } finally {
+            pcAnahtari?.sil()
+        }
     }
 
     private inline fun <T> kabuk(ne: String, blok: () -> T): T =

@@ -3,6 +3,7 @@ package dev.eren.ajanda.kimlik
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -61,6 +62,23 @@ class PcAnahtariTest {
 
         kabuk.anahtariSil()
         assertTrue(cihaz.silindi)
+        assertNull(pa.oku())
+        assertFalse(f.exists())
+    }
+
+    /** İnceleme 6: cihaz anahtarının silinmesi düşse de PC anahtarının kopyası silinir; hata yine bildirilir. */
+    @Test
+    fun cihazAnahtariSilinemezseDePcKopyasiSilinir() {
+        val f = File(klasor.root, "pc-anahtari.der")
+        val pa = PcAnahtari.dosyada(f)
+        val kabuk = KeystoreKimlik(object : CihazAnahtari by cihaz {
+            override fun sil() = throw java.security.KeyStoreException("keystore")
+        }, SecureRandom(), pa)
+        val pc = cift()
+        val veri = byteArrayOf(4, 5, 6)
+        assertTrue(kabuk.dogrula(pc.public.encoded, veri, imza(pc, veri)))
+        assertTrue(f.exists())
+        assertThrows(dev.eren.ajanda.cekirdek.KabukHatasi::class.java) { kabuk.anahtariSil() }
         assertNull(pa.oku())
         assertFalse(f.exists())
     }
