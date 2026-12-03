@@ -287,7 +287,11 @@ class DosyaGozlemDeposu(private val kok: File) : GozlemDeposu {
         if (silindi) _surum++
     }
 
-    /** Kova kova: bozuk (ayrıştırılamayan) satır kalır; kalan satırlar geçici dosyaya yazılıp yerine taşınır. */
+    /**
+     * Kova kova: bozuk (ayrıştırılamayan) satır kalır; kalan satırlar geçici dosyaya yazılır, **diske eşitlenir**, sonra
+     * yerine taşınır ([tabloYaz] ile aynı sıra: güç kesilirse kova ya eskidir ya yenidir, boş kalmaz). Kovanın kalan
+     * satırları baştan yazıldığı için defterin kendi yazımı eşitleme bekliyorsa bu da onu karşılar.
+     */
     @Synchronized
     override fun ayikla(defter: Defter, at: (HamSatir) -> Boolean): Int {
         var silinen = 0
@@ -305,7 +309,15 @@ class DosyaGozlemDeposu(private val kok: File) : GozlemDeposu {
                 return@forEach
             }
             val gecici = File(f.parentFile, f.name + ".yeni")
-            gecici.writeText(kalan.joinToString("") { "$it\n" }, Charsets.UTF_8)
+            java.io.FileOutputStream(gecici).use { akis ->
+                akis.write(kalan.joinToString("") { "$it\n" }.toByteArray(Charsets.UTF_8))
+                akis.flush()
+                try {
+                    akis.fd.sync()
+                } catch (e: java.io.IOException) {
+                    // eşitlenemedi; taşıma yine atomik
+                }
+            }
             try {
                 Files.move(gecici.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
             } catch (e: AtomicMoveNotSupportedException) {

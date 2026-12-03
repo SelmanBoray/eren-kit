@@ -83,6 +83,8 @@ object Gozlem {
             // (Medya kaynağı yeniden açılınca ya da silinince dinleyicinin süren oturumları baştan göstermesini motor
             // kendisi ister: MedyaOkuyucu.yenidenEsle.)
             m.kaynakDegisince = { isiAyarla(u, m) }
+            // Kaynağın verisi silinince ("Kulis geçmişini sil" dahil) Ezber'in deposundan da o kaynağa dayananlar gider.
+            m.kaynakSilinince = { k -> dev.eren.ajanda.ezber.Ezber.kaynakSilindi(u, k) }
         }
     }
 
@@ -167,14 +169,18 @@ class GozlemIsi : JobService() {
         val u = applicationContext
         Gozlem.yurutucu.execute {
             var motor: GozlemMotoru? = null
+            var ezbereDevredildi = false
             try {
                 motor = Gozlem.motor(u)
                 motor.topla()
-                dev.eren.ajanda.ezber.Ezber.gunlukHesap(u) // günün ilk çalışmasında Ezber maddeleri (kendi hatasını yutar)
+                // Günün ilk çalışmasında Ezber maddeleri, Ezber'in kendi iş parçacığında (Kulis'in işleri bu tek iş
+                // parçacığında onun arkasında beklemesin); iş, hesap bitince biter. Kendi hatasını yutar.
+                dev.eren.ajanda.ezber.Ezber.gunlukHesapArkada(u) { jobFinished(params, false) }
+                ezbereDevredildi = true
             } catch (e: Exception) {
                 Log.w("AjandaGozlem", "periyodik toplama düştü (${e.javaClass.simpleName})")
             } finally {
-                jobFinished(params, false)
+                if (!ezbereDevredildi) jobFinished(params, false)
             }
             // Çalışan kaynak kalmadıysa (hepsi kapalı ya da izinsiz) iş iptal edilir; kaynak açılınca ya da
             // uygulama açılınca yeniden kurulur ([Gozlem.kur], [Gozlem.isiAyarla]).

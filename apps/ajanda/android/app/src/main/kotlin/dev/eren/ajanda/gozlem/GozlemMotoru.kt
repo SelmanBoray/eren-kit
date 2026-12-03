@@ -141,7 +141,19 @@ class GozlemMotoru(
         toplayici.kaynagiSil(k)
         onbellegiBosalt()
         if (k == Kaynak.MEDYA) medyayiYenidenEsle()
+        try {
+            kaynakSilinince?.invoke(k)
+        } catch (e: Exception) {
+            // Ezber'in deposu bu sefer silinemediyse sonraki hesabında kaynağın maddeleri yine düşer.
+        }
     }
+
+    /**
+     * Bir kaynağın verisi silindikten sonra ([kaynagiSil]; "Kulis geçmişini sil" dahil) çağrılır: Ezber kendi deposundan
+     * o kaynağa dayananları siler (`EzberMotoru.kaynakSilindi`). Çağıranın iş parçacığında koşar; atarsa yutulur.
+     */
+    @Volatile
+    var kaynakSilinince: ((Kaynak) -> Unit)? = null
 
     private fun medyayiYenidenEsle() {
         try {
