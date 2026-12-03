@@ -305,9 +305,13 @@ describe("özet uçtan uca: gerçek soket, geçici veri kökü", () => {
     const alt = (t.ws as unknown as { _socket: { pause(): void; resume(): void } })._socket;
     alt.pause();
     const ret = (): boolean => gunluk.bul("tampon_doldu").some((g) => g.alanlar?.kanal === "ozet");
+    // Her istek bir öncekinin yanıtı yollandıktan sonra (sıra sınırına değil tampon sınırına takılsın; yük altında
+    // disk yavaşlasa da).
+    const yanitlanan = (): number => gunluk.bul("ozet_notlar").length;
     for (let i = 0; i < 600 && !ret(); i++) {
+      const once = yanitlanan();
       t.ws.send(JSON.stringify({ v: 1, type: "notlar_iste", sonra_sira: 61 }));
-      await new Promise((coz) => setTimeout(coz, 5));
+      for (let j = 0; j < 400 && yanitlanan() === once && !ret(); j++) await new Promise((coz) => setTimeout(coz, 5));
     }
     assert.equal(ret(), true);
     alt.resume();
