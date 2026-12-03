@@ -72,6 +72,8 @@ const zarfId = (etiket: string): string => R.hex(R.sha256(R.bayt(`zarf/${etiket}
 const tidUret = (etiket: string): string => R.hex(R.sha256(R.bayt(`tid/${etiket}`))).slice(0, 16);
 const TID = tidUret("tanisma-1");
 const SIR = R.b64(R.sha256(R.bayt("sir/tanisma-1")).slice(0, 16));
+/** Tanıtanın güvenlik kodu payı (`tanisma_tamam.n`); gerçekte her tanışmada yeni 16 rastgele bayt. */
+const N_PAYI = R.b64(R.sha256(R.bayt("n/tanisma-1")).slice(0, 16));
 
 // ---------------------------------------------------------------------------------------------
 // Zarf kurucu
@@ -124,8 +126,17 @@ const ic = {
   gorunum: { v: 1, tur: "gorunum", sira: 41, yuva_adi: "kulis/gun/2026-12-02", sema: "kulis-gun-1", uretim_ms: SIMDI - 3_700_000, veri_son_ms: SIMDI - 3_900_000, govde: bosGun },
   gorunumSil: { v: 1, tur: "gorunum_sil", sira: 42, yuvalar: ["kulis/gun/2026-11-19"] },
   hepsi: { v: 1, tur: "gorunum_sil", sira: 43, hepsi: true },
-  dizin: { v: 1, tur: "dizin", sira: 44, yuvalar: ["kulis/gun/2026-12-02", "kulis/genel", "ezber/sayfa"] },
-  tamam: { v: 1, tur: "tanisma_tamam", sira: 45, tid: TID },
+  dizin: {
+    v: 1,
+    tur: "dizin",
+    sira: 44,
+    yuvalar: [
+      { yuva_adi: "kulis/gun/2026-12-02", sira: 41 },
+      { yuva_adi: "kulis/genel", sira: 30 },
+      { yuva_adi: "ezber/sayfa", sira: 38 },
+    ],
+  },
+  tamam: { v: 1, tur: "tanisma_tamam", sira: 45, tid: TID, n: N_PAYI },
   ayrilma: { v: 1, tur: "ayrilma", sira: 46 },
   tazele: { v: 1, tur: "tazele_iste", sira: 7 },
   yetenek: { v: 1, tur: "yetenek", sira: 8, semalar: SEMALAR },
@@ -133,9 +144,10 @@ const ic = {
 };
 
 function dolguluIcerik(jBoyu: number): Uint8Array {
-  const bas = JSON.stringify({ v: 1, tur: "dizin", sira: 47, yuvalar: ["ezber/sayfa"], dolgu: "" });
+  const yuvalar = [{ yuva_adi: "ezber/sayfa", sira: 40 }];
+  const bas = JSON.stringify({ v: 1, tur: "dizin", sira: 47, yuvalar, dolgu: "" });
   const dolgu = "x".repeat(jBoyu - R.bayt(bas).length);
-  const j = R.bayt(JSON.stringify({ v: 1, tur: "dizin", sira: 47, yuvalar: ["ezber/sayfa"], dolgu }));
+  const j = R.bayt(JSON.stringify({ v: 1, tur: "dizin", sira: 47, yuvalar, dolgu }));
   if (j.length !== jBoyu) throw new Error("dolgu boyu");
   return j;
 }
@@ -154,6 +166,21 @@ const bitCevir = (b: Uint8Array, i: number): Uint8Array => {
   c[k] = c[k]! ^ 1;
   return c;
 };
+
+/** DER INTEGER içeriği (en kısa, işaret biti için gerekirse 0x00 önekli). */
+function tamsayiBayt(n: bigint): number[] {
+  let h = n.toString(16);
+  if (h.length % 2) h = `0${h}`;
+  const b = [...R.hexten(h)];
+  if (b[0]! & 0x80) b.unshift(0);
+  return b;
+}
+/** Elle DER imza: verilen INTEGER içerikleriyle; `uzun` ise SEQUENCE boyu uzun biçimde (0x81), DER'de yasak. */
+const derElle = (r: number[], s: number[], uzun = false): Uint8Array => {
+  const g = [0x02, r.length, ...r, 0x02, s.length, ...s];
+  return new Uint8Array(uzun ? [0x30, 0x81, g.length, ...g] : [0x30, g.length, ...g]);
+};
+const sabit32 = (n: bigint): Uint8Array => R.hexten(n.toString(16).padStart(64, "0"));
 
 function kanonikOlmayan(b64: string): string {
   const sondan = b64.endsWith("==") ? 3 : b64.endsWith("=") ? 2 : 1;
@@ -244,6 +271,16 @@ function zarfOrnekleri(): ZarfOrnegi[] {
   tp("imzadan sonra olusma_ms değişmiş", { etiket: "olusma-degismis", icerik: ic.ayrilma, sonra: { olusma_ms: SIMDI - 3_500_000 } }, "imza_gecersiz");
   tp("enc başka zarftan", { etiket: "enc-takas", icerik: ic.ayrilma, sonra: { enc: GORUNUM_ZARFI.zarf.enc } }, "imza_gecersiz");
   tp("sifreli başka zarftan (imza özeti tutmaz)", { etiket: "sifreli-takas", icerik: ic.gorunum, sonra: { sifreli: kanonik.zarf.sifreli } }, "imza_gecersiz");
+  // Şema yalnız ilk baytı (0x30) ve boyu denetler; DER'in kesinliği imza adımındadır. Gevşek bir DER okuyucu bunu kabul eder.
+  for (let i = 0; ; i++) {
+    const etiket = `der-gevsek-${i}`;
+    const z0 = zarfKur({ etiket, gonderen: TELEFON, alici: IPAD, icerik: ic.ayrilma });
+    const imza = R.b64ten(String(z0.zarf.imza));
+    if (imza.length > S.TURNE_SINIRLARI.IMZA_DER_AZAMI - 1) continue;
+    const { r, s } = R.derAc(imza);
+    tp("imza DER'i kanonik değil (r'nin başında fazladan 0x00)", { etiket, icerik: ic.ayrilma, sonra: { imza: R.b64(derElle([0, ...tamsayiBayt(r)], tamsayiBayt(s))) } }, "imza_gecersiz");
+    break;
+  }
   // 5. yinelenen
   tp("aynı gönderenden görülmüş zarf_id", { etiket: "yinelenen", icerik: { ...ic.ayrilma, sira: 53 } }, "yinelenen", {
     gorulen: [{ gonderen: TELEFON.bag_id, zarf_id: zarfId("yinelenen") }],
@@ -272,7 +309,13 @@ function zarfOrnekleri(): ZarfOrnegi[] {
   tp("gorunum yuva_adi büyük harf", { etiket: "ic-yuva", icerik: { ...ic.gorunum, yuva_adi: "Kulis/gun/2026-12-02" } }, "icerik_gecersiz");
   tp("gorunum govde dizi", { etiket: "ic-govde", icerik: { ...ic.gorunum, govde: [] } }, "icerik_gecersiz");
   tp("gorunum_sil hem yuvalar hem hepsi", { etiket: "ic-sil-iki", icerik: { ...ic.gorunumSil, hepsi: true } }, "icerik_gecersiz");
-  tp("dizin yinelenen yuva", { etiket: "ic-dizin", icerik: { ...ic.dizin, yuvalar: ["ezber/sayfa", "ezber/sayfa"] } }, "icerik_gecersiz");
+  tp("dizin yinelenen yuva", { etiket: "ic-dizin", icerik: { ...ic.dizin, yuvalar: [{ yuva_adi: "ezber/sayfa", sira: 38 }, { yuva_adi: "ezber/sayfa", sira: 39 }] } }, "icerik_gecersiz");
+  tp("dizin yuva sürümü dizinin sırasından küçük değil", { etiket: "ic-dizin-surum", icerik: { ...ic.dizin, yuvalar: [{ yuva_adi: "ezber/sayfa", sira: 44 }] } }, "icerik_gecersiz");
+  tp("dizin eski biçim (sürümsüz yuva listesi)", { etiket: "ic-dizin-eski", icerik: { ...ic.dizin, yuvalar: ["ezber/sayfa"] } }, "icerik_gecersiz");
+  tp("tanisma_tamam n eksik", { etiket: "ic-tamam-n", icerik: { ...ic.tamam, n: undefined } }, "icerik_gecersiz");
+  tp("tanisma_tamam n 15 bayt", { etiket: "ic-tamam-n15", icerik: { ...ic.tamam, n: R.b64(new Uint8Array(15)) } }, "icerik_gecersiz");
+  // Kartın ŞEMASI içerik denetimidir (adım 11); kart_gecersiz (adım 13) yalnız kripto (nokta, imza) içindir.
+  tel("tanisma kartında bilinmeyen alan (şema: adım 11)", { etiket: "tanisma-kart-sema", gonderen: IPAD, icerik: { ...ic.tanisma, kart: { ...IPAD.kart, renk: "mavi" } } }, "icerik_gecersiz");
   // 9. gonderen_tanimsiz
   tp("tanınmayan gönderen, bekleyen tanışma yok (açılmaz)", { etiket: "yabanci-ipad", gonderen: YABANCI, icerik: ic.gorunum }, "gonderen_tanimsiz");
   tel("tanınmayan gönderen, bekleyen tanışma var, içerik tanisma değil", { etiket: "yabanci-telefon", gonderen: YABANCI, icerik: ic.gorunum }, "gonderen_tanimsiz");
@@ -320,6 +363,9 @@ function kriptoDosyasi(): J {
   kart("etiket boş (imza yeniden)", kartImzala({ ...alan, etiket: "" }, t.imzaSk), false);
   kart("etiket satır sonu içeriyor (imza yeniden)", kartImzala({ ...alan, etiket: "Pixel\n8" }, t.imzaSk), false);
   kart("etiket 41 karakter (imza yeniden)", kartImzala({ ...alan, etiket: "a".repeat(41) }, t.imzaSk), false);
+  // Sınır UTF-16 birimidir: Swift `String.count` (grafem) ya da UTF-8 bayt sayan gerçekleme bu ikisinden birini şaşırır.
+  kart("etiket 20 emoji = 40 UTF-16 birimi, 80 UTF-8 baytı (sınırda geçerli; imza yeniden)", kartImzala({ ...alan, etiket: "😀".repeat(20) }, t.imzaSk), true);
+  kart("etiket 21 emoji = 42 UTF-16 birimi (String.count 21 sayar; imza yeniden)", kartImzala({ ...alan, etiket: "😀".repeat(21) }, t.imzaSk), false);
   kart("imza başka anahtarla", kartImzala(alan, YABANCI.imzaSk), false);
   kart("imza bozuk", { ...t.kart, imza: R.b64(bitCevir(R.b64ten(t.kart.imza), -1)) }, false);
   const kartlarTemiz = kartlar.map((k) => JSON.parse(JSON.stringify(k)) as J);
@@ -333,6 +379,16 @@ function kriptoDosyasi(): J {
   hpkeOrnek("zarf: telefon → iPad, gorunum (turne-zarf.json'un ilk örneği)", IPAD.kutuPk, IPAD.kutuSk, GORUNUM_ZARFI.skE, GORUNUM_ZARFI.info, GORUNUM_ZARFI.aad, GORUNUM_ZARFI.p);
   const kisaInfo = R.bayt(S.zarfInfo({ gonderen: IPAD.bag_id, alici: TELEFON.bag_id, zarf_id: zarfId("kisa"), olusma_ms: SIMDI }));
   const kisa = hpkeOrnek("kısa açık metin (çerçevesiz; yalnız HPKE)", TELEFON.kutuPk, TELEFON.kutuSk, R.testAnahtari("gecici/kisa").ozel, kisaInfo, new Uint8Array(0), R.bayt("Merhaba telefon"));
+  // Elle DHKEM tuzakları (ör. Kotlin `BigInteger.toByteArray()`): koordinatlar ve dh sabit 32 bayttır, baştaki 0x00 korunur.
+  const geciciAra = (on: string, kosul: (sk: Uint8Array) => boolean): Uint8Array => {
+    for (let i = 0; ; i++) {
+      const sk = R.testAnahtari(`gecici/${on}-${i}`).ozel;
+      if (kosul(sk)) return sk;
+    }
+  };
+  const merhaba = R.bayt("Merhaba telefon");
+  hpkeOrnek("enc'in X'i 0x00 ile başlıyor (65 bayt korunur)", TELEFON.kutuPk, TELEFON.kutuSk, geciciAra("x-sifir", (sk) => R.acikNokta(sk)[1] === 0), kisaInfo, new Uint8Array(0), merhaba);
+  hpkeOrnek("dh 0x00 ile başlıyor (32 bayt korunur)", TELEFON.kutuPk, TELEFON.kutuSk, geciciAra("dh-sifir", (sk) => R.dh(sk, TELEFON.kutuPk)[0] === 0), kisaInfo, new Uint8Array(0), merhaba);
   const acilmaz = (ad: string, d: { enc?: Uint8Array; info?: Uint8Array; ct?: Uint8Array; skR?: Uint8Array }): J => ({
     ad,
     skRm: R.hex(d.skR ?? TELEFON.kutuSk),
@@ -375,14 +431,16 @@ function kriptoDosyasi(): J {
     yuva: R.hex(R.hmac(tuz, R.bayt(S.yuvaMetni(IPAD.bag_id, ad)))).slice(0, 32),
   }));
 
-  const sas = [
-    [TELEFON.bag_id, IPAD.bag_id],
-    [IPAD.bag_id, TELEFON.bag_id],
-    [IPAD_B.bag_id, YABANCI.bag_id],
-  ].map(([a, b]) => {
-    const ileti = S.guvenlikKoduMetni(a!, b!);
-    const g = S.guvenlikKodu(a!, b!);
-    return { a, b, ileti, ozet: R.hex(R.sha256(R.bayt(ileti))), kod: g.kod, gosterim: g.gosterim };
+  const sasGirdileri: [string, S.GuvenlikKoduGirdisi][] = [
+    ["telefon tanıtan, iPad katılan", { tanitan: TELEFON.bag_id, katilan: IPAD.bag_id, tid: TID, n: N_PAYI }],
+    ["roller ters (YANLIŞ kullanım: başka kod çıkar)", { tanitan: IPAD.bag_id, katilan: TELEFON.bag_id, tid: TID, n: N_PAYI }],
+    ["aynı çift, başka n (her tanışmada başka kod)", { tanitan: TELEFON.bag_id, katilan: IPAD.bag_id, tid: TID, n: R.b64(new Uint8Array(16)) }],
+    ["başka çift", { tanitan: TELEFON.bag_id, katilan: IPAD_B.bag_id, tid: "0000000000000000", n: N_PAYI }],
+  ];
+  const sas = sasGirdileri.map(([ad, g]) => {
+    const ileti = S.guvenlikKoduMetni(g);
+    const k = S.guvenlikKodu(g);
+    return { ad, ...g, ileti, ozet: R.hex(R.sha256(R.bayt(ileti))), kod: k.kod, gosterim: k.gosterim };
   });
 
   const kanit = [
@@ -408,7 +466,7 @@ function kriptoDosyasi(): J {
   const kartMetni = S.kartImzaMetni(TELEFON.kart);
   const kartImza = R.b64ten(TELEFON.kart.imza);
   const zarfImzaMetni = imzaMetinleri.zarf_imza[0]!.metin;
-  const imzalar = [
+  const imzalar: J[] = [
     { ad: "telefon kartı imzası", imza_acik: TELEFON.kart.imza_acik, metin: kartMetni, imza: TELEFON.kart.imza, gecerli: true },
     { ad: "aynı imzanın öbür S hâli (yüksek ya da düşük S kabul edilir)", imza_acik: TELEFON.kart.imza_acik, metin: kartMetni, imza: R.b64(R.imzaYansit(kartImza)), gecerli: true },
     { ad: "zarf imzası", imza_acik: TELEFON.kart.imza_acik, metin: zarfImzaMetni, imza: String(GORUNUM_ZARFI.zarf.imza), gecerli: true },
@@ -416,6 +474,18 @@ function kriptoDosyasi(): J {
     { ad: "başka anahtar", imza_acik: IPAD.kart.imza_acik, metin: kartMetni, imza: TELEFON.kart.imza, gecerli: false },
     { ad: "r ile s yer değiştirmiş", imza_acik: TELEFON.kart.imza_acik, metin: kartMetni, imza: R.b64(R.derImza(R.derAc(kartImza).s, R.derAc(kartImza).r)), gecerli: false },
   ].map((x) => ({ ...x, yuksek_s: R.yuksekS(R.b64ten(x.imza)) }));
+  // Kodlama tuzakları: hepsi aynı (r, s) değerinin yanlış kodlanmışıdır ya da aralık dışıdır; hepsi reddedilir.
+  const { r: kr, s: ks } = R.derAc(kartImza);
+  const tuzak = (ad: string, imza: Uint8Array) => ({ ad, imza_acik: TELEFON.kart.imza_acik, metin: kartMetni, imza: R.b64(imza), gecerli: false });
+  imzalar.push(
+    tuzak("ham r‖s, 64 bayt (CryptoKit rawRepresentation / Java P1363): DER değil", R.birlestir(sabit32(kr), sabit32(ks))),
+    tuzak("r'nin başında fazladan 0x00 (kanonik olmayan DER)", derElle([0, ...tamsayiBayt(kr)], tamsayiBayt(ks))),
+    tuzak("SEQUENCE boyu uzun biçimde (0x30 0x81 ..)", derElle(tamsayiBayt(kr), tamsayiBayt(ks), true)),
+    tuzak("DER'den sonra fazladan bayt", R.birlestir(R.derImza(kr, ks), new Uint8Array([0]))),
+    tuzak("r = 0, s = 0 (CVE-2022-21449)", derElle([0], [0])),
+    tuzak("s = n (aralık dışı)", derElle(tamsayiBayt(kr), tamsayiBayt(R.N))),
+    tuzak("s = s + n (aynı s mod n, aralık dışı)", derElle(tamsayiBayt(kr), tamsayiBayt(ks + R.N))),
+  );
 
   const noktalar = [
     { ad: "telefon kutu açığı", nokta: R.b64(TELEFON.kutuPk), gecerli: true },
@@ -469,7 +539,7 @@ function qrDosyasi(): J {
   const o: J[] = [];
   const q = (ad: string, d: J | string, kod?: S.TurneQrHatasi) => {
     const ham = typeof d === "string" ? d : JSON.stringify(d);
-    o.push({ ad, ham, gecerli: kod === undefined, ...(kod ? { kod } : { tanitan_bag_id: TELEFON.bag_id, guvenlik_kodu: S.guvenlikKodu(TELEFON.bag_id, IPAD.bag_id).kod, tid: TID }) });
+    o.push({ ad, ham, gecerli: kod === undefined, ...(kod ? { kod } : { tanitan_bag_id: TELEFON.bag_id, tid: TID }) });
   };
   q("geçerli", temel);
   q("geçerli, son = şimdi − 5 dk (sınır)", { ...temel, son: SIMDI - 5 * 60_000 });
@@ -494,7 +564,9 @@ function qrDosyasi(): J {
   q("kendi kartı", { ...temel, kart: IPAD.kart }, "kendi_karti");
   return {
     surum: S.TURNE_SURUMU,
-    aciklama: "Katılanın (iPad) QR okuması. Sıra: yapı (qr_tanimsiz, qr_surum) → saat → PC → kart → kendi kartı. Geçerli örnekte tanıtanın bag_id'si, güvenlik kodu ve tid. " + UYARI,
+    aciklama:
+      "Katılanın (iPad) QR okuması. Sıra: yapı (qr_tanimsiz, qr_surum) → saat → PC → kart → kendi kartı. Geçerli örnekte tanıtanın bag_id'si ve tid. Güvenlik kodu QR'dan hesaplanmaz: tanisma_tamam'daki n gelince hesaplanır (turne-kripto.json → guvenlik_kodu). " +
+      UYARI,
     baglam: { simdi_ms: SIMDI, kendi_bag_id: IPAD.bag_id, kendi_pc_parmak_izi: PC_IZI },
     ornekler: o.map((x) => JSON.parse(JSON.stringify(x)) as J),
   };
@@ -609,7 +681,7 @@ export function vektorleriUret(): Record<string, string> {
     }),
     "turne-alici.json": yaz({
       surum: S.TURNE_SURUMU,
-      aciklama: "Alıcı durum makinesi: açılmış (zarf denetimlerinden geçmiş) içerikler sırayla uygulanır; her adımın sonucu ve son durum. Durum gönderen başına: durum, tid (yalnız bekliyor), taban, dizin, son_sira, gorunumler (yuva → sira).",
+      aciklama: "Alıcı durum makinesi: açılmış (zarf denetimlerinden geçmiş) içerikler sırayla uygulanır; her adımın sonucu ve son durum. Durum gönderen başına: durum, tid (yalnız bekliyor), taban, dizin {sira, yuvalar: yuva → güncel sürüm}, son_sira, gorunumler (yuva → sira), semalar {sira, liste}.",
       senaryolar: senaryolar({ telefon: TELEFON.bag_id, ipad: IPAD.bag_id, ikinci_telefon: YABANCI.bag_id }, TID, ic.tanisma),
     }),
     "vestiyer-mesaj.json": yaz(vestiyerDosyasi()),

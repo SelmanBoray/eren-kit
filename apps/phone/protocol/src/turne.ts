@@ -136,15 +136,20 @@ export function bagIdHesapla(spki: Uint8Array): string {
 /** PC parmak izi: PC'nin eşleşmedeki SPKI DER'inden, `bag_id` ile aynı kural. */
 export const pcParmakIzi = bagIdHesapla;
 
-/** Güvenlik kodu metni (sözlük sırasıyla küçük `bag_id` önce). */
-export function guvenlikKoduMetni(a: string, b: string): string {
-  const [k, buyuk] = a < b ? [a, b] : [b, a];
-  return `${TURNE_ONEKLERI.SAS}\n${k}\n${buyuk}`;
+/**
+ * Güvenlik kodunun girdisi. `n` tanıtanın `tanisma_tamam`'da yolladığı, katılanın kartı belli olduktan SONRA ürettiği
+ * 16 rastgele bayttır (base64): kod iki kimlikten önceden hesaplanamaz, katılanın kimliği seçilerek tutturulamaz.
+ */
+export type GuvenlikKoduGirdisi = { tanitan: string; katilan: string; tid: string; n: string };
+
+/** Güvenlik kodu metni: roller sabit sırada (önce tanıtan), `n` zarftaki base64 metniyle. */
+export function guvenlikKoduMetni(g: GuvenlikKoduGirdisi): string {
+  return [TURNE_ONEKLERI.SAS, g.tanitan, g.katilan, g.tid, g.n].join("\n");
 }
 
 /** Güvenlik kodu: SHA-256'nın ilk 4 baytı büyük sonlu işaretsiz, mod 10^8, 8 hane; gösterim "1234 5678". */
-export function guvenlikKodu(a: string, b: string): { kod: string; gosterim: string } {
-  const ozet = sha256Hex(utf8Bayt(guvenlikKoduMetni(a, b)));
+export function guvenlikKodu(g: GuvenlikKoduGirdisi): { kod: string; gosterim: string } {
+  const ozet = sha256Hex(utf8Bayt(guvenlikKoduMetni(g)));
   const kod = (Number.parseInt(ozet.slice(0, 8), 16) % 100_000_000).toString().padStart(8, "0");
   return { kod, gosterim: `${kod.slice(0, 4)} ${kod.slice(4)}` };
 }
@@ -167,10 +172,11 @@ export const SemaListesi = z.array(SemaAdi).max(TURNE_SINIRLARI.SEMA_ADET);
 
 /** Metin: en çok `n` UTF-16 birimi; denetim karakteri (U+0000-U+001F, U+007F-U+009F) ve eşsiz vekil yok. */
 export function turneMetni(en: number, boy: number) {
+  // Boy `.length` ile (UTF-16 birimi) denetlenir: zod 4'ün `.min`/`.max`'ı kod noktası sayar (ölçüldü: 21 emoji
+  // `max(40)`'tan geçiyordu), Swift `String.count` grafem sayar; sözleşmenin birimi UTF-16'dır.
   return z
     .string()
-    .min(en)
-    .max(boy)
+    .refine((s) => s.length >= en && s.length <= boy, { message: "boy (UTF-16 birimi) sınır dışında" })
     .refine((s) => iyiBicimliMi(s) && !/[\u0000-\u001f\u007f-\u009f]/.test(s), { message: "denetim karakteri ya da eşsiz vekil" });
 }
 
@@ -419,7 +425,8 @@ export const TanismaIcerigi = z.object({
   kanit: ikili(32, 32),
   semalar: SemaListesi,
 });
-export const TanismaTamamIcerigi = z.object({ ...taban, tur: z.literal("tanisma_tamam"), tid: Hex16 });
+/** `n`: güvenlik kodunun tanıtan payı (16 rastgele bayt, her tanışmada yeni). */
+export const TanismaTamamIcerigi = z.object({ ...taban, tur: z.literal("tanisma_tamam"), tid: Hex16, n: ikili(16, 16) });
 export const YetenekIcerigi = z.object({ ...taban, tur: z.literal("yetenek"), semalar: SemaListesi });
 export const GorunumIcerigi = z.object({
   ...taban,
@@ -438,10 +445,16 @@ export const GorunumSilIcerigi = z
     hepsi: z.literal(true).optional(),
   })
   .refine((i) => (i.yuvalar === undefined) !== (i.hepsi === undefined), { message: "yuvalar ya da hepsi, yalnız biri" });
-/** Gönderenin şu an geçerli bütün yuvaları; listede olmayan, bundan eski görünümler silinir (seçici düşürmeye karşı). */
+/**
+ * Gönderenin bu alıcı için şu an geçerli bütün yuvaları ve her birinin güncel sürümü (o yuvaya yollanan son
+ * `gorunum`'un `sira`'sı, dizinin kendi sırasından küçük). Listede olmayan, bundan eski görünümler silinir; listede
+ * olup elde tutulan sürümü eski olan görünüm gösterilmez (seçici düşürülen silmeye ve güncellemeye karşı).
+ */
+export const DizinOgesi = z.object({ yuva_adi: YuvaAdi, sira: TurneSira });
 export const DizinIcerigi = z
-  .object({ ...taban, tur: z.literal("dizin"), yuvalar: z.array(YuvaAdi).max(TURNE_SINIRLARI.DIZIN_ADET) })
-  .refine((i) => new Set(i.yuvalar).size === i.yuvalar.length, { message: "yuvalar tekil olmalı" });
+  .object({ ...taban, tur: z.literal("dizin"), yuvalar: z.array(DizinOgesi).max(TURNE_SINIRLARI.DIZIN_ADET) })
+  .refine((i) => new Set(i.yuvalar.map((y) => y.yuva_adi)).size === i.yuvalar.length, { message: "yuvalar tekil olmalı" })
+  .refine((i) => i.yuvalar.every((y) => y.sira < i.sira), { message: "yuva sürümü dizinin sırasından küçük olmalı" });
 export const TazeleIsteIcerigi = z.object({ ...taban, tur: z.literal("tazele_iste") });
 export const AyrilmaIcerigi = z.object({ ...taban, tur: z.literal("ayrilma") });
 

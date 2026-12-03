@@ -1,6 +1,6 @@
 {
  "surum": 1,
- "aciklama": "Katılanın (iPad) QR okuması. Sıra: yapı (qr_tanimsiz, qr_surum) → saat → PC → kart → kendi kartı. Geçerli örnekte tanıtanın bag_id'si, güvenlik kodu ve tid. SINAMA ANAHTARI: gerçek değildir, yalnız vektör içindir; türetimi 'eren-turne-test-anahtari-v1/<etiket>' girdili RFC 9180 DeriveKeyPair.",
+ "aciklama": "Katılanın (iPad) QR okuması. Sıra: yapı (qr_tanimsiz, qr_surum) → saat → PC → kart → kendi kartı. Geçerli örnekte tanıtanın bag_id'si ve tid. Güvenlik kodu QR'dan hesaplanmaz: tanisma_tamam'daki n gelince hesaplanır (turne-kripto.json → guvenlik_kodu). SINAMA ANAHTARI: gerçek değildir, yalnız vektör içindir; türetimi 'eren-turne-test-anahtari-v1/<etiket>' girdili RFC 9180 DeriveKeyPair.",
  "baglam": {
   "simdi_ms": 1796288400000,
   "kendi_bag_id": "24d20b564ef3255a1f97aab81ed1fd4e",
@@ -12,7 +12,6 @@
    "ham": "{\"t\":\"eren-turne\",\"v\":1,\"tid\":\"4416d8f70ee35ca4\",\"sir\":\"kM+6jq8skEVEPR5zRJriPA==\",\"son\":1796288700000,\"pc\":\"dd4643309fb6860270e48c8aaffdbe8c\",\"kart\":{\"v\":1,\"bag_id\":\"734f1be3b478b53f906aa2f9873c7eba\",\"platform\":\"android\",\"imza_acik\":\"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==\",\"kutu_acik\":\"BHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=\",\"olusma_ms\":1795683600000,\"etiket\":\"Pixel 8\",\"imza\":\"MEUCIQDiqGYOdonRTRqzmrHOrQqI/xX2KZgZ1DOcfDgk8Kr78gIgRgsMt8SROeoF859X/j8pRh5GPKR94eNtkWFKkdov15c=\"}}",
    "gecerli": true,
    "tanitan_bag_id": "734f1be3b478b53f906aa2f9873c7eba",
-   "guvenlik_kodu": "97615610",
    "tid": "4416d8f70ee35ca4"
   },
   {
@@ -20,7 +19,6 @@
    "ham": "{\"t\":\"eren-turne\",\"v\":1,\"tid\":\"4416d8f70ee35ca4\",\"sir\":\"kM+6jq8skEVEPR5zRJriPA==\",\"son\":1796288100000,\"pc\":\"dd4643309fb6860270e48c8aaffdbe8c\",\"kart\":{\"v\":1,\"bag_id\":\"734f1be3b478b53f906aa2f9873c7eba\",\"platform\":\"android\",\"imza_acik\":\"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==\",\"kutu_acik\":\"BHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=\",\"olusma_ms\":1795683600000,\"etiket\":\"Pixel 8\",\"imza\":\"MEUCIQDiqGYOdonRTRqzmrHOrQqI/xX2KZgZ1DOcfDgk8Kr78gIgRgsMt8SROeoF859X/j8pRh5GPKR94eNtkWFKkdov15c=\"}}",
    "gecerli": true,
    "tanitan_bag_id": "734f1be3b478b53f906aa2f9873c7eba",
-   "guvenlik_kodu": "97615610",
    "tid": "4416d8f70ee35ca4"
   },
   {
@@ -28,7 +26,6 @@
    "ham": "{\"t\":\"eren-turne\",\"v\":1,\"tid\":\"4416d8f70ee35ca4\",\"sir\":\"kM+6jq8skEVEPR5zRJriPA==\",\"son\":1796289300000,\"pc\":\"dd4643309fb6860270e48c8aaffdbe8c\",\"kart\":{\"v\":1,\"bag_id\":\"734f1be3b478b53f906aa2f9873c7eba\",\"platform\":\"android\",\"imza_acik\":\"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==\",\"kutu_acik\":\"BHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=\",\"olusma_ms\":1795683600000,\"etiket\":\"Pixel 8\",\"imza\":\"MEUCIQDiqGYOdonRTRqzmrHOrQqI/xX2KZgZ1DOcfDgk8Kr78gIgRgsMt8SROeoF859X/j8pRh5GPKR94eNtkWFKkdov15c=\"}}",
    "gecerli": true,
    "tanitan_bag_id": "734f1be3b478b53f906aa2f9873c7eba",
-   "guvenlik_kodu": "97615610",
    "tid": "4416d8f70ee35ca4"
   },
   {

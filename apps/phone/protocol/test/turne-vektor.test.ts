@@ -61,6 +61,8 @@ describe("turne-kripto.json", () => {
       // Bağımsız: anahtar ve nonce ile doğrudan AES-256-GCM
       assert.equal(R.hex(R.aesGcmAc(h("key"), h("base_nonce"), h("aad"), h("ct"))!), v.pt);
     }
+    assert.ok(hpke.some((v) => String(v.enc).startsWith("0400")), "enc'in X'i 0x00 ile başlayan örnek");
+    assert.ok(hpke.some((v) => String(v.dh).startsWith("00")), "dh'si 0x00 ile başlayan örnek");
     for (const v of liste(k.hpke_acilmaz)) {
       const h = (a: string) => R.hexten(v[a] as string);
       assert.equal(R.hpkeAc({ skR: h("skRm"), enc: h("enc"), info: h("info"), aad: h("aad"), ct: h("ct") }), undefined, String(v.ad));
@@ -85,7 +87,8 @@ describe("turne-kripto.json", () => {
       assert.equal(R.b64(R.hmac(R.b64ten(x.sir as string), R.bayt(x.ileti as string))), x.kanit);
     }
     for (const x of liste(k.guvenlik_kodu)) {
-      assert.equal(x.ileti, S.guvenlikKoduMetni(x.a as string, x.b as string));
+      assert.equal(x.ileti, S.guvenlikKoduMetni(x as unknown as S.GuvenlikKoduGirdisi));
+      assert.equal(x.ileti, ["eren-turne-sas-v1", x.tanitan, x.katilan, x.tid, x.n].join("\n"), "metin elle");
       const ozet = R.sha256(R.bayt(x.ileti as string));
       assert.equal(R.hex(ozet), x.ozet);
       const kod = String(new DataView(ozet.buffer).getUint32(0) % 100_000_000).padStart(8, "0");
@@ -93,7 +96,8 @@ describe("turne-kripto.json", () => {
       assert.equal(x.gosterim, `${kod.slice(0, 4)} ${kod.slice(4)}`);
     }
     const sas = liste(k.guvenlik_kodu);
-    assert.equal(sas[0]!.kod, sas[1]!.kod, "sıra bağımsız");
+    assert.equal(new Set(sas.map((x) => x.kod)).size, sas.length, "roller, n ve çift kodu değiştirir");
+    assert.ok(sas.every((x) => S.base64Coz(x.n as string)?.length === 16));
     for (const x of liste(k.yuva)) {
       assert.equal(x.ileti, S.yuvaMetni(x.alici as string, x.yuva_adi as string));
       assert.equal(R.hex(R.hmac(R.b64ten(x.tuz as string), R.bayt(x.ileti as string))).slice(0, 32), x.yuva);
@@ -117,8 +121,12 @@ describe("turne-kripto.json", () => {
     assert.ok(imzalar.some((x) => x.gecerli && x.yuksek_s) && imzalar.some((x) => x.gecerli && !x.yuksek_s), "iki S hâli de var");
     for (const x of imzalar) {
       assert.equal(R.dogrula(R.b64ten(x.imza_acik as string), R.bayt(x.metin as string), R.b64ten(x.imza as string)), x.gecerli, String(x.ad));
-      assert.equal(R.yuksekS(R.b64ten(x.imza as string)), x.yuksek_s);
+      if (x.yuksek_s !== undefined) assert.equal(R.yuksekS(R.b64ten(x.imza as string)), x.yuksek_s);
     }
+    // Kodlama tuzakları (ham r‖s, kanonik olmayan DER, r = s = 0, s ≥ n) var ve hepsi reddediliyor.
+    const tuzaklar = imzalar.filter((x) => x.yuksek_s === undefined);
+    assert.ok(tuzaklar.length >= 7 && tuzaklar.every((x) => x.gecerli === false));
+    assert.ok(tuzaklar.some((x) => R.b64ten(x.imza as string).length === 64), "ham r‖s örneği");
   });
 
   it("noktalar ve base64", () => {
@@ -181,7 +189,8 @@ describe("turne-qr.json", () => {
     for (const o of liste(q.ornekler)) {
       const s = qrOku(o.ham as string, q.baglam as never);
       if (o.gecerli) {
-        assert.deepEqual(s, { gecerli: true, tanitan_bag_id: o.tanitan_bag_id, guvenlik_kodu: o.guvenlik_kodu, tid: o.tid }, String(o.ad));
+        assert.deepEqual(s, { gecerli: true, tanitan_bag_id: o.tanitan_bag_id, tid: o.tid }, String(o.ad));
+        assert.equal("guvenlik_kodu" in o, false, "kod QR'dan hesaplanmaz");
         assert.ok(Buffer.byteLength(o.ham as string) <= S.TURNE_SINIRLARI.QR_BAYT);
       } else {
         assert.deepEqual(s, { gecerli: false, kod: o.kod }, String(o.ad));

@@ -6,7 +6,6 @@ import {
   base64Coz,
   bagIdHesapla,
   cerceveCoz,
-  guvenlikKodu,
   kanitMetni,
   kartImzaMetni,
   TURNE_ZAMAN,
@@ -36,9 +35,8 @@ export const kanitHesapla = (sir: string, tid: string, tanitan: string, katilan:
   b64(hmac(base64Coz(sir)!, utf8Bayt(kanitMetni(tid, tanitan, katilan))));
 
 export type QrBaglami = { simdi_ms: number; kendi_bag_id: string; kendi_pc_parmak_izi: string };
-export type QrSonucu =
-  | { gecerli: true; tanitan_bag_id: string; guvenlik_kodu: string; tid: string }
-  | { gecerli: false; kod: TurneQrHatasi };
+/** Geçerli QR'da güvenlik kodu YOKTUR: kod tanıtanın `tanisma_tamam`'daki `n`'iyle hesaplanır (§4). */
+export type QrSonucu = { gecerli: true; tanitan_bag_id: string; tid: string } | { gecerli: false; kod: TurneQrHatasi };
 
 /** Katılanın QR adımları: yapı → saat → PC → kart → kendi kartı. */
 export function qrOku(ham: string, b: QrBaglami): QrSonucu {
@@ -50,7 +48,7 @@ export function qrOku(ham: string, b: QrBaglami): QrSonucu {
   if (qr.pc !== b.kendi_pc_parmak_izi) return { gecerli: false, kod: "qr_baska_pc" };
   if (!kartGecerliMi(qr.kart)) return { gecerli: false, kod: "kart_gecersiz" };
   if (qr.kart.bag_id === b.kendi_bag_id) return { gecerli: false, kod: "kendi_karti" };
-  return { gecerli: true, tanitan_bag_id: qr.kart.bag_id, guvenlik_kodu: guvenlikKodu(qr.kart.bag_id, b.kendi_bag_id).kod, tid: qr.tid };
+  return { gecerli: true, tanitan_bag_id: qr.kart.bag_id, tid: qr.tid };
 }
 
 export type ZarfBaglami = {
@@ -115,17 +113,26 @@ export type GonderenDurumu = {
   tid?: string;
   /** Bu sıraya kadar (dahil) gelen her içerik eskidir (bağ kurulurken belirlenir). */
   taban: number;
-  /** Son dizin (ya da `gorunum_sil{hepsi}` = boş dizin). */
-  dizin: { sira: number; yuvalar: string[] };
+  /** Son dizin (ya da `gorunum_sil{hepsi}` = boş dizin): yuva → o yuvanın güncel sürümü (sira). */
+  dizin: { sira: number; yuvalar: Record<string, number> };
   /** Yuva başına son uygulanan sıra (görünüm ya da silme; mezar). */
   son_sira: Record<string, number>;
   /** Saklanan görünümler: yuva → sıra. */
   gorunumler: Record<string, number>;
+  /** Gönderenin son bildirdiği şema listesi ve sırası (`tanisma` ya da `yetenek`); eski sıralı `yetenek` geçmez. */
+  semalar: { sira: number; liste: string[] };
 };
 export type AliciDurumu = Record<string, GonderenDurumu>;
 export type AdimSonucu = "uygulandi" | "yok_sayildi" | "gonderen_tanimsiz";
 
-const yeniBagli = (taban: number): GonderenDurumu => ({ durum: "bagli", taban, dizin: { sira: 0, yuvalar: [] }, son_sira: {}, gorunumler: {} });
+const yeniBagli = (taban: number, semalar: GonderenDurumu["semalar"] = { sira: 0, liste: [] }): GonderenDurumu => ({
+  durum: "bagli",
+  taban,
+  dizin: { sira: 0, yuvalar: {} },
+  son_sira: {},
+  gorunumler: {},
+  semalar,
+});
 
 export function adim(durum: AliciDurumu, gonderen: string, ic: Record<string, unknown>): AdimSonucu {
   const sira = ic.sira as number;
@@ -133,7 +140,7 @@ export function adim(durum: AliciDurumu, gonderen: string, ic: Record<string, un
   const g = durum[gonderen];
   if (g === undefined) {
     if (tur !== "tanisma") return "gonderen_tanimsiz";
-    durum[gonderen] = yeniBagli(sira);
+    durum[gonderen] = yeniBagli(sira, { sira, liste: ic.semalar as string[] });
     return "uygulandi";
   }
   if (g.durum === "bekliyor") {
@@ -146,7 +153,11 @@ export function adim(durum: AliciDurumu, gonderen: string, ic: Record<string, un
     case "gorunum": {
       const y = ic.yuva_adi as string;
       if (sira <= (g.son_sira[y] ?? 0)) return "yok_sayildi";
-      if (sira < g.dizin.sira && !g.dizin.yuvalar.includes(y)) return "yok_sayildi";
+      if (sira < g.dizin.sira) {
+        // Dizinden eski: yalnız dizinde olan ve dizinin bildirdiği sürümden eski olmayan görünüm saklanır.
+        const surum = g.dizin.yuvalar[y];
+        if (surum === undefined || sira < surum) return "yok_sayildi";
+      }
       g.gorunumler[y] = sira;
       g.son_sira[y] = sira;
       return "uygulandi";
@@ -163,12 +174,19 @@ export function adim(durum: AliciDurumu, gonderen: string, ic: Record<string, un
         return "uygulandi";
       }
       if (sira < g.dizin.sira) return "yok_sayildi";
-      const yuvalar = tur === "dizin" ? [...(ic.yuvalar as string[])].sort() : [];
+      const yuvalar: Record<string, number> =
+        tur === "dizin" ? Object.fromEntries((ic.yuvalar as { yuva_adi: string; sira: number }[]).map((o) => [o.yuva_adi, o.sira])) : {};
       g.dizin = { sira, yuvalar };
       for (const y of Object.keys(g.son_sira)) {
-        if (!yuvalar.includes(y) && g.son_sira[y]! < sira) {
+        const surum = yuvalar[y];
+        if (surum === undefined) {
+          if (g.son_sira[y]! < sira) {
+            delete g.gorunumler[y];
+            g.son_sira[y] = sira;
+          }
+        } else if (g.gorunumler[y] !== undefined && g.gorunumler[y]! < surum) {
+          // Güncel sürüm bize ulaşmamış: eskisi gösterilmez (son_sira değişmez; geç gelen güncel sürüm saklanır).
           delete g.gorunumler[y];
-          g.son_sira[y] = sira;
         }
       }
       return "uygulandi";
@@ -177,10 +195,13 @@ export function adim(durum: AliciDurumu, gonderen: string, ic: Record<string, un
       delete durum[gonderen];
       return "uygulandi";
     case "tanisma":
-      durum[gonderen] = yeniBagli(sira);
+      durum[gonderen] = yeniBagli(sira, { sira, liste: ic.semalar as string[] });
+      return "uygulandi";
+    case "yetenek":
+      if (sira <= g.semalar.sira) return "yok_sayildi";
+      g.semalar = { sira, liste: ic.semalar as string[] };
       return "uygulandi";
     case "tazele_iste":
-    case "yetenek":
       return "uygulandi";
     default:
       return "yok_sayildi";
@@ -198,9 +219,10 @@ export function durumYaz(d: AliciDurumu): unknown {
           durum: g.durum,
           ...(g.tid === undefined ? {} : { tid: g.tid }),
           taban: g.taban,
-          dizin: g.dizin,
+          dizin: { sira: g.dizin.sira, yuvalar: sirali(g.dizin.yuvalar) },
           son_sira: sirali(g.son_sira),
           gorunumler: sirali(g.gorunumler),
+          semalar: g.semalar,
         },
       ]),
     ),
