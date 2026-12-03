@@ -62,8 +62,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -80,12 +84,17 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.eren.ajanda.ekran.EkranMetinleri
 import dev.eren.ajanda.ekran.TakvimDurumu
+import dev.eren.ajanda.ekran.sahne.bilesen.BosGunBaskisi
 import dev.eren.ajanda.ekran.sahne.bilesen.Boyama
 import dev.eren.ajanda.ekran.sahne.bilesen.HapDugme
+import dev.eren.ajanda.ekran.sahne.bilesen.HataNotu
+import dev.eren.ajanda.ekran.sahne.bilesen.IkincilDugme
 import dev.eren.ajanda.ekran.sahne.bilesen.IsKarti
+import dev.eren.ajanda.ekran.sahne.bilesen.KagitKart
 import dev.eren.ajanda.ekran.sahne.bilesen.LevhaBoyu
-import dev.eren.ajanda.ekran.sahne.bilesen.LevhaFiguru
 import dev.eren.ajanda.ekran.sahne.bilesen.TamamlaDugmesi
+import dev.eren.ajanda.ekran.sahne.bilesen.kagitKaymasi
+import dev.eren.ajanda.ekran.sahne.bilesen.kartKenari
 import dev.eren.ajanda.ekran.sahne.bilesen.TaslakSatir
 import dev.eren.ajanda.ekran.sahne.bilesen.TostAlani
 import dev.eren.ajanda.ekran.sahne.bilesen.TostDurumu
@@ -93,8 +102,6 @@ import dev.eren.ajanda.ekran.sahne.bilesen.TostKanaliniBagla
 import dev.eren.ajanda.ekran.sahne.bilesen.YuvarlakDugme
 import dev.eren.ajanda.ekran.sahne.bilesen.ayrintiyaBagli
 import dev.eren.ajanda.ekran.sahne.bilesen.gravurYuvasiOnbellekli
-import dev.eren.ajanda.ekran.sahne.bilesen.kesikCerceve
-import dev.eren.ajanda.ekran.sahne.tema.LevhaRengi
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import dev.eren.ajanda.ekran.sahne.tema.SahneHareket
@@ -126,7 +133,7 @@ internal class TakvimKumandasi(
 
 /**
  * Takvim sekmesi (SAHNE.md §3.6, §5.12, §9; YOL-HARITASI 4.3): ay başı, ay ızgarası (pazartesi başlar; dönem
- * şeritleri; renkli noktalar), seçili günün başlığı ve kayıtları. Hafta görünümü yok.
+ * çizgileri; kalem işaretleri; DEFTER.md §6.3 "ay yaprağı"), seçili günün başlığı ve kayıtları. Hafta görünümü yok.
  *
  * - **Gün**: yatay kaydırılan, ortaya oturan şerit levhalar (en çok [SERIT_SINIRI]); fazlası kompakt satırlar
  *   (sağa çekerek tamamlanır). Sıra: bölümsüz saatsizler, gün bölümlüler, saatliler; tamamlanan iş solar ve sona
@@ -200,7 +207,7 @@ fun TakvimEkrani(
                     kulisKocani?.invoke(secim.secili, secim.bugunde)
                     if (!secim.bugunde) {
                         Box(Modifier.padding(start = 8.dp).semantics(mergeDescendants = true) { contentDescription = "Bugüne dön" }) {
-                            HapDugme("Bugün", onClick = kumanda.bugune, dolu = false)
+                            IkincilDugme("Bugün", onClick = kumanda.bugune, boy = 40.dp, renk = Sahne.defter.murekkep)
                         }
                     }
                 }
@@ -309,7 +316,7 @@ private fun AyBasi(secim: TakvimDurumu, kumanda: TakvimKumandasi, modifier: Modi
                 Metin(
                     ay.year.toString(),
                     stil = Sahne.yazi.govde.copy(fontWeight = FontWeight.Medium),
-                    renk = Sahne.renk.soluk,
+                    renk = Sahne.defter.kursun,
                     satirSiniri = 1,
                     modifier = Modifier.padding(start = 8.dp, bottom = 4.dp),
                 )
@@ -342,7 +349,7 @@ private fun IzgaraAlani(secim: TakvimDurumu, model: TakvimSahneModeli, kumanda: 
                 Metin(
                     if (kisa) IKI_HARF[g.ordinal] else EkranMetinleri.kisaGunAdi(g),
                     stil = Sahne.yazi.kucuk.copy(textAlign = TextAlign.Center),
-                    renk = Sahne.renk.soluk,
+                    renk = Sahne.defter.kursun,
                     modifier = Modifier.weight(1f).semantics { contentDescription = EkranMetinleri.gunAdi(g) },
                     satirSiniri = 1,
                 )
@@ -382,7 +389,6 @@ private fun IzgaraAlani(secim: TakvimDurumu, model: TakvimSahneModeli, kumanda: 
                     iz,
                     secili = secim.secili.takeIf { YearMonth.from(it) == a },
                     bugun = secim.bugun,
-                    lekeRengi = model.lekeRengi(secim.secili),
                     onSec = kumanda.gunSec,
                     onUzunBas = onYeni?.let { yeni -> { t: LocalDate -> kumanda.gunSec(t); yeni(t) } },
                 )
@@ -418,10 +424,12 @@ private fun KartSeridi(kayitlar: List<BugunKaydi>, gun: LocalDate, girisler: Kar
     }
 }
 
-/** Şerit kartı: levha (§3.2 tablo "şerit"); tamamlanan solar, taslak karakalem ve onay düğmeleri üstte. */
+/**
+ * Şerit kartı: iş kartının şerit biçimi (DEFTER.md §5.2); tamamlanan soluk ve üstü çizili, taslak aydınger ve kurşun,
+ * onay düğmeleri altta. Tamamlamada vektör köpüğü yok (gravür; §7.1).
+ */
 @Composable
 private fun TakvimKarti(k: BugunKaydi, h: BugunHareketleri, onKayit: (BugunKaydi) -> Unit, modifier: Modifier) {
-    val takim = Sahne.levha(k.renk)
     val sekil = Sahne.olcu.levha
     val kilitli = h.kilitli(k.anahtar)
     if (k.hal == LevhaHali.TASLAK) {
@@ -465,13 +473,12 @@ private fun TakvimKarti(k: BugunKaydi, h: BugunHareketleri, onKayit: (BugunKaydi
         bitti = k.hal == LevhaHali.BITTI,
         isaret = if (k.gecti && k.hal == LevhaHali.ACIK) "Geçti" else null,
         yikama = h.yikama[k.anahtar] ?: 0f,
-        patlama = h.patlama[k.anahtar] ?: 0f,
         kilitli = kilitli,
         imzaOynasin = false,
         aciklama = k.aciklama,
         erisim = { tamamlaEylemi(k, h, levha = true) },
         kose = if (k.tamamlanabilir) {
-            { TamamlaDugmesi(tamam, k.baslik, { h.tamamla(k, it, levha = true) }, oyukRengi = takim.zemin, boyut = 42.dp) }
+            { TamamlaDugmesi(tamam, k.baslik, { h.tamamla(k, it, levha = true) }, oyukRengi = Sahne.defter.kagitKart, boyut = 42.dp) }
         } else {
             null
         },
@@ -506,48 +513,42 @@ private fun TakvimSatiri(k: BugunKaydi, h: BugunHareketleri, onKayit: (BugunKayd
     }
 }
 
-/** Boş gün: karakalem, kesik çerçeveli kart ("henüz boyanmamış gün"). */
+/**
+ * Boş gün (DEFTER.md §6.13): "Bu gün boş." ve alt satırı Ysabeau `kursun`; altında 120 dp, −1.5° küçük gravür kartı
+ * (Degas G3, Bugün'ün boş günüyle aynı baskı; [BosGunBaskisi]). Kart süstür (TalkBack okumaz).
+ */
 @Composable
 private fun BosGunKarti(modifier: Modifier) {
-    val renk = Sahne.renk
-    Row(
-        modifier
-            .fillMaxWidth()
-            .heightIn(min = 112.dp)
-            .kesikCerceve(renk.soluk.copy(alpha = 0.6f), Sahne.olcu.levhaYaricapi.value)
-            .padding(start = 18.dp, end = 14.dp, top = 14.dp, bottom = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Column(Modifier.weight(1f)) {
-            Metin("Bu gün boş.", stil = Sahne.yazi.levhaGenis)
-            Metin("Artıya dokunup bir şey ekle.", stil = Sahne.yazi.levhaAlt, renk = renk.soluk, modifier = Modifier.padding(top = 6.dp))
-        }
-        Box(Modifier.width(84.dp).height(84.dp)) {
-            LevhaFiguru(Simgeler.Yildiz, Sahne.levha(LevhaRengi.KUM), 0f, Modifier.fillMaxSize())
+    val d = Sahne.defter
+    Column(modifier.fillMaxWidth().padding(start = 2.dp, top = 2.dp, bottom = 12.dp)) {
+        Metin("Bu gün boş.", stil = Sahne.yazi.govde, renk = d.kursun)
+        Metin("Artıya dokunup bir şey ekle.", stil = Sahne.yazi.govde, renk = d.kursun)
+        KagitKart(
+            Modifier.padding(top = 18.dp, start = 6.dp).width(BOS_GUN_KARTI_ENI).clearAndSetSemantics {},
+            egim = -1.5f,
+            kenar = kartKenari(),
+            kayma = remember { kagitKaymasi("takvim-bos-gun") },
+        ) {
+            BosGunBaskisi(Modifier.padding(6.dp).fillMaxWidth().aspectRatio(4f / 5f))
         }
     }
 }
 
-/** Okuma hatası: kesik çerçeveli satır ve "Yeniden dene". Elde eski veri varsa o kalır (bu yalnız veri yokken). */
+private val BOS_GUN_KARTI_ENI = 120.dp
+
+/**
+ * Okuma hatası (DEFTER.md §6.13): not kâğıdı, başında kırmızı kalem çizgisi, "Yeniden dene" ikincil düğme. Elde eski
+ * veri varsa o kalır (bu yalnız veri yokken).
+ */
 @Composable
 internal fun OkumaHatasi(metin: String, onYenidenDene: () -> Unit, modifier: Modifier) {
-    val renk = Sahne.renk
-    Row(
-        modifier
-            .fillMaxWidth()
-            .heightIn(min = 72.dp)
-            .kesikCerceve(renk.soluk.copy(alpha = 0.6f), Sahne.olcu.satirYaricapi.value)
-            .padding(start = 18.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Metin(metin, stil = Sahne.yazi.levhaAlt, renk = renk.soluk, modifier = Modifier.weight(1f))
-        HapDugme("Yeniden dene", onClick = onYenidenDene, onayDugmesi = true)
-    }
+    HataNotu(metin, modifier.fillMaxWidth(), eylem = "Yeniden dene", onEylem = onYenidenDene)
 }
 
-/** "Bitenler: Gizle / Göster" (Bugün'le ortak seçim). */
+/**
+ * "Bitenler: Gizle / Göster" (Bugün'le ortak seçim). Düğme metin bağlantısıdır (DEFTER.md §4.2: Ysabeau 600 `murekkep`,
+ * 3 dp aşağıda 1 dp alt çizgi); dokunma alanı 48 dp.
+ */
 @Composable
 internal fun BitenlerSecimi(gizli: Boolean, sayi: Int, onDegis: (Boolean) -> Unit, modifier: Modifier) {
     val metin = when {
@@ -557,17 +558,36 @@ internal fun BitenlerSecimi(gizli: Boolean, sayi: Int, onDegis: (Boolean) -> Uni
     }
     val dugme = if (gizli) "Göster" else "Gizle"
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Metin(metin, stil = Sahne.yazi.etiket.copy(fontWeight = FontWeight.SemiBold), renk = Sahne.renk.soluk, modifier = Modifier.weight(1f).padding(start = 2.dp))
-        Box(
-            Modifier
-                .heightIn(min = Sahne.olcu.dokunma)
-                .clip(Sahne.olcu.hap)
-                .clickable(role = Role.Button, onClickLabel = "Bitenler: $dugme") { onDegis(!gizli) }
-                .padding(horizontal = 12.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Metin(dugme, stil = Sahne.yazi.etiket.copy(fontWeight = FontWeight.SemiBold), renk = Sahne.renk.murekkep)
-        }
+        Metin(metin, stil = Sahne.yazi.etiket.copy(fontWeight = FontWeight.SemiBold), renk = Sahne.defter.kursun, modifier = Modifier.weight(1f).padding(start = 2.dp))
+        BaglantiDugmesi(dugme, "Bitenler: $dugme") { onDegis(!gizli) }
+    }
+}
+
+/**
+ * Bölüm başlığının yanındaki metin bağlantısı ("Gizle", "Göster"): Ysabeau 600 `murekkep`, 3 dp aşağıda 1 dp alt çizgi,
+ * 4 dp köşeli dokunma izi; TalkBack eylemi [etiket].
+ */
+@Composable
+internal fun BaglantiDugmesi(yazi: String, etiket: String, onClick: () -> Unit) {
+    val renk = Sahne.defter.murekkep
+    Box(
+        Modifier
+            .heightIn(min = Sahne.olcu.dokunma)
+            .clip(Sahne.olcu.kose)
+            .clickable(role = Role.Button, onClickLabel = etiket, onClick = onClick)
+            .padding(horizontal = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Metin(
+            yazi,
+            stil = Sahne.yazi.etiket.copy(fontWeight = FontWeight.SemiBold),
+            renk = renk,
+            modifier = Modifier.drawBehind {
+                val k = 1.dp.toPx()
+                val y = size.height + 3.dp.toPx() - k / 2f
+                drawLine(renk, Offset(0f, y), Offset(size.width, y), strokeWidth = k)
+            },
+        )
     }
 }
 

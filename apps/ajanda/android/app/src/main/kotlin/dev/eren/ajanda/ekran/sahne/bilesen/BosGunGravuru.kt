@@ -67,9 +67,12 @@ fun BosGunGravuru(modifier: Modifier = Modifier, soz: String = BOS_GUN_SOZU) {
     }
 }
 
-/** Gravürün kendisi: ikili ton, odağına göre hizalı (kart 4:5 olduğundan kırpılmaz). */
+/**
+ * Gravürün kendisi: ikili ton, odağına göre hizalı (kart 4:5 olduğundan kırpılmaz). Takvim'in boş günü de küçük kartında
+ * bunu kullanır (DEFTER.md §6.13, "G3 paylaşılır").
+ */
 @Composable
-private fun BosGunBaskisi(modifier: Modifier) {
+internal fun BosGunBaskisi(modifier: Modifier) {
     val id = KulisGorselleri.kapak(BOS_GUN_KAPAGI)
     val odak = KulisGorselleri.kapakOdagi(BOS_GUN_KAPAGI)
     val parlaklik = Sahne.defter.gravurParlakligi

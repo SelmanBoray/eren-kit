@@ -1,23 +1,25 @@
 package dev.eren.ajanda.ekran.sahne.ekranlar
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -37,6 +39,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -45,22 +49,24 @@ import androidx.compose.ui.unit.dp
 import dev.eren.ajanda.ekran.sahne.bilesen.AraBaslik
 import dev.eren.ajanda.ekran.sahne.bilesen.BitenHapi
 import dev.eren.ajanda.ekran.sahne.bilesen.Boyama
-import dev.eren.ajanda.ekran.sahne.bilesen.LevhaFiguru
+import dev.eren.ajanda.ekran.sahne.bilesen.KagitKart
+import dev.eren.ajanda.ekran.sahne.bilesen.KocanKenari
+import dev.eren.ajanda.ekran.sahne.bilesen.NotKagidi
 import dev.eren.ajanda.ekran.sahne.bilesen.TaslakSatir
 import dev.eren.ajanda.ekran.sahne.bilesen.TostAlani
 import dev.eren.ajanda.ekran.sahne.bilesen.TostDurumu
 import dev.eren.ajanda.ekran.sahne.bilesen.TostKanaliniBagla
 import dev.eren.ajanda.ekran.sahne.bilesen.bitisSaati
+import dev.eren.ajanda.ekran.sahne.bilesen.defterSatiri
 import dev.eren.ajanda.ekran.sahne.bilesen.gravurYuvasiOnbellekli
-import dev.eren.ajanda.ekran.sahne.bilesen.kesikCerceve
+import dev.eren.ajanda.ekran.sahne.bilesen.kagitKaymasi
+import dev.eren.ajanda.ekran.sahne.bilesen.kartKenari
 import dev.eren.ajanda.ekran.sahne.spot.SpotDeposu
 import dev.eren.ajanda.ekran.sahne.spot.SpotDugmesi
 import dev.eren.ajanda.ekran.sahne.spot.SpotModeli
 import dev.eren.ajanda.ekran.sahne.spot.SpotSahnesi
-import dev.eren.ajanda.ekran.sahne.tema.LevhaRengi
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
-import dev.eren.ajanda.ekran.sahne.tema.Simgeler
 import dev.eren.ajanda.ekran.sahne.veri.BugunKaydi
 import dev.eren.ajanda.ekran.sahne.veri.KomsuRenk
 import dev.eren.ajanda.ekran.sahne.veri.TarihsizDeposu
@@ -68,10 +74,10 @@ import dev.eren.ajanda.ekran.sahne.veri.TarihsizModeli
 import dev.eren.ajanda.ekran.sahne.veri.YogunGun
 
 /**
- * Tarihsizler sekmesi (SAHNE.md §3.4): zamanı sonra belli olacak işler. Yukarıdan aşağı: baş (kaç iş bekliyor),
- * asistanın önerileri (karakalem satır, Onayla / Vazgeç), yapılacaklar (kompakt satır; daireyle ya da sağa
- * çekerek tamamlanır), notlar (tamamlanmaz), bitenler (hap; en son biten başta, çoksa "ve N iş daha"; Bugün'le
- * ortak Gizle / Göster).
+ * Tarihsizler sekmesi (SAHNE.md §3.4; görünüş DEFTER.md §6.4 "arka kapak cebi"): zamanı sonra belli olacak işler.
+ * Yukarıdan aşağı: baş (kaç iş bekliyor), asistanın önerileri (aydınger taslak satırı, Onayla / Vazgeç), yapılacaklar
+ * (çizgili sayfa satırı; daireyle ya da sağa çekerek tamamlanır), notlar (iliştirilmiş not kâğıtları; tamamlanmaz),
+ * bitenler (koçan; en son biten başta, çoksa "ve N iş daha"; Bugün'le ortak Gizle / Göster).
  *
  * Tamamlanan iş görünür kalır: satır 300 ms dolu daireyle durur, sonra Bitenler'in başına hap olarak iner; tost
  * geri alır. Silme ayrıntıdan. [depo] `null` ise yer tutucu örneklerle çizilir.
@@ -166,7 +172,7 @@ fun TarihsizEkrani(
             if (model.notlar.isNotEmpty()) {
                 item(key = "notlar-baslik") { AraBaslik("Notlar", Modifier.then(takvimOgeHareketi())) }
                 items(model.notlar, key = { "n:${it.anahtar}" }) { k ->
-                    BugunSatiri(k, hareketler, onKayit, Modifier.then(takvimOgeHareketi()))
+                    TarihsizNotu(k, hareketler, onKayit, Modifier.then(takvimOgeHareketi()))
                 }
             }
             if (model.bitenler.isNotEmpty()) {
@@ -191,10 +197,33 @@ fun TarihsizEkrani(
     }
 }
 
+/**
+ * İliştirilmiş not (DEFTER.md §6.4): not kâğıdı (yırtık üst kenar), adı `satirAd` `murekkep`, metni `kursun`; iki not
+ * arası 10 dp. Dokunmak ayrıntıyı açar; TalkBack tek düğüm okur (satırla aynı açıklama).
+ */
+@Composable
+private fun TarihsizNotu(k: BugunKaydi, h: BugunHareketleri, onKayit: (BugunKaydi) -> Unit, modifier: Modifier) {
+    val d = Sahne.defter
+    NotKagidi(
+        modifier
+            .fillMaxWidth()
+            .padding(top = 2.dp)
+            .clickable(enabled = !h.kilitli(k.anahtar), onClickLabel = "Aç") { onKayit(k) }
+            .semantics(mergeDescendants = true) {
+                contentDescription = k.aciklama ?: listOfNotNull(k.baslik, k.zaman).joinToString(", ")
+                tamamlaEylemi(k, h, levha = false)
+            },
+        kayma = remember(k.anahtar) { kagitKaymasi(k.anahtar) },
+    ) {
+        Metin(k.baslik, stil = Sahne.yazi.satirAd, renk = d.murekkep, satirSiniri = 2)
+        k.zaman?.let { Metin(it, stil = Sahne.yazi.govde, renk = d.kursun, modifier = Modifier.padding(top = 4.dp)) }
+    }
+}
+
 @Composable
 private fun TarihsizBasi(model: TarihsizModeli, onSpot: (() -> Unit)? = null) {
     Column(Modifier.padding(start = 2.dp, end = 2.dp, top = 4.dp, bottom = 10.dp)) {
-        Metin("Zamanı sonra belli olur", stil = Sahne.yazi.etiket, renk = Sahne.renk.soluk)
+        Metin("Zamanı sonra belli olur", stil = Sahne.yazi.etiket, renk = Sahne.defter.kursun)
         Metin("Tarihsizler", stil = Sahne.yazi.gunBasligi, modifier = Modifier.padding(top = 8.dp).semantics { heading() })
         val n = model.taslaklar.size + model.yapilacaklar.size
         val alt = when {
@@ -204,49 +233,37 @@ private fun TarihsizBasi(model: TarihsizModeli, onSpot: (() -> Unit)? = null) {
             model.taslaklar.isNotEmpty() -> "$n iş bekliyor; ${model.taslaklar.size} öneri onay istiyor."
             else -> "$n iş bekliyor."
         }
-        if (alt.isNotEmpty()) Metin(alt, stil = Sahne.yazi.govde, renk = Sahne.renk.soluk, modifier = Modifier.padding(top = 10.dp))
+        if (alt.isNotEmpty()) Metin(alt, stil = Sahne.yazi.govde, renk = Sahne.defter.kursun, modifier = Modifier.padding(top = 10.dp))
         if (onSpot != null) SpotDugmesi(onSpot, Modifier.padding(top = 8.dp))
     }
 }
 
+/**
+ * Boş arka cep (DEFTER.md §6.13): mevcut boş metin Ysabeau `kursun`; altında üç boş çizgili satır (yazılmayı bekleyen
+ * sayfa). Çizgiler süstür.
+ */
 @Composable
 private fun BosListe(modifier: Modifier) {
-    val renk = Sahne.renk
-    Row(
-        modifier
-            .fillMaxWidth()
-            .heightIn(min = 140.dp)
-            .kesikCerceve(renk.soluk.copy(alpha = 0.6f), Sahne.olcu.levhaYaricapi.value)
-            .padding(start = 18.dp, end = 14.dp, top = 16.dp, bottom = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Column(Modifier.weight(1f)) {
-            Metin("Tarihsiz iş yok.", stil = Sahne.yazi.levhaGenis)
-            Metin("Zamanı belli olmayan işler burada durur.", stil = Sahne.yazi.levhaAlt, renk = renk.soluk, modifier = Modifier.padding(top = 6.dp))
-        }
-        Box(Modifier.size(96.dp)) {
-            LevhaFiguru(Simgeler.Cadir, Sahne.levha(LevhaRengi.KUM), 0f, Modifier.fillMaxSize())
+    val d = Sahne.defter
+    Column(modifier.fillMaxWidth().padding(start = 2.dp, top = 4.dp)) {
+        Metin("Tarihsiz iş yok.", stil = Sahne.yazi.govde, renk = d.kursun)
+        Metin("Zamanı belli olmayan işler burada durur.", stil = Sahne.yazi.govde, renk = d.kursun)
+        Column(Modifier.padding(top = 8.dp).clearAndSetSemantics {}) {
+            repeat(BOS_SATIR) { Spacer(Modifier.fillMaxWidth().height(BOS_SATIR_BOYU).defterSatiri(solBosluk = 0.dp)) }
         }
     }
 }
 
-/** "Bitenler · N" ve Gizle / Göster (Bugün'le ortak seçim). */
+private const val BOS_SATIR = 3
+private val BOS_SATIR_BOYU = 48.dp
+
+/** "Bitenler · N" ve Gizle / Göster (Bugün'le ortak seçim; metin bağlantısı, DEFTER.md §4.2). */
 @Composable
 private fun BitenlerBasligi(sayi: Int, gizli: Boolean, onDegis: (Boolean) -> Unit, modifier: Modifier) {
     val dugme = if (gizli) "Göster" else "Gizle"
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
         AraBaslik("Bitenler · $sayi", Modifier.weight(1f))
-        Box(
-            Modifier
-                .heightIn(min = Sahne.olcu.dokunma)
-                .clip(Sahne.olcu.hap)
-                .clickable(role = Role.Button, onClickLabel = "Bitenler: $dugme") { onDegis(!gizli) }
-                .padding(horizontal = 12.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Metin(dugme, stil = Sahne.yazi.etiket.copy(fontWeight = FontWeight.SemiBold), renk = Sahne.renk.murekkep)
-        }
+        BaglantiDugmesi(dugme, "Bitenler: $dugme") { onDegis(!gizli) }
     }
 }
 
@@ -283,18 +300,26 @@ private fun BitenHaplari(
             }
         }
         if (gorunen.size < bitenler.size) {
+            // "ve N iş daha" (SAHNE.md §9): bitenlerin koçanıyla aynı kâğıt (DEFTER.md §5.5), tik yerine yalnız söz.
             Box(
                 Modifier
                     .heightIn(min = Sahne.olcu.dokunma)
-                    .clip(Sahne.olcu.hap)
+                    .clip(Sahne.olcu.kose)
                     .clickable(role = Role.Button, onClickLabel = "Hepsini göster", onClick = onHepsi),
                 contentAlignment = Alignment.Center,
             ) {
-                Box(
-                    Modifier.heightIn(min = 44.dp).clip(Sahne.olcu.hap).background(Sahne.renk.yuz).padding(horizontal = 16.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Metin("ve ${bitenler.size - gorunen.size} iş daha", stil = Sahne.yazi.etiket.copy(fontWeight = FontWeight.SemiBold), renk = Sahne.renk.soluk)
+                Row(Modifier.height(IntrinsicSize.Min)) {
+                    KocanKenari(Modifier.width(KOCAN_KENARI).fillMaxHeight())
+                    KagitKart(
+                        kayma = remember { kagitKaymasi("tarihsiz-bitenler-fazlasi") },
+                        golge = Sahne.olcu.golge1,
+                        kenar = kartKenari(),
+                        sekil = KOCAN_SEKLI,
+                    ) {
+                        Box(Modifier.heightIn(min = 44.dp).padding(start = 10.dp, end = 14.dp), contentAlignment = Alignment.Center) {
+                            Metin("ve ${bitenler.size - gorunen.size} iş daha", stil = Sahne.yazi.etiket.copy(fontWeight = FontWeight.SemiBold), renk = Sahne.defter.kursun)
+                        }
+                    }
                 }
             }
         }
@@ -305,6 +330,10 @@ private fun BitenHaplari(
         bitenler.mapTo(gorulen) { it.anahtar }
     }
 }
+
+/** Koçanın delikli kenarı (DEFTER.md §5.5: 8 dp) ve gövdesi (kenarın bittiği sol yan düz, sağ köşeler 4 dp). */
+private val KOCAN_KENARI = 8.dp
+private val KOCAN_SEKLI = RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp)
 
 /** Çekirdeksiz Tarihsizler: yer tutucu örneklerden. */
 internal fun tarihsizVitrini(gizle: Boolean): TarihsizModeli {
