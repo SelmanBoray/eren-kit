@@ -53,6 +53,12 @@ object EzberHesabi {
     const val TAM_KAPSAM = 0.99
 
     /**
+     * Ezber'in baktığı kaynaklar: PC'ye dayanan madde yok; PC'nin gözlendiği günler "öğreniyor" sayacına ve kaynak
+     * birikimine girmez (yalnız PC'si olan günler öğrenmeyi bitirmesin).
+     */
+    val KAYNAKLAR: List<Kaynak> = Kaynak.entries.filter { it != Kaynak.PC }
+
+    /**
      * @property ilkGun son geçişe uzanan koşunun ilk günü (bkz. nesne belgesi).
      * @property acikBas koşu değerlendirilen en eski güne dek uzanıyorsa (daha geride de sürmüş olabilir) o gün; değilse
      *   `null`. Motor saklanan eski ilk günü yalnız bu durumda kullanır.
@@ -85,12 +91,12 @@ object EzberHesabi {
         ilkGun: (String) -> LocalDate? = { null },
     ): Sonuc {
         val gunler = girdi.gunler.filter { !it.tarih.isAfter(girdi.bugun) }.sortedBy { it.tarih }
-        val eldeki = Kaynak.entries.maxOfOrNull { k -> gunler.count { it.gozlendi(k) } } ?: 0
+        val eldeki = KAYNAKLAR.maxOfOrNull { k -> gunler.count { it.gozlendi(k) } } ?: 0
         val ogreniyor = if (eldeki < EN_AZ_GUN) EzberOgrenme(eldeki, EN_AZ_GUN) else null
         if (gunler.isEmpty()) return Sonuc(emptyList(), ogreniyor)
 
         // Kaynak başına, i. güne dek (dahil) gözlenen gün sayısı.
-        val birikim = Kaynak.entries.associateWith { k ->
+        val birikim = KAYNAKLAR.associateWith { k ->
             var n = 0
             IntArray(gunler.size) { i -> if (gunler[i].gozlendi(k)) ++n else n }
         }
