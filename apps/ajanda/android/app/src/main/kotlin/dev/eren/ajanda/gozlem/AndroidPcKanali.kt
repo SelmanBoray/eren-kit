@@ -119,14 +119,41 @@ object PcKanali {
     fun ayarIste(context: Context, acik: Boolean, basliklar: Boolean? = null) {
         istemci(context).ayarIste(acik, basliklar)
         isiAyarla(context)
-        simdiCek(context)
+        kuyruguYolla(context)
     }
 
     /** "PC verisini sil": telefondaki kopya hemen, PC'deki ilk bağlantıda silinir. Dosya yazar. */
     fun sil(context: Context, kapsam: SilKapsami = SilKapsami.PC) {
         istemci(context).sil(kapsam)
         isiAyarla(context)
-        simdiCek(context)
+        kuyruguYolla(context)
+    }
+
+    private val kuyrukSirada = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /**
+     * Kuyruktaki isteği yollamak için çekme. Art arda istekler tek çekmeye iner (sırada bekleyen varsa yenisi
+     * eklenmez; o çekme kuyruğun son hâlini okur). `ayar` aralık sınırına takıldıysa ([PcKanalIstemcisi.ayarBekleMs])
+     * bekleyip bir kez daha dener: PC'nin dakikada 10 `ayar` sınırı aşılmaz, son hâl yine de gider.
+     */
+    private fun kuyruguYolla(context: Context) {
+        val u = context.applicationContext
+        sonTetikNs = System.nanoTime()
+        if (!kuyrukSirada.compareAndSet(false, true)) return
+        yurutucu.execute {
+            kuyrukSirada.set(false)
+            val ist = istemci(u)
+            val s = calistir(ist)
+            val bekle = ist.ayarBekleMs()
+            if (s is CekmeSonucu.Tamam && bekle > 0 && ist.ayarBekliyor()) {
+                try {
+                    Thread.sleep(bekle)
+                    if (ist.ayarBekliyor()) calistir(ist)
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                }
+            }
+        }
     }
 
     private fun isiAyarla(context: Context) {

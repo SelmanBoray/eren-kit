@@ -77,6 +77,13 @@ class SaatSicramasiTest {
             saat.simdi = t(g, "20:00")
             motor.topla()
         }
+        // PC'den gelen defterler de (K4): sıçrayan saat onları da (adlar dahil) silmemeli.
+        PcDefteri(depo).yaz(
+            listOf(
+                PcDilimi(ms(1, "09:00"), ms(1, "09:15"), "firefox.exe", "Firefox", "video", baslik = "ad"),
+                HesapSayaci(HesapKaynagi.STEAM, "570", "oyun", ms(2, "09:00"), 10, ms(1, "09:00")),
+            ),
+        )
         val satirlar = Defter.entries.associateWith { depo.oku(it, 0, gecmisSonu) }
         for ((d, l) in satirlar) assertTrue("${d.anahtar} defteri boş: senaryo eksik", l.isNotEmpty())
         val donemler = Kaynak.entries.associateWith { kayit.imlec(it).kapsam }

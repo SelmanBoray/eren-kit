@@ -276,6 +276,18 @@ class PcKanalIstemcisi(
         )
     }
 
+    @Volatile
+    private var sonAyarNs: Long? = null
+
+    /** Bekleyen `ayar` var ama son `ayar`'dan beri [AYAR_ARALIK_MS] geçmedi: kalan bekleme (ms); yoksa 0. */
+    fun ayarBekleMs(): Long {
+        val son = sonAyarNs ?: return 0
+        return (AYAR_ARALIK_MS - (System.nanoTime() - son) / 1_000_000).coerceAtLeast(0)
+    }
+
+    /** Kuyrukta yollanmamış `ayar` var mı. */
+    fun ayarBekliyor(): Boolean = oku().ayar != null
+
     /** Son deneme anı (telefon saati); yoksa `null`. Kulis açılışında bayatlığa bakmak için. */
     fun sonDenemeMs(): Long? = oku().sonDenemeMs
 
@@ -363,6 +375,10 @@ class PcKanalIstemcisi(
         // ---- kuyruk: önce ayar, sonra sil; ikisi de iste'den önce
         oku().let { h ->
             val ayar = h.ayar ?: return@let
+            // PC dakikada en çok 10 `ayar` kabul eder (bütün bağlantılarda): art arda açıp kapama kuyrukta son
+            // hâle iner ve en çok [AYAR_ARALIK_MS]'de bir yollanır; beklerse sonraki çekmede gider.
+            if (ayarBekleMs() > 0) return@let
+            sonAyarNs = System.nanoTime()
             b.gonder(YukariCerceve.Ayar(ayar.acik, ayar.basliklar))
             val t = b.tamam("ayar")
             degistir { g -> g.pcHali(t.kaynaklar).let { if (it.ayarNo == h.ayarNo) it.copy(ayar = null) else it } }
@@ -390,8 +406,10 @@ class PcKanalIstemcisi(
             val p = b.al<AsagiCerceve.Parca>()
             parca++
             val ayniGunluk = p.gunlukId == gunluk
-            // Kayıtsız ama "devamı var" parça imleci ilerletmeli; ilerletmiyorsa servis takılmıştır.
-            if (ayniGunluk && p.kayitlar.isEmpty() && p.devami && p.sonSira <= imlec) throw KanalHatasi(PcKanalHatasi.PROTOKOL_HATASI)
+            // Kayıtsız ama "devamı var" parça imleci değiştirmeli; aynı imleci yankılıyorsa servis takılmıştır.
+            // İmleç geri de gelebilir (imleç PC'nin son sırasını aşınca PC baştan verir, onaysız): verildiği gibi
+            // saklanır, yinelenen kayıtları kimlikle tekilleştirme yutar.
+            if (ayniGunluk && p.kayitlar.isEmpty() && p.devami && p.sonSira == imlec) throw KanalHatasi(PcKanalHatasi.PROTOKOL_HATASI)
             gunluk = p.gunlukId
             yeni += imleciYaz(basNesil, gunluk, p.sonSira, p.kayitlar.map { it.kayit })
             imlec = p.sonSira
@@ -519,6 +537,9 @@ class PcKanalIstemcisi(
         /** PC açık dilimi ve hâli en çok 15 dakikada bir yazar; iki katı veri gelmezse "durmuş" adayı. */
         const val DURMUS_ESIGI_MS = 30 * 60_000L
         const val DURMUS_TEYIT_MS = 20 * 60_000L
+
+        /** İki `ayar` çerçevesi arası en az (PC'nin sınırı dakikada 10). */
+        const val AYAR_ARALIK_MS = 10_000L
 
         private fun b64(b: ByteArray): String = Base64.getEncoder().encodeToString(b)
 
