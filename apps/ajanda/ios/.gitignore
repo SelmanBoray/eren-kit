@@ -1,0 +1,8 @@
+# Üretilenler (derle.sh): Rust kitaplıkları, Swift bağlamaları, Xcode projesi, çıktılar
+Uretilen/
+Ajanda.xcodeproj/
+build/
+cikti/
+*.xcuserstate
+xcuserdata/
+Ajanda/Info.plist
