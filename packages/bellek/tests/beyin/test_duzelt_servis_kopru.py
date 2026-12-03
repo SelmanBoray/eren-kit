@@ -232,7 +232,9 @@ def anlik(ortam):
 
 
 def beklenen_mesaj(ortam, **kw) -> str:
-    """Aynı düzeltmeyi veritabanının bir kopyasında yaz.duzelt ile yapıp `mesaj`ı döndürür."""
+    """Aynı düzeltmeyi veritabanının bir kopyasında yaz.duzelt ile yapıp `mesaj`ı döndürür.
+
+    Köprü sonucu İngilizce ister (dil=en); beklenen mesaj da İngilizce üretilir."""
     from bellek.beyin import yaz
 
     kopya = os.path.join(str(ortam["kok_dizin"]), "kopya.db")
@@ -247,7 +249,7 @@ def beklenen_mesaj(ortam, **kw) -> str:
         kaynak.close()
     con = db.baglan(kopya)
     try:
-        return yaz.duzelt(con, ortam["dugum"], **kw)["mesaj"]
+        return yaz.duzelt(con, ortam["dugum"], dil="en", **kw)["mesaj"]
     finally:
         con.close()
 

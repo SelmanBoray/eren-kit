@@ -510,6 +510,16 @@ def _sonuc_metni(d, alan: str = "metin", onek: str = "") -> str:
     return metin
 
 
+# Servisten ve yedek okumadan İngilizce sonuç metni istenir (`dil.py`). Eski servis `dil`i
+# yok sayar ve Türkçe döner: yeniden başlatılana dek çalışır, yalnız dil Türkçe kalır.
+SONUC_DILI = "en"
+
+
+def _dilli(govde: dict) -> dict:
+    """HTTP gövdesine dil ekler; kuyruğa giden satır (govde) değişmez."""
+    return {**govde, "dil": SONUC_DILI}
+
+
 YEDEK_ONEK = "[service down; from read-only fallback]\n"  # bağlanılamadı
 YEDEK_YANITSIZ_ONEK = "[service not responding; from read-only fallback]\n"  # port dinliyor, yanıt yok
 
@@ -522,6 +532,7 @@ def _yedek_durumu(e: ServisYok) -> tuple[str, str]:
 
 
 def _oku_yolu(http_yol: str, params: dict, yedek_islev: str, yedek_a: tuple, yedek_kw: dict) -> str:
+    params = {**params, "dil": SONUC_DILI}
     q = urllib.parse.urlencode({k: v for k, v in params.items() if v is not None})
     try:
         return _sonuc_metni(_http(http_yol + (f"?{q}" if q else "")))
@@ -531,7 +542,7 @@ def _oku_yolu(http_yol: str, params: dict, yedek_islev: str, yedek_a: tuple, yed
         onek, durum = _yedek_durumu(e)
         gunluk(f"servise ulaşılamadı ({e.neden}), yedek okuma: {yedek_islev}")
     try:
-        sonuc = _yedek_oku(yedek_islev, *yedek_a, onek_uzunlugu=len(onek), **yedek_kw)
+        sonuc = _yedek_oku(yedek_islev, *yedek_a, onek_uzunlugu=len(onek), dil=SONUC_DILI, **yedek_kw)
     except Exception as e:
         gunluk(f"yedek okuma başarısız\n{traceback.format_exc()}")
         raise AracHatasi(f"{durum} and fallback read failed: {type(e).__name__}")
@@ -590,7 +601,7 @@ def arac_yaz(arg: dict) -> str:
     govde["istek_id"] = uuid.uuid4().hex
     gecici_kilit = False
     try:
-        return _sonuc_metni(_http("/api/yaz", govde), "mesaj")
+        return _sonuc_metni(_http("/api/yaz", _dilli(govde)), "mesaj")
     except ServisHatasi as e:
         if e.kod != 503:
             raise AracHatasi(str(e))
@@ -600,7 +611,7 @@ def arac_yaz(arg: dict) -> str:
     # Pencere ya da tek bir aksama yüzünden ayaktaki servisi atlama: sağlığı dene, ayaktaysa bir kez daha gönder.
     if not gecici_kilit and _servis_ayakta():
         try:
-            return _sonuc_metni(_http("/api/yaz", govde, pencereyi_yok_say=True), "mesaj")
+            return _sonuc_metni(_http("/api/yaz", _dilli(govde), pencereyi_yok_say=True), "mesaj")
         except ServisHatasi as e:
             if e.kod != 503:
                 raise AracHatasi(str(e))
@@ -675,7 +686,7 @@ def arac_duzelt(arg: dict) -> str:
     # Servis kilit beklemesi (~5 sn) + işlem süresini karşılamak için bu uçta bekleme uzun.
     gitmis = False  # herhangi bir deneme servise ulaşmış olabilir mi
     try:
-        return _sonuc_metni(_http("/api/duzelt", govde, zaman_asimi=DUZELT_ZAMAN_ASIMI), "mesaj")
+        return _sonuc_metni(_http("/api/duzelt", _dilli(govde), zaman_asimi=DUZELT_ZAMAN_ASIMI), "mesaj")
     except ServisHatasi as e:
         if e.kod != 503:
             raise AracHatasi(str(e))
@@ -686,7 +697,7 @@ def arac_duzelt(arg: dict) -> str:
     if ayakta:
         # Aynı istek_id ile bir kez daha dene (servis tekilleştirir).
         try:
-            return _sonuc_metni(_http("/api/duzelt", govde, pencereyi_yok_say=True,
+            return _sonuc_metni(_http("/api/duzelt", _dilli(govde), pencereyi_yok_say=True,
                                       zaman_asimi=DUZELT_ZAMAN_ASIMI), "mesaj")
         except ServisHatasi as e:
             if e.kod != 503:
@@ -787,14 +798,14 @@ def arac_gelen(arg: dict) -> str:
             raise AracHatasi("Contains a secret; not written.")
         govde["duzeltme"] = {"ebeveyn": ebeveyn, "baslik": baslik}
     try:
-        return _sonuc_metni(_http("/api/gelen/" + urllib.parse.quote(gid, safe=""), govde), "mesaj")
+        return _sonuc_metni(_http("/api/gelen/" + urllib.parse.quote(gid, safe=""), _dilli(govde)), "mesaj")
     except ServisHatasi as e:
         raise AracHatasi(str(e))
     except ServisYok:
         pass
     if _servis_ayakta():
         try:
-            return _sonuc_metni(_http("/api/gelen/" + urllib.parse.quote(gid, safe=""), govde,
+            return _sonuc_metni(_http("/api/gelen/" + urllib.parse.quote(gid, safe=""), _dilli(govde),
                                       pencereyi_yok_say=True), "mesaj")
         except ServisHatasi as e:
             raise AracHatasi(str(e))
