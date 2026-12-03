@@ -1,14 +1,15 @@
 # Gözlem kanalı (`/gozlem`): sözleşme
 
 Eşleşmiş ajanda uygulaması (telefon) PC'nin Kulis gözlem günlüğünü (PC kullanımı: öndeki uygulama dilimleri, PC
-hâlleri) bu yoldan çeker. Bu belge istemciyi servis kodunu okumadan yazmaya yeter. Tasarım ve gerekçe:
+hâlleri; sürüm 2'den: tarayıcı geçmişinden site ziyaretleri ve aramalar) bu yoldan çeker. Bu belge istemciyi servis kodunu okumadan yazmaya yeter. Tasarım ve gerekçe:
 `apps/ajanda/tasarim/KULIS-KAYNAKLAR.md` §5.2-§5.3. Şemalar: `apps/phone/protocol/src/gozlem.ts`. Vektörler:
 `apps/phone/protocol/vektorler/gozlem-mesaj.json` (biçim aşağıda "Vektörler").
 
 ## Kararlar
 
-- Ayrı yol ve ayrı sürüm: `ws://<PC'nin Tailscale adresi>:<servis portu>/gozlem`, `GOZLEM_SURUMU` = 1. `/ajanda`'dan
-  bağımsızdır: gözlem verisi ajanda eşitlemesine, ajanda şemasına ve Rust çekirdeğine girmez.
+- Ayrı yol ve ayrı sürüm: `ws://<PC'nin Tailscale adresi>:<servis portu>/gozlem`, `GOZLEM_SURUMU` = 2 (servis 1 ve
+  2'yi kabul eder; aşağıda "Sürümler"). `/ajanda`'dan bağımsızdır: gözlem verisi ajanda eşitlemesine, ajanda şemasına
+  ve Rust çekirdeğine girmez.
 - Yalnız çekme. Telefon PC'ye yalnız kimlik, imleç, kaynak anahtarı ve silme isteği yollar. Gözlem verisi taşıyan
   yukarı çerçeve yoktur; bütün çerçeveler katıdır (bilinmeyen alan `gecersiz_mesaj` + kapanış).
 - Yeni eşleştirme yok: `/ajanda` için eşleşmiş cihaz (kapsam `ajanda`) aynı `device_id` ve aynı P-256 anahtarıyla
@@ -19,11 +20,11 @@ hâlleri) bu yoldan çeker. Bu belge istemciyi servis kodunu okumadan yazmaya ye
 ## Bağlantı ve kimlik
 
 1. Telefon bağlanır ve 10 saniye içinde kimliğini bitirir; bitmezse `error{zaman_asimi}` + kapanış.
-2. ↑ `hello{v:1, type:"hello", device_id, client_nonce}`.
-3. ↓ `auth_challenge{v:1, type:"auth_challenge", server_nonce, server_signature}`. Telefon `server_signature`'ı
+2. ↑ `hello{v:2, type:"hello", device_id, client_nonce}`. `v` bağlantının sürümünü sabitler (1 ya da 2).
+3. ↓ `auth_challenge{v:2, type:"auth_challenge", server_nonce, server_signature}`. Telefon `server_signature`'ı
    PC'nin açık anahtarıyla `rol = "pc"` metni üzerinde doğrular; tutmazsa bağlantıyı kapatır.
-4. ↑ `auth_response{v:1, type:"auth_response", signature}`: `rol = "telefon"` metninin imzası.
-5. ↓ `welcome{v:1, type:"welcome", gunluk_id, son_sira, server_time_ms, kaynaklar}`.
+4. ↑ `auth_response{v:2, type:"auth_response", signature}`: `rol = "telefon"` metninin imzası.
+5. ↓ `welcome{v:2, type:"welcome", gunluk_id, son_sira, server_time_ms, kaynaklar}`.
 
 İmza metni (`gozlemKimlikImzaMetni`): aşağıdaki yedi satır tek `\n` ile birleşir, sonda satır sonu yoktur; imzalanan
 bayt dizisi metnin UTF-8 hâlidir; imza ECDSA P-256 + SHA-256, DER, standart base64.
@@ -44,9 +45,28 @@ kapsam:ajanda
 üretilmeden), imza (`imza_gecersiz`), bağlantının adresi eşleşmedeki adres (`ip_uyusmuyor`). Kimlik sonrası her
 çerçevede cihaz kaydı taze okunur; eşleşme kaldırılmışsa `cihaz_bilinmiyor` + kapanış (ayrıca dakikalık yoklama).
 
+## Sürümler
+
+| `GOZLEM_SURUMU` | Dilim | Gelenler |
+|---|---|---|
+| 1 | K4 | İlk sürüm |
+| 2 | Z10 (PC siteleri ve aramaları) | `pc_ziyaret` ve `pc_arama` kayıtları; `KaynakHali.siteler?` ve `ayar.siteler?` |
+
+- Bağlantının sürümü `hello`'nun `v`'sidir ve bağlantı boyunca sabittir: PC'nin her aşağı çerçevesi o `v`'yi taşır,
+  telefonun sonraki çerçeveleri de onu taşımalıdır (başka sayı `v` `protokol_uyumsuz` + kapanış). Kimlikten önceki
+  ret çerçevesi `hello`'nun `v`'sini, `hello` hiç çözülmediyse en yeni sürümü taşır.
+- Her sürümün şeması kendi içinde katıdır: `v:1` çerçevede `siteler` alanı ya da `v:1` `parca`'da `pc_ziyaret`
+  `gecersiz_mesaj`'dır.
+- Sürüm 1 konuşan (eski) istemci sürüm 1'in çerçevelerini alır: `pc_ziyaret` ve `pc_arama` ona hiç yollanmaz,
+  imleç (`son_sira`) onları sessizce geçer (atlanan kayıt hatası yazılmaz, `gozlem_parca` olayında `surum_disi`
+  sayısı); `KaynakHali`'de `siteler` alanı yazılmaz; onun `ayar`'ı `siteler`'i değiştirmez (PC'deki değer kalır).
+  Eski istemci bu yüzden yeni kayıtları hiçbir zaman göremez: yükseltilen istemci baştan çekmeden onları almaz
+  (imleç onları geçmiştir; PC'de teslimden 7 gün sonra silinirler). Yeni istemci baştan sürüm 2 konuşmalıdır.
+- Kotlin istemcisi yalnız sürüm 2'yi konuşur; vektör dosyası iki sürümü de içerir (aşağıda "Vektörler").
+
 ## Çerçeveler
 
-Her çerçeve tek JSON nesnesidir, `v` = 1 ve `type` taşır. Sayılar tam sayıdır (`ms` alanları Unix epoch
+Her çerçeve tek JSON nesnesidir, `v` (bağlantının sürümü) ve `type` taşır. Sayılar tam sayıdır (`ms` alanları Unix epoch
 milisaniyesi, ≥ 0). Metin sınırları UTF-16 birimidir.
 
 ### Yukarı (telefon → PC)
@@ -56,11 +76,12 @@ milisaniyesi, ≥ 0). Metin sınırları UTF-16 birimidir.
 | `hello` | `device_id`: `^[A-Za-z0-9_-]{1,64}$`; `client_nonce`: base64, 24-88 karakter | 32 rastgele bayt önerilir |
 | `auth_response` | `signature`: base64, en çok 256 | |
 | `iste` | `gunluk_id`: `^[0-9a-f]{16}$` ya da `null`; `sonra_sira`: 0..2^53-1; `azami?`: 1..500 | Çekme ve teslim onayı |
-| `ayar` | `kaynak`: `"pc"`; `acik`: bool; `basliklar?`: bool | Kaynak anahtarı; `basliklar` yoksa PC'deki değer kalır |
+| `ayar` | `kaynak`: `"pc"`; `acik`: bool; `basliklar?`: bool; `siteler?`: bool (yalnız v2) | Kaynak anahtarı; `basliklar` ya da `siteler` yoksa PC'deki değer kalır |
 | `sil` | `kaynak?`: `"pc"` | PC'deki kopyayı siler; `kaynak` yoksa bütün kaynaklar |
 
 Başka alan, başka tür, ya da yukarıdakilerin dışında değer `error{gecersiz_mesaj}` + kapanış alır. Yukarı çerçeve
-sınırı 4 096 karakterdir (aşan `mesaj_cok_buyuk`). `v` sayı ama 1 değilse `protokol_uyumsuz`.
+sınırı 4 096 karakterdir (aşan `mesaj_cok_buyuk`). `v` sayı ama bağlantının sürümü değilse (`hello`'da: 1 ya da 2
+değilse) `protokol_uyumsuz`.
 
 ### Aşağı (PC → telefon)
 
@@ -72,8 +93,9 @@ sınırı 4 096 karakterdir (aşan `mesaj_cok_buyuk`). `v` sayı ama 1 değilse 
 | `tamam` | `islem`: `"ayar"` ya da `"sil"`; `kaynaklar` |
 | `error` | `code` (aşağıda "Hatalar"); ardından bağlantı kapanır |
 
-`KaynakHali` = `{kaynak: "pc" | "steam" | "psn", acik: bool, basliklar?: bool}`; bu sürümde servis yalnız
-`{kaynak:"pc", acik, basliklar}` yollar. `gunluk_id` `null` iken `parca` boştur (`kayitlar: []`, `son_sira: 0`,
+`KaynakHali` = `{kaynak: "pc" | "steam" | "psn", acik: bool, basliklar?: bool, siteler?: bool}` (`siteler` yalnız v2);
+servis yalnız `{kaynak:"pc", acik, basliklar, siteler}` yollar (v1 bağlantısına `siteler`'siz). `siteler`: "siteler ve
+aramalar" anahtarı (varsayılan `false`); yalnız `acik` da `true` iken iş görür. `gunluk_id` `null` iken `parca` boştur (`kayitlar: []`, `son_sira: 0`,
 `devami: false`). Bir `parca`'nın kayıtlarının JSON'u en çok 256 KiB'dır; aşağı çerçeve hiçbir zaman 320 KiB'ı
 aşmaz (istemcinin okuma sınırı).
 
@@ -91,9 +113,46 @@ düzeltilmeden saklanır.
 | `sayac` | `kaynak`: `steam` \| `psn`, `oyun`, `ad`, `an_ms`, `toplam_dk` (≥ 0), `onceki_an_ms` (< `an_ms`), `son_oynama_ms?` | Henüz üreticisi yok (K7); aralık `(onceki_an_ms, an_ms]` |
 | `oturum` | `kaynak`, `oyun`, `ad`, `bas_ms`, `bit_ms`, `pay_ms` (≥ 0) | Henüz üreticisi yok (K10) |
 | `kaynak_hali` | `kaynak`, `an_ms`, `hal`: `calisiyor` \| `giris_gerekli` \| `giris_bitiyor` \| `erisilemiyor` \| `kapali`, `bitis_ms?` | Henüz üreticisi yok |
+| `pc_ziyaret` (v2) | `an_ms`, `son_ms` (≥ `an_ms`), `alan`, `adet` (1..100 000) | PC'deki tarayıcıda `alan`'a `[an_ms, son_ms]` içinde `adet` ziyaret. Aralık süre değildir (bkz. aşağıda) |
+| `pc_arama` (v2) | `an_ms`, `motor` (`^[a-z0-9_]{1,32}$`), `sorgu` (1..200, tek satır) | Tanınan bir arama motorunda yapılan arama; `sorgu` kullanıcının yazdığı metin |
 
 PC açık dilimi en çok 15 dakikada bir kesip yazar: süren bir oturumun yazılmış kısmı birden çok bitişik dilim olarak
 gelir; birleştirmek motorun işidir.
+
+### Siteler ve aramalar (v2, Z10)
+
+Kaynak PC'deki tarayıcıların kendi geçmiş dosyasıdır (Chromium ailesi: Chrome, Edge, Brave, Vivaldi, Chromium, Opera,
+Opera GX; Firefox ailesi: Firefox, Zen, LibreWolf, Waterfox). Pencere başlığı bu yolla da saklanmaz.
+
+- **`alan`**: kayıt edilebilir alan adı, küçük harf ASCII, uluslararası ad punycode (`xn--`): `^(?=.{4,253}$)(?:[a-z0-9]
+  (?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{1,59})$` (`GOZLEM_ALAN_DESENI`). Alt alan atılır
+  (`posta.ornek.com` → `ornek.com`); ikinci düzeyde açılan ülke uzantıları tanınır (`haber.ornek.com.tr` →
+  `ornek.com.tr`); barındırma platformunun alt alanı platforma iner (`kisi.github.io` → `github.io`). IP adresi, tek
+  etiketli ad ve yerel ağ adları (`.local`, `.lan`, `localhost`…) hiç yazılmaz. Yol, sorgu dizgesi, kapı, kullanıcı
+  bilgisi ve sayfa başlığı kayıtta yoktur; şema bunları taşıyamaz.
+- **Birleştirme**: aynı alanın ziyaretleri aralarında 30 dakikadan uzun boşluk yoksa tek `pc_ziyaret`'tir. Aralık
+  süre değildir: `an_ms`'ten `son_ms`'e kadar geçen zamanın o sitede geçtiği söylenemez; telefon gün sayımı ve ziyaret
+  sayısı için kullanır. Sitede geçen süre ölçülmez (pencere başlığı eşleştirmesi ölçülemedi; `pc_dilim.site` eskisi
+  gibi yalnız kapalı listedeki medya, mesaj ve sosyal sitelerin adıdır).
+- **Sayılmayan ziyaret**: başka cihazdan eşitlenmiş ya da içe aktarılmış (telefondaki tarayıcının geçmişi PC'nin
+  geçmiş dosyasına eşitlenir: ölçülen makinede son 7 günün ziyaretlerinin %51'i), çerçeve içi yükleme, yönlendirmenin
+  ara durağı, yenileme (Chromium), gömülü ve indirme (Firefox). Gizli pencere ve misafir profili tarayıcı geçmişine
+  yazılmaz; bu yolla dışarıda kalır.
+- **`motor`**: PC'nin tanıdıkları (kapalı liste; telefon bilinmeyen kodu "diğer" okur): `google` (`/search?q=`), `bing`,
+  `duckduckgo`, `yandex` (`text=`), `yahoo` (`p=`), `ecosia`, `brave`, `startpage` (`query=`), `youtube`
+  (`/results?search_query=`). Sorgu yalnız o parametreden okunur, adresin geri kalanı atılır. Arama sayfası aynı
+  zamanda motorun alanına bir ziyarettir (`pc_ziyaret{alan:"google.com"}`).
+- **`sorgu`**: Unicode NFC; denetim, biçim (yön işaretleri) ve satır ayırıcı karakterler boşluk olur, boşluklar
+  sadeleşir, 200 birimde kesilir. Büyük-küçük harf korunur (Türkçe küçük harfe çevirmek telefonun işidir). Aynı motor
+  ve aynı sorgu 30 dakika içinde bir kez yazılır (sayfalama, yenileme, öteki profil).
+- **Zaman**: an ziyaretin tarayıcıdaki anıdır (PC saati). Anahtarın açıldığı andan önceki geçmiş okunmaz; PC
+  saatinden 24 saatten çok ileride görünen ziyaret atılır. Kayıtlar okunduğu sırayla gelir: aynı `parca`'da anlar
+  sıralı olmayabilir ve bir `pc_ziyaret`'in anları önceki `parca`'daki `pc_dilim`'lerden eski olabilir (geçmiş 15
+  dakikada bir okunur).
+- **Ömür**: PC'de öteki kayıtlarla aynı (teslimden 7 gün sonra, en çok 60 gün). Telefonda tasarımın kuralı: alan
+  adları 400 gün, sorgular 90 gün (`EZBER.md` §3.4).
+- **Tekilleştirme**: kayıt kimliği öteki türlerdeki gibi `sira` dışındaki bütün alanlardır. PC okuma ile imleç yazımı
+  arasında çökerse aynı kayıt yeni sırayla bir daha gelebilir: kimlik aynıdır, telefon tekilleştirir.
 
 ## İmleç ve teslim
 
@@ -166,8 +225,11 @@ bilgisi istemez.
 
 ## Kaynak anahtarı (`ayar`)
 
-`ayar{kaynak:"pc", acik, basliklar?}` PC'deki `kulis\ayar.json`'u yazar ve hemen uygular (`acik:true` PC yoklayıcısını
-başlatır, `false` durdurur; `eren kulis pc ac|kapat` ile aynı dosya). Yanıt `tamam{islem:"ayar", kaynaklar}`: güncel
+`ayar{kaynak:"pc", acik, basliklar?, siteler?}` PC'deki `kulis\ayar.json`'u yazar ve hemen uygular (`acik:true` PC
+yoklayıcısını başlatır, `false` durdurur; `eren kulis pc ac|kapat` ve `eren kulis pc siteler ac|kapat` ile aynı
+dosya). `siteler:true` tarayıcı geçmişini okumayı açar: açıldığı andan sonraki ziyaretler 15 dakikada bir okunur;
+`false` okumayı durdurur ve PC'deki okuma imlecini siler (yeniden açılış yeni bir başlangıçtır; yazılmış kayıtlar
+silinmez, onları `sil` siler). `acik:false` siteleri de durdurur ama `siteler` tercihi kalır. Yanıt `tamam{islem:"ayar", kaynaklar}`: güncel
 anahtarlar. `welcome.kaynaklar` da her bağlantıda güncel anahtarları verir; başka yerden (PC'deki komut) değişmiş
 olabilir. Servis dakikada en çok 10 `ayar` kabul eder (bütün bağlantılar toplamı; yeniden bağlanmak sayacı
 sıfırlamaz): fazlası uygulanmaz, `error{gecersiz_mesaj}` + kapanış. Telefon `ayar`'ı yalnız kullanıcı anahtarı
@@ -175,7 +237,7 @@ değiştirince yollar.
 
 ## Silme (`sil`)
 
-`sil{kaynak?}` PC'de duran kayıtları siler (kaynak verilmezse hepsini); kaynak açıksa o anki açık dilim de atılır,
+`sil{kaynak?}` PC'de duran kayıtları siler (kaynak verilmezse hepsini; `pc` site ve arama kayıtlarını da kapsar); kaynak açıksa o anki açık dilim de atılır,
 silme anından öncesi bir daha yazılmaz. Günlük kimliği ve sıra sayacı değişmez: telefonun imleci geçerli kalır.
 Yanıt `tamam{islem:"sil", kaynaklar}`. İdempotenttir. Telefon kullanıcının "PC verisini sil" isteğini kalıcı bir
 kuyruğa koyar ve bağlantıda `iste`'den önce yollar: böylece bir kimlik değişiminden sonraki baştan çekme silinen
@@ -207,7 +269,7 @@ notu alır (tasarım §5.3). Kayıt zamanları düzeltilmeden saklanır.
 
 | `code` | Ne zaman | WebSocket kapanışı | Telefon ne yapar |
 |---|---|---|---|
-| `protokol_uyumsuz` | `v` 1 değil | 1002 | "PC servisi güncel değil" |
+| `protokol_uyumsuz` | `v` desteklenmiyor (`hello`'da 1 ya da 2 değil) ya da bağlantının sürümü değil | 1002 | "PC servisi güncel değil" |
 | `gecersiz_mesaj` | şemaya uymayan ya da bilinmeyen çerçeve; sıra sınırı (4 bekleyen), okunmamış veri sınırı (1 MiB) ya da `ayar` sınırı (dakikada 10) aşıldı | 1008 | hata (istemci hatası) |
 | `mesaj_cok_buyuk` | yukarı çerçeve 4 096'yı aştı | 1009 | hata |
 | `zaman_asimi` | 10 sn'de kimlik bitmedi | 1008 | sonra yeniden dene |
@@ -230,13 +292,21 @@ henüz desteklemiyor" diye gösterir ve PC kaynaklarını "PC ile eşleşmedi" y
   alan adı ve cihaz kimliği, hata için yalnız hata türü yazılır (`server/test/gozlem-kanal.test.ts`, `gozlem-uctan-uca.test.ts`). Kanal
   modülünü (`gateway-gozlem.ts`) yalnız gateway, Kulis'i yalnız `ana` içe aktarır; asistan araçlarının ve konuşmanın
   içe aktarma kapanışında ikisi de yoktur (`kulis-bagimlilik.test.ts`).
+- Arama sorgusu (v2) yalnız Kulis günlüğünde ve bu bağlantıda durur: servis günlüğüne, `eren.db`'ye ve hata metnine
+  girmez; tarayıcının tam adresi ve sayfa başlığı hiçbir dosyaya yazılmaz (`kulis-siteler.test.ts`,
+  `kulis-site.test.ts`). Başlık geçmişten hiç okunmaz (`kulis-gecmis.test.ts`).
 
 ## Vektörler
 
 `protocol/vektorler/gozlem-mesaj.json`:
 
-- `asagi[]`, `yukari[]`: `{ad, ham, gecerli, tur?, kod?}`; `ham` çerçevenin kendisi, `gecerli` ise `tur` beklenen
-  `type`, değilse `kod` beklenen hata (`gecersiz_mesaj`, `protokol_uyumsuz`, `mesaj_cok_buyuk`). Biçim
+- `surum`: en yeni sürüm (2); `surumler`: servisin kabul ettikleri (`[1, 2]`).
+- `asagi[]`, `yukari[]`: `{ad, ham, gecerli, tur?, kod?, baglanti?}`; `ham` çerçevenin kendisi, `gecerli` ise `tur`
+  beklenen `type`, değilse `kod` beklenen hata (`gecersiz_mesaj`, `protokol_uyumsuz`, `mesaj_cok_buyuk`). `baglanti`
+  verilmişse çözücü o sürüme sabitlenmiş bağlantıdaymış gibi çözer; verilmemişse ilk çerçeve gibi (1 ya da 2). Sürüm 1
+  örnekleri değişmeden durur (eski istemcinin sözleşmesi); sürüm 2 örneklerinin adı `v2 ` ile başlar. Yalnız sürüm 2
+  konuşan istemci `v:1` örneklerini `protokol_uyumsuz` saymalıdır (bağlantısı 2'ye sabittir); `baglanti` alanı
+  olmayan `v:1` örneklerini atlayabilir. Biçim
   `cihaz-mesaj.json` ile aynı. Her mesaj türü ve her kayıt tipi için geçerli örnek; yukarıda veri taşımaya çalışan
   çerçevelerin (kayıt, başlık, serbest metin, zaman aralığı, aşağı türleri) hepsi geçersiz örnekte.
 - `imza.metinler[]`: `{girdi, metin}` iki rol için; `imza.ornek`: `{acik_anahtar (SPKI DER base64), metin, imza}`
