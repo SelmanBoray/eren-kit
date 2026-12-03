@@ -83,6 +83,8 @@ object Gozlem {
             // (Medya kaynağı yeniden açılınca ya da silinince dinleyicinin süren oturumları baştan göstermesini motor
             // kendisi ister: MedyaOkuyucu.yenidenEsle.)
             m.kaynakDegisince = { isiAyarla(u, m) }
+            // Kulis açılınca PC'nin günlüğü bayatsa arka planda çekilir (çizim beklemez; PcKanali).
+            m.kulisAcilinca = { PcKanali.gerekirseCek(u) }
         }
     }
 
@@ -93,7 +95,8 @@ object Gozlem {
     internal fun isiAyarla(context: Context, motor: GozlemMotoru) {
         val u = context.applicationContext
         try {
-            if (motor.kaynaklar().any { it.calisiyor }) GozlemIsi.kur(u) else GozlemIsi.iptal(u)
+            // PC kaynağı açıksa ya da kuyrukta PC isteği varsa iş PC'yi çekmek için de kurulu kalır.
+            if (motor.kaynaklar().any { it.calisiyor } || PcKanali.saatlikGerekli(u)) GozlemIsi.kur(u) else GozlemIsi.iptal(u)
         } catch (e: Exception) {
             Log.w(ETIKET, "periyodik iş ayarlanamadı (${e.javaClass.simpleName})")
         }
@@ -165,6 +168,10 @@ object Gozlem {
 class GozlemIsi : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         val u = applicationContext
+        // İki iş: toplama (gözlemin iş parçacığında) ve PC'nin çekilmesi (kendi iş parçacığında; ağ toplamayı ve
+        // Kulis'i bekletmesin). İkisi de bitince iş biter.
+        val kalan = java.util.concurrent.atomic.AtomicInteger(2)
+        val biri = { if (kalan.decrementAndGet() == 0) jobFinished(params, false) }
         Gozlem.yurutucu.execute {
             var motor: GozlemMotoru? = null
             try {
@@ -173,11 +180,17 @@ class GozlemIsi : JobService() {
             } catch (e: Exception) {
                 Log.w("AjandaGozlem", "periyodik toplama düştü (${e.javaClass.simpleName})")
             } finally {
-                jobFinished(params, false)
+                biri()
             }
             // Çalışan kaynak kalmadıysa (hepsi kapalı ya da izinsiz) iş iptal edilir; kaynak açılınca ya da
             // uygulama açılınca yeniden kurulur ([Gozlem.kur], [Gozlem.isiAyarla]).
             motor?.let { Gozlem.isiAyarla(u, it) }
+        }
+        try {
+            PcKanali.saatlikCek(u) { biri() }
+        } catch (e: Exception) {
+            Log.w("AjandaGozlem", "PC çekmesi kurulamadı (${e.javaClass.simpleName})")
+            biri()
         }
         return true
     }

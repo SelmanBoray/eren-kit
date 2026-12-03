@@ -6,8 +6,13 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.time.LocalDate
 
-/** Zamanlı ham işaret defterleri; her biri bir kaynağa aittir ([sil] kaynağın bütün defterlerini siler). */
-enum class Defter(val anahtar: String, val kaynak: Kaynak) {
+/**
+ * Zamanlı ham işaret defterleri. Telefon defterleri bir [Kaynak]'a aittir ([GozlemDeposu.sil] kaynağın bütün
+ * defterlerini siler). Uzak defterlerin (`/gozlem`'den gelen PC kayıtları; `PcDefteri`) telefonda kaynağı yoktur
+ * ([kaynak] `null`): onları [GozlemDeposu.defteriSil] siler. [esitlenir]: satır yazımı diske indirilir (imleç onu
+ * izleyen yazımda ilerler; PC teslim alınan kaydı bir hafta sonra sildiği için kayıt kaybolursa geri gelmez).
+ */
+enum class Defter(val anahtar: String, val kaynak: Kaynak?, val esitlenir: Boolean = false) {
     EKRAN("ekran", Kaynak.EKRAN),
     ADIM("adim", Kaynak.ADIM),
     SARJ("sarj", Kaynak.SARJ),
@@ -18,6 +23,15 @@ enum class Defter(val anahtar: String, val kaynak: Kaynak) {
 
     /** Medya oturumlarının adları (başlık, sanatçı, içerik uzunluğu); ömrü kısadır ([GozlemDeposu.buda]). */
     MEDYA_AD("medya-ad", Kaynak.MEDYA),
+
+    /** PC kayıtları (dilim adsız, hâl, commit); satır gövdesi kaydın kimlik JSON'u. Ömür 400 gün. */
+    PC("pc", null, esitlenir = true),
+
+    /** Video ve müzik adı taşıyan PC dilimlerinin tam kimliği; ömrü 90 gündür (`PcDefteri.AD_SAKLAMA_GUN`). */
+    PC_AD("pc-ad", null, esitlenir = true),
+
+    /** Hesap kayıtları (sayaç, oturum, kaynak hâli; K7'den sonra gelir). */
+    HESAP("hesap", null, esitlenir = true),
 }
 
 /** Defterin bir satırı: an ve gövde (gövde satır sonu içermez). */
@@ -61,6 +75,9 @@ interface GozlemDeposu {
 
     /** Yalnız [defter]'in [oncesiMs]'den eski satırlarını siler (ömrü ötekilerden kısa defter için). */
     fun buda(defter: Defter, oncesiMs: Long)
+
+    /** [defter]'in bütün satırlarını siler (kaynağı telefonda olmayan uzak defterler için). */
+    fun defteriSil(defter: Defter) = buda(defter, Long.MAX_VALUE)
 
     /** Her yazımda artar; hesap önbellekleri bununla bayatlar. */
     val surum: Long
@@ -148,7 +165,16 @@ class DosyaGozlemDeposu(private val kok: File) : GozlemDeposu {
                 }
             }
             if (bu > 0) {
-                f.appendText(eklenecek.toString(), Charsets.UTF_8)
+                java.io.FileOutputStream(f, true).use { akis ->
+                    akis.write(eklenecek.toString().toByteArray(Charsets.UTF_8))
+                    if (defter.esitlenir) {
+                        try {
+                            akis.fd.sync()
+                        } catch (e: java.io.IOException) {
+                            // eşitlenemedi; yazım yine geçerli
+                        }
+                    }
+                }
                 yeni += bu
             }
         }
