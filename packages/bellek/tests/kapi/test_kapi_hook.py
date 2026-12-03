@@ -377,10 +377,10 @@ def test_uzanti_buyuk_kucuk_harf_duyarsiz(durum, tmp_path, ad):
 
 # --------------------------------------------------------------------------- harita icerigi
 def _haritadan_basliklar(metin: str) -> list[tuple[int, int]]:
-    return [(int(a), int(b)) for a, b in re.findall(r"satır (\d+)-(\d+)", metin)]
+    return [(int(a), int(b)) for a, b in re.findall(r"lines (\d+)-(\d+)", metin)]
 
 
-def test_ret_mesaji_turkce_harita_ve_offset(durum, buyuk):
+def test_ret_mesaji_harita_ve_offset(durum, buyuk):
     m = sebep(ilet(durum, buyuk))
     assert "offset" in m
     assert _haritadan_basliklar(m)

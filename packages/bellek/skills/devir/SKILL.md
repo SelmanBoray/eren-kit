@@ -17,7 +17,7 @@ Biçim (sözleşme, dizin okuyucu ayrıştırır; değerlerde satır sonu yok):
 ```
 ---
 tur: devir
-oturum: <bağlamdaki "Oturum kimliği" değeri, yoksa ->
+oturum: <bağlamdaki "Session ID" değeri, yoksa ->
 konu: <kısa başlık>
 proje: <ana çalışma klasörü ya da ->
 tarih: <ISO 8601, saat dilimi ZORUNLU, ör. 2026-11-08T19:30:00+03:00>

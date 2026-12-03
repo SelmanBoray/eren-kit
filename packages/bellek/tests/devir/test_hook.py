@@ -128,7 +128,7 @@ def test_sessionstart_kimlik_ve_dizin(ortam, source):
     h = c["hookSpecificOutput"]
     assert h["hookEventName"] == "SessionStart"
     metin = h["additionalContext"]
-    assert "Oturum kimliği: mevcut-oturum" in metin
+    assert "Session ID: mevcut-oturum" in metin
     assert "Telefon uygulamasi servis tasarimi" in metin
     assert "ZZZ" not in metin
     assert len(metin) <= 2000
@@ -136,7 +136,7 @@ def test_sessionstart_kimlik_ve_dizin(ortam, source):
 
 def test_sessionstart_not_yoksa_yalniz_kimlik(ortam):
     c = cikti(_ss(ortam, "yalniz", "startup"))
-    assert "Oturum kimliği: yalniz" in c["hookSpecificOutput"]["additionalContext"]
+    assert "Session ID: yalniz" in c["hookSpecificOutput"]["additionalContext"]
 
 
 def test_sessionstart_cok_not_2000_siniri(ortam):
@@ -145,14 +145,14 @@ def test_sessionstart_cok_not_2000_siniri(ortam):
     c = cikti(_ss(ortam, "yeni", "startup"))
     metin = c["hookSpecificOutput"]["additionalContext"]
     assert len(metin) <= 2000
-    assert "Oturum kimliği: yeni" in metin
+    assert "Session ID: yeni" in metin
 
 
 def test_sessionstart_resume_dizinsiz(ortam):
     not_yaz(ortam, "diger", "Gizli dizin konusu QQQ")
     c = cikti(_ss(ortam, "r1", "resume"))
     metin = c["hookSpecificOutput"]["additionalContext"]
-    assert "Oturum kimliği: r1" in metin
+    assert "Session ID: r1" in metin
     assert "QQQ" not in metin
 
 
@@ -271,7 +271,7 @@ def test_durum_oturumlar_arasi_karismaz(ortam):
     assert cikti(istem(ortam, "ayri-b", tr2))["decision"] == "block"
 
 
-# ---- Regresyon: sıkıştırma sınırı ve "aşağıdaki" ifadesi ----
+# ---- Regresyon: sıkıştırma sınırı ve "below" ifadesi ----
 
 def _sikistirma_ekle(yol: Path, sid: str, tur: str) -> None:
     """Son assistant satirindan SONRA sikistirma siniri ekler."""
@@ -312,8 +312,8 @@ def test_sikistirma_sonrasi_300k_uyarisi_da_yok(ortam):
 def test_sessionstart_notsuz_asagidaki_yok(ortam):
     c = cikti(_ss(ortam, "bos-1", "startup"))
     metin = c["hookSpecificOutput"]["additionalContext"]
-    assert "Oturum kimliği: bos-1" in metin
-    assert "aşağıdaki" not in metin.lower()
+    assert "Session ID: bos-1" in metin
+    assert "below" not in metin.lower()
 
 
 @pytest.mark.parametrize("source", ["resume", "fork"])
@@ -321,8 +321,8 @@ def test_sessionstart_resume_fork_asagidaki_yok(ortam, source):
     not_yaz(ortam, "diger", "Baska oturum konusu")
     c = cikti(_ss(ortam, "rf-1", source))
     metin = c["hookSpecificOutput"]["additionalContext"]
-    assert "Oturum kimliği: rf-1" in metin
-    assert "aşağıdaki" not in metin.lower()
+    assert "Session ID: rf-1" in metin
+    assert "below" not in metin.lower()
     assert "Baska oturum konusu" not in metin
 
 
@@ -351,13 +351,16 @@ def test_sessionstart_ilgisiz_ayar_hatasinda_vault_devir_kullanilir(ortam):
                           "path = '" + TANIMSIZ + "/x'\n")
     metin = cikti(p)["hookSpecificOutput"]["additionalContext"]
     assert "Kasadaki devir notu QQQ" in metin
-    assert "Uyarı" not in metin
+    assert "Uyarı" not in metin and "Warning" not in metin
 
 
 def test_sessionstart_vault_cozulemezse_uyari_baglamda_ve_logda(ortam):
     p = _ss_ayarla(ortam, "[bellek]\nvault = '" + TANIMSIZ + "/kasa'\n")
     assert "BELLEK_TEST_TANIMSIZ_DEGISKEN" in p.stderr  # stderr UTF-8 çözülebilir
     metin = cikti(p)["hookSpecificOutput"]["additionalContext"]
-    assert "Uyarı (Bellek ayarı)" in metin and "BELLEK_TEST_TANIMSIZ_DEGISKEN" in metin
+    assert "Warning (Bellek config)" in metin and "BELLEK_TEST_TANIMSIZ_DEGISKEN" in metin
+    # Model bağlamı İngilizce; kullanıcının okuduğu log ve stderr Türkçe kalır.
+    assert "handoff folder could not be resolved" in metin and "cozulemedi" not in metin
+    assert "cozulemedi" in p.stderr
     log = (ortam["durum"] / "hook.log").read_text(encoding="utf-8")
-    assert "BELLEK_TEST_TANIMSIZ_DEGISKEN" in log
+    assert "BELLEK_TEST_TANIMSIZ_DEGISKEN" in log and "cozulemedi" in log

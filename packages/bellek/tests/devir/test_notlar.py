@@ -52,7 +52,7 @@ def _ozet(**kw):
 
 def _ayir(metin):
     satirlar = metin.split("\n")
-    girisler = [s for s in satirlar if "[devir]" in s or "[oto]" in s]
+    girisler = [s for s in satirlar if "[handoff]" in s or "[auto]" in s]
     return satirlar, girisler
 
 
@@ -292,8 +292,8 @@ def test_dizin_etiketler_ve_baslik(tmp_path):
     assert len(girisler) == 2
     [sa] = [s for s in girisler if "KONU_A" in s]
     [sb] = [s for s in girisler if "KONU_B" in s]
-    assert "[devir]" in sa and "[oto]" not in sa
-    assert "[oto]" in sb and "[devir]" not in sb
+    assert "[handoff]" in sa and "[auto]" not in sa
+    assert "[auto]" in sb and "[handoff]" not in sb
     basliklar = [s for s in satirlar if s.strip() and s not in girisler]
     assert len(basliklar) == 1  # tek başlık satırı
     assert satirlar[0] == basliklar[0]  # başta
@@ -442,6 +442,7 @@ def test_dizin_sinir_kesme_ve_kalan_sayisi(tmp_path):
     assert son not in girisler
     kalan = int(re.search(r"\d+", son).group())
     assert len(girisler) + kalan == n
+    assert son == f"… and {kalan} more notes left out"  # model bağlamı: İngilizce
 
 
 def test_dizin_sigiyorsa_kalan_satiri_yok(tmp_path):
@@ -450,7 +451,7 @@ def test_dizin_sigiyorsa_kalan_satiri_yok(tmp_path):
     m = dizin_metni(tmp_path, SIMDI, sinir=100000)
     satirlar, girisler = _ayir(m)
     assert len(girisler) == 5
-    assert all(("[devir]" in s) for s in satirlar[1:] if s)
+    assert all(("[handoff]" in s) for s in satirlar[1:] if s)
 
 
 def test_dizin_sinir_degismezi_rastgele(tmp_path):

@@ -19,7 +19,7 @@ def _satirlar(metin):
 
 
 def _harita_satirlari(mesaj):
-    return [s for s in mesaj.split("\n") if "— satır " in s]
+    return [s for s in mesaj.split("\n") if "— lines " in s]
 
 
 # ---------- Baslik / son hesabı ----------
@@ -261,10 +261,10 @@ def test_harita_mesaj_icerigi():
     assert str(len(metin)) in m
     assert "6" in m  # toplam satır
     assert "offset" in m and "limit" in m
-    assert "Harita:" in m
-    assert "satır 1-6" in m
-    assert "satır 3-4" in m
-    assert "satır 5-6" in m
+    assert "Map:" in m
+    assert "lines 1-6" in m
+    assert "lines 3-4" in m
+    assert "lines 5-6" in m
     for ad in ("Giriş", "Çalışma Düzeni", "Öğrenme Ğ"):
         assert ad in m
 
@@ -287,10 +287,10 @@ def test_harita_satir_yapisi_ve_girinti():
     m = harita_metni("a.md", metin)
     satirlar = _harita_satirlari(m)
     assert len(satirlar) == 4
-    assert satirlar[0].startswith("- Üst — satır 1-6 (~")
-    assert satirlar[1].startswith("  - Alt — satır 3-6 (~")
-    assert satirlar[2].startswith("    - Derin — satır 5-6 (~")
-    assert satirlar[3].startswith("- Öteki — satır 7-7 (~")
+    assert satirlar[0].startswith("- Üst — lines 1-6 (~")
+    assert satirlar[1].startswith("  - Alt — lines 3-6 (~")
+    assert satirlar[2].startswith("    - Derin — lines 5-6 (~")
+    assert satirlar[3].startswith("- Öteki — lines 7-7 (~")
     for s in satirlar:
         assert s.endswith(")")
 
@@ -298,9 +298,9 @@ def test_harita_satir_yapisi_ve_girinti():
 def test_harita_girinti_en_kucuk_seviyeye_gore():
     metin = "## A\n### B\n## C\n"
     satirlar = _harita_satirlari(harita_metni("a.md", metin))
-    assert satirlar[0].startswith("- A — satır 1-2")
-    assert satirlar[1].startswith("  - B — satır 2-2")
-    assert satirlar[2].startswith("- C — satır 3-3")
+    assert satirlar[0].startswith("- A — lines 1-2")
+    assert satirlar[1].startswith("  - B — lines 2-2")
+    assert satirlar[2].startswith("- C — lines 3-3")
 
 
 def test_harita_boyut_850_kr():
@@ -308,32 +308,32 @@ def test_harita_boyut_850_kr():
     ilk = basliklari_cikar(metin)[0]
     assert ilk.karakter == 850
     satirlar = _harita_satirlari(harita_metni("a.md", metin))
-    assert "(~850 kr)" in satirlar[0]
+    assert "(~850 chars)" in satirlar[0]
 
 
 def test_harita_boyut_kucuk_kr():
     satirlar = _harita_satirlari(harita_metni("a.md", "# A\n# B\n# C\n"))
-    assert satirlar[0].endswith("(~4 kr)")
+    assert satirlar[0].endswith("(~4 chars)")
 
 
 def test_harita_boyut_999_kr():
     metin = "# A\n" + "x" * 994 + "\n# B\ny\n# C\nz\n"
     assert basliklari_cikar(metin)[0].karakter == 999
-    assert "(~999 kr)" in _harita_satirlari(harita_metni("a.md", metin))[0]
+    assert "(~999 chars)" in _harita_satirlari(harita_metni("a.md", metin))[0]
 
 
-def test_harita_boyut_bin_turkce_virgul():
+def test_harita_boyut_bin_ondalik_nokta():
     metin = "# A\n" + "x" * 4095 + "\n# B\ny\n# C\nz\n"
     assert basliklari_cikar(metin)[0].karakter == 4100
     satirlar = _harita_satirlari(harita_metni("a.md", metin))
-    assert "(~4,1 bin kr)" in satirlar[0]
-    assert "4.1" not in satirlar[0]
+    assert "(~4.1k chars)" in satirlar[0]
+    assert "4,1" not in satirlar[0]
 
 
 def test_harita_boyut_tam_bin():
     metin = "# A\n" + "x" * 995 + "\n# B\ny\n# C\nz\n"
     assert basliklari_cikar(metin)[0].karakter == 1000
-    assert "(~1,0 bin kr)" in _harita_satirlari(harita_metni("a.md", metin))[0]
+    assert "(~1.0k chars)" in _harita_satirlari(harita_metni("a.md", metin))[0]
 
 
 def test_harita_crlf_ayni_satirlar():
@@ -352,14 +352,14 @@ def test_kirpma_duz_basliklar_ilk_n_ve_ek_satir():
     for i in range(4):
         assert f"Başlık{i:02d}" in m
     assert "Başlık04" not in m
-    assert "… (+6 başlık daha)" in m
+    assert "… (+6 more headings)" in m
 
 
 def test_kirpma_tam_sinirda_kirpilmaz():
     metin = "".join(f"# B{i}\nx\n" for i in range(5))
     m = harita_metni("a.md", metin, en_cok_satir=5)
     assert len(_harita_satirlari(m)) == 5
-    assert "başlık daha" not in m
+    assert "more headings" not in m
 
 
 def test_kirpma_derin_seviyeler_once_duser():
@@ -389,7 +389,7 @@ def test_kirpma_varsayilan_80():
     metin = "".join(f"# B{i:03d}\nx\n" for i in range(100))
     m = harita_metni("a.md", metin)
     assert len(_harita_satirlari(m)) == 80
-    assert "… (+20 başlık daha)" in m
+    assert "… (+20 more headings)" in m
 
 
 # ---------- yol: yalnız son parça ----------
@@ -424,7 +424,7 @@ def test_harita_baslik_120_kisaltilmaz():
 def test_harita_baslik_121_kisaltilir():
     m = harita_metni("a.md", _uc_baslik_ilki(121))
     satir = _harita_satirlari(m)[0]
-    assert satir.startswith("- " + "u" * 119 + "… — satır ")
+    assert satir.startswith("- " + "u" * 119 + "… — lines ")
     assert "u" * 120 not in satir
 
 
@@ -436,4 +436,4 @@ def test_harita_cok_uzun_baslik_satiri_makul():
     metin = ("# " + "u" * 4000 + "\nx\n") * 3
     m = harita_metni("a.md", metin)
     assert m is not None
-    assert max(len(s) for s in m.split("\n") if "— satır " in s) < 200
+    assert max(len(s) for s in m.split("\n") if "— lines " in s) < 200
