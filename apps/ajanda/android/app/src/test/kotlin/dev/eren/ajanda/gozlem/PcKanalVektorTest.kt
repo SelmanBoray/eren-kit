@@ -25,31 +25,67 @@ class PcKanalVektorTest {
         is AsagiCerceve.Hata -> "error"
     }
 
-    @Test
-    fun asagiVektorleri() {
-        assertEquals(1L, v["surum"])
-        val l = liste("asagi")
-        assertTrue(l.size >= 20)
-        for (o in l) {
+    /**
+     * Vektör dosyası birden çok sürüm taşır (`surumler`); bağlantının sürümü `hello.v`'dir ve sabittir (GOZLEM.md
+     * "Sürümler", "Vektörler"). Bu istemci yalnız [GozlemKanali.SURUM]'u konuşur, örnekler ona göre ayrılır:
+     * - `baglanti` başka bir sürümse: bu istemcide öyle bir bağlantı olamaz, örnek atlanır;
+     * - `baglanti` bu sürümse ya da yoksa ve çerçevenin `v`'si bu sürüm / kabul edilmeyen bir sürüm / sayı değilse:
+     *   örnek olduğu gibi sınanır (desteklenmeyen sürüm ve sürümsüz çerçeve ret örnekleri de buradadır);
+     * - `baglanti` yoksa ve `v` servisin kabul ettiği başka bir sürümse: bağlantı bu sürüme sabit olduğundan
+     *   geçerli ya da geçersiz fark etmez, `protokol_uyumsuz` beklenir (şemadan önce).
+     */
+    private enum class Secim { AYNEN, BASKA_SURUM, ATLA }
+
+    private val surumler = (v["surumler"] as List<*>).map { it as Long }
+
+    private fun secim(o: Map<String, Any?>): Secim {
+        val baglanti = o["baglanti"] as Long?
+        if (baglanti != null) return if (baglanti == GozlemKanali.SURUM) Secim.AYNEN else Secim.ATLA
+        val cv = (runCatching { KanalJson.oku(o["ham"] as String) }.getOrNull() as? Map<*, *>)?.get("v")
+        return if (cv is Long && cv != GozlemKanali.SURUM && cv in surumler) Secim.BASKA_SURUM else Secim.AYNEN
+    }
+
+    /** Grubu sürüme göre sınar; her seçimde koşan örnek sayısını döndürür. */
+    private fun <T> sina(grup: String, coz: (String) -> Cozum<T>, gecerliMi: (Map<String, Any?>, Cozum<T>) -> Unit): Map<Secim, Int> {
+        val sayi = Secim.entries.associateWith { 0 }.toMutableMap()
+        for (o in liste(grup)) {
             val ad = o["ad"] as String
-            val r = GozlemCozucu.asagi(o["ham"] as String)
-            if (o["gecerli"] == true) {
-                assertTrue("$ad: geçerli olmalı ($r)", r is Cozum.Tamam)
-                assertEquals(ad, o["tur"], turu((r as Cozum.Tamam).deger))
-            } else {
-                assertEquals(ad, o["kod"], (r as? Cozum.Hatali)?.hata?.kod)
+            val s = secim(o)
+            sayi[s] = sayi[s]!! + 1
+            if (s == Secim.ATLA) continue
+            val r = coz(o["ham"] as String)
+            when {
+                s == Secim.BASKA_SURUM -> assertEquals("$ad: sürüm ${GozlemKanali.SURUM} bağlantısında", CozumHatasi.PROTOKOL_UYUMSUZ.kod, (r as? Cozum.Hatali)?.hata?.kod)
+                o["gecerli"] == true -> gecerliMi(o, r)
+                else -> assertEquals(ad, o["kod"], (r as? Cozum.Hatali)?.hata?.kod)
             }
         }
+        println("$grup: $sayi")
+        return sayi
+    }
+
+    @Test
+    fun surumAlanlari() {
+        assertTrue(GozlemKanali.SURUM in surumler)
+        assertEquals(surumler.max(), v["surum"])
+    }
+
+    @Test
+    fun asagiVektorleri() {
+        val n = sina("asagi", GozlemCozucu::asagi) { o, r ->
+            assertTrue("${o["ad"]}: geçerli olmalı ($r)", r is Cozum.Tamam)
+            assertEquals(o["ad"] as String, o["tur"], turu((r as Cozum.Tamam).deger))
+        }
+        // Biçim değişip örnekler sessizce elenmesin: sürüm 1 örneklerinin hepsi koşmalı.
+        assertTrue("asagi aynen: $n", n[Secim.AYNEN]!! >= 25)
+        assertTrue("asagi başka sürüm: $n", n[Secim.BASKA_SURUM]!! >= 1)
     }
 
     @Test
     fun yukariVektorleri() {
-        for (o in liste("yukari")) {
-            val ad = o["ad"] as String
-            val r = GozlemYukariDenetci.denetle(o["ham"] as String)
-            if (o["gecerli"] == true) assertEquals(ad, Cozum.Tamam(o["tur"]), r)
-            else assertEquals(ad, o["kod"], (r as? Cozum.Hatali)?.hata?.kod)
-        }
+        val n = sina("yukari", GozlemYukariDenetci::denetle) { o, r -> assertEquals(o["ad"] as String, Cozum.Tamam(o["tur"]), r) }
+        assertTrue("yukari aynen: $n", n[Secim.AYNEN]!! >= 28)
+        assertTrue("yukari başka sürüm: $n", n[Secim.BASKA_SURUM]!! >= 1)
     }
 
     /** Telefonun ürettiği çerçeveler geçerli vektörlerle bayt bayt aynı. */
@@ -90,15 +126,33 @@ class PcKanalVektorTest {
         assertFalse(P256.dogrula(anahtar, metin.replace("eren-gozlem-auth-v1", "eren-ajanda-auth-v1").replace("kanal:gozlem", "kanal:ajanda").toByteArray(Charsets.UTF_8), imza))
     }
 
-    /** Kayıt kimliği servisin `gozlemKaydiAnahtari`'yla aynı; defterdeki kimlikten kayıt geri kurulur. */
+    /**
+     * Kayıt kimliği servisin `gozlemKaydiAnahtari`'yla aynı; defterdeki kimlikten kayıt geri kurulur. Bu sürümün
+     * kayıt tipleri, bu sürüm bağlantısının geçerli `parca` örneklerinde geçen tiplerdir; başka tipler (sonraki
+     * sürümlerin kayıtları) bu istemcide çözülmez (sözleşme: `v:1` `parca`'da `pc_ziyaret` `gecersiz_mesaj`).
+     */
     @Test
     fun kayitAnahtari() {
+        val tipler = liste("asagi").filter { it["gecerli"] == true && it["tur"] == "parca" && secim(it) == Secim.AYNEN }
+            .flatMap { (KanalJson.oku(it["ham"] as String) as Map<String, Any?>)["kayitlar"] as List<Map<String, Any?>> }
+            .map { it["tip"] as String }.toSet()
+        var aynen = 0
+        var baska = 0
         for (o in liste("kayit_anahtari")) {
-            val k = GozlemCozucu.kayit(o["kayit"] as Map<String, Any?>, siraVar = true)
-            assertEquals((o["kayit"] as Map<String, Any?>)["sira"], k.sira)
+            val m = o["kayit"] as Map<String, Any?>
+            if (m["tip"] !in tipler) {
+                baska++
+                assertTrue("${m["tip"]}: bu sürümde çözülmemeli", runCatching { GozlemCozucu.kayit(m, siraVar = true) }.isFailure)
+                continue
+            }
+            aynen++
+            val k = GozlemCozucu.kayit(m, siraVar = true)
+            assertEquals(m["sira"], k.sira)
             assertEquals(o["anahtar"], k.kayit.anahtar())
             assertEquals(k.kayit, GozlemCozucu.anahtardan(k.kayit.anahtar()))
         }
+        println("kayit_anahtari: tipler=$tipler aynen=$aynen baska=$baska")
+        assertTrue("kayit_anahtari aynen: $aynen", aynen >= 3)
     }
 
     /** Her kayıt türü kimliğinden aynen geri kurulur; bilinmeyen tür kodu ham kalır, "diğer" okunur. */
