@@ -43,14 +43,14 @@ import java.time.ZonedDateTime
  * Ezber sayfasının görüntüleri (EZBER.md §8.2, §8.5, §8.8; DEFTER.md §13): dolu (açık, koyu, yazı ölçeği 2, 320 dp,
  * hareketi azalt), açılmış madde, Eskiler, öğreniyor (açık, koyu), kaynaksız, boş, hesaplanıyor, hata, silindi, "Unut"
  * ve "Ezberi sil" onayları, Kulis kartının üç hâli (açık, koyu). Maddelerin hepsi motorun çıktısıdır
- * ([EzberSayfaOrnekleri]). Dolu sayfa uzun bir ekranda bütünüyle çekilir.
+ * ([EzberSayfaOrnekleri]). Dolu sayfa uzun bir ekranda (1400 dp) bütünüyle, öteki durumlar 844 dp ekranda çekilir.
  *
  * Kaydet:  gradlew recordRoborazziDebug --tests "dev.eren.ajanda.ekran.sahne.ezber.EzberSayfasiGoruntuTest"
  */
 @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
 @RunWith(SahneKosucusu::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], application = Application::class, qualifiers = EzberSayfasiGoruntuTest.UZUN)
+@Config(sdk = [35], application = Application::class, qualifiers = EzberSayfasiGoruntuTest.KISA)
 class EzberSayfasiGoruntuTest {
     private val etkinlik = TestEtkinligi()
 
@@ -88,20 +88,23 @@ class EzberSayfasiGoruntuTest {
 
     private fun dolu(): Pair<EzberKurgusu, EzberSayfaHali> = EzberSayfaOrnekleri.dolu().let { (k, d) -> k to EzberSayfaHali.Hazir(d) }
 
+    @Config(qualifiers = UZUN)
     @Test fun doluAcik() = dolu().let { (k, h) -> ciz("ezber_dolu", h, k.simdi) }
 
-    @Config(qualifiers = "+night")
+    @Config(qualifiers = UZUN_KOYU)
     @Test fun doluKoyu() = dolu().let { (k, h) -> ciz("ezber_dolu_koyu", h, k.simdi, koyu = true) }
 
-    @Config(fontScale = 2f)
+    @Config(qualifiers = UZUN, fontScale = 2f)
     @Test fun doluBuyukYazi() = dolu().let { (k, h) -> ciz("ezber_dolu_buyuk_yazi", h, k.simdi) }
 
     @Config(qualifiers = DAR)
     @Test fun doluDar() = dolu().let { (k, h) -> ciz("ezber_dolu_dar_320", h, k.simdi) }
 
+    @Config(qualifiers = UZUN)
     @Test fun doluAzalt() = dolu().let { (k, h) -> ciz("ezber_dolu_azalt", h, k.simdi, hareket = SahneHareket.Azaltilmis, sonra = 0) }
 
     /** Madde açıldı: çetele (kurşunlar tutmayan haftalar) ve dört eylem; "Doğru" işaretli maddede "kaldır". */
+    @Config(qualifiers = UZUN)
     @Test
     fun maddeAcik() {
         val (k, h) = dolu()
@@ -112,7 +115,7 @@ class EzberSayfasiGoruntuTest {
         yakala("ezber_madde_acik")
     }
 
-    @Config(qualifiers = "+night")
+    @Config(qualifiers = UZUN_KOYU)
     @Test
     fun maddeAcikKoyu() {
         val (k, h) = dolu()
@@ -123,6 +126,7 @@ class EzberSayfasiGoruntuTest {
         yakala("ezber_madde_acik_koyu")
     }
 
+    @Config(qualifiers = UZUN)
     @Test
     fun eskilerAcik() {
         val (k, d) = EzberSayfaOrnekleri.eskili()
@@ -216,18 +220,18 @@ class EzberSayfasiGoruntuTest {
         yakala(ad)
     }
 
-    @Config(qualifiers = KISA)
     @Test fun kart() = kartlar("ezber_kart", koyu = false)
 
     @Config(qualifiers = KISA_KOYU)
     @Test fun kartKoyu() = kartlar("ezber_kart_koyu", koyu = true)
 
-    @Config(qualifiers = KISA, fontScale = 2f)
+    @Config(fontScale = 2f)
     @Test fun kartBuyukYazi() = kartlar("ezber_kart_buyuk_yazi", koyu = false)
 
     companion object {
-        const val UZUN = "w390dp-h1900dp-port-xhdpi"
-        const val DAR = "w320dp-h1900dp-port-xhdpi"
+        const val UZUN = "w390dp-h1400dp-port-xhdpi"
+        const val UZUN_KOYU = "w390dp-h1400dp-port-night-xhdpi"
+        const val DAR = "w320dp-h1400dp-port-xhdpi"
         const val KISA = "w390dp-h844dp-port-xhdpi"
         const val KISA_KOYU = "w390dp-h844dp-port-night-xhdpi"
     }
