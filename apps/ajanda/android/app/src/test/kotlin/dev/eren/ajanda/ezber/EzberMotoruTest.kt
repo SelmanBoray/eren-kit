@@ -1,5 +1,6 @@
 package dev.eren.ajanda.ezber
 
+import dev.eren.ajanda.gozlem.BellekGozlemDeposu
 import dev.eren.ajanda.gozlem.DosyaGozlemDeposu
 import dev.eren.ajanda.gozlem.Kaynak
 import dev.eren.ajanda.gozlem.UygulamaTuru
@@ -246,6 +247,22 @@ class EzberMotoruTest {
         // Kaynağın eski verisi gittiyse saklanan ilk gün kullanılmaz.
         k.kaynakBasi = Kaynak.entries.associateWith { PZT.plusDays(60) }
         assertTrue(k.motor.hesapla().maddeler.single().ilkGun.isAfter(PZT.plusDays(60)))
+    }
+
+    @Test
+    fun hesapSurerkenUnutulanYazilmaz() {
+        val simdi = PZT.plusDays(29).atTime(21, 0).atZone(DILIM)
+        val gunler = ezberGunleri(30) { t, i -> ezberGunu(t, tamamlandi = i < 29, ilkDokunus = 450) }
+        val basi = Kaynak.entries.associateWith { PZT }
+        var araya: (() -> Unit)? = null
+        lateinit var m: EzberMotoru
+        m = EzberMotoru(BellekGozlemDeposu(), { araya?.invoke(); EzberGirdisi(simdi.toLocalDate(), gunler, basi) }, { basi }, { simdi })
+        assertEquals(1, m.hesapla().maddeler.size)
+        // Hesap girdiyi okurken (motor kilidinin dışında) kullanıcı "Unut" der: sonuç o maddeyi yazmaz.
+        araya = { m.unut("ritim.ilk_dokunus") }
+        assertTrue(m.hesapla().maddeler.isEmpty())
+        araya = null
+        assertTrue(m.hesapla().maddeler.isEmpty())
     }
 
     /** Sonraki dilimlerin yolu: yeni bir üretici, düzeltilebilir bir tür. */

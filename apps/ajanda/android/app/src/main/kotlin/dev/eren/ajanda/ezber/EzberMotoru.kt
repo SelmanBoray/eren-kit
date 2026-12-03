@@ -125,48 +125,56 @@ class EzberMotoru(
 
     // ---- hesap ---------------------------------------------------------------------------------------------------
 
-    /** Maddeleri ham günlerden baştan hesaplar ve saklar (gözlem motorunun bütün geçmişini okur; ağır). */
-    @Synchronized
-    fun hesapla(): EzberDurumu {
-        val g = girdi()
+    /** İki hesap aynı anda koşmaz; hesap sürerken [durum] ve eylemler beklemez (yalnız yazımı bekler). */
+    private val hesapKilidi = Any()
+
+    /**
+     * Maddeleri ham günlerden baştan hesaplar ve saklar (gözlem motorunun bütün geçmişini okur; ağır). Ağır kısım
+     * motor kilidinin dışındadır: sayfa o sırada eldekini çizer. Hesap sürerken unutulan madde sonuca yazılmaz.
+     */
+    fun hesapla(): EzberDurumu = synchronized(hesapKilidi) {
         val simdi = saat()
-        val gizli = gizliTurler()
-        val unutlar = unutlar(simdi)
+        val basMs = simdi.toInstant().toEpochMilli()
+        val (gizli, unutlar) = synchronized(this) { gizliTurler() to unutlar(simdi) }
+        val g = girdi()
         val sonuc = EzberHesabi.hesapla(g, ureticiler, gizli) { a ->
             unutlar[ozet(a)]?.let { Instant.ofEpochMilli(it).atZone(simdi.zone).toLocalDate().plusDays(1) }
         }
-        // İlk gün: saklanan daha eskiyse ve o gün kaynağın verisi hâlâ elde tutuluyorsa o (pencere kaydıkça geri kaymasın).
-        val eskiIlk = depo.tablo(ILK)
-        val maddeler = sonuc.maddeler.map { h ->
-            val s = eskiIlk[h.anahtar]?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-            val kb = g.kaynakBasi[h.tutan.kaynak]
-            if (s != null && kb != null && !s.isBefore(kb) && s.isBefore(h.ilkGun)) h.copy(ilkGun = s) else h
+        synchronized(this) {
+            val simdiUnut = depo.tablo(UNUT)
+            // İlk gün: saklanan daha eskiyse ve o gün kaynağın verisi hâlâ elde tutuluyorsa o (pencere kaysa da geri kaymasın).
+            val eskiIlk = depo.tablo(ILK)
+            val maddeler = sonuc.maddeler.filter { h -> (simdiUnut[ozet(h.anahtar)]?.toLongOrNull() ?: Long.MIN_VALUE) < basMs }.map { h ->
+                val s = eskiIlk[h.anahtar]?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                val kb = g.kaynakBasi[h.tutan.kaynak]
+                if (s != null && kb != null && !s.isBefore(kb) && s.isBefore(h.ilkGun)) h.copy(ilkGun = s) else h
+            }
+            depo.tabloYaz(ILK, maddeler.associate { it.anahtar to it.ilkGun.toString() })
+            val son = LinkedHashMap<String, String>()
+            son["#hesap"] = basMs.toString()
+            sonuc.ogreniyor?.let { son["#ogren"] = "${it.eldekiGun} ${it.gerekenGun}" }
+            for (h in maddeler) son[h.anahtar] = kodla(h)
+            depo.tabloYaz(SON, son)
+            // Süresi dolan "Yanlış" işaretleri düşer (madde yeniden işaretsiz görünür).
+            val isaretTablosu = depo.tablo(ISARET)
+            val kalan = isaretTablosu.filter { (_, v) -> isaretCoz(v)?.let { it.first != Isaret.YANLIS || basMs - it.second < YANLIS_GUN * GUN_MS } ?: false }
+            if (kalan.size != isaretTablosu.size) depo.tabloYaz(ISARET, kalan)
+            durum()
         }
-        depo.tabloYaz(ILK, maddeler.associate { it.anahtar to it.ilkGun.toString() })
-        val son = LinkedHashMap<String, String>()
-        son["#hesap"] = simdi.toInstant().toEpochMilli().toString()
-        sonuc.ogreniyor?.let { son["#ogren"] = "${it.eldekiGun} ${it.gerekenGun}" }
-        for (h in maddeler) son[h.anahtar] = kodla(h)
-        depo.tabloYaz(SON, son)
-        // Süresi dolan "Yanlış" işaretleri düşer (madde yeniden işaretsiz görünür).
-        val isaretTablosu = depo.tablo(ISARET)
-        val kalan = isaretTablosu.filter { (_, v) -> isaretCoz(v)?.let { it.first != Isaret.YANLIS || simdiMs() - it.second < YANLIS_GUN * GUN_MS } ?: false }
-        if (kalan.size != isaretTablosu.size) depo.tabloYaz(ISARET, kalan)
-        return durum()
     }
 
+    private fun sonHesapMs(): Long? = synchronized(this) { depo.tablo(SON)["#hesap"]?.toLongOrNull() }
+
     /** Sayfa açılınca: son hesap [bayatlikMs]'den eskiyse (ya da hiç yoksa) hesaplar; değilse eldekini döner. */
-    @Synchronized
     fun gerekirseHesapla(bayatlikMs: Long = SAYFA_BAYATLIK_MS): EzberDurumu {
-        val son = depo.tablo(SON)["#hesap"]?.toLongOrNull()
+        val son = sonHesapMs()
         return if (son == null || simdiMs() - son >= bayatlikMs) hesapla() else durum()
     }
 
     /** Saatlik işten: bugün hiç hesaplanmadıysa hesaplar. Döner: hesapladı mı. */
-    @Synchronized
     fun gunlukHesap(): Boolean {
         val simdi = saat()
-        val son = depo.tablo(SON)["#hesap"]?.toLongOrNull()
+        val son = sonHesapMs()
         if (son != null && Instant.ofEpochMilli(son).atZone(simdi.zone).toLocalDate() == simdi.toLocalDate()) return false
         hesapla()
         return true

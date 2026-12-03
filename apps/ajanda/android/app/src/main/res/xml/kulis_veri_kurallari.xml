@@ -4,7 +4,8 @@
   ve cihazdan cihaza aktarımın dışında. Ham gözlem işaretleri zaten noBackupFilesDir altındadır (gozlem/); buradakiler
   olağan shared_prefs'te duran küçük kayıtlar: rekor damgaları, gizlenen not türleri, açılış sayacı, izin "soruldu"
   işareti. Bulut yedeği manifestte zaten kapalı (allowBackup="false"); Android 12+ bazı üreticilerde cihazdan cihaza
-  aktarım buna bakmaz, o yüzden kural açıkça yazılır.
+  aktarım buna bakmaz, o yüzden kural açıkça yazılır. Ezber'in deposu (işaretler, son hesap, unutma özetleri) da
+  noBackupFilesDir altındadır (ezber/); tercih dosyası değildir, burada satırı yoktur.
 
   Yalnız dışarıda bırakma var (include yok): ajandanın öteki verisinin aktarımı eskisi gibidir.
   Kulis'e yeni bir tercih dosyası eklenince buraya da eklenir (KulisGizlilikTest bunu sınar).
