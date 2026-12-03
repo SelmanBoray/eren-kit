@@ -956,3 +956,71 @@ Bu belge o iki belgeyi değiştirmez; aşağıdaki bölümlerin yerine geçer. T
    release'e çıkıp eski ekranlar daha erken mi kalksın? **Önerim: (b)**: Sahne'deki v3 yazan yüzler zaten
    bayrakla kapalı; eski ekranlar da v3 yazmıyor; Sahne'yi release'te açmak v3 kapısının koruduğu yolu açmaz.
    Ama kapı notunu yazan gözden geçirmenin bu ayrımı onaylaması gerekir; karar kullanıcının ve şefin.
+
+## 18. Uygulamada belgeden ayrılanlar (2026-12-03)
+
+Bu bölüm, belgenin geri kalanı değiştirilmeden, uygulamanın bilinçli olarak ayrıldığı yerleri kaydeder; çelişkide
+bu bölüm geçerlidir. Dosya yolları `P/ekran/sahne/` altındadır. Kullanıcı kararları (2026-12-03) belgenin
+temelidir ve değişmedi: Kulis stili uygulamanın tamamına taşınır; renkli levhalar kâğıt karta, vektör çizimler kamu
+malı gravüre döner, renk yalnız kalem işaretlerinde kalır; eski View ekranları giydirilmez, kaldırılır.
+
+### 18.1 Ayrılıklar
+
+| Bölüm | Belge ne diyordu | Uygulama ne yapıyor | Neden |
+|---|---|---|---|
+| §8.1 | Birincil kaynak Sears 1897 ve 1902 katalogları; bulunamayan konu için ansiklopedi ve müze kaynakları | Takımın 29 görselinin hepsi tek kaynaktan: Sears, Roebuck Catalogue No. 104, Bahar 1897 (Public Domain Mark 1.0); 1902 katalogları ve ikincil kaynaklar kullanılmadı. Künyeler `LISANSLAR.md` "Defter gravürleri" | Takım tek elden çıkmış görünsün |
+| §8.3 | Konu tablosu (birincil konu, yedek konu) | Tek kaynakta birincil konu olmayan anahtarlar başka nesneye geçti: `araba` at ve örtülü yük arabası, `genel` çalar saat, `telefon` masa telefonu, `dogum_gunu` "Best Wishes" yazılı şekerlik, `fatura` gazyağı lambası, `kargo` çuvallı el arabası, `is` kepenkli büro masası, `spor` tenis raketi, `evcil` av köpeği başı, `doktor` doktor çantası, `ev` asma kilit ve anahtarı, `toplanti` el zili, `bitki` sulama kabı, `temizlik` fırçalı faraş, `mektup` zarf desteleri. Bir kısmı tablodaki yedek de değil | Tek kaynak kuralı (yukarıdaki satır); seçimler künyede |
+| §8.2 (pul) | Pul, plaka görselinin `ContentScale.Crop` ile merkez kırpımı | Pula nesnenin **sınır kutusu** (çevresinde pay) sığdırılır; kutu çözümde bir kez ölçülür (`cizim/GravurPlakasi.kt`, `cizim/GravurBellegi.kt`) | Kare merkez kırpımı uzun nesneleri (at arabası) yarıda keser |
+| §8.2, §14 (bellek) | Dosyada alfa yok, beyaz zemin `gravurSuzgeci` ile kâğıda oturur; bellek tahmini ARGB_8888 ile | Dosyada yine alfa yok; çizimde gri görsel mürekkep katmanına çevrilir: beyaz eşiğin üstü tam saydam, altındaki kâğıt ve dokusu görünür. Görseller RGB_565 çözülür; bellekte en son kullanılan en çok 12 çözülmüş görsel (LRU), pulda küçültülmüş çözüm | WebP'nin zemin gürültüsü kâğıtta leke bırakmasın; RGB_565 gri gravürde ARGB_8888'in yarısı (960 × 640 → 1,2 MB, en kötü 12 × 1,2 MB) |
+| §3.5 | `yayHizli()` / `basma()` 0.85 / 320 | `yayHizli` kalktı; aynı değerlerle adı `kagitHizli` (`tema/SahneHareket.kt`), `basma` onu kullanır. Kulis'in koçan basması, plan çentiği, tutamak ve rekor kartı da eski 0.65 / 300 yayından bu yaya geçti | Kulis ortak yaya bağlandı (D5b) |
+| §6.10, §13 madde 7 | Kulis görüntüleri değişmez | Ortak yaya geçiş yüzünden Kulis'te yalnız iki ara kare görüntüsü değişti (D5b commit iletisi) | Yukarıdaki satırın sonucu |
+| §4.1 | `ElDairesi` titrekliği ±0.6 dp, uçlar 8° üst üste | Tamamlama dairesinde titreklik 1.3 dp, uçlar 14° üst üste, dikey basıklık 0.95 (`bilesen/KalemIzleri.kt`); öteki izler ±0.6 dp | 42–46 dp'lik dairede 0.6 dp gözle seçilmiyordu; 1.3 dp el çizimi gibi okunuyor, bozuk daire görünmüyor |
+| §5.1, §5.3 (kenar) | Kart kenarı 1 px `cizgi` | Koyu temada kenar `kursun` %38 (`bilesen/IsKarti.kt`) | Koyu temada `cizgi` kartı sayfadan ayırmaya yetmiyor, gölge siyah zeminde görünmüyor |
+| §4.1, §5.3 ("Geçti") | `ElElipsi` hedefin 10 dp dışından | "Geçti" elipsinin payı 4 dp; dar kartta (kare, 320 dp, büyük yazı) "Geçti" ve not alt satıra kayar | Baş satırına sığsın, kesilmesin |
+| §5.3 (taslak) | Taslakta daire yok, yerine "Onayla" / "Vazgeç" | Onay düğmeleri kartın altına akışla yerleşir | Yazıyla ya da plakayla çakışmasın |
+| §5.3 (iptal) | İptal kartı "onaylı gibi, %60 opak" | %60 solukluk yalnız kâğıda (zemin, kenar, gölge); yazı saydamlaşmaz, plaka soluk, başlık üstü çizili | Karşıtlık (§10.1): kurşun başlık açıkta ≥ 4,76:1, koyuda ≥ 5,68:1 |
+| §5.2 (geniş) | Geniş kartta yazı sol yarıda, plaka sağ yarıda | En uzun kelime sol yarıya sığmazsa düzen alt alta olur: plaka üstte, yazı tam genişlikte altta. Öneri yaprağının başlığında aynı durumda düğme başlığın altına iner (`ekranlar/BugunMozaik.kt`) | Büyük yazıda başlık kelime ortasından kırılmasın |
+| §6.11 | Cilt şeridi iç boşluğu 6 dp; yazılar yalnız ölçek ≥ 1.3'te gizlenir | 64 dp = 6 dp yan, 8 dp üst/alt pay + 48 dp öğe; yalnız seçili sekme yazısını gösterir, ötekiler simge (ölçek ≥ 1.3'te hiçbiri). Sekmelerde odak ve basma izi `ciltYazi` (`bilesen/SahneCubugu.kt`) | Üç sekme yazılarıyla 360 dp'ye sığmıyor; cilt = `murekkep` olduğundan mürekkep renkli odak izi görünmezdi |
+| §7.4, §6.12 | Hareket azaltılınca kalem izleri anında çizili ama renk 150 ms solar; tostun çıkışı 160 ms solma | Hareket azaltılınca kalem izi ve tost solmaz, anında gelir ve gider | SAHNE.md §6 "her şey anında biter" ve ekran testlerinin "anında son hâlinde" sözleşmesi |
+| §6.2, §17.1 | Gök rengi sorusu açık bırakılmıştı (öneri: madalyon) | Önerilen yol uygulandı: zemin saate göre renklenmez (`IsikPaleti` kalktı); gök madalyonu ve saat cetveli | §17.1'deki öneri |
+| §6.2 (şerit) | Saatli işler cetvelde `maviKalem` çentik | Açık işler çentik; biten iş çizginin üstüne oturan `kursun` 10 dp el tiki (`isik/GunSeridi.kt`) | Renk olmadan da ayrılsın (§10.4); Takvim'in biten işaretiyle aynı biçim |
+| §6.1, §5.3 (kalanlar) | "Önceki günlerden kalan" çizgili satır | Küçük kâğıt kartların (`KalanKarti`) yatay şeridi kaldı, sayfa kenarına taşar; şeritte sağa çekme yok | Bugün'ün düzeni korundu (§5: düzen değişmez, değişen kartın kendisi) |
+| §6.3 | Seçili gün elipsi hedefin 10 dp dışından; numara ağırlığı yalnız bugün (800) ve seçili (700) için | Elips payı 6 dp; ay içi günler 500, ay dışı 400. Dönem çizgisinin adı çizginin üstünde yazılır, tamamlanan dönemin adı üstü çizili, taslak dönem kesikli `kursun` (`ekranlar/TakvimIzgarasi.kt`) | 320 dp'de hücre 41 dp, elips komşuya değmesin; belge öteki günlerin ağırlığını ve dönem adını tanımlamıyordu |
+| §6.8 | Işık lekesi `aydinger` → `kagitKart`; kenar vinyeti `murekkep` %0 → %14 | Koyu temada lekenin merkezi `kagitKart`'ın `murekkep`'e %7 açılmışı; vinyet `golge` %30 (`spot/SpotSahnesi.kt`) | Koyu temada `aydinger` karttan koyu, `murekkep` açık: belgenin kuralı ışığı koyulaştırır, kenarı aydınlatırdı |
+| §6.5, §3.5 | Ayrıntı'nın "Bitti" hareketi anılmıyordu (eski konfeti) | "Bitti"de konfeti yerine başlığın üstü çizilir; `patlama` silindi | Döngüsel ve parçalı hareketler aşama 2'de ölür |
+| §13 madde 2 | Renkler yalnız `Sahne.defter` üzerinden | Bilinçli istisnalar: tam ekran fotoğraf görüntüleyici temadan bağımsız koyu ışık kutusu, sayfa göstergesi beyaz (`ekranlar/AyrintiFotograflari.kt`); yer tutucu fotoğrafların tonları ham renk (`ekranlar/FormSahnesi.kt`) | Fotoğraf kendi renkleriyle görülsün; yer tutucu tonlar arayüz rengi değil, fotoğrafın yerine geçen içerik |
+| §6.9 | Selam kartları 64 dp `kagitKart`; kadife değişmez (KULIS.md §17: temanın domates tonuna çekilir) | Sahnedeki kartlar ve biletler her temada açık kâğıt (`SahneRenkleri.Acik`); kart boyu sahneye göre hesaplanır (en çok 150 dp, kişi sayısına göre sığar, arka sıra ×0.74; `perde/PerdeHareketi.kt`); kadifenin rengi K13 fotoğrafının kendisi (`perde/PerdeCizimleri.kt`) | Gece sahnesinde ışık alan nesneler; kadife malzemedir, renk belirteci değil (§2.3) |
+| §6.14 | İzin anı metni Kalam 20 sp | Kulis'in `elNotu` stili (Kalam 19 sp; `ekranlar/IzinAni.kt`) | Kulis izin notuyla aynı rol ve stil |
+
+### 18.2 Durum (2026-12-03)
+
+**Biten dilimler** (hepsi ana dalda ve origin'de, uç `d29db21`): G1 gravür varlıkları `7e3c7e1` (29 görsel, 582 KB); D0a ortak
+temel `b6d2e25`; D0b iş kartı, satırlar, pul, koçan `f5161fa`; G2a gravür katmanı `a8da231` (`884cbc4`
+birleşmesinin içinde); D1 Bugün ve Işık `3b0c1fc`; D2 Takvim, Tarihsizler, Spot `5ce8ebd`; D3 Ayrıntı, Form, Mezura
+`e6a610d`; D4 Perde ve katmanlar `eb4075c`; D5a temizlik `ce84cec` (vektör takım, `LevhaRengi`, `patlama`; 40 dosya,
+yaklaşık 2.450 satır silindi; hiçbir ekran görüntüsü değişmedi); D5b göz denetimi ve Kulis'in ortak yaya bağlanması
+`4fa1762`; gözden geçirme düzeltmeleri `d29db21`.
+
+**Sıra §12'den nasıl ayrıldı.** Gravür takımı erken bittiği için G2a ekran dilimlerinden (D1–D4) önce yapıldı.
+G2b'nin özel yerleri ekran dilimlerine dağıtıldı (Spot ve Takvim boş günü D2'de, Ayrıntı kapağı ve Form önerisi
+D3'te, Perde selam kartları D4'te); G2b'nin temizliği D5a oldu. D1–D4 paralel değil sırayla koştu: tek çalışma
+ağacında paralel agent'lar birbirinin derlemesini kırardı. D0 iki commit'e (D0a, D0b), D5 iki commit'e (D5a, D5b)
+bölündü.
+
+**Doğrulama** (şefin koşusu, `d29db21`): `testDebugUnitTest verifyRoborazziDebug assembleDebug` yeşil; 2012 test,
+0 başarısız, 2 atlanan. İki bağımsız gözden geçirme (ortak katman; ekranlar) engel bulmadı, küçük bulgular
+düzeltildi; düzeltmelerin yeniden turu da engel bulmadı. Debug APK'lar (`eb4075c`, ardından `d29db21`) telefona
+gönderildi; **cihazda henüz denenmedi**.
+
+**Kalanlar.**
+- U4 (Ayarlar sayfaları ve Silinenler; `AYARLAR.md`, §12.3).
+- K (eski ekranların kaldırılması): önce `alarm/Bildirimler.kt`'nin `AnaEkran` hedefi düzeltilmeli; Sahne'nin
+  release'e çıkma kararı kullanıcıda (§17.3).
+- Uygulama simgesi (§17.2): kullanıcıya soruldu, cevap yok.
+- `HapDugme` adının değişmesi (belgelerle birlikte); `kulis/KulisMalzeme.kt`'deki yönlendirme sarmalayıcılarının
+  kaldırılması (§12.1 D5'te kalkacaktı, kalmadı).
+- Gerçek telefonda denenecekler: gravürün ilk karede boş plaka göstermesi, kadifenin OLED'de kırmızısı, bilet
+  koçanının görünürlüğü, Spot lekesinin kayarken gecikmesi, büyük yazıda seçili gün elipsi, form seçeneğindeki tık
+  titreşimi.
+- Zayıf gravürler: koyu temada `kamp` taslak pulu ve `bitki`; anlamca `dogum_gunu`, `fatura`, `kargo`.
+- Durum şeridindeki "Gör" düğmesinin dokunma hedefinin 48 dp olup olmadığı doğrulanmadı.
