@@ -40,21 +40,35 @@ Vektörlerdeki bütün anahtarlar **sınama anahtarıdır** (RFC 9180 `DeriveKey
   çıkmalı; çıkmıyorsa alan geçersizdir. (Swift'in `Data(base64Encoded:)`'ı ve Java'nın `Base64.getDecoder()`'ı bunu
   denetlemez; yeniden kodlayıp karşılaştırın.)
 - Hex küçük harftir. `bag_id`, `zarf_id`, `pc`, `yuva`: 32 hex. `tid`, `kutu_id`: 16 hex.
-- **Metin** alanı: sınır UTF-16 birimidir; denetim karakteri (U+0000-U+001F, U+007F-U+009F) ve eşsiz vekil içermez
-  (satır sonu da yasaktır). `kod` = `^[a-z_]{1,32}$`. `tarih` = takvimde var olan `YYYY-MM-DD`. `saat` = `HH:MM`
+- **Metin** alanı: sınır UTF-16 birimidir (Swift `s.utf16.count`, **`s.count` değil**: o grafem sayar; Kotlin
+  `s.length`); denetim karakteri (U+0000-U+001F, U+007F-U+009F) ve eşsiz vekil içermez (satır sonu da yasaktır).
+  Unicode normalleştirmesi **yapılmaz**: değer çözüldüğü gibi kullanılır, imzalanır ve gösterilir (`ç` ile `ç`
+  aynı değerdir; NFC ile NFD farklı değerdir). Vektör: `kartlar` → 20 ve 21 emojili etiket. `kod` = `^[a-z_]{1,32}$`. `tarih` = takvimde var olan `YYYY-MM-DD`. `saat` = `HH:MM`
   (00:00-23:59).
 - **Katı** nesne: bilinmeyen alan → geçersiz. Kart, QR, zarf ve `/vestiyer` çerçeveleri katıdır. **Hoşgörülü** nesne:
   bilinen alanlar türüne ve sınırına uymalı, bilinmeyen alan yok sayılır. İçerik ve görünüm gövdeleri hoşgörülüdür
   (telefon iPad uygulamasından hızlı güncellenir).
-- Aynı adlı iki üye taşıyan JSON nesnesi üretilmez; alıcının buna tepkisi tanımsızdır (vektör yok).
+- Aynı adlı iki üye taşıyan JSON nesnesi üretilmez; ayrıştırıcısı bunu görebilen alıcı reddeder (`yapi_bozuk`,
+  `icerik_gecersiz`), göremeyen hangisini seçerse seçsin güvenlik değişmez: alıcının dayandığı her alan imzalı metinde
+  ya da AEAD'in içindedir, seçilen değer imzalananla aynı değilse imza tutmaz. Vektör yoktur (platform
+  ayrıştırıcıları farklı davranır).
 - **İmzalı ve özetlenen metinler** satırların tek `\n` (0x0A) ile birleşimidir, sonda satır sonu yoktur; kullanılan
   bayt dizisi metnin UTF-8'idir. Satırlar **çözülmüş değerlerden** kurulur, ham JSON baytlarından değil: tam sayı en
   kısa ondalık yazımıyla (`1796295600000`), base64 alanı zarftaki metniyle. Hiçbir alan `\n` içeremez (şema), bu
   yüzden birleşim tek anlamlıdır. Her metin kendine özgü bir önek satırıyla başlar; bir bağlamın imzası ötekinde
   geçmez.
-- İmza: **ECDSA P-256 + SHA-256, DER** (8-72 bayt, `0x30` ile başlar), base64. Alıcı yüksek ve düşük S'yi kabul eder
-  (`imzalar` vektöründe ikisi de var). CryptoKit: `P256.Signing.ECDSASignature(derRepresentation:)`,
-  `isValidSignature(_:for:)` (SHA-256'yı kendisi alır). Java: `Signature.getInstance("SHA256withECDSA")`.
+- İmza: **ECDSA P-256 + SHA-256, kesin DER** (X.690 DER: `SEQUENCE { INTEGER r, INTEGER s }`, kısa biçimli boylar, en
+  kısa tam sayılar, sonda fazla bayt yok; 8-72 bayt), base64; 1 ≤ r, s ≤ n−1. Şema (zarf adım 3) yalnız boyu ve ilk
+  baytın `0x30` olduğunu denetler; DER'in kesinliği ve aralık imza doğrulamasının parçasıdır (`imza_gecersiz`).
+  **Ham r‖s (64 bayt) geçersizdir**: CryptoKit'te `derRepresentation` kullanın, `rawRepresentation` değil. Alıcı
+  yüksek ve düşük S'yi kabul eder; imza değerine göre hiçbir karar verilmez (tekrar denetimi `zarf_id` ve `sira`
+  iledir), bu yüzden S'nin iki hâli zararsızdır. CryptoKit: `P256.Signing.ECDSASignature(derRepresentation:)`,
+  `isValidSignature(_:for:)` (SHA-256'yı kendisi alır). Java: `Signature.getInstance("SHA256withECDSA")` (Android'de
+  Conscrypt, kesin DER). Vektör: `imzalar` (iki S hâli; ham r‖s, kanonik olmayan DER, uzun boy, fazla bayt,
+  r = s = 0 [CVE-2022-21449], s ≥ n reddedilir), `turne-zarf.json` → "imza DER'i kanonik değil".
+- Elle kodlanan sayılar sabit boydadır: nokta koordinatları ve `dh` 32 bayt, baştaki `0x00` korunur (Kotlin
+  `BigInteger.toByteArray()` işaret baytı ekler ya da baştaki sıfırı atar). Vektör: `hpke` → "enc'in X'i 0x00 ile
+  başlıyor", "dh 0x00 ile başlıyor".
 
 ## 2. Anahtarlar ve bağ kimliği
 
@@ -88,8 +102,14 @@ Her cihazın Turne için **iki** uzun ömürlü anahtarı vardır; ayrıca PC e�
   (yeni `bag_id`, yeniden tanışma). iOS'ta anahtarlık öğeleri uygulama silinince kalabilir: uygulama verisi yokken
   anahtarlıkta eski bağ kimliği bulunursa silinir ve yenisi üretilir.
 - **Yuva tuzu:** 32 rastgele bayt, kimlikle birlikte saklanır, hiç paylaşılmaz (§6.6).
+- **Yedek:** Turne'nin bütün durumu (anahtar başvuruları, `sira`, yuva tuzu, güvenilen kartlar, gönderen başına durum,
+  işlenmiş `zarf_id`'ler, vestiyer imleci, görünümler, giden kuyruk) **yedeğe girmez** (iOS `isExcludedFromBackup`,
+  Android `noBackupFilesDir`). Anahtarlık öğesi aynı cihaza geri yüklenen şifreli yedekten dönebilir; o zaman uygulama
+  verisi yoktur ve yukarıdaki kural kimliği yeniden üretir. Böylece eski bir sayaç ya da eski bir alıcı durumu eski
+  anahtarla hiç buluşmaz (sayaç geri giderse cihazın yeni içerikleri karşıda "eski" sayılır, `ayrilma` dahil).
 - **Ömür:** uygulama silinene ya da kullanıcı "Bağ kimliğini sıfırla" diyene dek. PC eşleşmesini kaldırmak silmez;
-  yedekten geri yüklenen cihaz yeniden tanışır (istenen davranış).
+  yedekten geri yüklenen cihaz yeniden tanışır (istenen davranış). Karşı taraf eski kimliği kendiliğinden unutmaz:
+  bağlı cihazlar listesinde kalır, kullanıcı kaldırır.
 
 ## 3. Kart
 
@@ -122,9 +142,14 @@ eğri üstünde; imza bu metinle `imza_acik` altında tutuyor. Biri tutmazsa: `k
 
 ## 4. Güvenlik kodu
 
-`a`, `b` iki `bag_id`; `m` = sözlük sırasıyla küçüğü + `\n` + büyüğü. `s = SHA-256(UTF-8("eren-turne-sas-v1\n" + m))`.
-Kod = `s`'in ilk 4 baytının büyük sonlu işaretsiz değeri mod 100 000 000, 8 haneye soldan sıfırla; "1234 5678"
-biçiminde gösterilir. İki cihaz aynı kodu gösterir. Vektör: `guvenlik_kodu`.
+`s = SHA-256(UTF-8("eren-turne-sas-v1\n" + tanitan_bag_id + "\n" + katilan_bag_id + "\n" + tid + "\n" + n))`; `n`
+tanıtanın `tanisma_tamam`'da yolladığı 16 rastgele baytın base64 metnidir (§5). Roller sabittir (önce tanıtan; ters
+sıra başka kod verir). Kod = `s`'in ilk 4 baytının büyük sonlu işaretsiz değeri mod 100 000 000, 8 haneye soldan
+sıfırla; "1234 5678" biçiminde gösterilir. İki cihaz aynı kodu gösterir. Vektör: `guvenlik_kodu`.
+
+Neden `n`: kod yalnız iki `bag_id`'den çıksaydı, iki kimliği önceden bilen biri (ör. PC; kartlar ona görünür)
+kendi kimliğini 10^8 denemede kodu tutturacak biçimde üretebilir ve kod karşılaştırması onu yakalamazdı. `n`'yi tanıtan
+katılanın kartını gördükten **sonra** seçer; katılan kendi kimliğini `n`'ye göre seçemez.
 
 ## 5. Tanışma (QR)
 
@@ -155,20 +180,37 @@ QR içeriği: tek satırlık UTF-8 JSON, en çok 1 200 bayt, QR bayt kipinde. Ka
 | 7 | Kart geçerli değil (§3) | `kart_gecersiz` | "Bu bir Ajanda bağlama kodu değil." |
 | 8 | `kart.bag_id` kendi `bag_id`'si | `kendi_karti` | "Bu kod bu cihazın kendi kodu." |
 
-Hepsi geçince: kullanıcıya etiketi ve güvenlik kodunu (§4) göster, onaylat. Onayda:
+Hepsi geçince: kullanıcıya tanıtanın etiketini göster ("{etiket} ile bağlan?"), onaylat (kod henüz yoktur). Onayda:
 
 1. Tanıtanın kartını güvenilenlere **`bekliyor`** durumunda, `tid`'iyle yaz (§8).
 2. `kanit` = base64(HMAC-SHA256(anahtar = `sir`'ın 16 baytı, ileti = UTF-8(`"eren-turne-tanisma-v1\n" + tid + "\n" +
    tanitan_bag_id + "\n" + katilan_bag_id`))).
 3. `tanisma` içeriğini (§7) tanıtana zarfla yolla; zarf kalıcı giden kuyruğa girer.
-4. `tid`'i ve `sir`'ı `tanisma_tamam` gelene ya da `son` geçene dek sakla. `tanisma_tamam` gelince bağ kurulur, `sir`
-   silinir. Süre dolarsa kart güvenilenlerden çıkar: "Telefondan yanıt gelmedi. Telefonda kod ekranı açık mıydı?"
+4. `tanisma_tamam` gelince (§8) bağ kurulur, `sir` silinir; güvenlik kodunu (§4, `n` bu içerikten) göster: "Telefonda
+   bu kodu onayla: 1234 5678". Telefonun onayı ilk `dizin`'in gelmesiyle anlaşılır; o zamana dek ekran "Telefonda onay
+   bekleniyor" der.
+5. Bekleme süresi **kendi saatiyle**, `tanisma` kuyruğa girdikten sonra 15 dakikadır (`son`'a bakılmaz: saatler 5
+   dakikaya dek ayrışabilir ve QR `son`'dan sonra da okunmuş olabilir). Süre dolarsa ya da kullanıcı vazgeçerse tanıtana
+   `ayrilma` yollar ve kartı güvenilenlerden çıkarır: "Telefondan yanıt gelmedi. Telefonda kod ekranı açık mıydı?"
+   (Telefon bağı kurmuş ama `tanisma_tamam` kaybolmuşsa, bu `ayrilma` telefonu da temizler.)
 
 **Tanıtan** (telefon) `tid`'i, `sir`'ı ve `son`'u bekleyen tanışma olarak tutar; `tanisma` zarfını §6.7'deki sırayla
-açar (kart, kartın sahibi = gönderen, zarf imzası bu kartla, `tid` bekliyor ve `son` geçmemiş, `kanit`). Hepsi tutunca
-`tid`'i **tüketir** (ikinci `tanisma` aynı `tid`'le geçmez), katılanı `bagli` yazar (taban = içeriğin `sira`'sı, §8),
-`tanisma_tamam` yollar, hemen ardından bütün görünümleri ve bir `dizin` yollar ve "{etiket} bağlandı. Güvenlik kodu
-1234 5678." gösterir. Tutmayan `tanisma` sessizce atılır (yalnız kodu sayılır).
+açar (kart, kartın sahibi = gönderen, zarf imzası bu kartla, `tid` bekliyor ve `son` geçmemiş, `kanit`). Hepsi tutunca:
+
+1. `tid`'i **tüketir** (ikinci `tanisma` aynı `tid`'le geçmez), katılanı `bagli` yazar (taban = içeriğin `sira`'sı, §8)
+   ve **onaylanmamış** işaretler (kalıcı).
+2. `n` = 16 yeni rastgele bayt; `tanisma_tamam{tid, n}` yollar ve kodu gösterir: "{etiket} bağlanmak istiyor. iPad'de
+   görünen kod 1234 5678 mi?" [Evet] [Hayır].
+3. **Evet** → onaylı işaretler, bütün görünümleri ve bir `dizin` yollar, "{etiket} bağlandı." **Hayır** ya da 15
+   dakika yanıt yok → `ayrilma` yollar, katılanın durumunu ve kartını siler.
+
+Onaylanmamış bir katılana `tanisma_tamam` ve `ayrilma` dışında hiçbir içerik yollanmaz. Bağlıyken gelen geçerli
+`tanisma` (yeniden tanışma) da aynı onaydan geçer. Tutmayan `tanisma` sessizce atılır (yalnız kodu sayılır).
+
+Neden telefonda onay: `sir` yalnız QR'dadır, ama QR'ın fotoğrafını çeken ve vestiyere zarf koyabilen biri (aynı PC'ye
+eşleşmiş bir cihaz ya da PC'nin kendisi) iPad'den önce geçerli bir `tanisma` yollayabilir. Onaysız telefon bütün
+sayfaları ona yollardı. Onaylı akışta saldırgan yalnız `tanisma_tamam` alır (içinde sır yok); iPad'de kod görünmez
+(telefon iPad'e yanıt vermemiştir) ya da başka kod görünür, kullanıcı "Hayır" der.
 
 ## 6. Zarf
 
@@ -279,7 +321,7 @@ tanıtan olarak beklediği tanışmalar; gönderen başına işlenmiş `zarf_id`
 | 10 | Çerçeve (§6.3) | `cerceve_bozuk` |
 | 11 | `J` katı UTF-8 değil, BOM ile başlıyor, JSON nesnesi değil; `v` ≠ 1, `tur` `kod` değil, `sira` 1..2^53−1 değil; bilinen türse o türün alanları (§7) | `icerik_gecersiz` |
 | 12 | Gönderen güvenilmiyor ve `tur` ≠ `tanisma` | `gonderen_tanimsiz` |
-| 13 | `tanisma`: içindeki kart geçerli değil | `kart_gecersiz` |
+| 13 | `tanisma`: içindeki kartın noktaları ya da imzası tutmuyor (kartın şeması 11. adımdadır) | `kart_gecersiz` |
 | 14 | `tanisma`: `kart.bag_id` ≠ `gonderen` | `tanisma_gecersiz` |
 | 15 | `tanisma`, gönderen güvenilmiyor: zarf imzası içindeki kartla tutmuyor | `imza_gecersiz` |
 | 16 | `tanisma`: `tid` bekleyenlerde değil ya da `son` geçmiş; `kanit` tutmuyor | `tanisma_gecersiz` |
@@ -302,21 +344,27 @@ ister.
 | `tur` | Yön | Alanlar | Yuva adı |
 |---|---|---|---|
 | `tanisma` | katılan → tanıtan | `tid` (16 hex), `kart` (katılanın, katı), `kanit` (base64, 32 bayt), `semalar` ([şema adı] ≤ 16) | `tek/<zarf_id>` |
-| `tanisma_tamam` | tanıtan → katılan | `tid` | `tanisma_tamam` |
+| `tanisma_tamam` | tanıtan → katılan | `tid`, `n` (base64, 16 bayt; güvenlik kodunun tanıtan payı, §4) | `tanisma_tamam` |
 | `yetenek` | herhangi | `semalar`: liste değişince | `yetenek` |
 | `gorunum` | telefon → ekranlı cihaz | `yuva_adi` (`^[a-z0-9/_-]{1,64}$`), `sema` (`^[a-z0-9-]{1,32}$`), `uretim_ms`, `veri_son_ms` (ms ya da `null`), `govde` (JSON nesnesi, §9) | `yuva_adi` |
 | `gorunum_sil` | telefon → | `yuvalar` ([yuva adı] 1-64) **ya da** `hepsi: true` (yalnız biri) | `tek/<zarf_id>` |
-| `dizin` | telefon → | `yuvalar` ([yuva adı] ≤ 64, tekil): bu alıcı için şu an var olan bütün yuvalar | `dizin` |
+| `dizin` | telefon → | `yuvalar` ([{`yuva_adi`, `sira`}] ≤ 64, `yuva_adi` tekil, her `sira` dizinin kendi `sira`'sından küçük): bu alıcı için şu an var olan bütün yuvalar ve her birinin güncel sürümü | `dizin` |
 | `tazele_iste` | iPad → telefon | (yok) | `tazele_iste` |
 | `ayrilma` | herhangi | (yok): bağ kaldırıldı | `ayrilma` |
 
 Görünüm yuva adları: `kulis/gun/<tarih>` (bugün ve önceki 13 gün), `kulis/hafta/<pazartesinin tarihi>` (bu ve geçen
 hafta), `kulis/genel`, `ezber/sayfa`.
 
-**Telefonun yükümlülükleri:** bağ kurulunca, her saatlik işin sonunda ve her silmeden sonra, o alıcıya yolladığı
-görünümlerden sonra bir `dizin` yollar (seçici düşürülen bir silmeyi sonraki `dizin` onarır, §8). Silme kalıcı
-kuyruğa girer ve ilk bağlantıda her şeyden önce gider. Her alıcıya o alıcının `semalar` listesindeki en yeni uygun
-şemayla yollar.
+**Telefonun yükümlülükleri:** bağ onaylanınca (§5), her saatlik işin sonunda ve her silme ya da değişiklikten (ör.
+Ezber'de "unut") sonra, o alıcıya yolladığı görünümlerden sonra bir `dizin` yollar. Dizindeki bir yuvanın `sira`'sı,
+telefonun o alıcıya o yuva için yolladığı **son `gorunum`'un `sira`'sıdır** (alıcı başına, yuva başına saklanır).
+Seçici düşürülen bir silmeyi ya da güncellemeyi sonraki `dizin` onarır (§8). Silme kalıcı kuyruğa girer ve ilk
+bağlantıda her şeyden önce gider. Her alıcıya o alıcının `semalar` listesindeki en yeni uygun şemayla yollar.
+
+**iPad'in yükümlülüğü:** dizinde olup elindeki sürümü eksik ya da eski olan yuva için eski sayfayı göstermez ("Bu
+sayfanın güncel hâli henüz gelmedi"; durum makinesi onu zaten siler, §8) ve en çok saatte bir `tazele_iste` yollar.
+Ekranda son uygulanan `dizin` zarfının `olusma_ms`'ini (imzalı; aracı tazeleyemez) "Son eşitleme: 3 saat önce" diye
+gösterir.
 
 ## 8. Alıcı durum makinesi
 
@@ -326,26 +374,28 @@ Gönderen başına kalıcı durum:
 |---|---|
 | `durum` | `bekliyor` (katılan, `tanisma_tamam` bekliyor; `tid` tutar) ya da `bagli` |
 | `taban` | Bu sıraya kadar (dahil) gelen her içerik eskidir: bağ kurulurken konur (önceki bir bağın zarfları geçmez) |
-| `dizin` | `{sira, yuvalar}`: son `dizin` ya da `gorunum_sil{hepsi}` (= boş liste); başta `{0, []}` |
+| `dizin` | `{sira, yuvalar: {yuva → sürüm}}`: son `dizin` ya da `gorunum_sil{hepsi}` (= boş); başta `{0, {}}` |
 | `son_sira[yuva]` | Yuvada uygulanmış son sıra (görünüm ya da silme; silme bir mezardır) |
 | `gorunumler[yuva]` | Saklanan görünüm (ve sırası) |
+| `semalar` | `{sira, liste}`: gönderenin son bildirdiği şema listesi (`tanisma` ya da `yetenek`); başta `{0, []}` |
 
 Kurallar (her adımın sonucu: `uygulandi`, `yok_sayildi` ya da `gonderen_tanimsiz`; `turne-alici.json`):
 
 | Durum / içerik | Kural |
 |---|---|
-| Gönderen yok, `tanisma` (tanıtan, §6.7'den geçmiş) | `bagli` yaz, `taban` = `sira` |
+| Gönderen yok, `tanisma` (tanıtan, §6.7'den geçmiş) | `bagli` yaz, `taban` = `sira`, `semalar` = {`sira`, içerikteki liste}; onay §5'tedir (gönderme kapısı, durum makinesinin dışında) |
 | Gönderen yok, başka tür | `gonderen_tanimsiz` |
 | `bekliyor`, `tanisma_tamam` ve `tid` tutuyor | `bagli`, `taban` = `sira` |
 | `bekliyor`, başka her şey | Yok say |
 | `bagli`, `sira` ≤ `taban` | Yok say |
-| `gorunum` | `sira` > `son_sira[y]` **ve** değil (`sira` < `dizin.sira` ve `y` ∉ `dizin.yuvalar`) ise sakla (eskisinin yerine), `son_sira[y]` = `sira`; değilse yok say |
+| `gorunum` | `sira` ≤ `son_sira[y]` ise yok say. `sira` < `dizin.sira` ise yalnız `y` dizinde **ve** `sira` ≥ `dizin.yuvalar[y]` ise geçer, değilse yok say. Geçerse sakla (eskisinin yerine), `son_sira[y]` = `sira` |
 | `gorunum_sil{yuvalar}` | Her `y` için `sira` > `son_sira[y]` ise görünümü sil, `son_sira[y]` = `sira`. Uygulandı |
-| `gorunum_sil{hepsi}`, `dizin` | `sira` < `dizin.sira` ise yok say. Değilse `dizin` = `{sira, yuvalar}` (`hepsi`'de boş); listede olmayan ve `son_sira[y]` < `sira` olan her yuvanın görünümünü sil, `son_sira[y]` = `sira` |
+| `gorunum_sil{hepsi}`, `dizin` | `sira` < `dizin.sira` ise yok say. Değilse `dizin` = `{sira, yuvalar}` (`hepsi`'de boş). Her bilinen `y` için: listede yoksa ve `son_sira[y]` < `sira` ise görünümü sil, `son_sira[y]` = `sira`; listede sürüm `v` ile varsa ve saklanan görünümün sırası < `v` ise görünümü sil (`son_sira[y]` değişmez: geç gelen `v` sürümü yine saklanır) |
 | `ayrilma` | Gönderenin bütün görünümlerini ve durumunu sil, kartını güvenilenlerden çıkar; ekranda "{etiket} bağı kaldırdı; sayfaları silindi." |
 | `tanisma` (bağlıyken, §6.7'den geçmiş) | Durumu sıfırla: `bagli`, `taban` = `sira` |
 | `tanisma_tamam` (bağlıyken), bilinmeyen tür | Yok say |
-| `yetenek`, `tazele_iste` | Uygulandı (görünüm deposu değişmez; tanıtan `semalar`'ı saklar, `tazele_iste`'de bir sonraki işte hepsini yollar) |
+| `yetenek` | `sira` ≤ `semalar.sira` ise yok say (geciktirilmiş eski liste yenisini ezmez); değilse `semalar` = {`sira`, liste}. Görünüm deposu değişmez |
+| `tazele_iste` | Uygulandı (durum değişmez; telefon bir sonraki işte bütün görünümleri ve bir `dizin` yollar) |
 
 - `hepsi` ve `dizin` yalnız **kendi sırasından eski** görünümleri siler: telefonun silmeden sonra yolladığı ama daha önce
   varmış görünüm kalır.
@@ -354,8 +404,11 @@ Kurallar (her adımın sonucu: `uygulandi`, `yok_sayildi` ya da `gonderen_tanims
 - iPad'de 30 günden eski `kulis/gun/*` görünümleri kendiliğinden silinir. Görünümler Uygulama Desteği dizininde,
   yedekten hariç (`isExcludedFromBackup`), `NSFileProtectionCompleteUntilFirstUserAuthentication` ile saklanır.
 - iPad'in bağ durumları (ekran): `yok` → `okutuluyor` → `onay` → `yollaniyor` (PC'ye ulaşılamazsa kuyrukta) →
-  `yanit_bekleniyor` (en çok 10 dk; durum makinesinde `bekliyor`) → `bagli`; `bagli` → kullanıcı kaldırır (`ayrilma`
-  yollar) ya da `ayrilma` gelir → `yok`.
+  `yanit_bekleniyor` (kendi saatiyle en çok 15 dk; durum makinesinde `bekliyor`) → `kod` (`bagli`, kod gösterilir,
+  telefonun onayı bekleniyor) → ilk `dizin` → `bagli`; `bagli` → kullanıcı kaldırır (`ayrilma` yollar) ya da `ayrilma`
+  gelir → `yok`.
+- Telefonun bağ durumları (ekran): QR açık → `tanisma` geldi → `kod` (onay bekliyor, en çok 15 dk) → `bagli` ya da
+  reddedildi (`ayrilma`) → QR yenilenir.
 
 ## 9. Görünüm şemaları
 
@@ -503,10 +556,10 @@ base64 (`P256.*.PrivateKey(rawRepresentation:)`); `hpke` bölümleri CFRG dosyas
 
 | Dosya | İçerik | Sınama |
 |---|---|---|
-| `kaynak/cfrg-hpke-p256-sha256-aes256gcm.json` | CFRG HPKE vektör dosyasından bu takımın tek kaydı (kaynak adresi ve SHA-256'sı içinde) | DeriveKeyPair, Encap/Decap, KeySchedule, üç şifreleme |
-| `turne-kripto.json` | `test_kimlikleri` (özel/açık anahtarlar, `bag_id`, kart), `pc`, `bag_id`, `kartlar` (geçerli ve tek tek bozuk), `hpke` (ara değerlerle), `hpke_acilmaz`, `cerceve`, `kanit`, `guvenlik_kodu`, `yuva`, `imza_metinleri`, `imzalar` (yüksek/düşük S), `noktalar`, `base64` | Hepsi |
+| `kaynak/cfrg-hpke-p256-sha256-aes256gcm.json` | CFRG HPKE vektör dosyasından bu takımın tek kaydı, değiştirilmeden (kaynak adresi ve SHA-256'sı içinde). Bu takım RFC 9180 Ek A'da yoktur; bağımsız tek dış sabit budur. Kaynak deposunun lisans dosyası açık değildir; kayıt bir programın ürettiği sayısal değerlerdir, yüzlerce kayıttan biridir ve kaynağıyla anılır (HPKE kitaplıkları aynı dosyayı sınamalarında taşır). Kaynağın sahibi itiraz ederse yerine RFC 9180 A.3 (aynı KEM ve KDF, AES-128-GCM) konur | DeriveKeyPair, Encap/Decap, KeySchedule, üç şifreleme |
+| `turne-kripto.json` | `test_kimlikleri` (özel/açık anahtarlar, `bag_id`, kart), `pc`, `bag_id`, `kartlar` (geçerli ve tek tek bozuk; emoji etiket sınırı), `hpke` (ara değerlerle; baştaki 0x00 tuzakları), `hpke_acilmaz`, `cerceve`, `kanit`, `guvenlik_kodu` ({`ad`, `tanitan`, `katilan`, `tid`, `n`, `ileti`, `ozet`, `kod`, `gosterim`}), `yuva`, `imza_metinleri`, `imzalar` (yüksek/düşük S ve `yuksek_s`; `yuksek_s`'siz olanlar kodlama tuzaklarıdır, hepsi geçersiz), `noktalar`, `base64` | Hepsi |
 | `turne-zarf.json` | `baglamlar` (iPad ve telefon) + `ornekler` [{`ad`, `baglam`, `gorulen`?, `bekleyen_tanismalar`?, `ham`, `sonuc`: `acildi` + `icerik` ya da `hata` + `kod`}] | Zarf açma, her adım |
-| `turne-qr.json` | `baglam` + `ornekler` [{`ad`, `ham`, `gecerli`, `kod`? ya da `tanitan_bag_id`, `guvenlik_kodu`, `tid`}] | QR okuma |
+| `turne-qr.json` | `baglam` + `ornekler` [{`ad`, `ham`, `gecerli`, `kod`? ya da `tanitan_bag_id`, `tid`}] | QR okuma |
 | `turne-gorunum.json` | `ornekler` [{`ad`, `sema`, `tam_ornek`, `govde`, `beklenen` {`bilinen`, `okunur`, `bolumler`}, `kati_gecerli`}] | Görünüm çözücü; ekranlar tam örneklerle |
 | `turne-alici.json` | `senaryolar` [{`ad`, `kendi`, `baslangic`, `adimlar` [{`gonderen`, `icerik`, `sonuc`}], `son_durum`}] | Durum makinesi (durum biçimi §8; listeler sıralı) |
 | `vestiyer-mesaj.json` | `yukari`, `asagi` [{`ad`, `ham`, `gecerli`, `tur`? ya da `kod`}], `imza` {`metinler`, `ornekler`} | Çözücü ve kodlayıcı |
@@ -519,17 +572,31 @@ sınar. Yeniden üretmek: `apps/phone/protocol` içinde `node test/turne/uret.ts
 ## 13. Güvenlik özeti
 
 - **PC (vestiyer) neyi görür:** gönderen ve alıcı `bag_id`'leri, zamanlar, 1 KiB'a yuvarlanmış boylar, opak yuva
-  kimlikleri, kartlar. İçeriği, yuvanın anlamını ve şemayı görmez.
+  kimlikleri, kartlar (etiketler dahil: "Çalışma iPad'i"). İçeriği ve şemayı görmez. Yuvanın adını görmez ama
+  **çıkarabilir**: yuva kimliği sabittir, her yuvanın güncellenme düzeni ve boyu ayrıdır (her gün yeni bir yuva = günün
+  sayfası; saatlik büyüyen = bugün; `tek/` yuvalı 1 KiB'lık zarf = silme ya da tanışma). Boylardan sayfanın
+  büyüklüğünü (ör. Ezber'deki madde sayısının kabaca kaçla değiştiği), zamanlardan telefonun saatlik işini ve iPad'in
+  ne zaman açıldığını (`al`, `tazele_iste`) öğrenir. Aşama 2'deki barındırılan aracı da aynısını görür; orada
+  `auth_response` kart yerine yalnız `imza_acik` taşımalı (etiket ve kutu açığı aracıya gerekmez) ve hesap kimliği
+  `bag_id`'lerle ilişkilendirilebilir. Bu sözleşmenin kriptosu aşama 2'de değişmeden kullanılabilir (aracıya güven
+  gerektirmez); değişen yalnız aracının gördüğüdür.
 - **PC ne yapabilir, ne olur:** zarfı düşürebilir ya da 30 güne dek geciktirebilir (görünüm yaşı `uretim_ms` ile
   gösterilir; eski bir sayfa yeni görünemez). Yeniden oynatırsa `yinelenen` ya da `sira` kuralı etkisiz kılar. Sırayı
   bozarsa `sira` kuralları doğru sonucu verir. Zarfı başka alıcıya ya da başka bağa taşırsa `alici_degil`, imza ya da
-  `info` tutmaz. Silmeyi seçici düşürürse bir sonraki `dizin` onarır; bütün `dizin`'leri düşürürse sayfalar bayatlar
-  ve ekran bunu söyler. Önceki bir bağın zarflarını yeni bağa sokamaz (`taban`). Zarf üretemez, değiştiremez, açamaz.
-- **Tanışma:** QR yüz yüze okunur, PC `sir`'ı görmez. QR'ın fotoğrafını çeken biri 10 dakika içinde ve aynı PC'ye
-  eşleşmiş bir cihazdan tanışmayı deneyebilir; telefonun bağlantı sonrası gösterdiği güvenlik kodu bunu ortaya çıkarır.
-- **Bilinen sınırlar:** HPKE temel kipi göndereni doğrulamaz; doğrulama zarf imzasıyladır. AES-GCM anahtar
-  bağlayıcı değildir; zarfın tek alıcısı olduğu için bu bir açık doğurmaz. Kaybolan bir iPad'deki eski sayfalar
-  uzaktan silinemez.
+  `info` tutmaz. Silmeyi ya da bir güncellemeyi seçici düşürürse bir sonraki `dizin` onarır (eski sayfa gösterilmez,
+  §8). **Bütün** zarfları (ya da bütün `dizin`'leri) düşürürse iPad son eşitlemedeki hâli gösterir ve "Son eşitleme: …
+  önce" der; telefondaki bir "unut" o zamana dek iPad'e ulaşmamış olabilir. Telefon bunu bilemez (alındı bildirimi
+  yoktur). Önceki bir bağın zarflarını yeni bağa sokamaz (`taban`). Zarf üretemez, değiştiremez, açamaz.
+- **Tanışma:** QR yüz yüze okunur, PC `sir`'ı görmez. QR'ın fotoğrafını çeken ve vestiyere zarf koyabilen biri 10
+  dakika içinde iPad'den önce `tanisma` yollayabilir; telefon ona yalnız `tanisma_tamam` yollar, kullanıcı telefonda
+  kodu iPad'dekiyle karşılaştırıp reddeder (§5). Kullanıcı karşılaştırmadan "Evet" derse saldırgan bağlanır: korunma
+  bu karşılaştırmadır. Eski bir QR'ı iPad'e okutmak bir şey kazandırmaz (`tid` tüketilmiş ya da süresi geçmiştir).
+- **Bilinen sınırlar:** HPKE temel kipi göndereni doğrulamaz; doğrulama zarf imzasıyladır (şifrele-sonra-imzala:
+  imza şifreli metni ve `enc`'i kapsar, `info` gönderen ve alıcıyı anahtar takvimine bağlar; imzayı kendi imzasıyla
+  değiştiren biri `info` tutmadığı için açtıramaz). Zarf imzası aracıya görünür ama aracının zaten bildiği üst bilgiyi
+  imzalar. AES-GCM anahtar bağlayıcı değildir; zarfın tek alıcısı olduğu için bu bir açık doğurmaz. Kaybolan bir
+  iPad'deki eski sayfalar uzaktan silinemez. Kutu anahtarı ele geçen cihazın gelen zarfları okunur, ama kimse onun
+  adına imzalayamaz (imza anahtarı ayrıdır); imza anahtarı ele geçerse kimlik sıfırlanmalıdır.
 
 ## 14. TURNE.md §9'a göre değişiklikler
 
@@ -556,3 +623,21 @@ TURNE.md §9 bu maddelerle düzeltilmelidir (T10):
 12. Gönderen sayacının kaybı kimliğin yeniden üretilmesini gerektirir (iOS anahtarlığı uygulama silinince kalabilir).
 13. §9.13'teki "AES-256-GCM'li resmi vektör var mı [D?]": var (CFRG vektör dosyası, mode 0, kem 16, kdf 1, aead 2);
     `vektorler/kaynak/` altında.
+
+Bağımsız gözden geçirmeden sonra (T1):
+
+14. **Telefonda onay:** tanıtan geçerli `tanisma`'dan sonra yalnız `tanisma_tamam` yollar; kullanıcı kodu iPad'dekiyle
+    karşılaştırıp onaylamadan görünüm yollamaz (QR fotoğrafı + vestiyere zarf koyabilen biri iPad'den önce davranıp
+    bütün sayfaları alabiliyordu; kod ancak sonradan gösteriliyordu).
+15. **Güvenlik kodu** `tanisma_tamam.n`'yi (tanıtanın taze payı), `tid`'i ve sabit rol sırasını içerir; QR okununca
+    değil `tanisma_tamam` gelince gösterilir (iki `bag_id`'den çıkan kod, kimlikleri bilen biri için önceden
+    tutturulabilirdi).
+16. Katılanın bekleme süresi kendi saatiyle 15 dk; vazgeçince tanıtana `ayrilma` yollar (`son`'a göre bekleme, saat
+    payıyla kabul edilen QR'da hemen bitebiliyordu; telefon bağlı, iPad bağsız kalabiliyordu).
+17. **`dizin` sürümlü:** her yuva `{yuva_adi, sira}`; sürümü eksik yuvanın eskisi gösterilmez, iPad `tazele_iste`
+    yollar ("unut"tan sonraki güncellemeyi seçici düşürmek eski sayfayı süresiz gösteriyordu).
+18. `yetenek` sıraya bağlı (`semalar.sira`): geciktirilmiş eski liste yenisini ezmez.
+19. İmza kesin DER, 1 ≤ r, s ≤ n−1, ham r‖s geçersiz (vektörlü); metin sınırı UTF-16 birimi, normalleştirme yok;
+    yinelenen JSON anahtarı; Turne durumunun tamamı yedek dışı; `tanisma` kartının şeması adım 11'dedir.
+20. Güvenlik özeti: aracının yuva anlamını düzen ve boydan çıkarabildiği, kartlardaki etiketleri gördüğü ve "unut"un
+    iPad'e ulaştığının telefonda bilinemediği açıkça yazıldı.
