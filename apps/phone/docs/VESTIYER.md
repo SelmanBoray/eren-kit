@@ -522,7 +522,9 @@ imzası (`kart_gecersiz`); adres eşleşmedeki adres (`ip_uyusmuyor`). Geçince 
 `imlec = kutu.son_sira` yaz; `zarflar` boş ve `devami` yanlışsa dur. `sonra_sira` servisin sayacını aşarsa ya da
 `kutu_id` tutmazsa servis hiçbir şeyi onaylamaz ve baştan verir.
 
-**Servisin sınırları:** alıcı başına teslim edilmemiş en çok 2 000 zarf ve 32 MiB; teslim edilmeyen zarf 30 gün sonra
+**Servisin sınırları:** alıcı başına teslim edilmemiş en çok 2 000 zarf ve 32 MiB, bunun içinde aynı gönderenden en
+çok 1 000 zarf ve 16 MiB (eşleşmiş tek bir cihaz, aracı bağları bilmediği için herkese zarf koyabilir; bir alıcının
+kutusunu tek başına doldurup telefonun zarflarını `kota_asildi`'ya düşüremesin); teslim edilmeyen zarf 30 gün sonra
 silinir; `koy` bağlantı başına dakikada 60. Cihazın ajanda eşleşmesi kaldırılınca eşlemesi ve kutusu silinir.
 
 ## 11. Hatalar
