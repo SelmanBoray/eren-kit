@@ -275,7 +275,9 @@ internal object EkGorselCozucu {
                     null
                 } ?: return@withPermit if (depo.dosya(ekId) == null) Yok else Bozuk
                 EkGorselOnbellegi.koy(ekId, girdi)
-                Hazir((EkGorselOnbellegi.bul(ekId) ?: girdi).resim, anlik = false)
+                // Bu kutu için çözüleni göster, önbellekteki (belki başka kutunun daha büyük) girdiyi değil: aynı ek
+                // iki boyda aynı anda çözülürken hangisinin önce bittiğine göre küçük kutu farklı görsel çizerdi.
+                Hazir(girdi.resim, anlik = false)
             }
         }
 
