@@ -292,6 +292,12 @@
    "kod": "gecersiz_mesaj"
   },
   {
+   "ad": "ozet ezber adında arama harfleri (aramaya dayanmaz)",
+   "ham": "{\"v\":1,\"type\":\"ozet\",\"gun\":\"2026-12-02\",\"govde\":{\"kapsam\":[{\"kaynak\":\"konum\",\"oran\":90}],\"ezber\":{\"taze\":[{\"tur\":\"rutin.yer\",\"anahtar\":\"rutin.yer:Karaman:sal:10:00-12:00\"}],\"yanlis\":[]},\"kisaltildi\":false}}",
+   "gecerli": true,
+   "tur": "ozet"
+  },
+  {
    "ad": "ozet ezber madde cümlesi",
    "ham": "{\"v\":1,\"type\":\"ozet\",\"gun\":\"2026-12-02\",\"govde\":{\"kapsam\":[{\"kaynak\":\"ekran\",\"oran\":100},{\"kaynak\":\"konum\",\"oran\":80},{\"kaynak\":\"pc\",\"oran\":40}],\"telefon\":{\"ekran_dk\":214,\"uygulamalar\":[{\"ad\":\"{uygulama}\",\"dk\":61},{\"ad\":\"Harita\",\"dk\":12}],\"ilk_dokunus\":450,\"son_dokunus\":1395},\"medya\":{\"kanallar\":[{\"ad\":\"{kanal}\",\"dk\":48}]},\"pc\":{\"turler\":[{\"tur\":\"uretkenlik\",\"dk\":180},{\"tur\":\"video\",\"dk\":35}],\"projeler\":[{\"ad\":\"{proje}\",\"dk\":150}],\"commit\":7,\"alanlar\":[{\"alan\":\"ornek.com\",\"ziyaret\":12,\"dk\":20},{\"alan\":\"ornek.com.tr\",\"ziyaret\":3,\"dk\":null}]},\"yerler\":[{\"ad\":\"Ev\",\"dk\":780,\"bloklar\":[{\"bas\":0,\"bit\":510},{\"bas\":1110,\"bit\":1440}]},{\"ad\":\"adsız yer 2\",\"dk\":90,\"bloklar\":[{\"bas\":600,\"bit\":690}]}],\"saglik\":{\"uyku_bas\":-60,\"uyku_bit\":435,\"adim\":8421},\"bildirimler\":{\"uygulamalar\":[{\"ad\":\"{uygulama}\",\"adet\":41}],\"konusmalar\":[{\"ad\":\"konuşma 4\",\"adet\":17},{\"ad\":\"{kişi}\",\"adet\":5}]},\"planlar\":[{\"tarih\":\"2026-12-06\",\"dk\":1200,\"tur\":\"bulusma\",\"yol\":\"kendiliginden\",\"durum\":\"eklendi\",\"konusma\":\"konuşma 4\"}],\"ezber\":{\"taze\":[{\"tur\":\"rutin.yer\",\"anahtar\":\"rutin.yer:Y3:sal:10:00-12:00\",\"cumle\":\"Salıları genelde {yer}'desin.\"}],\"yanlis\":[\"ilgi.medya:{kanal}\"]},\"kisaltildi\":false}}",
    "gecerli": false,

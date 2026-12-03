@@ -138,13 +138,14 @@ export const OZET_EZBER_TURLERI = [
 const turDeseni = OZET_EZBER_TURLERI.map((t) => t.replaceAll(".", "\\.")).join("|");
 /**
  * Ezber anahtarı (EZBER.md §2.1): izinli bir türle başlar, ardından en çok 8 `:`'lı tek satırlık parça, ör.
- * `rutin.yer:Y3:sal:10:00-12:00`. Aramaya dayanan anahtar (`ilgi.arama` geçen) tutmaz.
+ * `rutin.yer:Y3:sal:10:00-12:00`. Aramaya dayanan anahtar (bir parçası büyük/küçük harf fark etmeden `ilgi.arama`)
+ * tutmaz; adın içinde "arama" harflerinin geçmesi (ör. "Karaman") aramaya dayanmak değildir.
  */
 export const OzetEzberAnahtari = z
   .string()
   .max(OZET_SINIRLARI.ANAHTAR)
   .regex(new RegExp(`^(?:${turDeseni})(?::[^:\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]{1,48}){0,8}$`, "u"))
-  .refine((a) => !a.includes("arama"), "arama anahtarı özete girmez");
+  .refine((a) => !a.split(":").some((p) => p.trim().toLowerCase() === "ilgi.arama"), "arama anahtarı özete girmez");
 
 /** Kayıt edilebilir alan adı (`/gozlem`'in `GOZLEM_ALAN_DESENI`'yle aynı): yol, sorgu, kapı, adres yok. */
 export const OzetAlan = z.string().regex(GOZLEM_ALAN_DESENI);

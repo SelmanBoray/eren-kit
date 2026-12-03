@@ -260,7 +260,11 @@ describe("özet şeması kapalı: metin, koordinat, ince zaman serisi taşıyama
 
   it("aramaya dayanan ezber anahtarı ve türü tutmaz", () => {
     assert.equal(OzetEzberAnahtari.safeParse("rutin.yer:Y3:sal:10:00-12:00").success, true);
-    for (const kotu of ["ilgi.arama:{sozcuk}", "degisim:ilgi.arama:{sozcuk}", "bilinmeyen.tur:x", "rutin.yer:", "rutin.yer::x"]) {
+    // İçinde "arama" harfleri geçen ad (yer, kanal, proje) aramaya dayanmaz: bütün özet bunun için düşmemeli.
+    for (const iyi of ["rutin.yer:Karaman:sal:10:00-12:00", "ilgi.medya:Karamanlı Haber", "ilgi.proje:parametre-arama-motoru"]) {
+      assert.equal(OzetEzberAnahtari.safeParse(iyi).success, true, iyi);
+    }
+    for (const kotu of ["ilgi.arama:{sozcuk}", "degisim:ilgi.arama:{sozcuk}", "degisim:ILGI.ARAMA", "bilinmeyen.tur:x", "rutin.yer:", "rutin.yer::x"]) {
       assert.equal(OzetEzberAnahtari.safeParse(kotu).success, false, kotu);
     }
   });
