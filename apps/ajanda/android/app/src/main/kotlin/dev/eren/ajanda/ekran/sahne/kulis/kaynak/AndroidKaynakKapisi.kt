@@ -26,6 +26,11 @@ import dev.eren.ajanda.gozlem.Gozlem
 import dev.eren.ajanda.gozlem.Kaynak
 import dev.eren.ajanda.gozlem.KaynakDurumu
 import dev.eren.ajanda.gozlem.MedyaDinleyici
+import dev.eren.ajanda.gozlem.CekmeSonucu
+import dev.eren.ajanda.gozlem.PcKanali
+import android.os.Handler
+import android.os.Looper
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -175,6 +180,31 @@ internal class AndroidKaynakKapisi(
     }
 
     override fun kulisiYenile() = yenile()
+
+    // Kanalın durumu ve isteği dosya okur/yazar, kısa sürer; çekme iş parçacığında değil (süren bir çekmenin ağını
+    // beklemesin), G/Ç havuzunda.
+    override suspend fun pcDurumu(): PcDurumu? = try {
+        withContext(Dispatchers.IO) { PcDurumu.kanaldan(PcKanali.durum(u)) }
+    } catch (e: Exception) {
+        null
+    }
+
+    override suspend fun pcAyarla(acik: Boolean, basliklar: Boolean?) {
+        withContext(motorIsi) {
+            // Önce motor (isteği kuyruğa koyar, önbelleği boşaltır); başlık seçimi aynı isteğin son hâline yazılır.
+            Gozlem.motor(u).kaynagiAc(Kaynak.PC, acik)
+            if (basliklar != null) PcKanali.ayarIste(u, acik, basliklar)
+        }
+    }
+
+    override fun pcDinle(dinle: (yeniVeri: Boolean) -> Unit): () -> Unit {
+        val ana = Handler(Looper.getMainLooper())
+        val d: (CekmeSonucu) -> Unit = { s ->
+            if (s != CekmeSonucu.Suruyor) ana.post { dinle(s is CekmeSonucu.Tamam && s.yeniKayit > 0) }
+        }
+        PcKanali.dinleyiciEkle(d)
+        return { PcKanali.dinleyiciCikar(d) }
+    }
 
     companion object {
         /** Bu bölümün tek yerel kaydı: çalışma anı izninin bir kez sorulduğu (geçmiş değil; silmede kalır). */

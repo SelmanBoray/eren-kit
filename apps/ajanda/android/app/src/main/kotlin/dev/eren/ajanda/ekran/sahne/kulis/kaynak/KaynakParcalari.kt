@@ -89,8 +89,8 @@ internal fun gravuru(k: Kaynak): Int = when (k) {
     Kaynak.SARJ -> KulisGorselleri.KAYNAK_PIL
     // Çalan medyanın kendi gravürü henüz yok: suflör gravürü (sahnenin altından dinleyen) kullanılır.
     Kaynak.MEDYA -> KulisGorselleri.SUFLER
-    // PC satırının gravürü K5b'de seçilir; şimdilik nötr.
-    Kaynak.PC -> KulisGorselleri.SUFLER
+    // Bilgisayar kullanımı da "nerede ne kadar kaldın"dır: telefon kullanımının saat gravürü (yeni gravür yok).
+    Kaynak.PC -> KulisGorselleri.KAYNAK_SAAT
 }
 
 /**
@@ -294,12 +294,13 @@ internal fun KaynakKarti(
 }
 
 private val Denetim.dugmeli: Boolean
-    get() = this == Denetim.AYARLARDAN_IZIN_VER || this == Denetim.IZIN_VER || this == Denetim.AYARLARI_AC
+    get() = this == Denetim.AYARLARDAN_IZIN_VER || this == Denetim.IZIN_VER || this == Denetim.AYARLARI_AC || this == Denetim.ESLES
 
 private val Denetim.dugmeYazisi: String
     get() = when (this) {
         Denetim.AYARLARDAN_IZIN_VER -> KulisMetin.AYARLARDAN_IZIN_VER
         Denetim.IZIN_VER -> KulisMetin.IZIN_VER
+        Denetim.ESLES -> PcMetni.ESLES
         else -> KulisMetin.AYARLARI_AC
     }
 
@@ -373,7 +374,7 @@ private fun lerpRenk(a: Color, b: Color, t: Float): Color = androidx.compose.ui.
  * azaltta yerinde belirir. Silme sürerken düğmeler kilitli, dışarı dokunmak kapatmaz.
  */
 @Composable
-internal fun SilmeOnayi(mesgul: Boolean, onSil: () -> Unit, onVazgec: () -> Unit, medya: Boolean = false) {
+internal fun SilmeOnayi(mesgul: Boolean, onSil: () -> Unit, onVazgec: () -> Unit, medya: Boolean = false, pc: Boolean = false) {
     val r = Sahne.kulisRenk
     val y = Sahne.kulisYazi
     val h = Sahne.hareket
@@ -407,7 +408,12 @@ internal fun SilmeOnayi(mesgul: Boolean, onSil: () -> Unit, onVazgec: () -> Unit
                     Metin(KulisMetin.SIL_ONAYI.substringAfter("? ").trim(), stil = y.govde, renk = r.murekkep)
                     Metin(KaynakMetni.GERI_ALINMAZ, stil = y.govde, renk = r.murekkep)
                     Spacer(Modifier.size(8.dp))
-                    Metin(KaynakMetni.silinecekler(medya), stil = y.kucuk, renk = r.kursun)
+                    Metin(KaynakMetni.silinecekler(medya, pc), stil = y.kucuk, renk = r.kursun)
+                    // Bilgisayar eşleşmişse silme iki cihaza gider; kullanıcı bunu onaylamadan bilsin.
+                    if (pc) {
+                        Spacer(Modifier.size(8.dp))
+                        Metin(PcMetni.SILME_SATIRI, Modifier.testTag(PC_SILME_SATIRI_ETIKETI), stil = y.govde, renk = r.murekkep)
+                    }
                     Spacer(Modifier.size(20.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)) {
                         KulisDugmesi(KulisMetin.VAZGEC, { if (!mesgul) onVazgec() }, Modifier.testTag(VAZGEC_DUGMESI_ETIKETI), birincil = false)

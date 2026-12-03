@@ -80,6 +80,22 @@ internal class KaynakDurumu(ilk: KulisKaynaklari, reddedildi: Boolean) {
     var bildiri by mutableStateOf<String?>(null)
     var onayAcik by mutableStateOf(false)
 
+    /** Bilgisayar kaynağı (kapıdan ayrı okunur); `null`: henüz okunmadı ya da bu kapıda yok, satır ve gruplar çizilmez. */
+    var pc by mutableStateOf<PcDurumu?>(null)
+    var pcOnayAcik by mutableStateOf(false)
+
+    /** Bilgisayar satırını kanaldan yeniden okur; okunamazsa eldeki kalır. */
+    suspend fun pcTazele(kapi: KaynakKapisi) {
+        val yeni = try {
+            kapi.pcDurumu()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+        if (yeni != null) pc = yeni
+    }
+
     /**
      * Kapıdan yeniden okur. Hâli değişen kaynak varsa (ya da [zorla]) Kulis'in geri kalanı yenilensin diye kapıya
      * haber verir. Reddedilme bu oturumda bir kez öğrenildiyse kalır (yalnız izin yokken gösterilir).
@@ -120,10 +136,49 @@ internal fun KulisinKaynaklari(
     LaunchedEffect(model) { if (durum.kaynaklar !== model) durum.kaynaklar = model }
     val kapsam = rememberCoroutineScope()
 
-    DonusuDinle { kapsam.launch { durum.tazele(kapi) } }
+    DonusuDinle {
+        kapsam.launch {
+            durum.tazele(kapi)
+            durum.pcTazele(kapi)
+        }
+    }
+    // Bilgisayar satırı: açılışta bir kez, sonra her çekmenin sonunda (ulaşılamadı, yeni veri, saat farkı).
+    LaunchedEffect(kapi) { durum.pcTazele(kapi) }
+    DisposableEffect(kapi) {
+        val birak = kapi.pcDinle { kapsam.launch { durum.pcTazele(kapi) } }
+        onDispose { birak() }
+    }
+
+    /** Bilgisayar kaynağının isteği: anahtar hemen yer değiştirir; istek başarısızsa eski hâle döner. */
+    fun pcAyarla(acik: Boolean, basliklar: Boolean?) {
+        val onceki = durum.pc ?: return
+        if (durum.mesgul) return
+        durum.pc = PcSatiri.degistir(onceki, acik, basliklar)
+        durum.mesgul = true
+        kapsam.launch {
+            val oldu = try {
+                kapi.pcAyarla(acik, basliklar)
+                true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                durum.pc = onceki
+                false
+            }
+            durum.pcTazele(kapi)
+            // Bilgisayarın izi açılınca da kapanınca da halkadan, koçandan, hikâyeden gelir ya da gider.
+            if (oldu) kapi.kulisiYenile()
+            durum.mesgul = false
+        }
+    }
 
     fun anahtar(k: Kaynak, acik: Boolean) {
         if (durum.mesgul) return
+        // Bilgisayarı açmak, neyin toplanacağını söyleyen onaydan geçer; kapatmak hemen.
+        if (k == Kaynak.PC) {
+            if (acik) durum.pcOnayAcik = true else pcAyarla(false, null)
+            return
+        }
         val onceki = durum.kaynaklar
         durum.kaynaklar = KaynakHesap.degistir(onceki, k, if (acik) KaynakHali.ACIK else KaynakHali.KAPALI)
         durum.mesgul = true
@@ -147,6 +202,7 @@ internal fun KulisinKaynaklari(
         when (s.denetim) {
             Denetim.AYARLARDAN_IZIN_VER, Denetim.AYARLARI_AC ->
                 if (!kapi.ayarlariAc(s.kaynak)) durum.bildiri = KaynakMetni.AYAR_ACILAMADI
+            Denetim.ESLES -> if (!kapi.eslestirmeyiAc()) durum.bildiri = PcMetni.ESLESME_YOLU
             Denetim.IZIN_VER -> {
                 if (durum.mesgul) return
                 durum.mesgul = true
@@ -182,6 +238,7 @@ internal fun KulisinKaynaklari(
             durum.onayAcik = false
             durum.bildiri = if (basardi) KaynakMetni.SILINDI else KaynakMetni.SILINEMEDI
             if (basardi) durum.tazele(kapi, zorla = true)
+            durum.pcTazele(kapi)
             durum.mesgul = false
         }
     }
@@ -211,25 +268,41 @@ internal fun KulisinKaynaklari(
     val satirlar = KaynakHesap.satirlar(durum.kaynaklar, durum.adimReddedildi, bugun, dilim, kisitliAyar)
     val kademe = remember { Kademe() }
 
+    val pc = durum.pc
+    val pcSatiri = pc?.let { PcSatiri.satir(it, bugun, dilim) }
+
+    @Composable
+    fun Kart(s: KaynakSatiri, i: Int) = KaynakKarti(
+        satir = s,
+        sira = i,
+        kademe = kademe,
+        izniGeldi = s.kaynak in durum.izniGelenler && s.acik,
+        mesgul = durum.mesgul,
+        onAnahtar = { anahtar(s.kaynak, it) },
+        onDenetim = { denetim(s) },
+        onGeriAl = { if (!kapi.ayarlariAc(s.kaynak)) durum.bildiri = KaynakMetni.AYAR_ACILAMADI },
+        onAltAnahtar = { if (s.kaynak == Kaynak.PC) pcAyarla(true, it) else adlariSakla(it) },
+        onIkinciDugme = { if (!kapi.uygulamaBilgisiniAc()) durum.bildiri = KaynakMetni.AYAR_ACILAMADI },
+    )
+
     KulisBolumu(KulisMetin.KULISIN_KAYNAKLARI, modifier.testTag(KAYNAKLAR_ETIKETI)) {
+        // Bilgisayar kaynağı yoksa (okunamadı) bölüm eskisi gibi tek liste ve tek cümledir; varsa iki grup, her birinin
+        // altında kendi sözü (KULIS-KAYNAKLAR.md §3.1, §7.7).
+        if (pcSatiri != null) {
+            KaynakGrubuBasligi(PcMetni.TELEFON_GRUBU, Modifier.padding(bottom = 8.dp).testTag(KAYNAK_GRUBU_TELEFON))
+        }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            satirlar.forEachIndexed { i, s ->
-                KaynakKarti(
-                    satir = s,
-                    sira = i,
-                    kademe = kademe,
-                    izniGeldi = s.kaynak in durum.izniGelenler && s.acik,
-                    mesgul = durum.mesgul,
-                    onAnahtar = { anahtar(s.kaynak, it) },
-                    onDenetim = { denetim(s) },
-                    onGeriAl = { if (!kapi.ayarlariAc(s.kaynak)) durum.bildiri = KaynakMetni.AYAR_ACILAMADI },
-                    onAltAnahtar = { adlariSakla(it) },
-                    onIkinciDugme = { if (!kapi.uygulamaBilgisiniAc()) durum.bildiri = KaynakMetni.AYAR_ACILAMADI },
-                )
-            }
+            satirlar.forEachIndexed { i, s -> Kart(s, i) }
         }
         Spacer(Modifier.height(14.dp))
-        Metin(KulisMetin.GIZLILIK, stil = y.kucuk, renk = r.kursun)
+        Metin(if (pcSatiri != null) PcMetni.TELEFON_SOZU else KulisMetin.GIZLILIK, stil = y.kucuk, renk = r.kursun)
+        if (pcSatiri != null) {
+            Spacer(Modifier.height(22.dp))
+            KaynakGrubuBasligi(PcMetni.BILGISAYAR_GRUBU, Modifier.padding(bottom = 8.dp).testTag(KAYNAK_GRUBU_BILGISAYAR))
+            Kart(pcSatiri, satirlar.size)
+            Spacer(Modifier.height(14.dp))
+            Metin(PcMetni.BILGISAYAR_SOZU, stil = y.kucuk, renk = r.kursun)
+        }
         Spacer(Modifier.height(6.dp))
         Box(
             Modifier
@@ -273,6 +346,17 @@ internal fun KulisinKaynaklari(
             onSil = ::sil,
             onVazgec = { if (!durum.mesgul) durum.onayAcik = false },
             medya = KaynakHesap.medyaVar(durum.kaynaklar),
+            pc = pc?.eslesti == true,
+        )
+    }
+
+    if (durum.pcOnayAcik) {
+        PcAcmaOnayi(
+            onAc = { basliklar ->
+                durum.pcOnayAcik = false
+                pcAyarla(true, basliklar)
+            },
+            onVazgec = { durum.pcOnayAcik = false },
         )
     }
 }

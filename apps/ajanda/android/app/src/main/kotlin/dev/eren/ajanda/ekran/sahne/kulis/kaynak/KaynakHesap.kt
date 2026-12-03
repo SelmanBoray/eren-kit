@@ -29,6 +29,9 @@ enum class Denetim {
 
     /** Bu telefonda kaynak yok: denetim yok, yalnız açıklama. */
     YOK,
+
+    /** Bilgisayar kaynağı, telefon Eren servisiyle eşleşmemiş: "Eren servisiyle eşleş". */
+    ESLES,
 }
 
 /**
@@ -82,7 +85,7 @@ object KaynakHesap {
         Kaynak.ADIM -> k.adim
         Kaynak.SARJ -> k.sarj
         Kaynak.MEDYA -> k.medya
-        // PC satırı K5b'de (kanalın durumundan); bu liste onu henüz göstermez.
+        // Bilgisayar satırı bu listede değil: hâli kanalın durumundan ([PcDurumu], [PcSatiri]) ayrı okunur.
         Kaynak.PC -> KaynakHali.CIHAZDA_YOK
     }
 

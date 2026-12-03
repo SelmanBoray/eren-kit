@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -102,6 +103,11 @@ fun KulisEkrani(
         remember(disKapi, istekler) { YenileyenKapi(disKapi) { istekler.trySend(Unit) } }
     } else {
         rememberAndroidKaynakKapisi(kulisiYenile = { istekler.trySend(Unit) })
+    }
+    // Bilgisayardan yeni kayıt geldi (çekme Kulis açılınca arka planda başlar; çizim onu beklemez): sessizce yeniden oku.
+    DisposableEffect(kapi) {
+        val birak = kapi.pcDinle { yeni -> if (yeni) istekler.trySend(Unit) }
+        onDispose { birak() }
     }
     LaunchedEffect(kaynak, deneme, yasam) {
         if (kaynak == null) return@LaunchedEffect
