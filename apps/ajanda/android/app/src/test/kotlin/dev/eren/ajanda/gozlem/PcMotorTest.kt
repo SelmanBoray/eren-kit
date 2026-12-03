@@ -2,6 +2,7 @@ package dev.eren.ajanda.gozlem
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -188,5 +189,53 @@ class PcMotorTest {
         val sicak = yeniMotor().let { m -> m.kulis(); olc { m.kulis() } }
         println("PC maliyet: ${kayitlar.size} kayıt, $gunSayisi gün; soğuk kulis ${kulis} ms, soğuk gün ${gun} ms, soğuk hafta ${hafta} ms, sıcak kulis ${sicak} ms")
         assertTrue(kulis < 60_000 && gun < 10_000 && hafta < 20_000)
+    }
+
+    @Test
+    fun pcSilinmesiKanalaVeKancayaBirKezGider() {
+        val m = yeniMotor()
+        var kanal = 0
+        val silinen = ArrayList<Kaynak>()
+        m.pcSilinince = { kanal++ }
+        m.kaynakSilinince = { silinen += it }
+        m.kaynagiSil(Kaynak.PC)
+        assertEquals(1, kanal)
+        assertEquals(listOf(Kaynak.PC), silinen)
+        // "Kulis geçmişini sil": her kaynak bir kez, PC dahil; kanal yine bir kez.
+        silinen.clear()
+        Kaynak.entries.forEach { m.kaynagiSil(it) }
+        assertEquals(2, kanal)
+        assertEquals(Kaynak.entries.toList(), silinen)
+    }
+
+    @Test
+    fun ayiklamaOnbellektenEtkiledigiGunleriDusurur() {
+        val m = yeniMotor()
+        telefonDoldur(m)
+        pcAc(true)
+        defter.yaz((0L..30L).flatMap { pcGunu(GUN.minusDays(40).plusDays(it)) })
+        m.kulis()
+        val g = GUN.minusDays(25)
+        assertEquals(470, m.gun(g).ozet.pc!!.dk)
+        // Ezber'in gün sonuçları değişimsiz ikinci çağrıda önbellekten gelir (bitmemiş birkaç gün dışında).
+        m.gunSonuclari()
+        val a = m.gunHesabiSayisi.get()
+        m.gunSonuclari()
+        val bos = m.gunHesabiSayisi.get() - a
+        assertTrue("değişimsiz gün sonuçları: $bos", bos <= 4)
+        // Uzak defterden ayıklama (motorun dışından): yalnız o güne uzanan birkaç gün yeniden hesaplanır.
+        val gBas = ms(g, 0)
+        val gSon = ms(g.plusDays(1), 0)
+        assertTrue(depo.ayikla(Defter.PC) { it.anMs in gBas until gSon } > 0)
+        val b = m.gunHesabiSayisi.get()
+        assertNotEquals(470, m.gun(g).ozet.pc?.dk)
+        m.gunSonuclari()
+        val yeniden = m.gunHesabiSayisi.get() - b - bos
+        assertTrue("yeniden hesaplanan gün: $yeniden", yeniden in 1..8)
+        // Telefon defterinden ayıklama: yerel değişim, bütün önbellek düşer.
+        assertTrue(depo.ayikla(Defter.EKRAN) { true } > 0)
+        val c = m.gunHesabiSayisi.get()
+        m.gunSonuclari()
+        assertTrue("telefon ayıklaması önbelleği düşürmeli", m.gunHesabiSayisi.get() - c > 20)
     }
 }

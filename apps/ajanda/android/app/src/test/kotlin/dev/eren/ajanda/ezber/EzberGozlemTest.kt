@@ -26,10 +26,23 @@ class EzberGozlemTest {
     private fun ayiklamaDene(d: GozlemDeposu) {
         d.ekle(Defter.MEDYA_AD, listOf(HamSatir(1_000, "a\tx"), HamSatir(2_000, "b\ty"), HamSatir(90_000_000, "a\tz")))
         val surum = d.surum
+        val yerel = d.yerelSurum
+        val uzak = d.uzakSurum
         assertEquals(0, d.ayikla(Defter.MEDYA_AD) { false })
         assertEquals(surum, d.surum)
         assertEquals(2, d.ayikla(Defter.MEDYA_AD) { it.govde.startsWith("a\t") })
         assertTrue(d.surum > surum)
+        // Telefon defteri: yerel sürüm ilerler (motor önbelleği bununla bayatlar), uzak sürüm yerinde.
+        assertTrue(d.yerelSurum > yerel)
+        assertEquals(uzak, d.uzakSurum)
+        // Uzak defter: yerel sürüm yerinde, uzak değişim silinen satırların anlarını kapsar.
+        d.ekle(Defter.PC, listOf(HamSatir(5_000, "p"), HamSatir(7_000, "q"), HamSatir(9_000, "r")))
+        val yerel2 = d.yerelSurum
+        val uzak2 = d.uzakSurum
+        assertEquals(2, d.ayikla(Defter.PC) { it.govde != "r" })
+        assertEquals(yerel2, d.yerelSurum)
+        val degisim = d.uzakDegisimler(uzak2)!!.single()
+        assertTrue(degisim.basMs <= 5_000 && degisim.bitMs > 7_000)
         assertEquals(listOf(HamSatir(2_000, "b\ty")), d.oku(Defter.MEDYA_AD, 0, Long.MAX_VALUE))
         // Silinen satır yeniden yazılabilir (yinelenme denetimi onu unutmuştur).
         assertEquals(1, d.ekle(Defter.MEDYA_AD, listOf(HamSatir(1_000, "a\tx"))))

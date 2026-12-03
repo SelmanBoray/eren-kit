@@ -84,7 +84,7 @@ object Gozlem {
             // kendisi ister: MedyaOkuyucu.yenidenEsle.)
             m.kaynakDegisince = { isiAyarla(u, m) }
             // Kaynağın verisi silinince ("Kulis geçmişini sil" dahil) Ezber'in deposundan da o kaynağa dayananlar gider.
-            // (PC verisinin silinmesi buradan geçmez ve Ezber'e gitmez: Ezber'in PC'ye dayanan maddesi yok.)
+            // (`kaynagiSil(Kaynak.PC)` de buradan geçer ama Ezber'de etkisizdir: Ezber'in PC'ye dayanan maddesi yok.)
             m.kaynakSilinince = { k -> dev.eren.ajanda.ezber.Ezber.kaynakSilindi(u, k) }
             // Kulis açılınca PC'nin günlüğü bayatsa arka planda çekilir (çizim beklemez; PcKanali).
             m.kulisAcilinca = { PcKanali.gerekirseCek(u) }

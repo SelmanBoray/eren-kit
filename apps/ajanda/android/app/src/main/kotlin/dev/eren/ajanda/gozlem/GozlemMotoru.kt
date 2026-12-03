@@ -165,11 +165,12 @@ class GozlemMotoru(
                 // kabuk silemediyse veri durur; kullanıcı yeniden dener
             }
             onbellegiBosalt()
-            return
+        } else {
+            toplayici.kaynagiSil(k)
+            onbellegiBosalt()
+            if (k == Kaynak.MEDYA) medyayiYenidenEsle()
         }
-        toplayici.kaynagiSil(k)
-        onbellegiBosalt()
-        if (k == Kaynak.MEDYA) medyayiYenidenEsle()
+        // PC dahil her kaynak için bir kez (Ezber'in PC'ye dayanan maddesi yok; orada etkisizdir).
         try {
             kaynakSilinince?.invoke(k)
         } catch (e: Exception) {

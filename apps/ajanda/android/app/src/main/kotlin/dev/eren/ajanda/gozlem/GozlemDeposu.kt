@@ -99,7 +99,11 @@ interface GozlemDeposu {
      */
     fun uzakDegisimler(sonra: Long): List<Aralik>? = null
 
-    /** [at]'ın doğru döndüğü satırları siler (Ezber'in "Unut"u: bir nesnenin ham verisi). Döner: silinen satır sayısı. */
+    /**
+     * [at]'ın doğru döndüğü satırları siler (Ezber'in "Unut"u: bir nesnenin ham verisi). Döner: silinen satır sayısı.
+     * Silme, öteki yazımlar gibi sürümleri ilerletir: telefon defterinde [yerelSurum], uzak defterde [uzakSurum] (silinen
+     * satırların anlarını kapsayan aralıkla, [uzakDegisimler]).
+     */
     fun ayikla(defter: Defter, at: (HamSatir) -> Boolean): Int
 }
 
@@ -397,12 +401,19 @@ class DosyaGozlemDeposu(private val kok: File) : GozlemDeposu {
     @Synchronized
     override fun ayikla(defter: Defter, at: (HamSatir) -> Boolean): Int {
         var silinen = 0
+        var enErken = Long.MAX_VALUE
+        var enGec = Long.MIN_VALUE
         defterDizini(defter).listFiles()?.filter { it.isFile && it.name.endsWith(".tsv") }?.forEach { f ->
             val satirlar = f.readLines(Charsets.UTF_8).filter { it.isNotEmpty() }
             val kalan = satirlar.filterNot { satir ->
                 val sekme = satir.indexOf('\t')
                 val an = if (sekme > 0) satir.substring(0, sekme).toLongOrNull() else null
-                an != null && at(HamSatir(an, satir.substring(sekme + 1)))
+                val gider = an != null && at(HamSatir(an, satir.substring(sekme + 1)))
+                if (gider && an != null) {
+                    enErken = minOf(enErken, an)
+                    enGec = maxOf(enGec, an)
+                }
+                gider
             }
             if (kalan.size == satirlar.size) return@forEach
             silinen += satirlar.size - kalan.size
@@ -426,7 +437,10 @@ class DosyaGozlemDeposu(private val kok: File) : GozlemDeposu {
                 Files.move(gecici.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING)
             }
         }
-        if (silinen > 0) _surum++
+        if (silinen > 0) {
+            _surum++
+            if (defter.kaynak == null) uzak.ekle(Aralik(enErken, enGec + 1)) else _yerel++
+        }
         return silinen
     }
 }
@@ -540,6 +554,7 @@ class BellekGozlemDeposu : GozlemDeposu {
         liste.removeAll(silinecek.toSet())
         anahtarlar[defter]?.removeAll(silinecek.map { "${it.anMs}\t${it.govde}" }.toSet())
         _surum++
+        if (defter.kaynak == null) uzak.ekle(Aralik(silinecek.minOf { it.anMs }, silinecek.maxOf { it.anMs } + 1)) else _yerel++
         return silinecek.size
     }
 }
