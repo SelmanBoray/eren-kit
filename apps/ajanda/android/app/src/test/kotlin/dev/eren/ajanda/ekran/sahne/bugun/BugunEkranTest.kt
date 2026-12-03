@@ -354,7 +354,10 @@ class BugunEkranTest {
         assertTrue("vazgeç (§5.5) anında", hemenSonHalinde(1000))
     }
 
-    /** Köpüklü çizim (araba): büyük levhada köpük süzülür; kare levhada çizim durağandır (SAHNE.md §5.15). */
+    /**
+     * Eskiden köpüklü vektör çizim (araba) büyük levhada süzülürdü (SAHNE.md §5.15). G2a'dan beri kartta gravür vardır
+     * ve gravür durağandır (DEFTER.md §8): büyük kart da hemen son hâlindedir.
+     */
     @Test
     fun canliParcalarYalnizBuyukLevhadaOynar() {
         c.ekle(
@@ -363,7 +366,7 @@ class BugunEkranTest {
             kayit("kitap", "Kitap iadesi", an(GUN.toString(), "17:00")),
         )
         ac(SahneHareket.Tam, saatDursun = true)
-        assertFalse("büyük levhada köpük oynar", hemenSonHalinde(800))
+        assertTrue("büyük kartta gravür durağan", hemenSonHalinde(800))
     }
 
     @Test

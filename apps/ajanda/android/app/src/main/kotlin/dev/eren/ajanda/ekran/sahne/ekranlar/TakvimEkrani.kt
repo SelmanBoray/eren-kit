@@ -92,7 +92,7 @@ import dev.eren.ajanda.ekran.sahne.bilesen.TostDurumu
 import dev.eren.ajanda.ekran.sahne.bilesen.TostKanaliniBagla
 import dev.eren.ajanda.ekran.sahne.bilesen.YuvarlakDugme
 import dev.eren.ajanda.ekran.sahne.bilesen.ayrintiyaBagli
-import dev.eren.ajanda.ekran.sahne.bilesen.cizimYuvasiOnbellekli
+import dev.eren.ajanda.ekran.sahne.bilesen.gravurYuvasiOnbellekli
 import dev.eren.ajanda.ekran.sahne.bilesen.kesikCerceve
 import dev.eren.ajanda.ekran.sahne.tema.LevhaRengi
 import dev.eren.ajanda.ekran.sahne.tema.Metin
@@ -432,7 +432,7 @@ private fun TakvimKarti(k: BugunKaydi, h: BugunHareketleri, onKayit: (BugunKaydi
             altSatir = listOfNotNull("Asistan önerdi", k.zaman).joinToString(", "),
             boy = LevhaBoyu.SERIT,
             onAc = { onKayit(k) },
-            cizim = cizimYuvasiOnbellekli(k.cizim),
+            cizim = gravurYuvasiOnbellekli(k.cizim),
             modifier = modifier
                 .ayrintiyaBagli(k.paylasimKimligi, sekil)
                 .graphicsLayer {
@@ -460,7 +460,7 @@ private fun TakvimKarti(k: BugunKaydi, h: BugunHareketleri, onKayit: (BugunKaydi
         altSatir = k.zaman,
         boy = LevhaBoyu.SERIT,
         onAc = { onKayit(k) },
-        cizim = cizimYuvasiOnbellekli(k.cizim),
+        cizim = gravurYuvasiOnbellekli(k.cizim),
         modifier = modifier.ayrintiyaBagli(k.paylasimKimligi, sekil),
         bitti = k.hal == LevhaHali.BITTI,
         isaret = if (k.gecti && k.hal == LevhaHali.ACIK) "Geçti" else null,
@@ -491,7 +491,7 @@ private fun androidx.compose.ui.semantics.SemanticsPropertyReceiver.taslakEyleml
 private fun TakvimSatiri(k: BugunKaydi, h: BugunHareketleri, onKayit: (BugunKaydi) -> Unit, modifier: Modifier) {
     if (k.hal == LevhaHali.TASLAK) {
         TaslakSatir(
-            baslik = k.baslik, alt = k.zaman, renk = k.renk, cizim = cizimYuvasiOnbellekli(k.cizim),
+            baslik = k.baslik, alt = k.zaman, renk = k.renk, cizim = gravurYuvasiOnbellekli(k.cizim),
             onAc = { onKayit(k) }, onOnayla = { h.onayla(listOf(k)) }, onVazgec = { h.vazgec(k) },
             modifier = modifier,
             boyama = h.boyama[k.anahtar] ?: Boyama.KARAKALEM,

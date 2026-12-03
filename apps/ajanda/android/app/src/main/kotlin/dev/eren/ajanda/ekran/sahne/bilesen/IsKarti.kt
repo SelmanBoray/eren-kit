@@ -83,7 +83,8 @@ import kotlin.math.roundToInt
  *
  * Plaka yuvası ([PlakaYuvasi]) kartın tek değişken parçasıdır: kart plaka izini, koyu temadaki açık plaka kâğıdını,
  * 8 dp payı ve mürekkeple geçmenin cephesini kendisi çizer; yuva yalnız verilen alana görseli koyar ([PlakaDurumu]'na
- * göre). Aşama 2'de (G2a) `cizimYuvasi` yerine gravür yuvası gelir; kartın geri kalanı değişmez.
+ * göre). Kartlar gravür yuvası alır ([gravurYuvasiOnbellekli] → `cizim/GravurPlakasi`); vektör yuvası
+ * ([cizimYuvasiOnbellekli]) yalnız G2b'ye dek özel yerlerde kalır.
  */
 
 /**

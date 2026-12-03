@@ -1,6 +1,7 @@
 package dev.eren.ajanda.ekran.sahne.bilesen
 
 import android.app.Application
+import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.FocusInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
@@ -108,6 +109,10 @@ class DefterBilesenTest {
     @Config(qualifiers = KART_DAR) @Test fun kartDurumlari320() = ciz("kart_durumlari", "320") { KartDurumlariSayfasi() }
     @Config(qualifiers = KART_BUYUK, fontScale = 2f) @Test fun kartDurumlariBuyukYazi() = ciz("kart_durumlari", "buyuk_yazi") { KartDurumlariSayfasi() }
 
+    // Gravür takımı (DEFTER.md §8, G2a): 29 anahtarın plakası ve pulu.
+    @Config(qualifiers = KATALOG) @Test fun gravurKatalogAcik() = ciz("gravur_katalog", "acik") { GravurKatalogu() }
+    @Config(qualifiers = KATALOG) @Test fun gravurKatalogKoyu() = ciz("gravur_katalog", "koyu", koyu = true) { GravurKatalogu() }
+
     @Test fun satirlarAcik() = ciz("satirlar", "acik") { SatirSayfasi() }
     @Test fun satirlarKoyu() = ciz("satirlar", "koyu", koyu = true) { SatirSayfasi() }
     @Config(qualifiers = DAR) @Test fun satirlar320() = ciz("satirlar", "320") { SatirSayfasi() }
@@ -120,6 +125,34 @@ private const val UZUN_BUYUK = "w360dp-h2600dp-port-xhdpi"
 private const val KART = "w360dp-h2000dp-port-xhdpi"
 private const val KART_DAR = "w320dp-h2000dp-port-xhdpi"
 private const val KART_BUYUK = "w360dp-h4000dp-port-xhdpi"
+private const val KATALOG = "w360dp-h1640dp-port-xhdpi"
+
+/**
+ * Gravür kataloğu: her anahtar için kare kartın plakası (plaka izi, 8 dp pay; koyuda açık baskı kâğıdı) ve 44 dp pul,
+ * iki sütun. Anahtar adı altında.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun GravurKatalogu() {
+    val iz = Sahne.defter.kursun.copy(alpha = 0.35f)
+    FlowRow(
+        Modifier.fillMaxWidth().padding(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        dev.eren.ajanda.ekran.sahne.cizim.CizimOnerisi.ANAHTARLAR.forEach { a ->
+            Column {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(width = 110.dp, height = 82.dp).border(1.dp, iz)) {
+                        PlakaKatmanlari(gravurYuvasiOnbellekli(a), 1f, soluk = false, pul = false, pay = 8.dp)
+                    }
+                    SatirPulu(gravurYuvasiOnbellekli(a), tohum = a)
+                }
+                Metin(a, stil = Sahne.yazi.kucuk, renk = Sahne.defter.kursun)
+            }
+        }
+    }
+}
 
 /** Etkileşim hâli: basılı ya da odakta (BasmaIzi bunları kaynaktan okur). */
 private enum class Hal { NORMAL, BASILI, ODAK }
@@ -335,22 +368,22 @@ private fun OnayDugmeleri() = Row(horizontalArrangement = Arrangement.spacedBy(6
 private fun KartBicimleriSayfasi() = Sayfa {
     Baslik("Büyük (sıradaki iş; golge2, ±0.6°)")
     IsKarti(
-        "Arabayı yıkat", "14:45 · 25 dakika sonra · İş yeri", LevhaBoyu.BUYUK, {}, cizimYuvasiOnbellekli("araba"),
+        "Arabayı yıkat", "14:45 · 25 dakika sonra · İş yeri", LevhaBoyu.BUYUK, {}, gravurYuvasiOnbellekli("araba"),
         Modifier.fillMaxWidth(), kayitId = "araba-1", kose = { Daire("Arabayı yıkat", boyut = 46) },
     )
     Baslik("Kare (iki sütun)")
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        IsKarti("Kargo teslimi", "Öğleden sonra", LevhaBoyu.KARE, {}, cizimYuvasiOnbellekli("kargo"), Modifier.weight(1f), kose = { Daire("Kargo teslimi") })
-        IsKarti("Market alışverişi", "17:30 @ Migros", LevhaBoyu.KARE, {}, cizimYuvasiOnbellekli("market"), Modifier.weight(1f), kose = { Daire("Market alışverişi") })
+        IsKarti("Kargo teslimi", "Öğleden sonra", LevhaBoyu.KARE, {}, gravurYuvasiOnbellekli("kargo"), Modifier.weight(1f), kose = { Daire("Kargo teslimi") })
+        IsKarti("Market alışverişi", "17:30 @ Migros", LevhaBoyu.KARE, {}, gravurYuvasiOnbellekli("market"), Modifier.weight(1f), kose = { Daire("Market alışverişi") })
     }
     Baslik("Geniş (tek kalan)")
-    IsKarti("Kitap oku", "Akşam", LevhaBoyu.GENIS, {}, cizimYuvasiOnbellekli("kitap"), Modifier.fillMaxWidth(), kose = { Daire("Kitap oku", boyut = 46) })
+    IsKarti("Kitap oku", "Akşam", LevhaBoyu.GENIS, {}, gravurYuvasiOnbellekli("kitap"), Modifier.fillMaxWidth(), kose = { Daire("Kitap oku", boyut = 46) })
     Baslik("Şerit (takvim, %64)")
-    IsKarti("Diş hekimi", "10:00–11:00 @ Klinik", LevhaBoyu.SERIT, {}, cizimYuvasiOnbellekli("saglik"), Modifier.fillMaxWidth(0.64f), kose = { Daire("Diş hekimi") })
+    IsKarti("Diş hekimi", "10:00–11:00 @ Klinik", LevhaBoyu.SERIT, {}, gravurYuvasiOnbellekli("dis"), Modifier.fillMaxWidth(0.64f), kose = { Daire("Diş hekimi") })
     Baslik("Satır (çizgili sayfa, 44 dp pul)")
     Column {
-        KompaktSatir("Faturayı öde", "Tüm gün", LevhaRengi.KUM, cizimYuvasiOnbellekli("fatura"), false, {}, {})
-        KompaktSatir("Annemi ara", "19:00", LevhaRengi.KUM, cizimYuvasiOnbellekli("telefon"), false, {}, {})
+        KompaktSatir("Faturayı öde", "Tüm gün", LevhaRengi.KUM, gravurYuvasiOnbellekli("fatura"), false, {}, {})
+        KompaktSatir("Annemi ara", "19:00", LevhaRengi.KUM, gravurYuvasiOnbellekli("telefon"), false, {}, {})
     }
 }
 
@@ -358,33 +391,33 @@ private fun KartBicimleriSayfasi() = Sayfa {
 private fun KartDurumlariSayfasi() = Sayfa {
     Baslik("Onaylı · gecikmiş (Geçti)")
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        IsKarti("Kargo teslimi", "13:00 @ Ofis", LevhaBoyu.KARE, {}, cizimYuvasiOnbellekli("kargo"), Modifier.weight(1f), kose = { Daire("Kargo teslimi") })
-        IsKarti("Vitamin al", "09:00", LevhaBoyu.KARE, {}, cizimYuvasiOnbellekli("ilac"), Modifier.weight(1f), isaret = "Geçti", kose = { Daire("Vitamin al") })
+        IsKarti("Kargo teslimi", "13:00 @ Ofis", LevhaBoyu.KARE, {}, gravurYuvasiOnbellekli("kargo"), Modifier.weight(1f), kose = { Daire("Kargo teslimi") })
+        IsKarti("Vitamin al", "09:00", LevhaBoyu.KARE, {}, gravurYuvasiOnbellekli("ilac"), Modifier.weight(1f), isaret = "Geçti", kose = { Daire("Vitamin al") })
     }
     Baslik("Tamamlanmış (bitiş saati) · ertelenmiş")
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        IsKarti("Kahve molası", "10:30", LevhaBoyu.KARE, {}, cizimYuvasiOnbellekli("kahve"), Modifier.weight(1f), bitti = true, bitisSaati = "10:41", kose = { Daire("Kahve molası", tamam = true) })
-        IsKarti("Spor salonu", "18:00 @ Salon", LevhaBoyu.KARE, {}, cizimYuvasiOnbellekli("spor"), Modifier.weight(1f), eskiZaman = "16:00", kose = { Daire("Spor salonu") })
+        IsKarti("Kahve molası", "10:30", LevhaBoyu.KARE, {}, gravurYuvasiOnbellekli("kahve"), Modifier.weight(1f), bitti = true, bitisSaati = "10:41", kose = { Daire("Kahve molası", tamam = true) })
+        IsKarti("Spor salonu", "18:00 @ Salon", LevhaBoyu.KARE, {}, gravurYuvasiOnbellekli("spor"), Modifier.weight(1f), eskiZaman = "16:00", kose = { Daire("Spor salonu") })
     }
     Baslik("İptal · önceki günlerden kalan")
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
-        IsKarti("Toplantı", "15:00", LevhaBoyu.KARE, {}, cizimYuvasiOnbellekli("toplanti"), Modifier.weight(1f), iptal = true)
-        IsKarti("Kitap kulübü", "Öğleden sonra", LevhaBoyu.KARE, {}, cizimYuvasiOnbellekli("kitap"), Modifier.weight(1f), isaret = "Geçti", kose = { Daire("Kitap kulübü") })
+        IsKarti("Toplantı", "15:00", LevhaBoyu.KARE, {}, gravurYuvasiOnbellekli("toplanti"), Modifier.weight(1f), iptal = true)
+        IsKarti("Kitap kulübü", "Öğleden sonra", LevhaBoyu.KARE, {}, gravurYuvasiOnbellekli("kitap"), Modifier.weight(1f), isaret = "Geçti", kose = { Daire("Kitap kulübü") })
     }
-    KalanKarti("Vergi beyannamesi", "Sal 10 Mar · 2 gün geçti", LevhaRengi.KUM, cizimYuvasiOnbellekli("evrak"), false, {}, {})
+    KalanKarti("Vergi beyannamesi", "Sal 10 Mar · 2 gün geçti", LevhaRengi.KUM, gravurYuvasiOnbellekli("fatura"), false, {}, {})
     Baslik("Taslak (aydınger, kesikli kurşun, gölgesiz)")
     IsKarti(
-        "Bisiklet tamiri", "Asistan önerdi, bugün, tüm gün", LevhaBoyu.GENIS, {}, cizimYuvasiOnbellekli("bisiklet"),
+        "Bisiklet tamiri", "Asistan önerdi, bugün, tüm gün", LevhaBoyu.GENIS, {}, gravurYuvasiOnbellekli("tamir"),
         Modifier.fillMaxWidth(), taslak = true, kose = { OnayDugmeleri() },
     )
     Baslik("Mürekkeple geçme (yarıda)")
     IsKarti(
-        "Bisiklet tamiri", "Asistan önerdi, bugün, tüm gün", LevhaBoyu.GENIS, {}, cizimYuvasiOnbellekli("bisiklet"),
+        "Bisiklet tamiri", "Asistan önerdi, bugün, tüm gün", LevhaBoyu.GENIS, {}, gravurYuvasiOnbellekli("tamir"),
         Modifier.fillMaxWidth(), taslak = true, boyama = Boyama(0.5f, 0.5f, 0.5f), kose = { OnayDugmeleri() },
     )
     Baslik("Fotoğraflı (yapıştırılmış baskı)")
     IsKarti(
-        "Doğum günü", "20:00 @ Moda", LevhaBoyu.GENIS, {}, cizimYuvasiOnbellekli("pasta"), Modifier.fillMaxWidth(),
+        "Doğum günü", "20:00 @ Moda", LevhaBoyu.GENIS, {}, gravurYuvasiOnbellekli("dogum_gunu"), Modifier.fillMaxWidth(),
         kayitId = "dogum", fotograf = FOTO, kose = { Daire("Doğum günü", boyut = 46) },
     )
 }
@@ -396,17 +429,17 @@ private val FOTO = BrushPainter(Brush.linearGradient(listOf(Color(0xFF2F6B8A), C
 private fun SatirSayfasi() = Sayfa {
     Baslik("Satır: açık · Geçti · tamamlanmış · silinen")
     Column {
-        KompaktSatir("Faturayı öde", "Tüm gün", LevhaRengi.KUM, cizimYuvasiOnbellekli("fatura"), false, {}, {})
-        KompaktSatir("Vitamin al", "09:00", LevhaRengi.KUM, cizimYuvasiOnbellekli("ilac"), false, {}, {}, isaret = "Geçti")
-        KompaktSatir("Kitap oku", "Akşam", LevhaRengi.KUM, cizimYuvasiOnbellekli("kitap"), true, {}, {})
-        KompaktSatir("Eski not", "Silindi: 2 Mar", LevhaRengi.KUM, cizimYuvasiOnbellekli("genel"), false, {}, null, silinen = true)
+        KompaktSatir("Faturayı öde", "Tüm gün", LevhaRengi.KUM, gravurYuvasiOnbellekli("fatura"), false, {}, {})
+        KompaktSatir("Vitamin al", "09:00", LevhaRengi.KUM, gravurYuvasiOnbellekli("ilac"), false, {}, {}, isaret = "Geçti")
+        KompaktSatir("Kitap oku", "Akşam", LevhaRengi.KUM, gravurYuvasiOnbellekli("kitap"), true, {}, {})
+        KompaktSatir("Eski not", "Silindi: 2 Mar", LevhaRengi.KUM, gravurYuvasiOnbellekli("genel"), false, {}, null, silinen = true)
     }
     Baslik("Taslak satır")
-    TaslakSatir("Bisiklet tamiri", "bugün, tüm gün", LevhaRengi.KUM, cizimYuvasiOnbellekli("bisiklet"), {}, {}, {})
+    TaslakSatir("Bisiklet tamiri", "bugün, tüm gün", LevhaRengi.KUM, gravurYuvasiOnbellekli("tamir"), {}, {}, {})
     Baslik("Önceki günlerden kalan: açık · tamamlanmış")
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        KalanKarti("Vergi beyannamesi", "Sal 10 Mar · 2 gün geçti", LevhaRengi.KUM, cizimYuvasiOnbellekli("evrak"), false, {}, {})
-        KalanKarti("Kira", "Pzt 9 Mar · 3 gün geçti", LevhaRengi.KUM, cizimYuvasiOnbellekli("ev"), true, {}, {})
+        KalanKarti("Vergi beyannamesi", "Sal 10 Mar · 2 gün geçti", LevhaRengi.KUM, gravurYuvasiOnbellekli("fatura"), false, {}, {})
+        KalanKarti("Kira", "Pzt 9 Mar · 3 gün geçti", LevhaRengi.KUM, gravurYuvasiOnbellekli("ev"), true, {}, {})
     }
     Baslik("Bitenler koçanı")
     Durumlar {

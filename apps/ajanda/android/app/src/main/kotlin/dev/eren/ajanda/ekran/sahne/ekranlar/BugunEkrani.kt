@@ -75,7 +75,7 @@ import dev.eren.ajanda.ekran.sahne.bilesen.LevhaFiguru
 import dev.eren.ajanda.ekran.sahne.bilesen.TostAlani
 import dev.eren.ajanda.ekran.sahne.bilesen.TostDurumu
 import dev.eren.ajanda.ekran.sahne.bilesen.YuvarlakDugme
-import dev.eren.ajanda.ekran.sahne.bilesen.cizimYuvasiOnbellekli
+import dev.eren.ajanda.ekran.sahne.bilesen.gravurYuvasiOnbellekli
 import dev.eren.ajanda.ekran.sahne.bilesen.kesikCerceve
 import dev.eren.ajanda.ekran.sahne.isik.GunSeridi
 import dev.eren.ajanda.ekran.sahne.kulis.KOCAN_TAM_EN
@@ -525,7 +525,7 @@ private fun Kalanlar(kalanlar: List<BugunKaydi>, h: BugunHareketleri, onKayit: (
                         baslik = k.baslik,
                         alt = k.zaman,
                         renk = k.renk,
-                        cizim = cizimYuvasiOnbellekli(k.cizim),
+                        cizim = gravurYuvasiOnbellekli(k.cizim),
                         tamam = h.tamamGorunsun(k),
                         onAc = { onKayit(k) },
                         onTamamla = { t -> h.tamamla(k, t) },

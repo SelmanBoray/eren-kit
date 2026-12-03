@@ -27,7 +27,7 @@ import dev.eren.ajanda.ekran.sahne.TestEtkinligi
 import dev.eren.ajanda.ekran.sahne.bilesen.IsKarti
 import dev.eren.ajanda.ekran.sahne.bilesen.LevhaBoyu
 import dev.eren.ajanda.ekran.sahne.bilesen.TamamlaDugmesi
-import dev.eren.ajanda.ekran.sahne.bilesen.cizimYuvasiOnbellekli
+import dev.eren.ajanda.ekran.sahne.bilesen.gravurYuvasiOnbellekli
 import dev.eren.ajanda.ekran.sahne.bugun.BugunCekirdegi
 import dev.eren.ajanda.ekran.sahne.bugun.GUN
 import dev.eren.ajanda.ekran.sahne.bugun.sahteDepo
@@ -103,7 +103,7 @@ class IsikGoruntuTest {
             }
             IsKarti(
                 "Arabayı yıkat", "14:45", LevhaBoyu.BUYUK, onAc = {},
-                cizim = cizimYuvasiOnbellekli("araba"),
+                cizim = gravurYuvasiOnbellekli("araba"),
                 modifier = Modifier.padding(top = 10.dp).fillMaxWidth().isikGolgesi(LevhaRengi.KOBALT),
                 kose = { Daire("Arabayı yıkat", LevhaRengi.KOBALT) },
             )
@@ -111,13 +111,13 @@ class IsikGoruntuTest {
             if (LocalDensity.current.fontScale < 1.5f) Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 IsKarti(
                     "Kargo teslimi", "Öğleden sonra", LevhaBoyu.KARE, onAc = {},
-                    cizim = cizimYuvasiOnbellekli("kargo"),
+                    cizim = gravurYuvasiOnbellekli("kargo"),
                     modifier = Modifier.weight(1f).isikGolgesi(LevhaRengi.DOMATES),
                     kose = { Daire("Kargo teslimi", LevhaRengi.DOMATES, 42) },
                 )
                 IsKarti(
                     "Market alışverişi", "Akşam", LevhaBoyu.KARE, onAc = {},
-                    cizim = cizimYuvasiOnbellekli("market"),
+                    cizim = gravurYuvasiOnbellekli("market"),
                     modifier = Modifier.weight(1f).isikGolgesi(LevhaRengi.HARDAL),
                     kose = { Daire("Market alışverişi", LevhaRengi.HARDAL, 42) },
                 )

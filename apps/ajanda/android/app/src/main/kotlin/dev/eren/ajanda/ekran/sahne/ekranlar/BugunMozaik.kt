@@ -39,7 +39,7 @@ import dev.eren.ajanda.ekran.sahne.bilesen.IsKarti
 import dev.eren.ajanda.ekran.sahne.bilesen.LevhaBoyu
 import dev.eren.ajanda.ekran.sahne.bilesen.SagaCek
 import dev.eren.ajanda.ekran.sahne.bilesen.TamamlaDugmesi
-import dev.eren.ajanda.ekran.sahne.bilesen.cizimYuvasiOnbellekli
+import dev.eren.ajanda.ekran.sahne.bilesen.gravurYuvasiOnbellekli
 import dev.eren.ajanda.ekran.sahne.bilesen.kesikCerceve
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
@@ -223,7 +223,7 @@ private fun AcikLevha(k: BugunKaydi, boy: LevhaBoyu, siradaki: Boolean, h: Bugun
             altSatir = k.zaman,
             boy = boy,
             onAc = { onKayit(k) },
-            cizim = cizimYuvasiOnbellekli(k.cizim),
+            cizim = gravurYuvasiOnbellekli(k.cizim),
             kayitId = k.paylasimKimligi,
             isaret = if (k.gecti) "Geçti" else null,
             yikama = h.yikama[k.anahtar] ?: 0f,
@@ -258,7 +258,7 @@ private fun TaslakLevha(k: BugunKaydi, h: BugunHareketleri, onKayit: (BugunKaydi
         altSatir = listOfNotNull("Asistan önerdi", k.zaman).joinToString(", "),
         boy = LevhaBoyu.GENIS,
         onAc = { onKayit(k) },
-        cizim = cizimYuvasiOnbellekli(k.cizim),
+        cizim = gravurYuvasiOnbellekli(k.cizim),
         modifier = modifier.graphicsLayer {
             alpha = 1f - cikis
             scaleX = 1f - 0.3f * cikis; scaleY = scaleX
@@ -322,7 +322,7 @@ internal fun BugunSatiri(k: BugunKaydi, h: BugunHareketleri, onKayit: (BugunKayd
         baslik = k.baslik,
         alt = k.zaman,
         renk = k.renk,
-        cizim = cizimYuvasiOnbellekli(k.cizim),
+        cizim = gravurYuvasiOnbellekli(k.cizim),
         tamam = h.tamamGorunsun(k),
         onAc = { onKayit(k) },
         onTamamla = if (k.tamamlanabilir) { t -> h.tamamla(k, t) } else null,

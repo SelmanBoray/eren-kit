@@ -51,7 +51,7 @@ import dev.eren.ajanda.ekran.sahne.bilesen.TostAlani
 import dev.eren.ajanda.ekran.sahne.bilesen.TostDurumu
 import dev.eren.ajanda.ekran.sahne.bilesen.TostKanaliniBagla
 import dev.eren.ajanda.ekran.sahne.bilesen.bitisSaati
-import dev.eren.ajanda.ekran.sahne.bilesen.cizimYuvasiOnbellekli
+import dev.eren.ajanda.ekran.sahne.bilesen.gravurYuvasiOnbellekli
 import dev.eren.ajanda.ekran.sahne.bilesen.kesikCerceve
 import dev.eren.ajanda.ekran.sahne.spot.SpotDeposu
 import dev.eren.ajanda.ekran.sahne.spot.SpotDugmesi
@@ -144,7 +144,7 @@ fun TarihsizEkrani(
             }
             items(model.taslaklar, key = { "t:${it.anahtar}" }) { k ->
                 TaslakSatir(
-                    baslik = k.baslik, alt = k.zaman, renk = k.renk, cizim = cizimYuvasiOnbellekli(k.cizim),
+                    baslik = k.baslik, alt = k.zaman, renk = k.renk, cizim = gravurYuvasiOnbellekli(k.cizim),
                     onAc = { onKayit(k) }, onOnayla = { hareketler.onayla(listOf(k)) }, onVazgec = { hareketler.vazgec(k) },
                     modifier = Modifier.then(takvimOgeHareketi()),
                     boyama = hareketler.boyama[k.anahtar] ?: Boyama.KARAKALEM,
