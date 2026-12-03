@@ -1,0 +1,397 @@
+{
+ "surum": 1,
+ "asagi": [
+  {
+   "ad": "auth_challenge geçerli",
+   "ham": "{\"v\":1,\"type\":\"auth_challenge\",\"server_nonce\":\"MDEyMzQ1Njc4OWFiY2RlZmdoaWprbG1ub3BxcnN0dXY=\",\"server_signature\":\"MEUCIQDabc123+/defGHIjklMNOpqrSTUvwxYZ0123==\"}",
+   "gecerli": true,
+   "tur": "auth_challenge"
+  },
+  {
+   "ad": "welcome geçerli",
+   "ham": "{\"v\":1,\"type\":\"welcome\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"son_sira\":48,\"server_time_ms\":1790001500000,\"kaynaklar\":[{\"kaynak\":\"pc\",\"acik\":true,\"basliklar\":true}]}",
+   "gecerli": true,
+   "tur": "welcome"
+  },
+  {
+   "ad": "welcome günlüksüz",
+   "ham": "{\"v\":1,\"type\":\"welcome\",\"gunluk_id\":null,\"son_sira\":0,\"server_time_ms\":1790001500000,\"kaynaklar\":[{\"kaynak\":\"pc\",\"acik\":false,\"basliklar\":true}]}",
+   "gecerli": true,
+   "tur": "welcome"
+  },
+  {
+   "ad": "parca her kayıt türü",
+   "ham": "{\"v\":1,\"type\":\"parca\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"kayitlar\":[{\"tip\":\"pc_dilim\",\"sira\":41,\"bas_ms\":1790000000000,\"bit_ms\":1790000600000,\"uyg\":\"code.exe\",\"ad\":\"Visual Studio Code\",\"tur\":\"uretkenlik\",\"proje\":\"{proje}\"},{\"tip\":\"pc_dilim\",\"sira\":42,\"bas_ms\":1790000600000,\"bit_ms\":1790001500000,\"uyg\":\"firefox.exe\",\"ad\":\"Firefox\",\"tur\":\"video\",\"site\":\"YouTube\",\"baslik\":\"{baslik}\"},{\"tip\":\"pc_hal\",\"sira\":44,\"bas_ms\":1790000000000,\"bit_ms\":1790001500000,\"hal\":\"izlendi\"},{\"tip\":\"commit\",\"sira\":45,\"an_ms\":1790001000000,\"proje\":\"{proje}\",\"anahtar\":\"1a2b3c4\",\"ortak\":true},{\"tip\":\"sayac\",\"sira\":46,\"kaynak\":\"steam\",\"oyun\":\"570\",\"ad\":\"{oyun}\",\"an_ms\":1790001200000,\"toplam_dk\":1234,\"onceki_an_ms\":1790000000000},{\"tip\":\"oturum\",\"sira\":47,\"kaynak\":\"psn\",\"oyun\":\"PPSA01234\",\"ad\":\"{oyun}\",\"bas_ms\":1790000000000,\"bit_ms\":1790003600000,\"pay_ms\":300000},{\"tip\":\"kaynak_hali\",\"sira\":48,\"kaynak\":\"steam\",\"an_ms\":1790001200000,\"hal\":\"giris_gerekli\"}],\"son_sira\":48,\"devami\":false}",
+   "gecerli": true,
+   "tur": "parca"
+  },
+  {
+   "ad": "parca boş (imleç yankısı)",
+   "ham": "{\"v\":1,\"type\":\"parca\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"kayitlar\":[],\"son_sira\":48,\"devami\":false}",
+   "gecerli": true,
+   "tur": "parca"
+  },
+  {
+   "ad": "parca boş ama devamı var (geçersiz kayıtlar atlandı)",
+   "ham": "{\"v\":1,\"type\":\"parca\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"kayitlar\":[],\"son_sira\":60,\"devami\":true}",
+   "gecerli": true,
+   "tur": "parca"
+  },
+  {
+   "ad": "parca bilinmeyen tür kodu (telefon diğer okur)",
+   "ham": "{\"v\":1,\"type\":\"parca\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"kayitlar\":[{\"tip\":\"pc_dilim\",\"sira\":41,\"bas_ms\":1790000000000,\"bit_ms\":1790000600000,\"uyg\":\"code.exe\",\"ad\":\"Visual Studio Code\",\"tur\":\"yeni_tur\",\"proje\":\"{proje}\"}],\"son_sira\":41,\"devami\":true}",
+   "gecerli": true,
+   "tur": "parca"
+  },
+  {
+   "ad": "parca günlüksüz boş",
+   "ham": "{\"v\":1,\"type\":\"parca\",\"gunluk_id\":null,\"kayitlar\":[],\"son_sira\":0,\"devami\":false}",
+   "gecerli": true,
+   "tur": "parca"
+  },
+  {
+   "ad": "tamam ayar",
+   "ham": "{\"v\":1,\"type\":\"tamam\",\"islem\":\"ayar\",\"kaynaklar\":[{\"kaynak\":\"pc\",\"acik\":true,\"basliklar\":true}]}",
+   "gecerli": true,
+   "tur": "tamam"
+  },
+  {
+   "ad": "tamam sil",
+   "ham": "{\"v\":1,\"type\":\"tamam\",\"islem\":\"sil\",\"kaynaklar\":[{\"kaynak\":\"pc\",\"acik\":true,\"basliklar\":true}]}",
+   "gecerli": true,
+   "tur": "tamam"
+  },
+  {
+   "ad": "error kanal_desteklenmiyor",
+   "ham": "{\"v\":1,\"type\":\"error\",\"code\":\"kanal_desteklenmiyor\"}",
+   "gecerli": true,
+   "tur": "error"
+  },
+  {
+   "ad": "welcome sürüm 2",
+   "ham": "{\"v\":2,\"type\":\"welcome\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"son_sira\":0,\"server_time_ms\":1,\"kaynaklar\":[]}",
+   "gecerli": false,
+   "kod": "protokol_uyumsuz"
+  },
+  {
+   "ad": "welcome kimlik büyük harf",
+   "ham": "{\"v\":1,\"type\":\"welcome\",\"gunluk_id\":\"0F1E2D3C4B5A6978\",\"son_sira\":0,\"server_time_ms\":1,\"kaynaklar\":[]}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "welcome kimlik kısa",
+   "ham": "{\"v\":1,\"type\":\"welcome\",\"gunluk_id\":\"abc\",\"son_sira\":0,\"server_time_ms\":1,\"kaynaklar\":[]}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "parca sıra azalan",
+   "ham": "{\"v\":1,\"type\":\"parca\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"kayitlar\":[{\"tip\":\"pc_dilim\",\"sira\":42,\"bas_ms\":1790000600000,\"bit_ms\":1790001500000,\"uyg\":\"firefox.exe\",\"ad\":\"Firefox\",\"tur\":\"video\",\"site\":\"YouTube\",\"baslik\":\"{baslik}\"},{\"tip\":\"pc_dilim\",\"sira\":41,\"bas_ms\":1790000000000,\"bit_ms\":1790000600000,\"uyg\":\"code.exe\",\"ad\":\"Visual Studio Code\",\"tur\":\"uretkenlik\",\"proje\":\"{proje}\"}],\"son_sira\":48,\"devami\":false}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "parca sıra son_sira'yı aşıyor",
+   "ham": "{\"v\":1,\"type\":\"parca\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"kayitlar\":[{\"tip\":\"pc_dilim\",\"sira\":41,\"bas_ms\":1790000000000,\"bit_ms\":1790000600000,\"uyg\":\"code.exe\",\"ad\":\"Visual Studio Code\",\"tur\":\"uretkenlik\",\"proje\":\"{proje}\"}],\"son_sira\":40,\"devami\":false}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "parca günlüksüz ama kayıtlı",
+   "ham": "{\"v\":1,\"type\":\"parca\",\"gunluk_id\":null,\"kayitlar\":[{\"tip\":\"pc_dilim\",\"sira\":41,\"bas_ms\":1790000000000,\"bit_ms\":1790000600000,\"uyg\":\"code.exe\",\"ad\":\"Visual Studio Code\",\"tur\":\"uretkenlik\",\"proje\":\"{proje}\"}],\"son_sira\":41,\"devami\":false}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "parca dilim aralığı ters",
+   "ham": "{\"v\":1,\"type\":\"parca\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"kayitlar\":[{\"tip\":\"pc_dilim\",\"sira\":41,\"bas_ms\":1790000000000,\"bit_ms\":1790000000000,\"uyg\":\"code.exe\",\"ad\":\"Visual Studio Code\",\"tur\":\"uretkenlik\",\"proje\":\"{proje}\"}],\"son_sira\":41,\"devami\":false}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "parca dilimde ham başlık alanı",
+   "ham": "{\"v\":1,\"type\":\"parca\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"kayitlar\":[{\"tip\":\"pc_dilim\",\"sira\":41,\"bas_ms\":1790000000000,\"bit_ms\":1790000600000,\"uyg\":\"code.exe\",\"ad\":\"Visual Studio Code\",\"tur\":\"uretkenlik\",\"proje\":\"{proje}\",\"pencere_basligi\":\"x\"}],\"son_sira\":41,\"devami\":false}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "parca bilinmeyen kayıt tipi",
+   "ham": "{\"v\":1,\"type\":\"parca\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"kayitlar\":[{\"tip\":\"ekran\",\"sira\":41}],\"son_sira\":41,\"devami\":false}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "parca hal bilinmeyen",
+   "ham": "{\"v\":1,\"type\":\"parca\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"kayitlar\":[{\"tip\":\"pc_hal\",\"sira\":44,\"bas_ms\":1790000000000,\"bit_ms\":1790001500000,\"hal\":\"uyuyor\"}],\"son_sira\":44,\"devami\":false}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "parca başlık çok uzun",
+   "ham": "{\"v\":1,\"type\":\"parca\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"kayitlar\":[{\"tip\":\"pc_dilim\",\"sira\":42,\"bas_ms\":1790000600000,\"bit_ms\":1790001500000,\"uyg\":\"firefox.exe\",\"ad\":\"Firefox\",\"tur\":\"video\",\"site\":\"YouTube\",\"baslik\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}],\"son_sira\":42,\"devami\":false}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "tamam bilinmeyen işlem",
+   "ham": "{\"v\":1,\"type\":\"tamam\",\"islem\":\"iste\",\"kaynaklar\":[]}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "error bilinmeyen kod",
+   "ham": "{\"v\":1,\"type\":\"error\",\"code\":\"sohbet_mesgul\"}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  }
+ ],
+ "yukari": [
+  {
+   "ad": "hello geçerli",
+   "ham": "{\"v\":1,\"type\":\"hello\",\"device_id\":\"aj-1\",\"client_nonce\":\"WllYV1ZVVFNSUVBPTk1MS0pJSEdGRURDQkEwMTIzNA==\"}",
+   "gecerli": true,
+   "tur": "hello"
+  },
+  {
+   "ad": "auth_response geçerli",
+   "ham": "{\"v\":1,\"type\":\"auth_response\",\"signature\":\"MEUCIQDabc123+/defGHIjklMNOpqrSTUvwxYZ0123==\"}",
+   "gecerli": true,
+   "tur": "auth_response"
+  },
+  {
+   "ad": "iste imleçli",
+   "ham": "{\"v\":1,\"type\":\"iste\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"sonra_sira\":41}",
+   "gecerli": true,
+   "tur": "iste"
+  },
+  {
+   "ad": "iste baştan (kimlik yok)",
+   "ham": "{\"v\":1,\"type\":\"iste\",\"gunluk_id\":null,\"sonra_sira\":0}",
+   "gecerli": true,
+   "tur": "iste"
+  },
+  {
+   "ad": "iste azami",
+   "ham": "{\"v\":1,\"type\":\"iste\",\"gunluk_id\":\"a1b2c3d4e5f60718\",\"sonra_sira\":0,\"azami\":100}",
+   "gecerli": true,
+   "tur": "iste"
+  },
+  {
+   "ad": "ayar pc aç başlıksız",
+   "ham": "{\"v\":1,\"type\":\"ayar\",\"kaynak\":\"pc\",\"acik\":true,\"basliklar\":false}",
+   "gecerli": true,
+   "tur": "ayar"
+  },
+  {
+   "ad": "ayar pc kapat",
+   "ham": "{\"v\":1,\"type\":\"ayar\",\"kaynak\":\"pc\",\"acik\":false}",
+   "gecerli": true,
+   "tur": "ayar"
+  },
+  {
+   "ad": "sil pc",
+   "ham": "{\"v\":1,\"type\":\"sil\",\"kaynak\":\"pc\"}",
+   "gecerli": true,
+   "tur": "sil"
+  },
+  {
+   "ad": "sil hepsi",
+   "ham": "{\"v\":1,\"type\":\"sil\"}",
+   "gecerli": true,
+   "tur": "sil"
+  },
+  {
+   "ad": "hello sürüm 2",
+   "ham": "{\"v\":2,\"type\":\"hello\",\"device_id\":\"aj-1\",\"client_nonce\":\"WllYV1ZVVFNSUVBPTk1MS0pJSEdGRURDQkEwMTIzNA==\"}",
+   "gecerli": false,
+   "kod": "protokol_uyumsuz"
+  },
+  {
+   "ad": "hello sürümsüz",
+   "ham": "{\"type\":\"hello\",\"device_id\":\"aj-1\",\"client_nonce\":\"WllYV1ZVVFNSUVBPTk1MS0pJSEdGRURDQkEwMTIzNA==\"}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "JSON değil",
+   "ham": "{hello",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "çok büyük",
+   "ham": "{\"v\":1,\"type\":\"iste\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"sonra_sira\":0,\"x\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}",
+   "gecerli": false,
+   "kod": "mesaj_cok_buyuk"
+  },
+  {
+   "ad": "hello serbest metin alanı",
+   "ham": "{\"v\":1,\"type\":\"hello\",\"device_id\":\"aj-1\",\"client_nonce\":\"WllYV1ZVVFNSUVBPTk1MS0pJSEdGRURDQkEwMTIzNA==\",\"not\":\"merhaba\"}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "hello kimlikte boşluk",
+   "ham": "{\"v\":1,\"type\":\"hello\",\"device_id\":\"aj 1\",\"client_nonce\":\"WllYV1ZVVFNSUVBPTk1MS0pJSEdGRURDQkEwMTIzNA==\"}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "iste kayıt taşıyor",
+   "ham": "{\"v\":1,\"type\":\"iste\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"sonra_sira\":0,\"kayitlar\":[{\"tip\":\"pc_dilim\",\"sira\":41,\"bas_ms\":1790000000000,\"bit_ms\":1790000600000,\"uyg\":\"code.exe\",\"ad\":\"Visual Studio Code\",\"tur\":\"uretkenlik\",\"proje\":\"{proje}\"}]}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "iste kimlikte metin",
+   "ham": "{\"v\":1,\"type\":\"iste\",\"gunluk_id\":\"telefonda-youtube\",\"sonra_sira\":0}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "iste sıra kesirli",
+   "ham": "{\"v\":1,\"type\":\"iste\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"sonra_sira\":1.5}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "iste sıra negatif",
+   "ham": "{\"v\":1,\"type\":\"iste\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"sonra_sira\":-1}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "iste azami sınır üstü",
+   "ham": "{\"v\":1,\"type\":\"iste\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"sonra_sira\":0,\"azami\":501}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "iste sıra metin",
+   "ham": "{\"v\":1,\"type\":\"iste\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"sonra_sira\":\"41\"}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "ayar başlık metni",
+   "ham": "{\"v\":1,\"type\":\"ayar\",\"kaynak\":\"pc\",\"acik\":true,\"baslik\":\"{baslik}\"}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "ayar steam (bu sürümde yok)",
+   "ham": "{\"v\":1,\"type\":\"ayar\",\"kaynak\":\"steam\",\"acik\":true}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "ayar acik metin",
+   "ham": "{\"v\":1,\"type\":\"ayar\",\"kaynak\":\"pc\",\"acik\":\"evet\"}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "sil zaman aralığı",
+   "ham": "{\"v\":1,\"type\":\"sil\",\"kaynak\":\"pc\",\"bas_ms\":1}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "sil kaynak metin",
+   "ham": "{\"v\":1,\"type\":\"sil\",\"kaynak\":\"telefon kullanımı\"}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "yukarı parca (veri yukarı gidemez)",
+   "ham": "{\"v\":1,\"type\":\"parca\",\"gunluk_id\":\"0f1e2d3c4b5a6978\",\"kayitlar\":[{\"tip\":\"pc_dilim\",\"sira\":41,\"bas_ms\":1790000000000,\"bit_ms\":1790000600000,\"uyg\":\"code.exe\",\"ad\":\"Visual Studio Code\",\"tur\":\"uretkenlik\",\"proje\":\"{proje}\"}],\"son_sira\":41,\"devami\":false}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "yukarı kayit çerçevesi",
+   "ham": "{\"v\":1,\"type\":\"kayit\",\"kayit\":{\"tip\":\"pc_dilim\",\"sira\":41,\"bas_ms\":1790000000000,\"bit_ms\":1790000600000,\"uyg\":\"code.exe\",\"ad\":\"Visual Studio Code\",\"tur\":\"uretkenlik\",\"proje\":\"{proje}\"}}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "yukarı gozlem çerçevesi",
+   "ham": "{\"v\":1,\"type\":\"gozlem\",\"veri\":{\"uyg\":\"x\"}}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "yukarı pair_request (eşleştirme yok)",
+   "ham": "{\"v\":1,\"type\":\"pair_request\",\"kod\":\"ABC123XYZ9\",\"public_key\":\"MEUCIQDabc123+/defGHIjklMNOpqrSTUvwxYZ0123==\",\"platform\":\"android\"}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  }
+ ],
+ "imza": {
+  "metinler": [
+   {
+    "girdi": {
+     "rol": "telefon",
+     "device_id": "aj-1",
+     "client_nonce": "WllYV1ZVVFNSUVBPTk1MS0pJSEdGRURDQkEwMTIzNA==",
+     "server_nonce": "MDEyMzQ1Njc4OWFiY2RlZmdoaWprbG1ub3BxcnN0dXY="
+    },
+    "metin": "eren-gozlem-auth-v1\ntelefon\nkanal:gozlem\nkapsam:ajanda\naj-1\nWllYV1ZVVFNSUVBPTk1MS0pJSEdGRURDQkEwMTIzNA==\nMDEyMzQ1Njc4OWFiY2RlZmdoaWprbG1ub3BxcnN0dXY="
+   },
+   {
+    "girdi": {
+     "rol": "pc",
+     "device_id": "aj-1",
+     "client_nonce": "WllYV1ZVVFNSUVBPTk1MS0pJSEdGRURDQkEwMTIzNA==",
+     "server_nonce": "MDEyMzQ1Njc4OWFiY2RlZmdoaWprbG1ub3BxcnN0dXY="
+    },
+    "metin": "eren-gozlem-auth-v1\npc\nkanal:gozlem\nkapsam:ajanda\naj-1\nWllYV1ZVVFNSUVBPTk1MS0pJSEdGRURDQkEwMTIzNA==\nMDEyMzQ1Njc4OWFiY2RlZmdoaWprbG1ub3BxcnN0dXY="
+   }
+  ],
+  "ornek": {
+   "acik_anahtar": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEkdQ0FDEgtOI57W9jZtupt/XO/gorvvDOwwpTPijWSJ1gAqPbu+3zHYWIk+xOk4wczPJjNiswSPZVKRZLAw+Pbg==",
+   "metin": "eren-gozlem-auth-v1\ntelefon\nkanal:gozlem\nkapsam:ajanda\naj-1\nWllYV1ZVVFNSUVBPTk1MS0pJSEdGRURDQkEwMTIzNA==\nMDEyMzQ1Njc4OWFiY2RlZmdoaWprbG1ub3BxcnN0dXY=",
+   "imza": "MEYCIQCuWd4ce20j778gqclsDjeL4BEBmvg31uEAIVLL4GK6JwIhAM9lP/YKXg0r2WeDxfduLR0k1j/FBYibSORAm3PuTPQc"
+  }
+ },
+ "kayit_anahtari": [
+  {
+   "kayit": {
+    "tip": "pc_dilim",
+    "sira": 41,
+    "bas_ms": 1790000000000,
+    "bit_ms": 1790000600000,
+    "uyg": "code.exe",
+    "ad": "Visual Studio Code",
+    "tur": "uretkenlik",
+    "proje": "{proje}"
+   },
+   "anahtar": "{\"ad\":\"Visual Studio Code\",\"bas_ms\":1790000000000,\"bit_ms\":1790000600000,\"proje\":\"{proje}\",\"tip\":\"pc_dilim\",\"tur\":\"uretkenlik\",\"uyg\":\"code.exe\"}"
+  },
+  {
+   "kayit": {
+    "tip": "pc_dilim",
+    "sira": 42,
+    "bas_ms": 1790000600000,
+    "bit_ms": 1790001500000,
+    "uyg": "firefox.exe",
+    "ad": "Firefox",
+    "tur": "video",
+    "site": "YouTube",
+    "baslik": "{baslik}"
+   },
+   "anahtar": "{\"ad\":\"Firefox\",\"bas_ms\":1790000600000,\"baslik\":\"{baslik}\",\"bit_ms\":1790001500000,\"site\":\"YouTube\",\"tip\":\"pc_dilim\",\"tur\":\"video\",\"uyg\":\"firefox.exe\"}"
+  },
+  {
+   "kayit": {
+    "tip": "pc_hal",
+    "sira": 44,
+    "bas_ms": 1790000000000,
+    "bit_ms": 1790001500000,
+    "hal": "izlendi"
+   },
+   "anahtar": "{\"bas_ms\":1790000000000,\"bit_ms\":1790001500000,\"hal\":\"izlendi\",\"tip\":\"pc_hal\"}"
+  }
+ ]
+}

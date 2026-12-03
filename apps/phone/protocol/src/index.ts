@@ -19,3 +19,4 @@ export * from "./ajanda-arac.ts";
 export * from "./ajanda-pc.ts";
 export * from "./ajanda-metin.ts";
 export * from "./ajanda-kural.ts";
+export * from "./gozlem.ts";
