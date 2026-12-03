@@ -53,11 +53,7 @@ type Sil = Extract<GozlemSurumluYukari, { type: "sil" }>;
 /** Yollanacak çerçeve, `v`'siz: sürümü bağlantınınkidir. */
 type Asagi = GozlemSurumluAsagi extends infer M ? (M extends { v: number } ? Omit<M, "v"> : never) : never;
 
-/**
- * Kaynak hâlini bağlantının sürümüne indirir: sürüm 1 `siteler`'i tanımaz (katı şema), ona hiç yazılmaz.
- * `ayarla`'nın `siteler` alanı sözleşmenin satır içi tipinde henüz yok (`sozlesme.ts`, Z10 raporu); değişkenden
- * geçer, Kulis'in yüzü onu okur.
- */
+/** Kaynak hâlini bağlantının sürümüne indirir: sürüm 1 `siteler`'i tanımaz (katı şema), ona hiç yazılmaz. */
 const kaynaklarSurumde = (v: GozlemSurumNo, liste: readonly GozlemKaynakHali[]): GozlemKaynakHali[] =>
   v === 1 ? liste.map(({ siteler: _siteler, ...k }) => k) : [...liste];
 
@@ -128,6 +124,8 @@ interface Baglanti {
   /** Bağlantının iş sırası; `bekleyen` sıradaki iş sayısı. */
   sira: Promise<void>;
   bekleyen: number;
+  /** Bu bağlantıda `iste` işlendi mi: imleç yalnız ilk istekte geri alınabilir (`GozlemOkumaIstegi.ilk`). */
+  isteGeldi: boolean;
 }
 
 const kapanisKodu = (code: HataKodu): number => {
@@ -285,7 +283,16 @@ export const gozlemKanaliKur = (d: GozlemKanaliBagimliliklari): GozlemKanali => 
     const kayitSemasi = GOZLEM_CERCEVE_SEMALARI[v].Kayit;
     const surumTipleri: ReadonlySet<string> = new Set(GOZLEM_SURUM_KAYIT_TIPLERI[v]);
     const azami = Math.min(m.azami ?? GOZLEM_SINIRLARI.PARCA_ADET, GOZLEM_SINIRLARI.PARCA_ADET);
-    const okuma = await gozlem.oku({ gunluk_id: m.gunluk_id, sonra_sira: m.sonra_sira, azami });
+    const ilk = !g.isteGeldi;
+    g.isteGeldi = true;
+    // Eski sürümün onayı taşıyamadığı kayıtları kapsamaz; en yeni sürüm bütün tipleri taşır (bkz. `GozlemOkumaIstegi`).
+    const okuma = await gozlem.oku({
+      gunluk_id: m.gunluk_id,
+      sonra_sira: m.sonra_sira,
+      azami,
+      tipler: v === GOZLEM_SURUMU ? undefined : GOZLEM_SURUM_KAYIT_TIPLERI[v],
+      ilk,
+    });
     if (!acik(g)) return;
     const kayitlar: GozlemKaydi[] = [];
     /** Bağlantının sürümünde olmayan (daha yeni) tipte kayıt: hata değildir, imleç sessizce geçer. */
@@ -356,9 +363,7 @@ export const gozlemKanaliKur = (d: GozlemKanaliBagimliliklari): GozlemKanali => 
 
   const ayarAl = async (g: Baglanti, m: Ayar): Promise<void> => {
     const siteler = "siteler" in m ? m.siteler : undefined;
-    // `siteler` sözleşmenin satır içi tipinde yok (bkz. `kaynaklarSurumde`): değişkenle geçer.
-    const istek = { kaynak: m.kaynak, acik: m.acik, basliklar: m.basliklar, siteler };
-    const kaynaklar = await gozlem.ayarla(istek);
+    const kaynaklar = await gozlem.ayarla({ kaynak: m.kaynak, acik: m.acik, basliklar: m.basliklar, siteler });
     if (!yolla(g, { type: "tamam", islem: "ayar", kaynaklar: kaynaklarSurumde(surumu(g), kaynaklar) })) return;
     gunluk.bilgi("gateway", "gozlem_ayar", {
       kanal: "gozlem",
@@ -428,7 +433,7 @@ export const gozlemKanaliKur = (d: GozlemKanaliBagimliliklari): GozlemKanali => 
 
   return {
     baglantiAl: (b) => {
-      const g: Baglanti = { b, surum: null, asama: { ad: "hello_bekliyor" }, sureIptal: null, kimlik: null, sira: Promise.resolve(), bekleyen: 0 };
+      const g: Baglanti = { b, surum: null, asama: { ad: "hello_bekliyor" }, sureIptal: null, kimlik: null, sira: Promise.resolve(), bekleyen: 0, isteGeldi: false };
       baglantilar.add(g);
       g.sureIptal = zamanlayici.sonra(d.elSikismaMs, () => reddet(g, "zaman_asimi"));
       b.kapanisDinle(() => birak(g));

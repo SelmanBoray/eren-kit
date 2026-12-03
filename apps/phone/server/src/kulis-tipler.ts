@@ -261,7 +261,7 @@ export interface KulisAyari {
   readonly pc: { readonly acik: boolean; readonly basliklar: boolean; readonly siteler?: boolean };
 }
 
-/** `/gozlem` `ayar` isteği; `siteler` sözleşmenin (`sozlesme.ts`) satır içi tipinde henüz yok, buradan okunur. */
+/** `/gozlem` `ayar` isteği (sözleşmedeki `GozlemYuzu.ayarla` girdisiyle aynı biçim; testler kullanır). */
 export interface KulisAyarIstegi {
   readonly kaynak: "pc";
   readonly acik: boolean;

@@ -26,7 +26,6 @@ import { siteDurumuCoz, siteDurumuYaz, siteleriOku, yeniSiteDurumu } from "./kul
 import { ornekCoz } from "./kulis-tur.ts";
 import type { DilimMakinesi } from "./kulis-dilim.ts";
 import type {
-  KulisAyarIstegi,
   KulisAyari,
   KulisFabrikasi,
   KulisKayit,
@@ -327,6 +326,9 @@ export const kulisKur: KulisFabrikasi = (b) => {
     if (istenen) {
       sitelerDenetlendi = false;
       if (siteDurumu !== null) return;
+      // Önceki süreç okurken çöktüyse kopyası (tam geçmiş) ilk okumayı beklemeden gider.
+      const artik = await kopyaSupur();
+      if (artik > 0) b.gunluk.bilgi(MODUL, "artik_supuruldu", { adet: artik });
       const diskteki = siteDurumuCoz(await b.disk.oku(KULIS_SITELER_DOSYASI));
       siteDurumu = diskteki ?? yeniSiteDurumu(simdiMs);
       if (diskteki === null) await b.disk.atomikYaz(KULIS_SITELER_DOSYASI, siteDurumuYaz(siteDurumu));
@@ -465,6 +467,21 @@ export const kulisKur: KulisFabrikasi = (b) => {
     return true;
   };
 
+  /** `(sonra, kadar]` içinde tipi `tipler`'de olmayan ilk kaydın sırası; yoksa `null`. Parti parti okur. */
+  const tasinamayanIlk = async (sonra: number, kadar: number, tipler: ReadonlySet<string>): Promise<number | null> => {
+    let s = sonra;
+    while (s < kadar) {
+      const liste = await gunlugu.sonra(s, 500);
+      if (liste.length === 0) return null;
+      for (const k of liste) {
+        if (k.sira > kadar) return null;
+        if (!tipler.has(k.tip)) return k.sira;
+      }
+      s = (liste[liste.length - 1] as SiraliKayit).sira;
+    }
+    return null;
+  };
+
   const gozlem: GozlemYuzu = {
     ozet: () =>
       kanalda(async () => {
@@ -473,22 +490,34 @@ export const kulisKur: KulisFabrikasi = (b) => {
         const d = gunlugu.durum();
         return { gunluk_id: d.gunluk_id, son_sira: d.sira, kaynaklar };
       }),
-    oku: ({ gunluk_id, sonra_sira, azami }) =>
+    oku: ({ gunluk_id, sonra_sira, azami, tipler, ilk }) =>
       kanalda(async () => {
         if (!(await kanalGunlugu())) return { gunluk_id: null, sonra_sira: 0, kayitlar: [], devami: false };
-        const { gunluk_id: id, sira } = gunlugu.durum();
+        const { gunluk_id: id, sira, teslim } = gunlugu.durum();
         // Kimlik tutmuyorsa imleç başka bir günlüğündür: onay yok, baştan (§5.3 değişmez 2). İmleç PC'nin verdiği
         // son sırayı aşıyorsa da (telefon hatası, geri yüklenmiş yedek ya da durum dosyası) bu günlüğün değildir:
         // onay sayılsaydı sonradan yazılacak, telefonun hiç almadığı kayıtları onaylardı. Telefon kimlikle
         // tekilleştirir: baştan çekmek güvenlidir.
-        const sonra = gunluk_id === id && sonra_sira <= sira ? sonra_sira : 0;
-        if (sonra > 0) await gunlugu.teslimAl(sonra, b.saat.simdiMs());
-        else if (gunluk_id === id && sonra_sira > sira) b.gunluk.uyari(MODUL, "kanal_imleci_sayaci_asti", { sira });
+        let sonra = gunluk_id === id && sonra_sira <= sira ? sonra_sira : 0;
+        if (sonra > 0) {
+          const teslimli = teslim[teslim.length - 1]?.sira ?? 0;
+          if (tipler !== undefined) {
+            // Eski sürüm: imleci taşıyamadığı kayıtları geçmiştir; onları teslim almış sayılmaz (7 gün kuralı
+            // onlara işlemez, en çok 60 gün beklerler). Onay taşınamayan ilk kaydın önünde durur.
+            const engel = await tasinamayanIlk(teslimli, sonra, new Set(tipler));
+            await gunlugu.teslimAl(engel === null ? sonra : engel - 1, b.saat.simdiMs());
+          } else if (ilk === true && sonra > teslimli) {
+            // Bütün tipleri taşıyan bağlantının ilk isteği ve imleç son teslimi aşıyor: eski sürümün geçtiği (ya
+            // da bağlantı kesilince yarım kalan) kayıtlar teslim noktasından yeniden okunur. Onay yok; aynı
+            // bağlantının sonraki isteği olağan onaydır (telefon yazmadan istemez), döngü olmaz.
+            b.gunluk.bilgi(MODUL, "kanal_imleci_geri_alindi", { sonra_sira: sonra, teslim: teslimli });
+            sonra = teslimli;
+          } else await gunlugu.teslimAl(sonra, b.saat.simdiMs());
+        } else if (gunluk_id === id && sonra_sira > sira) b.gunluk.uyari(MODUL, "kanal_imleci_sayaci_asti", { sira });
         const liste = await gunlugu.sonra(sonra, azami + 1);
         return { gunluk_id: id, sonra_sira: sonra, kayitlar: liste.slice(0, azami), devami: liste.length > azami };
       }),
-    // `siteler` sözleşmenin satır içi tipinde yok (gateway değişkenle geçirir): istek tipi Kulis'inkidir.
-    ayarla: ({ acik, basliklar, siteler }: KulisAyarIstegi) =>
+    ayarla: ({ acik, basliklar, siteler }) =>
       kanalda(async () => {
         const simdiki = await ayarOku();
         const sitelerAcik = siteler ?? simdiki.pc.siteler === true;

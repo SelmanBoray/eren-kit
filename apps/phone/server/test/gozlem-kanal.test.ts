@@ -895,6 +895,55 @@ describe("gözlem kanalı: sürüm 2 ve eski istemci (Z10)", () => {
     assert.match(o.disk.dosyalar.get("ayar.json") ?? "", /"siteler": true/);
   });
 
+  it("sürüm 1'in onayı taşıyamadığı kaydı teslim almış saymaz; sürüm 2'ye geçen istemci onları baştan çekmeden alır", async () => {
+    const o = await hazir();
+    await o.gunlugeYaz(SITE); // 1 pc_dilim, 2 pc_ziyaret, 3 pc_arama, 4 pc_hal
+    const sonTeslim = (): number | undefined =>
+      (JSON.parse(o.disk.dosyalar.get("durum.json") ?? "{}") as { teslim?: { sira: number }[] }).teslim?.at(-1)?.sira;
+    // Eski istemci: kendi kayıtlarını alır, imleci 4'e gider; onayı 2'nin önünde durur (7 gün kuralı 2-4'e işlemez).
+    const eski = await o.giris();
+    const p1 = await o.iste(eski, null, 0);
+    assert.deepEqual([(p1.kayitlar as { tip: string }[]).map((k) => k.tip), p1.son_sira], [["pc_dilim", "pc_hal"], 4]);
+    const p2 = await o.iste(eski, p1.gunluk_id as string, 4);
+    assert.deepEqual([p2.kayitlar, p2.son_sira, p2.devami], [[], 4, false]);
+    assert.equal(sonTeslim(), 1);
+    // Eski istemcinin sonraki bağlantısı da aynı: geri sarılmaz, onay ilerlemez.
+    const eski2 = await o.giris();
+    const p3 = await o.iste(eski2, p1.gunluk_id as string, 4);
+    assert.deepEqual([p3.kayitlar, p3.son_sira], [[], 4]);
+    assert.equal(sonTeslim(), 1);
+    // Yükseltilen istemci (sürüm 2) imleci 4 ile gelir: ilk istekte teslim noktasından (1) okunur.
+    const yeni = await o.giris("aj-2", AJ2, IP2, 2);
+    const q1 = await o.iste(yeni, p1.gunluk_id as string, 4, undefined, 2);
+    assert.deepEqual((q1.kayitlar as { sira: number; tip: string }[]).map((k) => [k.sira, k.tip]), [
+      [2, "pc_ziyaret"],
+      [3, "pc_arama"],
+      [4, "pc_hal"],
+    ]);
+    assert.equal(q1.son_sira, 4);
+    assert.equal(sonTeslim(), 1); // geri sarma onay değildir
+    // Aynı bağlantının sonraki isteği olağan onaydır: döngü yok.
+    const q2 = await o.iste(yeni, p1.gunluk_id as string, 4, undefined, 2);
+    assert.deepEqual([q2.kayitlar, q2.son_sira, q2.devami], [[], 4, false]);
+    assert.equal(sonTeslim(), 4);
+    // Sonraki oturum: imleç teslim noktasında, yeniden yollanan yok.
+    const yeni2 = await o.giris("aj-2", AJ2, IP2, 2);
+    assert.deepEqual((await o.iste(yeni2, p1.gunluk_id as string, 4, undefined, 2)).kayitlar, []);
+  });
+
+  it("geri sarma yalnız ilk istekte: bağlantı ortasında kesilen sürüm 2 istemcisi en çok yarım kalan parçayı yeniden alır", async () => {
+    const o = await hazir();
+    await o.gunlugeYaz(SITE);
+    const a = await o.giris("aj-2", AJ2, IP2, 2);
+    const p1 = await o.iste(a, null, 0, 2, 2);
+    const p2 = await o.iste(a, p1.gunluk_id as string, p1.son_sira, 2, 2); // 1-2 onaylandı
+    assert.deepEqual((p2.kayitlar as { sira: number }[]).map((k) => k.sira), [3, 4]);
+    // Telefon p2'yi yazdı ve kesildi (son boş parçayı istemeden): yeni bağlantı 4 ile gelir, 3-4 yeniden gelir.
+    const b = await o.giris("aj-2", AJ2, IP2, 2);
+    const q = await o.iste(b, p1.gunluk_id as string, 4, undefined, 2);
+    assert.deepEqual([(q.kayitlar as { sira: number }[]).map((k) => k.sira), q.son_sira], [[3, 4], 4]);
+  });
+
   it("bağlantının sürümü sabittir: v:1 bağlantısında v:2 çerçeve, v:2'de v:1 çerçeve protokol_uyumsuz", async () => {
     const o = await hazir();
     const a = await o.giris();
