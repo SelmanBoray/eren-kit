@@ -374,10 +374,14 @@ export const kulisKur: KulisFabrikasi = (b) => {
     oku: ({ gunluk_id, sonra_sira, azami }) =>
       kanalda(async () => {
         if (!(await kanalGunlugu())) return { gunluk_id: null, sonra_sira: 0, kayitlar: [], devami: false };
-        const id = gunlugu.durum().gunluk_id;
-        // Kimlik tutmuyorsa imleç başka bir günlüğündür: onay yok, baştan (§5.3 değişmez 2).
-        const sonra = gunluk_id === id ? sonra_sira : 0;
+        const { gunluk_id: id, sira } = gunlugu.durum();
+        // Kimlik tutmuyorsa imleç başka bir günlüğündür: onay yok, baştan (§5.3 değişmez 2). İmleç PC'nin verdiği
+        // son sırayı aşıyorsa da (telefon hatası, geri yüklenmiş yedek ya da durum dosyası) bu günlüğün değildir:
+        // onay sayılsaydı sonradan yazılacak, telefonun hiç almadığı kayıtları onaylardı. Telefon kimlikle
+        // tekilleştirir: baştan çekmek güvenlidir.
+        const sonra = gunluk_id === id && sonra_sira <= sira ? sonra_sira : 0;
         if (sonra > 0) await gunlugu.teslimAl(sonra, b.saat.simdiMs());
+        else if (gunluk_id === id && sonra_sira > sira) b.gunluk.uyari(MODUL, "kanal_imleci_sayaci_asti", { sira });
         const liste = await gunlugu.sonra(sonra, azami + 1);
         return { gunluk_id: id, sonra_sira: sonra, kayitlar: liste.slice(0, azami), devami: liste.length > azami };
       }),
