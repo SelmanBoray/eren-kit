@@ -1,5 +1,7 @@
 package dev.eren.ajanda.ekran.sahne.ekranlar
 
+import dev.eren.ajanda.ekran.sahne.bilesen.KagitKose
+import dev.eren.ajanda.ekran.sahne.bilesen.kagitDokusu
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.expandVertically
@@ -207,12 +209,13 @@ internal fun NotPaneli(h: FormHali, sorun: String?, degistir: ((FormHali) -> For
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = 96.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .border(2.dp, r.yazi, RoundedCornerShape(18.dp))
+                .clip(KagitKose)
+                .kagitDokusu(Sahne.defter.kagitKart, doku = 0.5f)
+                .border(1.dp, Sahne.defter.cizgi, KagitKose)
                 .padding(14.dp),
         ) {
             if (h.form.aciklama.isEmpty()) {
-                Metin("Ayrıntı, adres, ne getireceğin…", stil = Sahne.yazi.govdeBuyuk, renk = r.yazi.copy(alpha = 0.45f))
+                Metin("Ayrıntı, adres, ne getireceğin…", stil = Sahne.yazi.govdeBuyuk, renk = Sahne.defter.kursun.copy(alpha = 0.6f))
             }
             BasicTextField(
                 value = h.form.aciklama,

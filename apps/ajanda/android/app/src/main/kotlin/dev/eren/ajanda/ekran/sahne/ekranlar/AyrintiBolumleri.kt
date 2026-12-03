@@ -33,6 +33,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.eren.ajanda.ekran.sahne.bilesen.HapDugme
+import dev.eren.ajanda.ekran.sahne.bilesen.ElTiki
+import dev.eren.ajanda.ekran.sahne.bilesen.KagitKart
+import dev.eren.ajanda.ekran.sahne.bilesen.KagitKose
+import dev.eren.ajanda.ekran.sahne.bilesen.kagitDokusu
+import dev.eren.ajanda.ekran.sahne.bilesen.kagitKaymasi
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import dev.eren.ajanda.ekran.sahne.tema.Agirlik
 import dev.eren.ajanda.ekran.sahne.tema.LevhaTakimi
 import dev.eren.ajanda.ekran.sahne.tema.Metin
@@ -57,86 +65,79 @@ internal fun BolumBasligi(yazi: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** Başlığın üstündeki durum hap'ı: taslakta kesikli karakalem çerçeve, tamamlanmışta tik (renk tek başına anlam taşımaz). */
+/**
+ * Başlığın üstündeki durum notu (DEFTER.md §5.3, §6.5): Kalam kenar notu, `kursun`, −3°. Tamamlanmışta önünde
+ * `murekkep` el çizimi tik; taslağın notu kurşundur (renk tek başına anlam taşımaz: söz ve tik).
+ */
 @Composable
 internal fun DurumHapi(yazi: String, taslak: Boolean, tamam: Boolean, modifier: Modifier = Modifier) {
-    val murekkep = Sahne.renk.murekkep
+    val d = Sahne.defter
     Row(
         modifier
             .heightIn(min = 32.dp)
-            .clip(Sahne.olcu.hap)
-            .then(
-                if (taslak) {
-                    Modifier.drawBehind {
-                        val k = 1.5.dp.toPx()
-                        drawRoundRect(
-                            murekkep, topLeft = Offset(k / 2, k / 2), size = Size(size.width - k, size.height - k),
-                            cornerRadius = CornerRadius(size.height / 2),
-                            style = Stroke(k, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))),
-                        )
-                    }
-                } else {
-                    Modifier.background(Sahne.renk.yuz)
-                },
-            )
-            .padding(start = if (tamam) 8.dp else 12.dp, end = 12.dp),
+            .graphicsLayer {
+                rotationZ = -3f
+                transformOrigin = TransformOrigin(0f, 0.5f)
+            },
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        if (tamam) Simge(Simgeler.Tik, aciklama = null, modifier = Modifier.size(18.dp))
-        Metin(yazi, stil = Sahne.yazi.kucuk.copy(fontWeight = FontWeight.SemiBold))
+        if (tamam) ElTiki(d.murekkep, boyut = 18.dp, kalinlik = 2.2.dp, tohum = yazi)
+        Metin(yazi, stil = Sahne.kulisYazi.elNotu, renk = d.kursun)
     }
 }
 
-/** Ayrıntı metni (not): seçilip kopyalanabilir. */
+/** Ayrıntı metni (not): Ysabeau `murekkep`, seçilip kopyalanabilir. */
 @Composable
 internal fun NotBolumu(not: String, modifier: Modifier = Modifier) {
     Column(modifier) {
         BolumBasligi("Not")
         SelectionContainer {
-            Metin(not, stil = Sahne.yazi.govdeBuyuk)
+            Metin(not, stil = Sahne.yazi.govdeBuyuk, renk = Sahne.defter.murekkep)
         }
     }
 }
 
 /**
- * Bölge kartı (§3.7 varış kartı): kaydın renginde, solda küçük harita çizimi (gerçek harita değil, §11) ve sürekli
- * varış halkası; sağda yalnız bölgenin adı "@ ⟨ad⟩" (YOL-HARITASI 4.3: konum gösterilmez) ve varış hatırlatması.
+ * Bölge kartı (§3.7 varış kartı; DEFTER.md §6.5): kâğıt kart, solda küçük mürekkep harita çizimi (gerçek harita değil,
+ * §11) ve varış işareti; sağda yalnız bölgenin adı "@ ⟨ad⟩" (YOL-HARITASI 4.3: konum gösterilmez) ve varış hatırlatması.
  */
 @Composable
-internal fun BolgeKarti(bolge: String, varis: List<String>, pencere: String?, takim: LevhaTakimi, modifier: Modifier = Modifier) {
+internal fun BolgeKarti(bolge: String, varis: List<String>, pencere: String?, modifier: Modifier = Modifier) {
+    val d = Sahne.defter
     val ust = when {
         varis.isEmpty() -> "Bölge"
         varis.size > 1 -> "Varınca ve çıkınca hatırlatır"
         else -> "Varınca hatırlatır"
     } + (pencere?.let { " · $it" } ?: "")
-    YaziRengi(takim.yazi) {
+    KagitKart(
+        modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) { contentDescription = "$bolge bölgesi, ${ust.lowercase(TURKCE)}" },
+        kenar = d.cizgi,
+        kayma = kagitKaymasi(bolge),
+    ) {
         Row(
-            modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp))
-                .background(takim.zemin)
-                .semantics(mergeDescendants = true) { contentDescription = "$bolge bölgesi, ${ust.lowercase(TURKCE)}" }
-                .padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = 16.dp),
+            Modifier.padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            HaritaResmi(takim, Modifier.size(84.dp).clip(RoundedCornerShape(16.dp)), halka = varis.isNotEmpty())
+            HaritaResmi(Modifier.size(84.dp).border(1.dp, d.kursun.copy(alpha = 0.35f)).padding(4.dp), halka = varis.isNotEmpty())
             Column(Modifier.weight(1f)) {
-                Metin(ust, stil = Sahne.yazi.levhaAlt, modifier = Modifier.padding(bottom = 4.dp), renk = takim.yazi.copy(alpha = 0.88f))
-                Metin("@ $bolge", stil = Sahne.yazi.kartBaslik)
+                Metin(ust, stil = Sahne.yazi.levhaAlt, modifier = Modifier.padding(bottom = 4.dp), renk = d.kursun)
+                Metin("@ $bolge", stil = Sahne.yazi.kartBaslik, renk = d.murekkep)
             }
         }
     }
 }
 
-/** Başlıklı bağlantılar: iki sütun, 10 dp ara; kart `s-yuz`, köşe 20, küçük resim + ad + tür (§3.7). */
+/** Başlıklı bağlantılar: iki sütun, 10 dp ara; kâğıt kart (4 dp, 1 px `cizgi`), küçük resim + ad + tür (§6.5). */
 @Composable
-internal fun BaglantiIzgarasi(baglantilar: List<AyrintiBaglantisi>, takim: LevhaTakimi, onAc: (AyrintiBaglantisi) -> Unit, modifier: Modifier = Modifier) {
+internal fun BaglantiIzgarasi(baglantilar: List<AyrintiBaglantisi>, onAc: (AyrintiBaglantisi) -> Unit, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         for (ikili in baglantilar.chunked(2)) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                for (b in ikili) BaglantiKarti(b, takim, onAc, Modifier.weight(1f))
+                for (b in ikili) BaglantiKarti(b, onAc, Modifier.weight(1f))
                 if (ikili.size == 1) Box(Modifier.weight(1f))
             }
         }
@@ -144,27 +145,26 @@ internal fun BaglantiIzgarasi(baglantilar: List<AyrintiBaglantisi>, takim: Levha
 }
 
 @Composable
-private fun BaglantiKarti(b: AyrintiBaglantisi, takim: LevhaTakimi, onAc: (AyrintiBaglantisi) -> Unit, modifier: Modifier) {
-    Column(
-        modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(Sahne.renk.yuz)
-            .then(
-                if (b.acilabilir) Modifier.clickable(role = Role.Button, onClickLabel = "Aç") { onAc(b) } else Modifier,
-            )
-            .semantics(mergeDescendants = true) { contentDescription = b.okunus }
-            .padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        BaglantiResmi(b.tur, takim, Modifier.fillMaxWidth().aspectRatio(1.6f).clip(RoundedCornerShape(12.dp)))
-        Column(Modifier.padding(horizontal = 2.dp)) {
-            Metin(b.ad, stil = Sahne.yazi.etiket.copy(fontWeight = FontWeight.SemiBold), satirSiniri = 2)
-            Metin(b.altSatir, stil = Sahne.yazi.kucuk, renk = Sahne.renk.soluk, satirSiniri = 1)
+private fun BaglantiKarti(b: AyrintiBaglantisi, onAc: (AyrintiBaglantisi) -> Unit, modifier: Modifier) {
+    val d = Sahne.defter
+    KagitKart(modifier, kenar = d.cizgi, kayma = kagitKaymasi(b.ad)) {
+        Column(
+            Modifier
+                .then(if (b.acilabilir) Modifier.clickable(role = Role.Button, onClickLabel = "Aç") { onAc(b) } else Modifier)
+                .semantics(mergeDescendants = true) { contentDescription = b.okunus }
+                .padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            BaglantiResmi(b.tur, Modifier.fillMaxWidth().aspectRatio(1.6f).border(1.dp, d.kursun.copy(alpha = 0.35f)))
+            Column(Modifier.padding(horizontal = 2.dp)) {
+                Metin(b.ad, stil = Sahne.yazi.etiket.copy(fontWeight = FontWeight.SemiBold), renk = d.murekkep, satirSiniri = 2)
+                Metin(b.altSatir, stil = Sahne.yazi.kucuk, renk = d.kursun, satirSiniri = 1)
+            }
         }
     }
 }
 
-/** Hatırlatmalar: 42 dp hap'lar, zil simgesi; varış hatırlatması "Varınca" / "Çıkınca" hap'ı, konum simgesiyle. */
+/** Hatırlatmalar (§6.5): 4 dp köşeli kâğıt etiketler, zil simgesi `murekkep`; varış "Varınca" / "Çıkınca", konum simgesiyle. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun HatirlatmaHaplari(hatirlatmalar: List<String>, varis: List<String>, modifier: Modifier = Modifier) {
@@ -176,17 +176,19 @@ internal fun HatirlatmaHaplari(hatirlatmalar: List<String>, varis: List<String>,
 
 @Composable
 private fun Hap(simge: ImageVector, yazi: String) {
+    val d = Sahne.defter
     Row(
         Modifier
             .heightIn(min = 42.dp)
-            .clip(Sahne.olcu.hap)
-            .background(Sahne.renk.yuz)
+            .clip(KagitKose)
+            .kagitDokusu(d.kagitKart, doku = 0.5f, kayma = kagitKaymasi(yazi))
+            .border(1.dp, d.cizgi, KagitKose)
             .padding(start = 12.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Simge(simge, aciklama = null, modifier = Modifier.size(19.dp))
-        Metin(yazi, stil = Sahne.yazi.etiket.copy(fontWeight = Agirlik.Orta550))
+        Simge(simge, aciklama = null, modifier = Modifier.size(19.dp), renk = d.murekkep)
+        Metin(yazi, stil = Sahne.yazi.etiket.copy(fontWeight = Agirlik.Orta550), renk = d.murekkep)
     }
 }
 
@@ -204,7 +206,7 @@ internal fun EkleyenBolumu(e: AyrintiEkleyen, bekleyen: String?, modifier: Modif
         Metin(e.metin, stil = Sahne.yazi.govde)
         e.alinti?.let {
             Row(Modifier.padding(top = 10.dp)) {
-                Box(Modifier.padding(end = 12.dp).size(width = 3.dp, height = 22.dp).clip(Sahne.olcu.hap).background(Sahne.renk.cizgi))
+                Box(Modifier.padding(end = 12.dp).size(width = 3.dp, height = 22.dp).background(Sahne.defter.cizgi))
                 Metin("“$it”", stil = Sahne.yazi.govdeBuyuk, renk = Sahne.renk.soluk, modifier = Modifier.weight(1f))
             }
         }
@@ -215,22 +217,39 @@ internal fun EkleyenBolumu(e: AyrintiEkleyen, bekleyen: String?, modifier: Modif
     }
 }
 
-/** Yüzey kartı (ertelenen işaret, ret girdisi): `s-yuz`, köşe 20, solda simge. */
+/**
+ * Bilgi kartı (ertelenen işaret, ret girdisi): kâğıt kart (4 dp, 1 px `cizgi`), solda simge. [sapma]: plandan sapma
+ * (gönderilemeyen değişiklik; DEFTER.md §2.3, §6.13): solda 3 dp `kirmiziKalem` dikey çizgi.
+ */
 @Composable
-private fun BilgiKarti(simge: ImageVector, baslik: String, metin: String, modifier: Modifier = Modifier, alt: (@Composable () -> Unit)? = null) {
-    Row(
-        modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(Sahne.renk.yuz)
-            .padding(start = 14.dp, end = 16.dp, top = 14.dp, bottom = if (alt != null) 6.dp else 14.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Simge(simge, aciklama = null, modifier = Modifier.padding(top = 1.dp).size(22.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Metin(baslik, stil = Sahne.yazi.satirAd)
-            Metin(metin, stil = Sahne.yazi.etiket, renk = Sahne.renk.soluk)
-            alt?.invoke()
+private fun BilgiKarti(
+    simge: ImageVector,
+    baslik: String,
+    metin: String,
+    modifier: Modifier = Modifier,
+    sapma: Boolean = false,
+    alt: (@Composable () -> Unit)? = null,
+) {
+    val d = Sahne.defter
+    KagitKart(modifier.fillMaxWidth(), kenar = d.cizgi, kayma = kagitKaymasi(baslik)) {
+        Row(
+            Modifier
+                .then(
+                    if (sapma) {
+                        Modifier.drawBehind { drawRect(d.kirmiziKalem, size = Size(3.dp.toPx(), size.height)) }
+                    } else {
+                        Modifier
+                    },
+                )
+                .padding(start = 14.dp, end = 16.dp, top = 14.dp, bottom = if (alt != null) 6.dp else 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Simge(simge, aciklama = null, modifier = Modifier.padding(top = 1.dp).size(22.dp), renk = d.murekkep)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Metin(baslik, stil = Sahne.yazi.satirAd, renk = d.murekkep)
+                Metin(metin, stil = Sahne.yazi.etiket, renk = d.kursun)
+                alt?.invoke()
+            }
         }
     }
 }
@@ -258,6 +277,7 @@ internal fun RetKarti(r: AyrintiReti, onDuzelt: ((String) -> Unit)?, onAt: (Stri
         r.baslik,
         "${r.neden} ${r.zaman.replaceFirstChar { it.titlecase(TURKCE) }}.",
         modifier,
+        sapma = true,
         alt = {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (r.duzeltilebilir && onDuzelt != null) HapDugme("Düzelt", onClick = { onDuzelt(r.islemId) }, onayDugmesi = true)

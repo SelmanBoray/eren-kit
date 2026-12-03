@@ -134,6 +134,7 @@ private fun Saatli(hali: FormHali, degistir: ((FormHali) -> FormHali) -> Unit, s
         // Saat değişmeden de (ibrenin altındaki çentiğe dokunma, "09:00"ı yazarak onaylama) öneri kullanıcının olur.
         // Öneri yokken (düzenleme, sahiplenilmiş saat) dokunuş formu hiç değiştirmez; sorun metinleri de yerinde kalır.
         dokunuldu = { if (hali.saatOneri) degistir { it.saatiSahiplen() } },
+        oneri = hali.saatOneri && hali.form.saat != null,
     )
     FormSorunMetni(FormMetinleri.saatOnerisi(hali, saatVurgusu), soluk = !saatVurgusu)
     Bitis(hali, degistir)

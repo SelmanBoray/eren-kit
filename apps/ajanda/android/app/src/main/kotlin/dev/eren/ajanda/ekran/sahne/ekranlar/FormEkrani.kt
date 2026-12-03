@@ -1,5 +1,8 @@
 package dev.eren.ajanda.ekran.sahne.ekranlar
 
+import androidx.compose.foundation.border
+import dev.eren.ajanda.ekran.sahne.bilesen.KagitKose
+import dev.eren.ajanda.ekran.sahne.bilesen.kagitDokusu
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -325,8 +328,9 @@ fun FormEkrani(
     val takimBildir by rememberUpdatedState(onTakimRengi)
     SideEffect { takimBildir(takimRengi) }
     val hareket = Sahne.hareket
-    val zemin by animateColorAsState(takim.zemin, if (hareket.azalt) snap() else tween(450), label = "zemin")
-    val yazi by animateColorAsState(takim.yazi, if (hareket.azalt) snap() else tween(300), label = "yazi")
+    // Boş fiş (DEFTER.md §6.6): zemin kâğıt + doku, yazı mürekkep; öneri değişince zemin artık renk değiştirmez.
+    val zemin = Sahne.defter.kagit
+    val yazi = Sahne.defter.murekkep
     val renkler = FormRenkleri(zemin, yazi, takim)
     fun sorunu(vararg a: FormAlani) = sorunlar.firstOrNull { it.alan in a }?.mesaj
 
@@ -337,13 +341,14 @@ fun FormEkrani(
         Column(
             modifier
                 .fillMaxSize()
-                .background(zemin)
+                .kagitDokusu()
                 .semantics { this[FormCizimiAnahtari] = cizim }
                 .windowInsetsPadding(WindowInsets.safeDrawing),
         ) {
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
                 val alan = maxHeight
-                val yanPay = maxWidth * 0.16f
+                // Öneri plakası genişliğin %56'sı (DEFTER.md §6.6).
+                val yanPay = maxWidth * 0.22f
                 // Klavye açılınca sahne küçülür ama kalır: başlık yazılırken çizim görünsün.
                 val sahneBoyu by animateDpAsState((alan * 0.36f).coerceIn(150.dp, 320.dp), hareket.oturma(), label = "sahneBoyu")
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -371,9 +376,6 @@ fun FormEkrani(
                             Simgeler.Kapat,
                             aciklama = "Vazgeç",
                             onClick = onKapat,
-                            zemin = zemin,
-                            renk = yazi,
-                            cerceve = true,
                             modifier = Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 10.dp),
                         )
                     }
@@ -479,8 +481,9 @@ private fun FormGovdesi(
                 Modifier
                     .fillMaxWidth()
                     .kademeliGiris(sira++, acilisOynasin)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(r.yazi.copy(alpha = 0.1f))
+                    .clip(KagitKose)
+                    .kagitDokusu(Sahne.defter.kagitKart, doku = 0.5f)
+                    .border(1.dp, Sahne.defter.cizgi, KagitKose)
                     .padding(14.dp),
             ) { FormSorunMetni(serit, soluk = h.meta.retIslem == null) }
         }
@@ -499,7 +502,7 @@ private fun FormGovdesi(
         ) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ORNEK_BASLIKLAR.forEachIndexed { i, o ->
-                    FormHapi(o, secili = false, secimli = false, modifier = Modifier.belirme(i), onClick = {
+                    FormHapi(o, secili = false, secimli = false, etiket = true, modifier = Modifier.belirme(i), onClick = {
                         degistir(arrayOf(FormAlani.BASLIK)) { it.baslikVer(o).oneriyiGuncelle() }
                     })
                 }
@@ -547,7 +550,8 @@ private fun FormGovdesi(
 }
 
 /**
- * Başlık alanı (SAHNE.md §3.8): zeminsiz, alt çizgi 3 dp, `yeniGiris`; ipucu "Yaz ya da aşağıdan seç" %45. Mantıken tek
+ * Başlık alanı (DEFTER.md §6.6): zeminsiz, Besley `yeniGiris` `murekkep`, altında 1.5 dp defter satırı; ipucu "Yaz ya da
+ * aşağıdan seç" `kursun` %60. Mantıken tek
  * satır: klavyenin "Bitti"si ve Enter [kaydet]'i çağırır (§8.6), görünüşte kaydırır. [kaydet] formun klavye yoludur
  * (`klavyedenKaydet`): formdaki saat dokunulmamış bir öneriyse kaydetmez, saati gösterir (§3.8). TalkBack: "Başlık", sorun
  * varsa hata olarak.
@@ -565,7 +569,7 @@ private fun BaslikAlani(
     Column(Modifier.sallanma(sallanma)) {
         Box(Modifier.fillMaxWidth().heightIn(min = 52.dp), contentAlignment = Alignment.CenterStart) {
             if (h.form.baslik.isEmpty()) {
-                Metin("Yaz ya da aşağıdan seç", stil = Sahne.yazi.yeniGiris, renk = r.yazi.copy(alpha = 0.45f), satirSiniri = 1)
+                Metin("Yaz ya da aşağıdan seç", stil = Sahne.yazi.yeniGiris, renk = Sahne.defter.kursun.copy(alpha = 0.6f), satirSiniri = 1)
             }
             BasicTextField(
                 value = h.form.baslik,
@@ -591,7 +595,7 @@ private fun BaslikAlani(
                     },
             )
         }
-        FormCizgi(3.dp)
+        FormCizgi(1.5.dp)
     }
 }
 
@@ -605,7 +609,7 @@ private fun AltDugmeler(h: FormHali?, istek: FormIstegi, bulunamadi: Boolean, me
     Column(Modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().height(14.dp).background(Brush.verticalGradient(listOf(r.zemin.copy(alpha = 0f), r.zemin))))
         Column(
-            Modifier.fillMaxWidth().background(r.zemin).padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+            Modifier.fillMaxWidth().kagitDokusu().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             when {

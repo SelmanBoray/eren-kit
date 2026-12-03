@@ -37,6 +37,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import dev.eren.ajanda.ekran.sahne.bilesen.kagitGolgesi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -100,25 +101,32 @@ internal class FotografGosterimi {
     }
 }
 
-private val FOTO_SEKLI = RoundedCornerShape(20.dp)
+private val FOTO_SEKLI = RoundedCornerShape(2.dp)
 
-/** Şeritteki ya da ızgaradaki fotoğraf karesi: 4:3, köşe 20, dokununca büyür. */
+/**
+ * Şeritteki ya da ızgaradaki fotoğraf: yapıştırılmış baskı (DEFTER.md §5.6, §6.5): 5 dp `aydinger` kenar, `golge1`,
+ * köşe 2 dp; 4:3, dokununca büyür. Koyu temada ×0.85 parlaklık.
+ */
 @Composable
 internal fun FotografKaresi(e: AyrintiEki, i: Int, g: FotografGosterimi, modifier: Modifier = Modifier) {
     Box(
         modifier
             .aspectRatio(4f / 3f)
             .onGloballyPositioned { g.kareler[i] = Rect(it.positionInRoot(), it.size.toSize()) }
+            .kagitGolgesi(2.dp, FOTO_SEKLI)
             .clip(FOTO_SEKLI)
+            .background(Sahne.defter.aydinger)
             .clickable(role = Role.Button, onClickLabel = "Büyüt") { g.ac(i) }
-            .semantics { contentDescription = e.aciklama },
+            .semantics { contentDescription = e.aciklama }
+            .padding(5.dp),
     ) {
         EkGorseli(e.ekId, contentDescription = null, modifier = Modifier.fillMaxSize(), kirp = true)
+        KapakKarartmasi()
     }
 }
 
-/** Kareler sırayla −1.2° ve +1.4° eğik (§3.7). */
-internal fun egiklik(i: Int): Float = if (i % 2 == 0) -1.2f else 1.4f
+/** Baskılar sırayla −1.3° ve +1.3° eğik (DEFTER.md §3.3, §5.6). */
+internal fun egiklik(i: Int): Float = if (i % 2 == 0) -1.3f else 1.3f
 
 /**
  * Fotoğraf şeridi (§3.7): yatay, ortaya oturan; her kare genişliğin %72'si. [ekle] verilirse sonda kesikli
@@ -145,26 +153,27 @@ internal fun FotografSeridi(fotograflar: List<AyrintiEki>, g: FotografGosterimi,
     }
 }
 
-/** Kesikli "Fotoğraf ekle" kutusu. */
+/** "Fotoğraf ekle" kutusu (§6.5): aydınger, 1.5 dp kesikli `kursun` kenar. */
 @Composable
 internal fun FotografEkleKutusu(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val cizgi = Sahne.renk.soluk
+    val cizgi = Sahne.defter.kursun
     Box(
         modifier
             .clip(FOTO_SEKLI)
+            .background(Sahne.defter.aydinger)
             .drawBehind {
-                val k = 2.dp.toPx()
+                val k = 1.5.dp.toPx()
                 drawRoundRect(
                     cizgi, topLeft = Offset(k / 2, k / 2), size = Size(size.width - k, size.height - k),
-                    cornerRadius = CornerRadius(20.dp.toPx()),
-                    style = Stroke(k, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))),
+                    cornerRadius = CornerRadius(2.dp.toPx()),
+                    style = Stroke(k, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))),
                 )
             }
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Simge(AyrintiSimgeleri.Fotograf, aciklama = null, modifier = Modifier.size(30.dp))
+            Simge(AyrintiSimgeleri.Fotograf, aciklama = null, modifier = Modifier.size(30.dp), renk = Sahne.defter.murekkep)
             Metin("Fotoğraf ekle", stil = Sahne.yazi.etiket.copy(fontWeight = FontWeight.SemiBold))
         }
     }

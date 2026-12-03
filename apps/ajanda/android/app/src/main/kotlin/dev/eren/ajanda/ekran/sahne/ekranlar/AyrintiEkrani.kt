@@ -93,20 +93,44 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import dev.eren.ajanda.ekran.sahne.bilesen.kagitGolgesi
+import dev.eren.ajanda.ekran.sahne.tema.LocalSahneMetinStili
+import dev.eren.ajanda.ekran.sahne.tema.SahneHareket
 import dev.eren.ajanda.ek.DosyaEkDeposu
 import dev.eren.ajanda.ek.EkDeposu
 import dev.eren.ajanda.ek.EkGorseli
 import dev.eren.ajanda.ek.LocalEkDeposu
 import dev.eren.ajanda.ekran.sahne.bilesen.HapDugme
-import dev.eren.ajanda.ekran.sahne.bilesen.LevhaCizimi
+import dev.eren.ajanda.ekran.sahne.bilesen.KagitKart
+import dev.eren.ajanda.ekran.sahne.bilesen.KagitKose
+import dev.eren.ajanda.ekran.sahne.bilesen.KartBasligi
+import dev.eren.ajanda.ekran.sahne.bilesen.PlakaDurumu
 import dev.eren.ajanda.ekran.sahne.bilesen.SahnePenceresi
 import dev.eren.ajanda.ekran.sahne.bilesen.TostAlani
 import dev.eren.ajanda.ekran.sahne.bilesen.TostDurumu
 import dev.eren.ajanda.ekran.sahne.bilesen.TostKanaliniBagla
+import dev.eren.ajanda.ekran.sahne.bilesen.YirtikKenar
 import dev.eren.ajanda.ekran.sahne.bilesen.YuvarlakDugme
-import dev.eren.ajanda.ekran.sahne.bilesen.cizimYuvasiOnbellekli
-import dev.eren.ajanda.ekran.sahne.cizim.KOPUK_PATLAMA_MS
-import dev.eren.ajanda.ekran.sahne.cizim.boyamaIlerlemesi
+import dev.eren.ajanda.ekran.sahne.bilesen.ElTiki
+import dev.eren.ajanda.ekran.sahne.bilesen.elAltCizgisiYolu
+import dev.eren.ajanda.ekran.sahne.bilesen.kagitDokusu
+import dev.eren.ajanda.ekran.sahne.bilesen.plakaRenkleri
+import dev.eren.ajanda.ekran.sahne.cizim.GravurPlakasi
 import dev.eren.ajanda.ekran.sahne.gezinme.LocalHedefKapsami
 import dev.eren.ajanda.ekran.sahne.gezinme.paylasilanLevha
 import dev.eren.ajanda.ekran.sahne.tema.LevhaRengi
@@ -160,7 +184,7 @@ data class AyrintiBayraklari(
  * - [onDuzenle]: form (`Hedef.Duzenle(id)`). [onRetDuzelt]: ret girdisini düzeltme formu (`Hedef.Duzenle.retDuzelt`).
  * - [bayraklar] ve arkasındaki geri çağrılar: bkz. [AyrintiBayraklari].
  *
- * Silme, iptal ve vazgeçme ayrıntıyı kapatır; tostla geri alınır. "Bitti"de kapakta köpükler patlar ve 520 ms sonra
+ * Silme, iptal ve vazgeçme ayrıntıyı kapatır; tostla geri alınır. "Bitti"de başlığın üstü çizilir ve 520 ms sonra
  * ayrıntı kendiliğinden kapanır (§5.10). Aşağı çekerek (110 dp ya da 600 dp/s) ve geri hareketiyle kapanır (§5.7).
  */
 @Composable
@@ -198,7 +222,8 @@ fun AyrintiEkrani(
     if (depo != null) TostKanaliniBagla(depo.tostKanali, tost)
     val hareket = Sahne.hareket
     val kapsam = rememberCoroutineScope()
-    val patlama = remember(kayitId, ornekMetni) { Animatable(0f) }
+    // "Bitti"ye basıldı: başlığın üstü el çizimiyle çizilir (köpük patlamasının yerine; DEFTER.md §7.1).
+    var bitiyor by remember(kayitId, ornekMetni) { mutableStateOf(false) }
     val kapatSon by rememberUpdatedState(onKapat)
     // Kapanan işlem bir kez (kapanış hareketi sürerken ikinci dokunuş ikinci kez değiştirmez); kalan işlem bitene dek kilit.
     var kapaniyor by remember(kayitId, ornekMetni) { mutableStateOf(false) }
@@ -249,7 +274,7 @@ fun AyrintiEkrani(
                 if (hareket.azalt) {
                     kapat()
                 } else {
-                    kapsam.launch { patlama.animateTo(1f, tween(KOPUK_PATLAMA_MS, easing = LinearEasing)) }
+                    bitiyor = true
                     bittiKapanisi[0] = kapsam.launch {
                         delay(520)
                         kapat()
@@ -279,7 +304,7 @@ fun AyrintiEkrani(
         onKapat = kapat,
         onEylem = onEylem,
         modifier = modifier,
-        patlama = patlama.value,
+        bitiyor = bitiyor,
         kilitli = kapaniyor || mesgul,
         bayraklar = bayraklar,
         onGecmis = { depo?.gecmisIste(it) },
@@ -321,7 +346,7 @@ private fun vitrinModeli(kayitId: String, ornek: String?): AyrintiModeli {
 const val AYRINTI_LISTESI = "ayrinti-listesi"
 
 private const val GIRIS_SON_MS = 1500f
-private val YAY_EGRISI = CubicBezierEasing(0.34f, 1.45f, 0.55f, 1f)
+private val YAY_EGRISI = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
 
 /**
  * Açılış kademesinin tek zaman çizgisi (ms): içerik blokları sırayla 40 dp aşağıdan ve saydamdan gelir (560 ms `YAY`,
@@ -345,7 +370,7 @@ private fun Modifier.girisBlogu(
     i: Int,
     gecikme: Int = 140 + minOf(i, 12) * 60,
     sure: Int = 560,
-    kaymaDp: Float = 40f,
+    kaymaDp: Float = 16f,
 ): Modifier = graphicsLayer {
     val t = ((saat.value - gecikme) / sure).coerceIn(0f, 1f)
     if (t < 1f) {
@@ -426,7 +451,7 @@ internal fun AyrintiSahnesi(
     onKapat: () -> Unit,
     onEylem: (AyrintiEylemi) -> Unit,
     modifier: Modifier = Modifier,
-    patlama: Float = 0f,
+    bitiyor: Boolean = false,
     kilitli: Boolean = false,
     bayraklar: AyrintiBayraklari = AyrintiBayraklari(),
     onGecmis: (Long?) -> Unit = {},
@@ -466,8 +491,8 @@ internal fun AyrintiSahnesi(
                 isTraversalGroup = true
             },
     ) {
-        // Büyük yazıda (≥ 1.5) kapak küçülür, başlık ve içerik ilk ekrana sığsın [Ö].
-        val kapakBoyu = if (yogunluk.fontScale >= 1.5f) maxOf(200.dp, maxHeight * 0.34f) else maxOf(260.dp, maxHeight * 0.46f)
+        // Kapak ekranın %40'ı, en az 240 dp (DEFTER.md §6.5); büyük yazıda (≥ 1.5) küçülür, başlık ilk ekrana sığsın [Ö].
+        val kapakBoyu = if (yogunluk.fontScale >= 1.5f) maxOf(200.dp, maxHeight * 0.34f) else maxOf(240.dp, maxHeight * 0.40f)
         val genislik = maxWidth
         val yon = LocalLayoutDirection.current
         val pay = sayfaPayi(ust = 0.dp, alt = 0.dp)
@@ -492,7 +517,7 @@ internal fun AyrintiSahnesi(
         val ayrintiBloklari: List<Blok> = buildList {
             if (model.ertelenen) add(Blok("ertelenen") { m -> ErtelenenKarti(bayraklar.ertelenenAt, { ertelenenSor = true }, m) })
             for (r in model.retler) add(Blok("ret-${r.islemId}") { m -> RetKarti(r, onRetDuzelt, { retAtSor = it }, m) })
-            model.bolge?.let { b -> add(Blok("bolge") { m -> BolgeKarti(b, model.varis, model.varisPenceresi, takim, m) }) }
+            model.bolge?.let { b -> add(Blok("bolge") { m -> BolgeKarti(b, model.varis, model.varisPenceresi, m) }) }
             model.not?.let { n -> add(Blok("not") { m -> NotBolumu(n, m) }) }
         }
         val sonBloklar: List<Blok> = buildList {
@@ -531,7 +556,7 @@ internal fun AyrintiSahnesi(
                         clip = true
                     }
                 }
-                .background(renk.zemin),
+                .kagitDokusu(),
         ) {
             LazyColumn(
                 Modifier
@@ -543,13 +568,13 @@ internal fun AyrintiSahnesi(
             ) {
                 item(key = "kapak") {
                     Kapak(
-                        model, takim, kapakBoyu, genislik, bas, son, patlama, bayraklar,
+                        model, takim, kapakBoyu, bas, son, bayraklar,
                         onKapat = onKapat,
                         onDuzenle = if (AyrintiEylemi.DUZENLE in e) ({ onEylem(AyrintiEylemi.DUZENLE) }) else null,
                         onKapakSec = onKapakSec,
                     )
                 }
-                item(key = "baslik") { BaslikBlogu(model, yan.padding(top = 22.dp).girisBlogu(giris, 0)) }
+                item(key = "baslik") { BaslikBlogu(model, bitiyor, yan.padding(top = 14.dp).girisBlogu(giris, 0)) }
                 if (!sekmeli) {
                     val bloklar = buildList<Blok> {
                         addAll(ayrintiBloklari)
@@ -568,7 +593,7 @@ internal fun AyrintiSahnesi(
                                 Blok("baglantilar") { m ->
                                     Column(m.then(yan)) {
                                         BolumBasligi("Bağlantılar")
-                                        BaglantiIzgarasi(model.baglantilar, takim, onBaglanti)
+                                        BaglantiIzgarasi(model.baglantilar, onBaglanti)
                                     }
                                 },
                             )
@@ -619,7 +644,7 @@ internal fun AyrintiSahnesi(
                                     Sekme.FOTOGRAFLAR ->
                                         if (model.fotograflar.isEmpty()) BosSayfa("Fotoğraf yok.") else FotografIzgarasi(model.fotograflar, gosterim)
                                     Sekme.BAGLANTILAR ->
-                                        if (model.baglantilar.isEmpty()) BosSayfa("Bağlantı yok.") else BaglantiIzgarasi(model.baglantilar, takim, onBaglanti)
+                                        if (model.baglantilar.isEmpty()) BosSayfa("Bağlantı yok.") else BaglantiIzgarasi(model.baglantilar, onBaglanti)
                                     Sekme.HATIRLATMALAR ->
                                         if (!hatirlatmaVar) BosSayfa("Hatırlatma yok.") else HatirlatmaHaplari(model.hatirlatmalar, model.varis)
                                 }
@@ -684,122 +709,232 @@ private fun Onay(baslik: String, metin: String, evet: String, onEvet: () -> Unit
     }
 }
 
-/** Başlık bloğu: durum hap'ı, başlık (TalkBack ilk okur), zaman satırı, seri uyarısı (G2), okuma hatası. */
+/**
+ * Başlık bloğu: durum notu, başlık (TalkBack ilk okur), zaman satırı, seri uyarısı (G2), okuma hatası.
+ *
+ * Başlık `murekkep`; taslakta, tamamlanmışta ve silinmişte `kursun` (DEFTER.md §5.3, §6.5). Tamamlanmış ve iptal edilmiş
+ * kaydın başlığının üstü el çizimiyle çizilir; "Bitti"ye basınca çizgi soldan sağa satır satır çizilir (köpük
+ * patlamasının yerine, §7.1). Taslak onaylanınca kurşundan mürekkebe geçer (§7.3).
+ */
 @Composable
-private fun BaslikBlogu(m: AyrintiModeli, modifier: Modifier) {
+private fun BaslikBlogu(m: AyrintiModeli, bitiyor: Boolean, modifier: Modifier) {
+    val d = Sahne.defter
+    val hareket = Sahne.hareket
     Column(modifier) {
-        m.durumYazisi?.let { DurumHapi(it, m.taslak, tamam = m.bitti && !m.iptal, modifier = Modifier.padding(bottom = 12.dp)) }
-        // 38 sp başlık yazı ölçeğiyle en çok 1.5 kat büyür (Android 14'ün doğrusal olmayan ölçeği gibi) [Ö]:
+        m.durumYazisi?.let { DurumHapi(it, m.taslak, tamam = m.bitti && !m.iptal, modifier = Modifier.padding(bottom = 10.dp)) }
+        // 36 sp başlık yazı ölçeğiyle en çok 1.5 kat büyür (Android 14'ün doğrusal olmayan ölçeği gibi) [Ö]:
         // 2.0'da tam büyüse kısa bir başlık bile ekranın yarısını alırdı.
         val olcek = LocalDensity.current.fontScale
         val baslikStili = Sahne.yazi.ayrintiBasligi.let { st ->
             if (olcek > 1.5f) st.copy(fontSize = st.fontSize * (1.5f / olcek)) else st
         }
-        Metin(
-            m.baslik,
-            stil = baslikStili,
-            renk = if (m.bitti || m.silindi) Sahne.renk.soluk else Color.Unspecified,
+        val cizili = bitiyor || m.bitti
+        val cizgi by animateFloatAsState(
+            if (cizili) 1f else 0f,
+            if (hareket.azalt) snap() else tween(USTU_CIZGI_MS, easing = SahneHareket.YUMUSAK),
+            label = "ustuCizgi",
+        )
+        val renk by animateColorAsState(
+            if (cizili || m.silindi || m.taslak) d.kursun else d.murekkep,
+            hareket.murekkepleGecme(),
+            label = "baslik",
+        )
+        KartBasligi(
+            m.baslik, baslikStili, renk, cizgi, d.murekkep, tohum = m.kayitId,
+            satirSiniri = Int.MAX_VALUE,
             modifier = Modifier.semantics {
                 heading()
                 traversalIndex = -1f
             },
         )
-        m.zamanSatiri?.let { Metin(it, stil = Sahne.yazi.zaman, renk = Sahne.renk.soluk, modifier = Modifier.padding(top = 8.dp)) }
-        m.seriUyarisi?.let { Metin(it, stil = Sahne.yazi.etiket, renk = Sahne.renk.soluk, modifier = Modifier.padding(top = 12.dp)) }
-        m.okumaHatasi?.let { Metin(it, stil = Sahne.yazi.etiket, renk = Sahne.renk.soluk, modifier = Modifier.padding(top = 12.dp)) }
+        m.zamanSatiri?.let { ZamanSatiri(it, Modifier.padding(top = 8.dp)) }
+        m.seriUyarisi?.let { Metin(it, stil = Sahne.yazi.etiket, renk = d.kursun, modifier = Modifier.padding(top = 12.dp)) }
+        m.okumaHatasi?.let { Metin(it, stil = Sahne.yazi.etiket, renk = d.kursun, modifier = Modifier.padding(top = 12.dp)) }
     }
 }
 
+private const val USTU_CIZGI_MS = 240
+
+/** Zaman satırı (§6.5): saat (ya da saat aralığı) `maviKalem`, gerisi `kursun`. Metin değişmez. */
+@Composable
+private fun ZamanSatiri(metin: String, modifier: Modifier) {
+    val d = Sahne.defter
+    val stil = LocalSahneMetinStili.current.merge(Sahne.yazi.zaman).copy(color = d.kursun)
+    val yazi = remember(metin, d.maviKalem) {
+        buildAnnotatedString {
+            append(metin)
+            SAAT_DESENI.findAll(metin).forEach { addStyle(SpanStyle(color = d.maviKalem), it.range.first, it.range.last + 1) }
+        }
+    }
+    BasicText(yazi, modifier, style = stil)
+}
+
+/** "15:30", "15:30–16:00", "09:00 - 10:00". */
+private val SAAT_DESENI = Regex("""\d{1,2}:\d{2}(\s?[–-]\s?\d{1,2}:\d{2})?""")
+
 /**
- * Kapak (§3.7): ekranın %46'sı (en az 260 dp), kaydın zemininde canlı çizim ya da kapak fotoğrafı (sol altta −6°
- * eğik çizim etiketi). Levhayla paylaşılan öğedir: levhadan büyür, ona küçülerek döner (§5.6, §5.7). Kapat sol üstte,
- * Düzenle sağ üstte; kapak seçici (bayrak) sağ altta.
+ * Kapak (DEFTER.md §6.5; Kulis kapağının diliyle): ekranın %40'ı (en az 240 dp), `kagitKart` + doku. Fotoğrafsız kayıtta
+ * ortada gravür plakası (genişliğin %72'si, 1 px `kursun` %35 plaka izi; taslakta kurşun kipi, tamamlanmışta soluk);
+ * fotoğraflı kayıtta fotoğraf kapağı kenardan kenara kaplar, sol altta 64 dp gravür pulu (−6°). Alt kenarda yırtık
+ * kâğıt kapaktan sayfaya geçer. Kart ile paylaşılan öğedir: karttan büyür, ona küçülerek döner (§7.1). Kapat sol üstte,
+ * Düzenle sağ üstte (fotoğraf üstünde resim üstü kipte); kapak seçici (bayrak) sağ altta. Fotoğrafın üstüne yazı
+ * yazılmaz (§5.1).
  */
 @Composable
 private fun Kapak(
     model: AyrintiModeli,
     takim: LevhaTakimi,
     boy: Dp,
-    genislik: Dp,
     bas: Dp,
     son: Dp,
-    patlama: Float,
     bayraklar: AyrintiBayraklari,
     onKapat: () -> Unit,
     onDuzenle: (() -> Unit)?,
     onKapakSec: (String?) -> Unit,
 ) {
     val hareket = Sahne.hareket
-    val renk = Sahne.renk
-    val sekil = RoundedCornerShape(bottomStart = Sahne.olcu.kapakYaricapi, bottomEnd = Sahne.olcu.kapakYaricapi)
+    val d = Sahne.defter
     val kapakEki = model.kapakEki?.ekId
     var secilen by remember(model.kayitId, kapakEki) { mutableStateOf(kapakEki) }
-    val boyama = boyamaIlerlemesi(boyali = !model.taslak)
-    val yuva = cizimYuvasiOnbellekli(model.kayit?.cizim)
+    // Taslakta kurşun kipi; onaylanınca mürekkeple geçilir (§7.3).
+    val boyama by animateFloatAsState(if (model.taslak) 0f else 1f, hareket.murekkepleGecme(), label = "boyama")
+    val durum = PlakaDurumu(takim, boyama, canli = false, soluk = model.bitti || model.silindi)
+    val anahtar = model.kayit?.cizim
+    // Kapak fotoğrafı bu cihazda yoksa (başka cihazdan eklendi, henüz gelmedi) kapak gravürde kalır; dosya gelince
+    // fotoğraf belirir. Dosyaya arka planda bakılır.
+    val dosyaVar = kapakDosyasiVar(secilen)
+    val foto = secilen?.takeIf { dosyaVar }
     Box(
         Modifier
             .fillMaxWidth()
             .height(boy)
-            // Levhayla aynı kimlik (`kimlik@örnek`): tekrarın iki örneği aynı ekrandaysa kapak dokunulandan büyür.
-            .paylasilanLevha(paylasimKimligi(model.kayitId, model.ornekTarihi), sekil)
-            .clip(sekil)
-            .background(takim.zemin),
+            // Kartla aynı kimlik (`kimlik@örnek`): tekrarın iki örneği aynı ekrandaysa kapak dokunulandan büyür.
+            .paylasilanLevha(paylasimKimligi(model.kayitId, model.ornekTarihi), RectangleShape)
+            .clipToBounds()
+            .kagitDokusu(d.kagitKart, doku = 0.5f),
     ) {
-        // Kapak fotoğrafı bu cihazda yoksa (başka cihazdan eklendi, henüz gelmedi) kapak çizimde kalır; dosya
-        // gelince fotoğraf çizimin üstünden belirir. Dosyaya arka planda bakılır.
-        val dosyaVar = kapakDosyasiVar(secilen)
         AnimatedContent(
-            targetState = secilen?.takeIf { dosyaVar },
-            transitionSpec = {
-                if (hareket.uzamsal) {
-                    (fadeIn(hareket.yumusak(520)) + scaleIn(hareket.yumusak(520), initialScale = 1.12f)) togetherWith fadeOut(hareket.yumusak(260))
-                } else {
-                    fadeIn(snap()) togetherWith fadeOut(snap())
-                }
-            },
+            targetState = foto,
+            // Fotoğraf ↔ gravür 240 ms çapraz solma (§7.1, §5.8).
+            transitionSpec = { fadeIn(hareket.solma(KAPAK_GECISI_MS)) togetherWith fadeOut(hareket.solma(KAPAK_GECISI_MS)) },
             label = "kapak",
             modifier = Modifier.fillMaxSize(),
-        ) { foto ->
-            if (foto == null) {
-                Box(Modifier.fillMaxSize().padding(top = boy * 0.16f, bottom = boy * 0.08f, start = genislik * 0.10f, end = genislik * 0.10f)) {
-                    yuva(LevhaCizimi(takim, boyama, canli = true, patlama = patlama, imzaOynasin = false))
-                }
+        ) { f ->
+            if (f == null) {
+                KapakPlakasi(
+                    anahtar, durum,
+                    Modifier
+                        .fillMaxSize()
+                        .windowInsetsPadding(WindowInsets.statusBars)
+                        .padding(top = 62.dp, bottom = YIRTIK_BOYU + 8.dp),
+                )
             } else {
                 Box(Modifier.fillMaxSize()) {
-                    EkGorseli(foto, "Kapak fotoğrafı", Modifier.fillMaxSize(), kirp = true)
-                    CizimEtiketi(takim, Modifier.align(Alignment.BottomStart).padding(14.dp)) {
-                        yuva(LevhaCizimi(takim, boyama, canli = false))
-                    }
+                    EkGorseli(f, "Kapak fotoğrafı", Modifier.fillMaxSize(), kirp = true)
+                    KapakKarartmasi()
+                    GravurPulu(
+                        anahtar, durum.copy(pul = true),
+                        Modifier.align(Alignment.BottomStart).padding(start = bas, bottom = YIRTIK_BOYU + 4.dp),
+                    )
                 }
             }
         }
+        YirtikKenar(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(YIRTIK_BOYU))
+        val resimUstunde = foto != null
         YuvarlakDugme(
-            Simgeler.Asagi, aciklama = "Kapat", onClick = onKapat, zemin = renk.zemin, renk = renk.murekkep,
+            Simgeler.Asagi, aciklama = "Kapat", onClick = onKapat, resimUstunde = resimUstunde,
             modifier = Modifier.align(Alignment.TopStart).windowInsetsPadding(WindowInsets.statusBars).padding(start = bas, top = 12.dp),
         )
         if (onDuzenle != null) {
             YuvarlakDugme(
-                AyrintiSimgeleri.Kalem, aciklama = "Düzenle", onClick = onDuzenle, zemin = renk.zemin, renk = renk.murekkep,
+                AyrintiSimgeleri.Kalem, aciklama = "Düzenle", onClick = onDuzenle, resimUstunde = resimUstunde,
                 modifier = Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.statusBars).padding(end = son, top = 12.dp),
             )
         }
         if (bayraklar.kapakDegistir && model.fotograflar.isNotEmpty()) {
             KapakSecici(
                 foto = secilen != null,
-                onSec = { foto ->
-                    val id = if (foto) (kapakEki ?: model.fotograflar.first().ekId) else null
+                onSec = { fotoMu ->
+                    val id = if (fotoMu) (kapakEki ?: model.fotograflar.first().ekId) else null
                     secilen = id
                     onKapakSec(id)
                 },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(end = son, bottom = 14.dp),
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = son, bottom = YIRTIK_BOYU + 6.dp),
             )
+        }
+    }
+}
+
+private val YIRTIK_BOYU = 22.dp
+private const val KAPAK_GECISI_MS = 240
+
+/** Koyu temada fotoğraf ×0.85 parlaklıkla (`kapakParlakligi`, §5.6): üstüne o oranda gece perdesi. */
+@Composable
+internal fun KapakKarartmasi(modifier: Modifier = Modifier) {
+    val p = Sahne.defter.kapakParlakligi
+    if (p < 1f) Spacer(modifier.fillMaxSize().drawBehind { drawRect(Color.Black, alpha = 1f - p) })
+}
+
+/**
+ * Kapak plakası: genişliğin %72'si, kapağın boyu; 1 px `kursun` %35 plaka izi, içinde 8 dp payla gravür. Açık temada
+ * plakanın içi kapakla aynı kâğıttır; koyu temada açık baskı kâğıdı (×0.82, [plakaRenkleri]).
+ */
+@Composable
+private fun KapakPlakasi(anahtar: String?, durum: PlakaDurumu, modifier: Modifier) {
+    val d = Sahne.defter
+    val pr = plakaRenkleri()
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .fillMaxWidth(0.72f)
+                .fillMaxHeight()
+                .then(if (pr.acikBaski) Modifier.background(pr.kagit) else Modifier)
+                .border(1.dp, d.kursun.copy(alpha = 0.35f))
+                .padding(8.dp),
+        ) {
+            GravurPlakasi(anahtar, if (pr.acikBaski) durum.copy(murekkep = pr.murekkep) else durum)
+        }
+    }
+}
+
+/**
+ * Fotoğraflı kapakta gravür pulu (§6.5): 64 dp kâğıt kart, −6°, `golge1`; gravürün nesnesi pula kırpılır. Kapak
+ * fotoğrafa dönünce köşeye düşer (§7.1 "notDusme": hafif büyükten ve yukarıdan oturur); hareket azaltılmışsa yerinde.
+ */
+@Composable
+private fun GravurPulu(anahtar: String?, durum: PlakaDurumu, modifier: Modifier) {
+    val hareket = Sahne.hareket
+    val a = remember { Animatable(if (hareket.uzamsal) 0f else 1f) }
+    LaunchedEffect(Unit) {
+        if (a.value < 1f) {
+            delay(160)
+            a.animateTo(1f, hareket.yay())
+        }
+    }
+    val pr = plakaRenkleri()
+    KagitKart(
+        modifier
+            .size(64.dp)
+            .graphicsLayer {
+                val v = a.value
+                alpha = v.coerceIn(0f, 1f)
+                val s = 1.14f - 0.14f * v
+                scaleX = s
+                scaleY = s
+                translationY = (1f - v) * -10.dp.toPx()
+            },
+        egim = -6f,
+        zemin = if (pr.acikBaski) pr.kagit else Sahne.defter.kagitKart,
+    ) {
+        Box(Modifier.fillMaxSize().padding(6.dp)) {
+            GravurPlakasi(anahtar, if (pr.acikBaski) durum.copy(murekkep = pr.murekkep) else durum)
         }
     }
 }
 
 /**
  * [ekId]'nin dosyası bu cihazda var mı. Arka planda bakılır ve ek deposu değiştikçe (eşitleme, geri yükleme)
- * yeniden bakılır; bilinene dek `false` (kapak çizimle açılır, levhadan büyüyen de çizimdir).
+ * yeniden bakılır; bilinene dek `false` (kapak gravürle açılır, karttan büyüyen de gravürdür).
  */
 @Composable
 private fun kapakDosyasiVar(ekId: String?): Boolean {
@@ -812,105 +947,106 @@ private fun kapakDosyasiVar(ekId: String?): Boolean {
     return var_
 }
 
-/** Fotoğraf kapakta sol altta çizim etiketi: 76 dp, köşe 22, −6°; 0 ölçek ve +30°'den yaylanarak gelir (§5.8). */
-@Composable
-private fun CizimEtiketi(takim: LevhaTakimi, modifier: Modifier, icerik: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit) {
-    val hareket = Sahne.hareket
-    val a = remember { Animatable(if (hareket.uzamsal) 0f else 1f) }
-    LaunchedEffect(Unit) {
-        if (a.value < 1f) {
-            delay(160)
-            a.animateTo(1f, hareket.yay())
-        }
-    }
-    Box(
-        modifier
-            .size(76.dp)
-            .graphicsLayer {
-                val v = a.value
-                scaleX = v.coerceAtLeast(0f)
-                scaleY = v.coerceAtLeast(0f)
-                rotationZ = 30f + (-6f - 30f) * v
-            }
-            .clip(RoundedCornerShape(22.dp))
-            .background(takim.zemin)
-            .padding(8.dp),
-        content = icerik,
-    )
-}
-
-/** Kapak seçici "Çizim / Fotoğraf" (bayrak arkasında; seçim v3 yazmasıdır). */
+/**
+ * Kapak seçici "Çizim / Fotoğraf" (bayrak arkasında; seçim v3 yazmasıdır; §6.5): 4 dp köşeli `kagitKart` şerit, seçili
+ * olan `murekkep` dolu, `kagit` yazı.
+ */
 @Composable
 private fun KapakSecici(foto: Boolean, onSec: (Boolean) -> Unit, modifier: Modifier) {
-    val renk = Sahne.renk
+    val d = Sahne.defter
     Row(
         modifier
-            .clip(Sahne.olcu.hap)
-            .background(renk.zemin)
-            .padding(4.dp),
+            .kagitGolgesi(2.dp)
+            .clip(KagitKose)
+            .kagitDokusu(d.kagitKart, doku = 0.5f)
+            .border(1.dp, d.cizgi, KagitKose)
+            .padding(3.dp),
     ) {
         for ((ad, fotoMu) in listOf("Çizim" to false, "Fotoğraf" to true)) {
             val sec = foto == fotoMu
-            val zemin by animateColorAsState(if (sec) renk.murekkep else Color.Transparent, Sahne.hareket.solma(), label = "secici")
+            val zemin by animateColorAsState(if (sec) d.murekkep else Color.Transparent, Sahne.hareket.solma(), label = "secici")
             Box(
                 Modifier
                     .heightIn(min = 40.dp)
-                    .clip(Sahne.olcu.hap)
+                    .clip(KagitKose)
                     .background(zemin)
                     .selectable(sec, role = Role.RadioButton) { if (!sec) onSec(fotoMu) }
                     .padding(horizontal = 14.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Metin(ad, stil = Sahne.yazi.etiket.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold), renk = if (sec) renk.zemin else renk.murekkep)
-            }
-        }
-    }
-}
-
-/** Yapışkan sekmeler (§8.5): `s-yuz` hap'lar, seçili `s-ink` dolgu; 40 dp görünür, 48 dp dokunma. */
-@Composable
-private fun SekmeCubugu(adlar: List<String>, secili: Int, onSec: (Int) -> Unit, bas: Dp, son: Dp, modifier: Modifier) {
-    val renk = Sahne.renk
-    Row(
-        modifier
-            .fillMaxWidth()
-            .background(renk.zemin)
-            .horizontalScroll(rememberScrollState())
-            .padding(start = bas, end = son, top = 4.dp, bottom = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        adlar.forEachIndexed { i, ad ->
-            val sec = i == secili
-            val zemin by animateColorAsState(if (sec) renk.murekkep else renk.yuz, Sahne.hareket.solma(), label = "sekme")
-            val yazi by animateColorAsState(if (sec) renk.zemin else renk.murekkep, Sahne.hareket.solma(), label = "sekmeYazi")
-            Box(
-                Modifier
-                    .heightIn(min = Sahne.olcu.dokunma)
-                    .selectable(sec, role = Role.Tab) { onSec(i) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    Modifier
-                        .heightIn(min = 40.dp)
-                        .clip(Sahne.olcu.hap)
-                        .background(zemin)
-                        .padding(horizontal = 16.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Metin(ad, stil = Sahne.yazi.etiket.copy(fontWeight = FontWeight.SemiBold), renk = yazi)
-                }
+                Metin(ad, stil = Sahne.yazi.etiket.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold), renk = if (sec) d.kagit else d.murekkep)
             }
         }
     }
 }
 
 /**
- * Alt düğme (§3.7): ekrana yapışık 56 dp hap, arkasında zemine geçen degrade. Açıkta "Bitti", tamamlanmışta "Bitti,
- * geri al" (iptalde "Yeniden aç"), taslakta "Onayla" / "Vazgeç" çifti **[Ö]**, silinmişte "Geri yükle".
+ * Yapışık sekmeler (SAHNE.md §8.5; DEFTER.md §6.5): Ysabeau 600 `kursun`, seçili `murekkep`; seçilinin altında el
+ * çizimi alt çizgi sekmeden sekmeye kâğıt yayıyla kayar (hareket azaltılmışsa yerine atlar). 48 dp dokunma.
+ */
+@Composable
+private fun SekmeCubugu(adlar: List<String>, secili: Int, onSec: (Int) -> Unit, bas: Dp, son: Dp, modifier: Modifier) {
+    val d = Sahne.defter
+    val hareket = Sahne.hareket
+    val konumlar = remember(adlar.size) { mutableStateListOf<Pair<Float, Float>>().apply { repeat(adlar.size) { add(0f to 0f) } } }
+    val sol = remember { Animatable(-1f) }
+    val sag = remember { Animatable(-1f) }
+    val hedef = konumlar.getOrNull(secili)
+    LaunchedEffect(secili, hedef) {
+        val h = hedef ?: return@LaunchedEffect
+        if (h.second <= h.first) return@LaunchedEffect
+        if (sol.value < 0f || hareket.azalt) {
+            sol.snapTo(h.first)
+            sag.snapTo(h.second)
+        } else {
+            launch { sol.animateTo(h.first, hareket.yay()) }
+            sag.animateTo(h.second, hareket.yay())
+        }
+    }
+    Row(
+        modifier
+            .fillMaxWidth()
+            .kagitDokusu()
+            .horizontalScroll(rememberScrollState())
+            .padding(start = bas, end = son, top = 2.dp, bottom = 2.dp)
+            .drawWithContent {
+                drawContent()
+                val a = sol.value
+                val b = sag.value
+                if (b > a && a >= 0f) {
+                    val yol = elAltCizgisiYolu(a, b, size.height - 9.dp.toPx(), 1.dp.toPx(), "sekme", 0.3.dp.toPx())
+                    drawPath(yol, d.murekkep, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+                }
+            },
+        horizontalArrangement = Arrangement.spacedBy(22.dp),
+    ) {
+        adlar.forEachIndexed { i, ad ->
+            val sec = i == secili
+            val yazi by animateColorAsState(if (sec) d.murekkep else d.kursun, Sahne.hareket.solma(), label = "sekmeYazi")
+            Box(
+                Modifier
+                    .heightIn(min = Sahne.olcu.dokunma)
+                    .onPlaced { c ->
+                        val x = c.positionInParent().x
+                        konumlar[i] = x to x + c.size.width
+                    }
+                    .selectable(sec, role = Role.Tab) { onSec(i) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Metin(ad, stil = Sahne.yazi.etiket.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold), renk = yazi)
+            }
+        }
+    }
+}
+
+/**
+ * Alt düğme (§6.5): ekrana yapışık, 56 dp, 4 dp köşe, tam genişlik; arkasında `kagit`'e geçen degrade. Açıkta "Bitti"
+ * (birincil), tamamlanmışta "Bitti, geri al" (iptalde "Yeniden aç"; ikincil), taslakta "Onayla" / "Vazgeç" çifti
+ * **[Ö]**, silinmişte "Geri yükle".
  */
 @Composable
 private fun AltCubuk(m: AyrintiModeli, onEylem: (AyrintiEylemi) -> Unit, kilitli: Boolean, bas: Dp, son: Dp, modifier: Modifier) {
-    val zemin = Sahne.renk.zemin
+    val zemin = Sahne.defter.kagit
     val e = m.eylemler
     Box(
         modifier
@@ -932,10 +1068,13 @@ private fun AltCubuk(m: AyrintiModeli, onEylem: (AyrintiEylemi) -> Unit, kilitli
     }
 }
 
-/** Büyük hap düğme; dokununca 0.94'ten yaylanır (§5.10). */
+/**
+ * Büyük düğme: birincil `murekkep` dolu, `kagit` yazı; ikincil 1.5 dp `murekkep` çerçeve, zeminsiz (DEFTER.md §4.2).
+ * Dokununca kâğıt gibi %97'ye iner ve oturur.
+ */
 @Composable
 private fun BuyukDugme(yazi: String, dolu: Boolean, kilitli: Boolean, modifier: Modifier = Modifier.fillMaxWidth(), onClick: () -> Unit) {
-    val renk = Sahne.renk
+    val d = Sahne.defter
     val hareket = Sahne.hareket
     val kapsam = rememberCoroutineScope()
     val olcek = remember { Animatable(1f) }
@@ -946,19 +1085,19 @@ private fun BuyukDugme(yazi: String, dolu: Boolean, kilitli: Boolean, modifier: 
                 scaleX = olcek.value
                 scaleY = olcek.value
             }
-            .clip(Sahne.olcu.hap)
-            .background(if (dolu) renk.murekkep else renk.yuz)
+            .clip(KagitKose)
+            .then(if (dolu) Modifier.background(d.murekkep) else Modifier.border(1.5.dp, d.murekkep, KagitKose))
             .clickable(enabled = !kilitli, role = Role.Button) {
                 if (hareket.uzamsal) {
                     kapsam.launch {
-                        olcek.snapTo(0.94f)
-                        olcek.animateTo(1f, hareket.yayHizli())
+                        olcek.snapTo(0.97f)
+                        olcek.animateTo(1f, hareket.basma())
                     }
                 }
                 onClick()
             },
         contentAlignment = Alignment.Center,
     ) {
-        Metin(yazi, stil = Sahne.yazi.dugmeBuyuk, renk = if (dolu) renk.zemin else renk.murekkep)
+        Metin(yazi, stil = Sahne.yazi.dugmeBuyuk, renk = if (dolu) d.kagit else d.murekkep)
     }
 }

@@ -590,10 +590,13 @@ class BugunEkranTest {
         kural.waitForIdle()
         kural.onNode(hasText(k.baslik).and(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))).assertIsDisplayed()
         kural.onNodeWithText("Bugün, ${k.zaman}").assertIsDisplayed()
-        // Kapağın sol kenarı (çizimin yan payı) levhanın takım zemini.
+        // Kapağın sol kenarı (plakanın yan payı) levhanın takım zemini (`kagitKart`); kâğıt dokusu (DEFTER.md §6.5)
+        // tonu birkaç basamak oynatır, bu yüzden kanal başına 16 basamak pay.
         val resim = goruntu()
         val beklenen = k.renk.takim(koyu = false).zemin.toArgb()
-        assertEquals(beklenen, resim.getPixel((resim.width * 0.04f).toInt(), (resim.height * 0.2f).toInt()))
+        val piksel = resim.getPixel((resim.width * 0.04f).toInt(), (resim.height * 0.2f).toInt())
+        val fark = listOf(16, 8, 0).maxOf { kay -> kotlin.math.abs(((beklenen shr kay) and 0xFF) - ((piksel shr kay) and 0xFF)) }
+        org.junit.Assert.assertTrue("kapak zemini ${Integer.toHexString(piksel)}, beklenen ~${Integer.toHexString(beklenen)}", fark <= 16)
         kural.onNodeWithText("Bitti").performClick()
         kural.waitForIdle()
         assertEquals(listOf("durum:${k.kayitId}:TAMAM"), durumCagrilari())

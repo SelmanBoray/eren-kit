@@ -1,5 +1,14 @@
 package dev.eren.ajanda.ekran.sahne.ekranlar
 
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.border
+import dev.eren.ajanda.ekran.sahne.bilesen.KagitKart
+import dev.eren.ajanda.ekran.sahne.bilesen.PlakaDurumu
+import dev.eren.ajanda.ekran.sahne.bilesen.kagitGolgesi
+import dev.eren.ajanda.ekran.sahne.bilesen.plakaRenkleri
+import dev.eren.ajanda.ekran.sahne.cizim.GravurPlakasi
+import dev.eren.ajanda.ekran.sahne.cizim.GravurTakimi
+import dev.eren.ajanda.ekran.sahne.tema.SahneHareket
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
@@ -27,7 +36,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
-import dev.eren.ajanda.ekran.sahne.cizim.KayitCizimi
 import dev.eren.ajanda.ekran.sahne.tema.LevhaTakimi
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import kotlinx.coroutines.delay
@@ -68,11 +76,12 @@ fun GeciciEkGorseli(ekId: String, aciklama: String?, modifier: Modifier) {
 }
 
 /**
- * Yeni kayıt sahnesi (SAHNE.md §3.8, §5.11): önerilen çizim canlı oynar. Çizim değişince yeni çizim saydam, 0.4 ölçek ve
- * −14°'den yerine yaylanır, eskisi solar; aynı çizim kalırsa hiçbir şey oynamaz. [ilkGiris]: açılışta çizim 0.5'ten
- * gelir (200 ms gecikme). Kapak fotoğrafsa fotoğraf sahneyi kaplar, çizim sol altta −6° eğik etiket olur (§3.7, §5.8).
+ * Yeni kayıt sahnesi (DEFTER.md §6.6): önerilen gravür plakada (1 px `kursun` %35 plaka izi, 8 dp pay). Başlık
+ * yazıldıkça öneri değişince eski gravür 160 ms solar, yenisi kurşundan mürekkebe 300 ms'de basılır (mürekkeple
+ * geçmenin kısa hâli); aynı gravür kalırsa hiçbir şey oynamaz. Döngüsel hareket yok (gravür durağandır, §3.5).
+ * Kapak fotoğrafsa fotoğraf sahneyi kaplar (yapıştırılmış baskı), gravür sol altta 64 dp, −6° pul olur (§5.6).
  *
- * Çizim süstür (TalkBack okumaz); anlamı başlık taşır.
+ * Gravür süstür (TalkBack okumaz); anlamı başlık taşır.
  */
 @Composable
 internal fun FormSahnesi(
@@ -87,70 +96,68 @@ internal fun FormSahnesi(
     Box(modifier.clearAndSetSemantics { }) {
         AnimatedContent(
             targetState = kapak,
-            transitionSpec = { kapakGecisi(hareket.uzamsal, hareket) },
+            transitionSpec = { fadeIn(hareket.solma(240)) togetherWith fadeOut(hareket.solma(240)) },
             label = "kapak",
             modifier = Modifier.fillMaxSize(),
         ) { k ->
             if (k == null) {
-                Box(Modifier.fillMaxSize()) { DegisenCizim(cizim, takim, ilkGiris, Modifier.fillMaxSize()) }
+                DegisenGravur(cizim, takim, ilkGiris, Modifier.fillMaxSize())
             } else {
-                Box(Modifier.fillMaxSize()) {
-                    ekGorseli(k, null, Modifier.fillMaxSize().clip(Sahne.olcu.levha))
-                    CizimEtiketi(cizim, takim)
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .kagitGolgesi(2.dp, FOTO_KOSESI)
+                        .clip(FOTO_KOSESI)
+                        .background(Sahne.defter.aydinger)
+                        .padding(5.dp),
+                ) {
+                    ekGorseli(k, null, Modifier.fillMaxSize())
+                    KapakKarartmasi()
+                    GravurEtiketi(cizim, takim)
                 }
             }
         }
     }
 }
 
-private fun kapakGecisi(uzamsal: Boolean, hareket: dev.eren.ajanda.ekran.sahne.tema.SahneHareket): ContentTransform =
-    if (!uzamsal) {
-        fadeIn(hareket.solma()) togetherWith fadeOut(hareket.solma())
-    } else {
-        (fadeIn(hareket.yumusak(520)) + scaleIn(hareket.yumusak(520), initialScale = 1.12f)) togetherWith fadeOut(hareket.solma(300))
-    }
+private val FOTO_KOSESI = RoundedCornerShape(2.dp)
 
 @Composable
-private fun DegisenCizim(cizim: String, takim: LevhaTakimi, ilkGiris: Boolean, modifier: Modifier) {
+private fun DegisenGravur(cizim: String, takim: LevhaTakimi, ilkGiris: Boolean, modifier: Modifier) {
     val hareket = Sahne.hareket
-    // İlk çizim açılış girişini, sonrakiler öneri girişini oynar (sahnenin ömrü boyunca bir kez).
+    val d = Sahne.defter
+    val pr = plakaRenkleri()
+    // İlk gravür açılışta yerinde durur (form kâğıt olarak kayarak gelir, §7.1); sonrakiler kurşundan basılır.
     val ilk = remember { booleanArrayOf(true) }
-    AnimatedContent(
-        targetState = cizim,
-        transitionSpec = { EnterTransition.None togetherWith fadeOut(hareket.solma(200)) + scaleOut(hareket.oturma(), targetScale = 0.8f) },
-        label = "cizim",
-        modifier = modifier,
-    ) { anahtar ->
-        val acilis = remember { ilk[0].also { ilk[0] = false } }
-        val oyna = hareket.uzamsal && (!acilis || ilkGiris)
-        val p = remember { Animatable(if (oyna) 0f else 1f) }
-        LaunchedEffect(Unit) {
-            if (p.value < 1f) {
-                if (acilis) delay(200)
-                p.animateTo(1f, hareket.yay())
-            }
-        }
-        Box(
-            Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    val v = p.value
-                    alpha = v.coerceIn(0f, 1f)
-                    val bas = if (acilis) 0.5f else 0.4f
-                    val s = bas + (1f - bas) * v
-                    scaleX = s
-                    scaleY = s
-                    rotationZ = if (acilis) 0f else -14f * (1f - v)
-                },
-        ) {
-            KayitCizimi(anahtar, ilerleme = 1f, takim = takim, canli = true, modifier = Modifier.fillMaxSize())
+    Box(
+        modifier
+            .then(if (pr.acikBaski) Modifier.background(pr.kagit) else Modifier)
+            .border(1.dp, d.kursun.copy(alpha = 0.35f)),
+    ) {
+        AnimatedContent(
+            targetState = GravurTakimi.gravurAnahtari(cizim),
+            transitionSpec = { fadeIn(hareket.solma(160)) togetherWith fadeOut(hareket.solma(160)) },
+            label = "gravur",
+            modifier = Modifier.fillMaxSize().padding(8.dp),
+        ) { anahtar ->
+            val acilis = remember { ilk[0].also { ilk[0] = false } }
+            val oyna = hareket.uzamsal && !acilis
+            val p = remember { Animatable(if (oyna) 0f else 1f) }
+            LaunchedEffect(Unit) { if (p.value < 1f) p.animateTo(1f, tween(BASKI_MS, easing = SahneHareket.YUMUSAK)) }
+            GravurPlakasi(
+                anahtar,
+                PlakaDurumu(takim, p.value, canli = false, murekkep = if (pr.acikBaski) pr.murekkep else Color.Unspecified),
+            )
         }
     }
 }
 
-/** Fotoğraf kapakta çizim etiketi: 76 dp kare, köşe 22, `b` zemin, 8 dp iç pay, −6°; 0 ölçek ve +30°'den gelir. */
+/** Yeni gravürün basılışı: mürekkeple geçmenin kısa hâli (DEFTER.md §6.6). */
+private const val BASKI_MS = 300
+
+/** Fotoğraf kapakta gravür pulu: 64 dp kâğıt kart, −6°, `golge1`; hafif büyükten oturur (ilkGiris yok sayılır). */
 @Composable
-private fun BoxScope.CizimEtiketi(cizim: String, takim: LevhaTakimi) {
+private fun BoxScope.GravurEtiketi(cizim: String, takim: LevhaTakimi) {
     val hareket = Sahne.hareket
     val p = remember { Animatable(if (hareket.uzamsal) 0f else 1f) }
     LaunchedEffect(Unit) {
@@ -159,20 +166,24 @@ private fun BoxScope.CizimEtiketi(cizim: String, takim: LevhaTakimi) {
             p.animateTo(1f, hareket.yay())
         }
     }
-    Box(
+    val pr = plakaRenkleri()
+    KagitKart(
         Modifier
             .align(Alignment.BottomStart)
-            .padding(14.dp)
-            .size(76.dp)
+            .padding(10.dp)
+            .size(64.dp)
             .graphicsLayer {
-                scaleX = p.value
-                scaleY = p.value
-                rotationZ = 30f + (-6f - 30f) * p.value
-            }
-            .clip(RoundedCornerShape(22.dp))
-            .background(takim.zemin)
-            .padding(8.dp),
+                val v = p.value
+                alpha = v.coerceIn(0f, 1f)
+                val s = 1.14f - 0.14f * v
+                scaleX = s
+                scaleY = s
+            },
+        egim = -6f,
+        zemin = if (pr.acikBaski) pr.kagit else Sahne.defter.kagitKart,
     ) {
-        KayitCizimi(cizim, ilerleme = 1f, takim = takim, canli = false, modifier = Modifier.fillMaxSize())
+        Box(Modifier.fillMaxSize().padding(6.dp)) {
+            GravurPlakasi(cizim, PlakaDurumu(takim, 1f, canli = false, pul = true, murekkep = if (pr.acikBaski) pr.murekkep else Color.Unspecified))
+        }
     }
 }

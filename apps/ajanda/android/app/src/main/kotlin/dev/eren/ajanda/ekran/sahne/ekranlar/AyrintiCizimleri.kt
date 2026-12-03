@@ -8,6 +8,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -55,38 +56,33 @@ internal object AyrintiSimgeleri {
 }
 
 /**
- * Bölge kartının küçük harita resmi (SAHNE.md §3.7 varış kartı, §11: gerçek harita değil, çizim). Ortadaki işaretin
- * halkası sürekli büyüyüp söner (§5.15 "Varış halkası", 2.4 s); hareket azaltılmışsa 1.0 ölçek, %30 saydam, durağan.
+ * Bölge kartının küçük harita resmi (SAHNE.md §3.7 varış kartı, §11: gerçek harita değil, çizim): kâğıt üstüne mürekkep
+ * kipte (DEFTER.md §6.5; harita gravürü aşama 2'nin konu listesinde yok). Varış işaretinin halkası durağandır: döngüsel
+ * hareketler gravürle birlikte kalktı (§3.5, §7.1).
  */
 @Composable
-internal fun HaritaResmi(takim: LevhaTakimi, modifier: Modifier = Modifier, halka: Boolean = true) {
-    val surekli = halka && Sahne.hareket.surekli
-    val t = if (surekli) {
-        val gecis = rememberInfiniteTransition(label = "varis")
-        val v by gecis.animateFloat(0f, 1f, infiniteRepeatable(tween(2400, easing = LinearEasing), RepeatMode.Restart), label = "halka")
-        v
-    } else {
-        -1f
-    }
+internal fun HaritaResmi(modifier: Modifier = Modifier, halka: Boolean = true) {
+    val t = murekkepTakimi()
     Canvas(modifier) {
-        haritaCiz(takim)
+        haritaCiz(t)
         val merkez = Offset(size.width * 0.52f, size.height * 0.5f)
         val r = size.minDimension * 0.16f
-        if (halka) {
-            if (t >= 0f) {
-                // ease-out: hızlı başlar, yavaşlar.
-                val e = 1f - (1f - t) * (1f - t)
-                drawCircle(takim.figur.copy(alpha = 0.9f * (1f - e)), radius = r * (0.4f + 1.1f * e), center = merkez, style = Stroke(2.dp.toPx()))
-            } else {
-                drawCircle(takim.figur.copy(alpha = 0.3f), radius = r, center = merkez, style = Stroke(2.dp.toPx()))
-            }
-        }
-        drawCircle(takim.koyuAyrinti, radius = r * 0.55f, center = merkez)
-        drawCircle(takim.acikAyrinti, radius = r * 0.22f, center = merkez)
+        if (halka) drawCircle(t.figur.copy(alpha = 0.55f), radius = r, center = merkez, style = Stroke(1.5.dp.toPx()))
+        drawCircle(t.koyuAyrinti, radius = r * 0.55f, center = merkez)
+        drawCircle(t.acikAyrinti, radius = r * 0.22f, center = merkez)
     }
 }
 
-private fun DrawScope.haritaCiz(takim: LevhaTakimi) {
+/** Harita ve bağlantı çizimlerinin mürekkep takımı: zemin `kagitKart`, çizgi `murekkep`, açık yer `kagit`. */
+private class MurekkepTakimi(val zemin: Color, val figur: Color, val koyuAyrinti: Color, val acikAyrinti: Color)
+
+@Composable
+private fun murekkepTakimi(): MurekkepTakimi {
+    val d = Sahne.defter
+    return remember(d) { MurekkepTakimi(d.kagitKart, d.murekkep, d.murekkep, d.kagit) }
+}
+
+private fun DrawScope.haritaCiz(takim: MurekkepTakimi) {
     val w = size.width
     val h = size.height
     drawRect(takim.acikAyrinti)
@@ -101,9 +97,10 @@ private fun DrawScope.haritaCiz(takim: LevhaTakimi) {
     drawLine(yol.copy(alpha = 0.35f), Offset(w * 0.0f, h * 0.05f), Offset(w * 0.9f, h * 0.98f), k * 0.6f, StrokeCap.Butt)
 }
 
-/** Bağlantı kartının küçük resmi: türüne göre harita, belge ya da sayfa çizimi; kaydın takım renkleriyle. */
+/** Bağlantı kartının küçük resmi: türüne göre harita, belge ya da sayfa çizimi; mürekkep kipte (DEFTER.md §6.5). */
 @Composable
-internal fun BaglantiResmi(tur: BaglantiTuru, takim: LevhaTakimi, modifier: Modifier = Modifier) {
+internal fun BaglantiResmi(tur: BaglantiTuru, modifier: Modifier = Modifier) {
+    val takim = murekkepTakimi()
     when (tur) {
         BaglantiTuru.HARITA -> Canvas(modifier) {
             haritaCiz(takim)
