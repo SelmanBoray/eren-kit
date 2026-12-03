@@ -17,7 +17,8 @@ package dev.eren.ajanda.gozlem
  * kez sayılır. PC bir pencere için aynı aralıkta iki ad yazmaz; bu yalnız bozuk günlükte olur.
  *
  * Budama: 400 gün genel budamayla, adlar `GozlemToplayici`'nın günlük budamasıyla (telefon saatinin sıçramasına
- * karşı güvenilen saatle; `MEDYA_AD` ile aynı yerde).
+ * karşı güvenilen saatle; `MEDYA_AD` ile aynı yerde). Defterde ad durdukça saatlik iş kurulu kalır
+ * ([PcKanalIstemcisi.saatlikGerekli], [adVar]): PC kapalıyken ya da eşleşme kalkınca da adlar 90 günü aşmaz.
  */
 class PcDefteri(private val depo: GozlemDeposu) {
 
@@ -74,6 +75,9 @@ class PcDefteri(private val depo: GozlemDeposu) {
     /** Video ve müzik adlarını [oncesiMs]'den eski kovalardan siler. */
     fun adlariBuda(oncesiMs: Long) = depo.buda(Defter.PC_AD, oncesiMs)
 
+    /** Telefonda PC'den gelmiş video ya da müzik adı var mı (budanmayı bekleyen). */
+    fun adVar(): Boolean = depo.ilkAn(Defter.PC_AD) != null
+
     companion object {
         /** Video ve müzik adlarının saklama süresi (`GozlemToplayici.MEDYA_AD_SAKLAMA_GUN` ile aynı söz). */
         const val AD_SAKLAMA_GUN = 90L
@@ -108,8 +112,10 @@ data class PcAyari(val acik: Boolean, val basliklar: Boolean? = null)
  * (tablo `gozlem-pckanal`: `"gozlem-"` motorundur; bir telefon kaynağının silinmesi imleci ve kuyruğu silmez).
  * Tablo her yazımda diske indirilir ([DosyaGozlemDeposu.tabloYaz]).
  *
- * @property cihaz bu hâlin ait olduğu eşleşmenin `device_id`'si; eşleşme değişince imleç ve kuyruk sıfırlanır
- *   (defter kalır).
+ * @property cihaz son eşleşmenin `device_id`'si (bilgi için; PC'yi [pcAnahtari] belirler).
+ * @property pcAnahtari bu hâlin ait olduğu PC: açık anahtarının SHA-256'sı ([PcKanalIstemcisi.parmakIzi]). Başka
+ *   PC'ye eşleşilince imleç, PC'nin bildirdikleri ve kuyruk sıfırlanır (defter kalır); aynı PC'ye yeniden
+ *   eşleşmek (yeni `device_id`) hiçbirini sıfırlamaz. `null`: bu sürümden önce yazılmış hâl.
  * @property sonVeriMs telefondaki en yeni PC kaydının bitişi (PC saati); yerel silmede sıfırlanır.
  * @property sonPcSaatiMs son başarılı bağlantıdaki `welcome.server_time_ms`.
  * @property saatFarkiMs son ölçülen `server_time_ms - telefon saati` (ham; [PcKanalDurumu.etkinSaatFarkiMs]).
@@ -117,6 +123,7 @@ data class PcAyari(val acik: Boolean, val basliklar: Boolean? = null)
  */
 data class PcKanalKaydi(
     val cihaz: String? = null,
+    val pcAnahtari: String? = null,
     val gunlukId: String? = null,
     val imlec: Long = 0,
     val sonDenemeMs: Long? = null,
@@ -139,7 +146,7 @@ data class PcKanalKaydi(
         fun p(k: String, v: Any?) {
             if (v != null) put(k, v.toString())
         }
-        p("cihaz", cihaz); p("gunluk_id", gunlukId); p("imlec", imlec)
+        p("cihaz", cihaz); p("pc_anahtari", pcAnahtari); p("gunluk_id", gunlukId); p("imlec", imlec)
         p("son_deneme", sonDenemeMs); p("son_basari", sonBasariMs); p("son_hata", sonHata?.name)
         p("saat_farki", saatFarkiMs); p("son_pc_saati", sonPcSaatiMs); p("son_veri", sonVeriMs)
         p("pc_acik", pcAcik); p("pc_basliklar", pcBasliklar)
@@ -150,6 +157,7 @@ data class PcKanalKaydi(
 
     companion object {
         const val TABLO = "gozlem-pckanal"
+        private val PC_ANAHTARI = Regex("^[0-9a-f]{64}$")
 
         fun oku(depo: GozlemDeposu): PcKanalKaydi = tablodan(depo.tablo(TABLO))
 
@@ -159,6 +167,7 @@ data class PcKanalKaydi(
             val ayarAcik = b("ayar_acik")
             return PcKanalKaydi(
                 cihaz = t["cihaz"],
+                pcAnahtari = t["pc_anahtari"]?.takeIf { PC_ANAHTARI.matches(it) },
                 gunlukId = t["gunluk_id"]?.takeIf { GozlemKanali.GUNLUK_ID.matches(it) },
                 imlec = l("imlec")?.coerceIn(0, GozlemKanali.AZAMI_SAYI) ?: 0,
                 sonDenemeMs = l("son_deneme"),

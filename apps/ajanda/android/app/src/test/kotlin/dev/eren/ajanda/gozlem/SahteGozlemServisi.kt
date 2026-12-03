@@ -14,7 +14,7 @@ import java.util.Base64
  * uymayan çerçeve servisteki gibi `gecersiz_mesaj` + kapanış alır ve [gecersizler]'e düşer (test bunun boş
  * kaldığını sınar). [acici] istemcinin soketi olur; [isle] gerçek soket testinde de aynı mantıkla kullanılır.
  */
-class SahteGozlemServisi(private val cihazAcik: PublicKey, val cihazId: String = "aj-1") {
+class SahteGozlemServisi(private val cihazAcik: PublicKey, var cihazId: String = "aj-1") {
     val pcAnahtari: KeyPair = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
     val pcAcikDer: ByteArray get() = pcAnahtari.public.encoded
 

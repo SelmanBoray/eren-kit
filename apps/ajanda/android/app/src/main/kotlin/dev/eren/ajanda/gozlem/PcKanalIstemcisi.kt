@@ -1,9 +1,11 @@
 package dev.eren.ajanda.gozlem
 
 import dev.eren.ajanda.kimlik.P256
+import java.security.MessageDigest
 import java.util.Base64
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.locks.ReentrantLock
 
 /*
@@ -114,7 +116,10 @@ enum class PcKanalHatasi {
     /** PC şemaya uymayan çerçeve yolladı. */
     PROTOKOL_HATASI,
 
-    /** PC telefonun çerçevesini reddetti (`gecersiz_mesaj`, `yetkisiz`, `kanal_desteklenmiyor`...): istemci hatası. */
+    /**
+     * PC telefonun çerçevesini reddetti (`gecersiz_mesaj`, `yetkisiz`, `kanal_desteklenmiyor`...) ya da telefonda
+     * beklenmeyen yerel hata oldu (disk yazılamadı, Keystore imzalayamadı, `device_id` şemaya uymadı): istemci hatası.
+     */
     ISTEMCI_HATASI,
 }
 
@@ -227,14 +232,18 @@ class PcKanalIstemcisi(
      * "PC verisini sil": telefondaki kopyayı hemen siler, PC'deki kopyanın silinmesini kalıcı kuyruğa koyar (ilk
      * bağlantıda `iste`'den önce gider; böylece baştan çekme silineni geri getirmez). Süren çekme bundan sonra
      * hiçbir parça yazmaz.
+     *
+     * Sıra: önce kuyruk (diske inerek), sonra telefondaki kopya. Arada süreç ölürse PC'deki silme kaybolmaz; yarım
+     * kalan yerel silmeyi sonraki çekme tamamlar ([cekIc]: kuyrukta silme varken telefona PC kaydı yazılmaz, defterde
+     * kalan her şey silinmesi istenmiş veridir).
      */
     fun sil(kapsam: SilKapsami = SilKapsami.PC) {
         synchronized(hal) {
-            defter.sil(kapsam)
             degistir { h ->
                 val birlesik = if (h.sil == SilKapsami.HEPSI || kapsam == SilKapsami.HEPSI) SilKapsami.HEPSI else SilKapsami.PC
                 h.copy(sil = birlesik, silNo = h.silNo + 1, nesil = h.nesil + 1, sonVeriMs = null, durmusAdayVeriMs = null, durmusAdayPcMs = null)
             }
+            defter.sil(kapsam)
         }
     }
 
@@ -243,11 +252,7 @@ class PcKanalIstemcisi(
     /** Ekranın durumu. Eşleşmeyi kimlikten okur (çekirdeğe sorabilir): ana iş parçacığından çağırma. */
     fun durum(): PcKanalDurumu {
         val h = oku()
-        val eslesti = try {
-            kimlik.eslesme() != null
-        } catch (_: Exception) {
-            false
-        }
+        val eslesti = eslestiMi()
         val acik = h.ayar?.acik ?: h.pcAcik
         val ozet = when {
             !eslesti || h.sonHata == PcKanalHatasi.CIHAZ_BILINMIYOR -> PcKanalOzeti.ESLESMEDI
@@ -292,11 +297,24 @@ class PcKanalIstemcisi(
     fun sonDenemeMs(): Long? = oku().sonDenemeMs
 
     /**
-     * Saatlik işte çekmeye değer mi: PC kaynağı (bildiğimiz kadarıyla ya da bekleyen istekle) açık, ya da kuyrukta
-     * istek var. PC'ye hiç bağlanmamış ya da kaynağı kapalı telefon saatlik işte uyandırılmaz; Kulis açılınca yine
-     * bakılır.
+     * Saatlik işte çekmeye değer mi: telefon eşleşmiş ve PC kaynağı (bildiğimiz kadarıyla ya da bekleyen istekle)
+     * açık, ya da kuyrukta istek var. PC'ye hiç bağlanmamış, kaynağı kapalı ya da eşleşmesi kaldırılmış telefon
+     * saatlik işte uyandırılmaz; Kulis açılınca yine bakılır. Eşleşmeyi kimlikten okur: ana iş parçacığından çağırma.
      */
-    fun saatlikGerekli(): Boolean = oku().let { h -> h.ayar != null || h.sil != null || h.pcAcik == true }
+    fun cekmeGerekli(): Boolean = oku().let { h -> h.ayar != null || h.sil != null || h.pcAcik == true } && eslestiMi()
+
+    /**
+     * Saatlik iş PC için kurulu kalmalı mı: çekme gerekli, ya da telefonda PC'den gelmiş video ve müzik adı var
+     * (90 günlük budamaları toplama işindedir; iş kalkarsa adlar sözden uzun yaşardı). Kuyruk eşleşme kalkınca da
+     * saklanır: aynı PC'ye yeniden eşleşince gider (uygulama açılışı işi yeniden kurar).
+     */
+    fun saatlikGerekli(): Boolean = cekmeGerekli() || defter.adVar()
+
+    private fun eslestiMi(): Boolean = try {
+        kimlik.eslesme() != null
+    } catch (_: Exception) {
+        false
+    }
 
     private fun durmus(h: PcKanalKaydi): Boolean {
         val aday = h.durmusAdayPcMs ?: return false
@@ -309,11 +327,21 @@ class PcKanalIstemcisi(
     fun cek(): CekmeSonucu {
         if (!cekmeKilidi.tryLock()) return CekmeSonucu.Suruyor
         try {
-            val sonuc = cekIc()
+            val sonuc = try {
+                cekIc()
+            } catch (e: Exception) {
+                // Soket açılmadan önceki beklenmeyen hata (disk okunamadı ya da yazılamadı).
+                if (e is InterruptedException) Thread.currentThread().interrupt()
+                CekmeSonucu.Basarisiz(PcKanalHatasi.ISTEMCI_HATASI)
+            }
             // Eşleşmemiş telefonda hiçbir şey yazılmaz (yalnız telefon kaynaklı Kulis eskisi gibi kalır; durum
             // eşleşmeyi her seferinde kimlikten okur).
             if (sonuc is CekmeSonucu.Basarisiz && sonuc.hata != PcKanalHatasi.ESLESMEDI) {
-                degistir { it.copy(sonDenemeMs = saat(), sonHata = sonuc.hata) }
+                try {
+                    degistir { it.copy(sonDenemeMs = saat(), sonHata = sonuc.hata) }
+                } catch (_: Exception) {
+                    // disk yazılamıyor: sonuç yine döner
+                }
             }
             return sonuc
         } finally {
@@ -330,14 +358,16 @@ class PcKanalIstemcisi(
     }
 
     private fun cekIc(): CekmeSonucu {
+        // Kuyrukta silme varken telefona PC kaydı yazılmaz (`sil` her bağlantıda `iste`'den önce gider): defterde bir
+        // şey kaldıysa yerel silme yarıda kalmıştır (kuyruk yazıldı, süreç öldü). PC'ye ulaşılmasa da tamamlanır.
+        synchronized(hal) { oku().sil?.let { defter.sil(it) } }
         val es = try {
             kimlik.eslesme()
         } catch (_: Exception) {
             null
         } ?: return CekmeSonucu.Basarisiz(PcKanalHatasi.ESLESMEDI)
         val pcAnahtari = es.pcAcikAnahtari ?: return CekmeSonucu.Basarisiz(PcKanalHatasi.PC_ANAHTARI_YOK)
-        // Eşleşme değiştiyse eski PC'nin imleci ve kuyruğu bu PC'ye taşınmaz; defter kalır.
-        degistir { h -> if (h.cihaz == null || h.cihaz == es.deviceId) h.copy(cihaz = es.deviceId) else PcKanalKaydi(cihaz = es.deviceId, nesil = h.nesil + 1, saatFarkiMs = h.saatFarkiMs) }
+        degistir { it.eslesmeyeGore(es.deviceId, parmakIzi(pcAnahtari)) }
         val bitis = System.nanoTime() + ayarlar.toplamSureMs * 1_000_000
         val b = Baglanti(bitis)
         try {
@@ -349,7 +379,34 @@ class PcKanalIstemcisi(
         } catch (_: Kesildi) {
             b.kapat(1000)
             return CekmeSonucu.Kesildi
+        } catch (e: Exception) {
+            // Beklenmeyen hata (disk dolu, Keystore imzada düştü, şemaya uymayan device_id): soket açık bırakılmaz,
+            // son hata yazılır ([cek]).
+            b.kapat(1011)
+            if (e is InterruptedException) Thread.currentThread().interrupt()
+            return CekmeSonucu.Basarisiz(PcKanalHatasi.ISTEMCI_HATASI)
+        } catch (t: Throwable) {
+            b.iptal()
+            throw t
         }
+    }
+
+    /**
+     * Kanal hâlinin bu eşleşmeye göre hâli. "Hangi PC" sorusunu PC'nin açık anahtarı yanıtlar, `device_id` değil:
+     * aynı PC'ye yeniden eşleşmek yeni `device_id` verir, ama PC'nin günlüğü, imleç onayı ve `sil` cihaz başına
+     * değil PC başınadır (GOZLEM.md "Birden çok ajanda cihazı"). Öyleyse:
+     * - Aynı PC: hâl olduğu gibi kalır; bekleyen `sil` ve `ayar` o PC'ye gider (eşleşmeyi kaldırıp yeniden kurmak
+     *   silinen verinin geri gelmesine ya da kapatma isteğinin kaybolmasına yol açmaz), imleç geçerlidir.
+     * - Başka PC: eski PC'nin kuyruğu ona gitmez (onun verisini silmek ya da kaynağını kapatmak yanlış olurdu) ve
+     *   düşer; imleç ve PC'nin bildirdikleri sıfırlanır; telefondaki defter kalır (eski PC'den gelmiş kayıtlar
+     *   kullanıcının geçmişidir; "PC verisini sil" onları da siler).
+     * - Anahtarı yazılmamış eski hâl (bu sürümden önce): `device_id`'ye bakılır (eski davranış; başka PC'ye yanlışlıkla
+     *   silme yollamamak için temkinli taraf).
+     */
+    private fun PcKanalKaydi.eslesmeyeGore(deviceId: String, parmak: String): PcKanalKaydi {
+        val ayniPc = if (pcAnahtari != null) pcAnahtari == parmak else cihaz == null || cihaz == deviceId
+        return if (ayniPc) copy(cihaz = deviceId, pcAnahtari = parmak)
+        else PcKanalKaydi(cihaz = deviceId, pcAnahtari = parmak, nesil = nesil + 1, saatFarkiMs = saatFarkiMs)
     }
 
     private fun oturum(b: Baglanti, es: PcEslesmesi, pcAnahtari: ByteArray, bitis: Long): CekmeSonucu {
@@ -450,9 +507,18 @@ class PcKanalIstemcisi(
 
     // ---- bağlantı ------------------------------------------------------------------------------------------------
 
-    /** Olayları sıraya koyan tek bağlantı; [al] yanıtı süre sınırıyla bekler. */
+    /**
+     * Olayları sıraya koyan tek bağlantı; [al] yanıtı süre sınırıyla bekler. Bellek sınırlı: tek mesaj soketin
+     * sınırında ([OkHttpGozlemSoketAcici.AZAMI_MESAJ_BAYT]), okunmamış mesaj sayısı [AZAMI_BEKLEYEN_MESAJ]'da.
+     */
     private inner class Baglanti(private val bitis: Long) : GozlemSoketDinleyicisi {
         private val olaylar = LinkedBlockingQueue<Any>()
+        private val bekleyenMesaj = AtomicInteger()
+
+        @Volatile
+        private var tasti = false
+
+        @Volatile
         private var soket: GozlemSoketi? = null
 
         override fun acildi() {
@@ -460,6 +526,15 @@ class PcKanalIstemcisi(
         }
 
         override fun mesaj(metin: String) {
+            if (tasti) return
+            // PC her isteğe tek yanıt verir: okunmadan birikenler birkaçı aşıyorsa karşıdaki PC değil ya da bozuk
+            // (kimlikten önce de olabilir). Kalanı belleğe alınmaz, soket kesilir.
+            if (bekleyenMesaj.incrementAndGet() > AZAMI_BEKLEYEN_MESAJ) {
+                tasti = true
+                olaylar += TASTI
+                soket?.iptal()
+                return
+            }
             olaylar += metin
         }
 
@@ -511,8 +586,12 @@ class PcKanalIstemcisi(
         }
 
         private fun sonraki(): Any {
+            if (tasti) throw KanalHatasi(PcKanalHatasi.PROTOKOL_HATASI)
             val kalan = minOf(ayarlar.yanitSuresiMs * 1_000_000, bitis + ayarlar.yanitSuresiMs * 1_000_000 - System.nanoTime())
-            return olaylar.poll(kalan.coerceAtLeast(0), TimeUnit.NANOSECONDS) ?: throw KanalHatasi(PcKanalHatasi.ULASILAMADI)
+            val o = olaylar.poll(kalan.coerceAtLeast(0), TimeUnit.NANOSECONDS) ?: throw KanalHatasi(PcKanalHatasi.ULASILAMADI)
+            if (o === TASTI) throw KanalHatasi(PcKanalHatasi.PROTOKOL_HATASI)
+            if (o is String) bekleyenMesaj.decrementAndGet()
+            return o
         }
 
         fun kapat(kod: Int) {
@@ -526,6 +605,14 @@ class PcKanalIstemcisi(
 
     companion object {
         private val ACILDI = Any()
+        private val TASTI = Any()
+
+        /** Okunmamış en çok bu kadar mesaj tutulur (PC her isteğe tek yanıt verir; fazlası sel sayılır). */
+        const val AZAMI_BEKLEYEN_MESAJ = 4
+
+        /** PC'nin kimliği: açık anahtarının (SPKI DER) SHA-256'sı, onaltılık ([PcKanalKaydi.pcAnahtari]). */
+        internal fun parmakIzi(der: ByteArray): String =
+            MessageDigest.getInstance("SHA-256").digest(der).joinToString("") { "%02x".format(it) }
 
         /** GOZLEM.md "Saat farkı": 30 saniyenin altı yok sayılır, 5 dakikanın üstü "saat uyuşmuyor". */
         const val SAAT_YOK_SAY_MS = 30_000L

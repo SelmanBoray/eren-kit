@@ -4,6 +4,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -350,20 +351,162 @@ class PcKanalUctanUcaTest {
         assertEquals(T0 + 60 * 60_000L, d.sonVeriMs)
     }
 
+    /**
+     * İnceleme 1: aynı PC'ye yeniden eşleşmek (yeni `device_id`, PC'nin anahtarı aynı) bekleyen silmeyi ve kapatmayı
+     * düşürmez, imleci sıfırlamaz. PC'nin günlüğü, imleç onayı ve `sil` cihaz başına değil PC başınadır (GOZLEM.md
+     * "Birden çok ajanda cihazı"): kuyruk aynı PC'ye gitmelidir.
+     */
     @Test
-    fun eslesmeDegisinceImlecVeKuyrukTasinmazDefterKalir() {
+    fun ayniPcyeYenidenEslesinceKuyrukVeImlecKalir() {
+        servis.pcAcik = true
+        yaz(5)
+        val ist = istemci()
+        ist.cek()
+        servis.erisilemez = true
+        ist.ayarIste(acik = false)
+        ist.sil()
+        assertEquals(CekmeSonucu.Basarisiz(PcKanalHatasi.ULASILAMADI), ist.cek())
+        // Eşleşme kaldırıldı, sonra aynı PC'ye yeniden eşleşildi.
+        kimlik.eslesti = false
+        assertEquals(CekmeSonucu.Basarisiz(PcKanalHatasi.ESLESMEDI), ist.cek())
+        kimlik.eslesti = true
+        kimlik.deviceId = "aj-2"
+        servis.cihazId = "aj-2"
+        servis.erisilemez = false
+        servis.gelenler.clear()
+        assertTrue(ist.cek() is CekmeSonucu.Tamam)
+        assertEquals(listOf("hello", "auth_response", "ayar", "sil", "iste"), turler())
+        assertEquals(5L, isteler().single()["sonra_sira"])
+        assertFalse("kapatma PC'ye gitti", servis.pcAcik)
+        assertTrue("PC'deki kopya silindi", servis.kayitlar.isEmpty())
+        assertTrue("silinen geri gelmedi", hepsi(ist).isEmpty())
+        assertNull(ist.durum().bekleyenSil)
+        assertNull(ist.durum().bekleyenAyar)
+    }
+
+    /**
+     * Gerçekten başka bir PC (başka anahtar): eski PC'nin kuyruğu ona gitmez (onun verisini silmek, onu kapatmak
+     * yanlış olurdu), imleç baştan; eski PC'den gelmiş kayıtlar kullanıcının geçmişidir, telefonda kalır.
+     */
+    @Test
+    fun baskaPcyeEslesinceKuyrukTasinmazDefterKalir() {
         yaz(5)
         val ist = istemci()
         ist.cek()
         ist.ayarIste(acik = true)
         servis.erisilemez = true
         ist.cek()
-        val kimlik2 = SahteKimlik("aj-2")
-        val servis2 = SahteGozlemServisi(kimlik2.anahtar.public, "aj-2").also { kimlik2.pcAcik = it.pcAcikDer }
-        val ist2 = PcKanalIstemcisi(depo, kimlik2, servis2.acici, { simdi })
+        val servis2 = SahteGozlemServisi(kimlik.anahtar.public, "aj-2").also { kimlik.pcAcik = it.pcAcikDer }
+        servis2.yaz(dilim(100))
+        kimlik.deviceId = "aj-2"
+        val ist2 = PcKanalIstemcisi(depo, kimlik, servis2.acici, { simdi })
         assertTrue(ist2.cek() is CekmeSonucu.Tamam)
         assertFalse(servis2.gelenler.any { "\"ayar\"" in it })
         assertEquals(0L, (KanalJson.oku(servis2.gelenler.first { "\"iste\"" in it }) as Map<String, Any?>)["sonra_sira"])
-        assertEquals(5, hepsi(ist2).size)
+        assertEquals(6, hepsi(ist2).size)
+        assertNull(ist2.durum().bekleyenAyar)
+
+        // Bekleyen silme de başka PC'ye gitmez: onun verisi silinmez.
+        servis2.erisilemez = true
+        ist2.sil()
+        ist2.cek()
+        val servis3 = SahteGozlemServisi(kimlik.anahtar.public, "aj-3").also { kimlik.pcAcik = it.pcAcikDer }
+        servis3.yaz(dilim(200))
+        kimlik.deviceId = "aj-3"
+        val ist3 = PcKanalIstemcisi(depo, kimlik, servis3.acici, { simdi })
+        assertTrue(ist3.cek() is CekmeSonucu.Tamam)
+        assertFalse(servis3.gelenler.any { "\"sil\"" in it })
+        assertEquals(1, servis3.kayitlar.size)
+        assertEquals(listOf(dilim(200)), hepsi(ist3))
+        assertNull(ist3.durum().bekleyenSil)
+    }
+
+    /** Diskte yazılamayan, yerel silmesi yarıda kalan depo (süreç ölümü ya da disk dolu yerine). */
+    private class ArizaliDepo(private val ic: GozlemDeposu) : GozlemDeposu by ic {
+        var ekleAtar = false
+        var silAtar = false
+
+        override fun ekle(defter: Defter, satirlar: List<HamSatir>): Int {
+            if (ekleAtar) throw IllegalStateException("disk dolu")
+            return ic.ekle(defter, satirlar)
+        }
+
+        override fun defteriSil(defter: Defter) {
+            if (silAtar) throw IllegalStateException("süreç öldü")
+            ic.defteriSil(defter)
+        }
+    }
+
+    /** İnceleme 3: beklenmeyen hata (disk, Keystore, uymayan `device_id`) soketi kapatır ve son hata olarak yazılır. */
+    @Test
+    fun beklenmeyenHatadaSoketKapanirSonHataYazilir() {
+        yaz(5)
+        val ariza = ArizaliDepo(depo)
+        ariza.ekleAtar = true
+        val ist = PcKanalIstemcisi(ariza, kimlik, servis.acici, { simdi })
+        assertEquals(CekmeSonucu.Basarisiz(PcKanalHatasi.ISTEMCI_HATASI), ist.cek())
+        assertEquals(listOf(1011), servis.kapanislar)
+        assertEquals(PcKanalHatasi.ISTEMCI_HATASI, ist.durum().sonHata)
+
+        val imzasiz = PcKanalIstemcisi(depo, object : PcKimligi by kimlik {
+            override fun imzala(veri: ByteArray): ByteArray = throw IllegalStateException("keystore")
+        }, servis.acici, { simdi })
+        assertEquals(CekmeSonucu.Basarisiz(PcKanalHatasi.ISTEMCI_HATASI), imzasiz.cek())
+        assertEquals(listOf(1011, 1011), servis.kapanislar)
+
+        kimlik.deviceId = "şemaya uymayan kimlik"
+        assertEquals(CekmeSonucu.Basarisiz(PcKanalHatasi.ISTEMCI_HATASI), istemci().cek())
+        assertEquals(listOf(1011, 1011, 1011), servis.kapanislar)
+        assertEquals(PcKanalOzeti.HATA, istemci().durum().ozet)
+    }
+
+    /** İnceleme 4: yerel kopya silinirken süreç ölse de PC'deki silme isteği kaybolmaz; yerel kopya sonra silinir. */
+    @Test
+    fun silmeYarimKalirsaPcIstegiKaybolmazYerelKopyaSonraSilinir() {
+        yaz(5)
+        istemci().cek()
+        val ariza = ArizaliDepo(depo)
+        val ist = PcKanalIstemcisi(ariza, kimlik, servis.acici, { simdi })
+        ariza.silAtar = true
+        assertThrows(IllegalStateException::class.java) { ist.sil() }
+        assertEquals("PC'deki silme kuyrukta", SilKapsami.PC, PcKanalKaydi.oku(depo).sil)
+
+        // Yeni süreç: PC'ye ulaşılamasa da yerel kopya ilk çekmede silinir.
+        servis.erisilemez = true
+        val sonra = istemci()
+        sonra.cek()
+        assertTrue(hepsi(sonra).isEmpty())
+        servis.erisilemez = false
+        servis.gelenler.clear()
+        assertTrue(sonra.cek() is CekmeSonucu.Tamam)
+        assertEquals(listOf("hello", "auth_response", "sil", "iste"), turler())
+        assertTrue(servis.kayitlar.isEmpty())
+        assertTrue(hepsi(sonra).isEmpty())
+    }
+
+    /**
+     * İnceleme 5 ve 6: eşleşme kalkınca saatlik iş PC için kurulu kalmaz; ama telefonda PC'den gelmiş video ve müzik
+     * adı varsa 90 günlük budama için kalır (budama toplama işindedir).
+     */
+    @Test
+    fun eslesmeKalkincaSaatlikIsKalmazPcAdlariBudanacaksaKalir() {
+        servis.pcAcik = true
+        yaz(3)
+        val ist = istemci()
+        ist.cek()
+        assertTrue(ist.cekmeGerekli())
+        assertTrue(ist.saatlikGerekli())
+        kimlik.eslesti = false
+        assertFalse("eşleşmesiz telefon saatlik işte çekmez", ist.cekmeGerekli())
+        assertFalse("iş PC için kurulu kalmaz", ist.saatlikGerekli())
+
+        kimlik.eslesti = true
+        servis.yaz(dilim(10, baslik = "Gizli Video"))
+        ist.cek()
+        kimlik.eslesti = false
+        assertFalse(ist.cekmeGerekli())
+        assertTrue("PC adları budanana dek iş kalır", ist.saatlikGerekli())
+        depo.buda(Defter.PC_AD, Long.MAX_VALUE)
+        assertFalse(ist.saatlikGerekli())
     }
 }
