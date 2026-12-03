@@ -170,6 +170,7 @@ class GozlemIsi : JobService() {
             try {
                 motor = Gozlem.motor(u)
                 motor.topla()
+                dev.eren.ajanda.ezber.Ezber.gunlukHesap(u) // günün ilk çalışmasında Ezber maddeleri (kendi hatasını yutar)
             } catch (e: Exception) {
                 Log.w("AjandaGozlem", "periyodik toplama düştü (${e.javaClass.simpleName})")
             } finally {

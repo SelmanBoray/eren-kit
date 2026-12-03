@@ -64,6 +64,9 @@ interface GozlemDeposu {
 
     /** Her yazımda artar; hesap önbellekleri bununla bayatlar. */
     val surum: Long
+
+    /** [at]'ın doğru döndüğü satırları siler (Ezber'in "Unut"u: bir nesnenin ham verisi). Döner: silinen satır sayısı. */
+    fun ayikla(defter: Defter, at: (HamSatir) -> Boolean): Int
 }
 
 /** Tablo ve satır gövdelerinde sekme ve satır sonu kaçışı (saf). */
@@ -283,6 +286,35 @@ class DosyaGozlemDeposu(private val kok: File) : GozlemDeposu {
         }
         if (silindi) _surum++
     }
+
+    /** Kova kova: bozuk (ayrıştırılamayan) satır kalır; kalan satırlar geçici dosyaya yazılıp yerine taşınır. */
+    @Synchronized
+    override fun ayikla(defter: Defter, at: (HamSatir) -> Boolean): Int {
+        var silinen = 0
+        defterDizini(defter).listFiles()?.filter { it.isFile && it.name.endsWith(".tsv") }?.forEach { f ->
+            val satirlar = f.readLines(Charsets.UTF_8).filter { it.isNotEmpty() }
+            val kalan = satirlar.filterNot { satir ->
+                val sekme = satir.indexOf('\t')
+                val an = if (sekme > 0) satir.substring(0, sekme).toLongOrNull() else null
+                an != null && at(HamSatir(an, satir.substring(sekme + 1)))
+            }
+            if (kalan.size == satirlar.size) return@forEach
+            silinen += satirlar.size - kalan.size
+            if (kalan.isEmpty()) {
+                f.delete()
+                return@forEach
+            }
+            val gecici = File(f.parentFile, f.name + ".yeni")
+            gecici.writeText(kalan.joinToString("") { "$it\n" }, Charsets.UTF_8)
+            try {
+                Files.move(gecici.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+            } catch (e: AtomicMoveNotSupportedException) {
+                Files.move(gecici.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
+        }
+        if (silinen > 0) _surum++
+        return silinen
+    }
 }
 
 /** Bellek deposu: testler, önizleme ve örnek veri ([OrnekGozlem]) için. Davranışı [DosyaGozlemDeposu] ile aynı. */
@@ -356,5 +388,16 @@ class BellekGozlemDeposu : GozlemDeposu {
             }
         }
         if (degisti) _surum++
+    }
+
+    @Synchronized
+    override fun ayikla(defter: Defter, at: (HamSatir) -> Boolean): Int {
+        val liste = defterler[defter] ?: return 0
+        val silinecek = liste.filter(at)
+        if (silinecek.isEmpty()) return 0
+        liste.removeAll(silinecek.toSet())
+        anahtarlar[defter]?.removeAll(silinecek.map { "${it.anMs}\t${it.govde}" }.toSet())
+        _surum++
+        return silinecek.size
     }
 }
