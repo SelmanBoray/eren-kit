@@ -399,7 +399,7 @@ describe("kulis: denetim noktası ve boşluk (§5.1, §5.2)", () => {
     const o2 = ortam({ disk: o.disk, baslangicMs: T0 + 2 * DK + 30 * SN });
     await o2.kulis.baslat();
     assert.deepEqual(
-      o2.kayitlar().map((k) => [k.sira, k.tip, k.bas_ms - T0, k.bit_ms - T0]),
+      o2.kayitlar().map((k) => [k.sira, k.tip, (k as KulisKayit).bas_ms - T0, (k as KulisKayit).bit_ms - T0]),
       [
         [1, "pc_dilim", 5 * SN, 60 * SN],
         [2, "pc_hal", 5 * SN, 60 * SN],
@@ -484,7 +484,7 @@ describe("kulis: denetim noktası ve boşluk (§5.1, §5.2)", () => {
     assert.equal((o.disk.dosyalar.get("durum.json") as string).includes("Ozel Belgesel"), false);
     assert.deepEqual(o2.durum()?.pc, { calisiyor: false, son_ornek_ms: null, acik: [] });
     // Açıkken toplanan kısım kaybolmadı: ömür kurallarına bağlı günlük kaydı oldu.
-    assert.deepEqual(o2.kayitlar().map((k) => [k.sira, k.tip, k.bas_ms - T0, k.bit_ms - T0]), [
+    assert.deepEqual(o2.kayitlar().map((k) => [k.sira, k.tip, (k as KulisKayit).bas_ms - T0, (k as KulisKayit).bit_ms - T0]), [
       [1, "pc_dilim", 5 * SN, 60 * SN],
       [2, "pc_hal", 5 * SN, 60 * SN],
     ]);

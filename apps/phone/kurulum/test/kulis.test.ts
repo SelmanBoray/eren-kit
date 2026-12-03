@@ -76,6 +76,7 @@ describe("eren kulis durum", () => {
       "  Günlük       : kimlik 01234567, 2 gün dosyası",
       "  Toplanan     : uygulama adı (exe adıyla), başlangıç ve bitiş anı, tanınan site adı; PC'nin açık (izlenen), kilitli, uykuda ve kapalı olduğu aralıklar",
       "  Tarayıcı     : gizli pencere yalnız Edge ve Firefox'ta tanınır; Chrome, Brave, Opera ve Vivaldi'de site adı yazılır",
+      "  Siteler      : kapalı (tarayıcı geçmişi okunmuyor; açmak için: eren kulis pc siteler ac)",
       "  Saklama      : teslim alınmayan kayıt PC'de 60 güne kadar durur; teslim alınan 7 gün sonra silinir",
       '  Elle silme   : eren kulis pc kapat; Yoklayıcı satırı "çalışmıyor" olana dek bekle (erken silinirse servis son açık kaydı yeniden yazar); sonra gunluk klasörünü ve durum.json dosyasını sil',
     ]);
@@ -230,6 +231,61 @@ describe("eren kulis pc", () => {
       const s = await calistir(args);
       assert.equal(s.kod, 0);
       assert.ok(s.cikti[0]?.startsWith("Kullanım: eren kulis"));
+    }
+  });
+});
+
+describe("eren kulis pc siteler (Z10)", () => {
+  it("ac/kapat yalnız siteler anahtarını değiştirir; pc ac ve pc kapat onu korur", async () => {
+    const disk = sahteDisk({ "ayar.json": '{"pc":{"acik":true,"basliklar":false}}' });
+    assert.equal((await calistir(["pc", "siteler", "ac"], disk)).kod, 0);
+    assert.deepEqual(kulisAyariCoz(disk.dosyalar.get("ayar.json") ?? null), { pc: { acik: true, basliklar: false, siteler: true } });
+    await calistir(["pc", "kapat"], disk);
+    assert.deepEqual(kulisAyariCoz(disk.dosyalar.get("ayar.json") ?? null), { pc: { acik: false, basliklar: false, siteler: true } });
+    await calistir(["pc", "ac"], disk);
+    assert.deepEqual(kulisAyariCoz(disk.dosyalar.get("ayar.json") ?? null), { pc: { acik: true, basliklar: true, siteler: true } });
+    await calistir(["pc", "siteler", "kapat"], disk);
+    assert.deepEqual(kulisAyariCoz(disk.dosyalar.get("ayar.json") ?? null), { pc: { acik: true, basliklar: true } });
+  });
+
+  it("ac iletisi toplananı dar anlatmaz: alan adı, an ve sayı, arama metninin tamamı, motorlar; saklanmayanlar", async () => {
+    const cikti = (await calistir(["pc", "siteler", "ac"], sahteDisk({ "ayar.json": '{"pc":{"acik":true,"basliklar":true}}' }))).cikti.join("\n");
+    for (const soz of [
+      "alan adı",
+      "ziyaret anı",
+      "ziyaret sayısı",
+      "arama kutusuna yazdığın metnin tamamı",
+      "Google",
+      "YouTube",
+      "Firefox",
+      "sayfa adresi",
+      "sayfa başlığı",
+      "eşitlenen",
+      "önceki geçmiş",
+      "Gizli pencere",
+      "60 gün",
+    ]) {
+      assert.ok(cikti.includes(soz), soz);
+    }
+  });
+
+  it("PC kullanımı kapalıyken açılırsa bunu söyler; durum satırı ve yardım siteleri anlatır", async () => {
+    const s = await calistir(["pc", "siteler", "ac"]);
+    assert.ok(s.cikti[0]?.includes("PC kullanımı kapalı"));
+    const acik = durumSatirlari({ kok: "K", ayar: { pc: { acik: true, basliklar: true, siteler: true } }, durum: DURUM, gunDosyasi: 2, simdiMs: T });
+    assert.equal(acik[2]?.startsWith("  Yoklayıcı"), true);
+    assert.ok(acik.some((x) => x.startsWith("  Siteler      : açık")));
+    const kapali = durumSatirlari({ kok: "K", ayar: { pc: { acik: true, basliklar: true } }, durum: DURUM, gunDosyasi: 2, simdiMs: T });
+    assert.ok(kapali.some((x) => x.startsWith("  Siteler      : kapalı")));
+    const yardim = (await calistir(["yardim"])).cikti.join("\n");
+    for (const soz of ["pc siteler ac|kapat", "alan adı", "arama metni", "Sayfa adresi, sayfa başlığı"]) assert.ok(yardim.includes(soz), soz);
+  });
+
+  it("bilinmeyen alt seçenek 2 döner, dosya yazmaz", async () => {
+    for (const args of [["pc", "siteler"], ["pc", "siteler", "ac", "--hepsi"], ["pc", "siteler", "belki"]]) {
+      const s = await calistir(args);
+      assert.equal(s.kod, 2, args.join(" "));
+      assert.equal(s.disk.dosyalar.size, 0);
     }
   });
 });

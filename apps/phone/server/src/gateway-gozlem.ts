@@ -14,17 +14,25 @@
  */
 import {
   ESKI_CIHAZ_KAPSAMI,
+  GOZLEM_CERCEVE_SEMALARI,
   GOZLEM_SINIRLARI,
+  GOZLEM_SURUM_KAYIT_TIPLERI,
   GOZLEM_SURUMU,
-  GozlemAsagi,
-  GozlemKaydi,
   gozlemKapsamdaMi,
   gozlemKimlikImzaMetni,
   gozlemYukariCoz,
   semaylaDenetle,
   utf8Bayt,
 } from "@eren/protocol";
-import type { GozlemKanalHatasi, GozlemYukari, HataKodu } from "@eren/protocol";
+import type {
+  GozlemKaydi,
+  GozlemKanalHatasi,
+  GozlemKaynakHali,
+  GozlemSurumluAsagi,
+  GozlemSurumluYukari,
+  GozlemSurumNo,
+  HataKodu,
+} from "@eren/protocol";
 import type {
   AnahtarPortu,
   CihazKaydi,
@@ -38,10 +46,16 @@ import type {
   ZamanlayiciPortu,
 } from "./sozlesme.ts";
 
-type Hello = Extract<GozlemYukari, { type: "hello" }>;
-type Iste = Extract<GozlemYukari, { type: "iste" }>;
-type Ayar = Extract<GozlemYukari, { type: "ayar" }>;
-type Sil = Extract<GozlemYukari, { type: "sil" }>;
+type Hello = Extract<GozlemSurumluYukari, { type: "hello" }>;
+type Iste = Extract<GozlemSurumluYukari, { type: "iste" }>;
+type Ayar = Extract<GozlemSurumluYukari, { type: "ayar" }>;
+type Sil = Extract<GozlemSurumluYukari, { type: "sil" }>;
+/** Yollanacak çerçeve, `v`'siz: sürümü bağlantınınkidir. */
+type Asagi = GozlemSurumluAsagi extends infer M ? (M extends { v: number } ? Omit<M, "v"> : never) : never;
+
+/** Kaynak hâlini bağlantının sürümüne indirir: sürüm 1 `siteler`'i tanımaz (katı şema), ona hiç yazılmaz. */
+const kaynaklarSurumde = (v: GozlemSurumNo, liste: readonly GozlemKaynakHali[]): GozlemKaynakHali[] =>
+  v === 1 ? liste.map(({ siteler: _siteler, ...k }) => k) : [...liste];
 
 /** Bağlantı başına sırada bekleyebilecek en çok çerçeve; telefon yanıtı bekleyip yollar, fazlası kapanır. */
 export const GOZLEM_BEKLEYEN_CERCEVE = 4;
@@ -102,12 +116,16 @@ const AYAR_PENCERESI_MS = 60_000;
 
 interface Baglanti {
   readonly b: TamponluWs;
+  /** `hello`'nun `v`'si; o ana dek `null` (ret çerçevesi en yeni sürümle gider). */
+  surum: GozlemSurumNo | null;
   asama: Asama;
   sureIptal: IptalEt | null;
   kimlik: Kimlik | null;
   /** Bağlantının iş sırası; `bekleyen` sıradaki iş sayısı. */
   sira: Promise<void>;
   bekleyen: number;
+  /** Bu bağlantıda `iste` işlendi mi: imleç yalnız ilk istekte geri alınabilir (`GozlemOkumaIstegi.ilk`). */
+  isteGeldi: boolean;
 }
 
 const kapanisKodu = (code: HataKodu): number => {
@@ -129,6 +147,7 @@ export const gozlemKanaliKur = (d: GozlemKanaliBagimliliklari): GozlemKanali => 
   };
 
   const acik = (g: Baglanti): boolean => g.asama.ad !== "kapali";
+  const surumu = (g: Baglanti): GozlemSurumNo => g.surum ?? GOZLEM_SURUMU;
 
   const birak = (g: Baglanti): void => {
     g.asama = { ad: "kapali" };
@@ -140,7 +159,7 @@ export const gozlemKanaliKur = (d: GozlemKanaliBagimliliklari): GozlemKanali => 
   const reddet = (g: Baglanti, code: GozlemKanalHatasi): void => {
     if (!acik(g)) return;
     gunluk.uyari("gateway", "baglanti_ret", { kanal: "gozlem", code });
-    g.b.gonder(JSON.stringify({ v: GOZLEM_SURUMU, type: "error", code }));
+    g.b.gonder(JSON.stringify({ v: g.surum ?? GOZLEM_SURUMU, type: "error", code }));
     birak(g);
     g.b.kapat(kapanisKodu(code), code);
   };
@@ -149,9 +168,11 @@ export const gozlemKanaliKur = (d: GozlemKanaliBagimliliklari): GozlemKanali => 
    * Çerçeveyi kablo şemasından geçirip yollar. Tutmazsa kabloya çıkmaz, bağlantı `ic_hata` ile kapanır;
    * günlüğe yalnız tür ve alan yolları (değer değil). `false`: yollanmadı.
    */
-  const yolla = (g: Baglanti, m: GozlemAsagi): boolean => {
+  const yolla = (g: Baglanti, govde: Asagi): boolean => {
     if (!acik(g)) return false;
-    const s = semaylaDenetle(GozlemAsagi, m);
+    const v = g.surum ?? GOZLEM_SURUMU;
+    const m = { v, ...govde };
+    const s = semaylaDenetle(GOZLEM_CERCEVE_SEMALARI[v].Asagi, m);
     if (!s.ok) {
       gunluk.hata("gateway", "asagi_denetim_hatasi", { kanal: "gozlem", type: m.type, yollar: s.yollar.join(",") });
       reddet(g, "ic_hata");
@@ -199,6 +220,8 @@ export const gozlemKanaliKur = (d: GozlemKanaliBagimliliklari): GozlemKanali => 
   // ------------------------------------------------------------------------------------------
 
   const helloAl = (g: Baglanti, m: Hello): void => {
+    // Bağlantının sürümü `hello`'nunkidir; bundan sonra başka `v` `protokol_uyumsuz` (`gozlemYukariCoz`).
+    g.surum = m.v;
     // Erken: yerel oturum sunucudan imza alamaz, cihaz kaydının varlığını da öğrenemez.
     if (!d.uzakIzinli(g.b.uzakIp)) return reddet(g, "ip_uyusmuyor");
     const kayit = depo.kapsamliCihazGetir(m.device_id);
@@ -209,7 +232,7 @@ export const gozlemKanaliKur = (d: GozlemKanaliBagimliliklari): GozlemKanali => 
     const server_signature = anahtar.imzala(
       gozlemKimlikImzaMetni({ rol: "pc", device_id: kayit.device_id, client_nonce: m.client_nonce, server_nonce }),
     );
-    if (!yolla(g, { v: GOZLEM_SURUMU, type: "auth_challenge", server_nonce, server_signature })) return;
+    if (!yolla(g, { type: "auth_challenge", server_nonce, server_signature })) return;
     g.asama = { ad: "yanit_bekliyor", cihaz: kayit, client_nonce: m.client_nonce, server_nonce };
   };
 
@@ -234,12 +257,11 @@ export const gozlemKanaliKur = (d: GozlemKanaliBagimliliklari): GozlemKanali => 
     sirayaKoy(g, "gozlem_ozet_hatasi", async () => {
       const o = await gozlem.ozet();
       yolla(g, {
-        v: GOZLEM_SURUMU,
         type: "welcome",
         gunluk_id: o.gunluk_id,
         son_sira: o.son_sira,
         server_time_ms: saat.simdiMs(),
-        kaynaklar: [...o.kaynaklar],
+        kaynaklar: kaynaklarSurumde(surumu(g), o.kaynaklar),
       });
     });
   };
@@ -257,10 +279,24 @@ export const gozlemKanaliKur = (d: GozlemKanaliBagimliliklari): GozlemKanali => 
    */
   const isteAl = async (g: Baglanti, m: Iste): Promise<void> => {
     const kimlik = g.kimlik as Kimlik;
+    const v = surumu(g);
+    const kayitSemasi = GOZLEM_CERCEVE_SEMALARI[v].Kayit;
+    const surumTipleri: ReadonlySet<string> = new Set(GOZLEM_SURUM_KAYIT_TIPLERI[v]);
     const azami = Math.min(m.azami ?? GOZLEM_SINIRLARI.PARCA_ADET, GOZLEM_SINIRLARI.PARCA_ADET);
-    const okuma = await gozlem.oku({ gunluk_id: m.gunluk_id, sonra_sira: m.sonra_sira, azami });
+    const ilk = !g.isteGeldi;
+    g.isteGeldi = true;
+    // Eski sürümün onayı taşıyamadığı kayıtları kapsamaz; en yeni sürüm bütün tipleri taşır (bkz. `GozlemOkumaIstegi`).
+    const okuma = await gozlem.oku({
+      gunluk_id: m.gunluk_id,
+      sonra_sira: m.sonra_sira,
+      azami,
+      tipler: v === GOZLEM_SURUMU ? undefined : GOZLEM_SURUM_KAYIT_TIPLERI[v],
+      ilk,
+    });
     if (!acik(g)) return;
     const kayitlar: GozlemKaydi[] = [];
+    /** Bağlantının sürümünde olmayan (daha yeni) tipte kayıt: hata değildir, imleç sessizce geçer. */
+    let surumDisi = 0;
     let sonSira = okuma.sonra_sira;
     let bayt = ZARF_PAYI;
     let devami = okuma.devami;
@@ -277,7 +313,12 @@ export const gozlemKanaliKur = (d: GozlemKanaliBagimliliklari): GozlemKanali => 
         atla(k.sira, "sira", ["sira"]);
         continue;
       }
-      const s = semaylaDenetle(GozlemKaydi, k);
+      if (!surumTipleri.has(k.tip)) {
+        surumDisi += 1;
+        if (Number.isSafeInteger(k.sira)) sonSira = Math.max(sonSira, k.sira);
+        continue;
+      }
+      const s = semaylaDenetle(kayitSemasi, k);
       if (!s.ok) {
         atla(k.sira, "sema", s.yollar);
         // Tam sayı olmayan sıra imlece giremez (parça zarfı tutmazdı); öyle kayıt yalnız atlanır.
@@ -307,11 +348,12 @@ export const gozlemKanaliKur = (d: GozlemKanaliBagimliliklari): GozlemKanali => 
         yollar: [...yollar].slice(0, ATLANAN_SIRA_SAYISI).join(",").slice(0, 200),
       });
     }
-    if (!yolla(g, { v: GOZLEM_SURUMU, type: "parca", gunluk_id: okuma.gunluk_id, kayitlar, son_sira: sonSira, devami })) return;
+    if (!yolla(g, { type: "parca", gunluk_id: okuma.gunluk_id, kayitlar, son_sira: sonSira, devami })) return;
     gunluk.bilgi("gateway", "gozlem_parca", {
       kanal: "gozlem",
       device_id: kimlik.device_id,
       adet: kayitlar.length,
+      ...(surumDisi > 0 && { surum_disi: surumDisi }),
       son_sira: sonSira,
       devami,
       // Telefonun imleci bu günlüğün değil (kimlik tutmadı ya da PC'nin sayacını aştı): onay yok, baştan.
@@ -320,20 +362,22 @@ export const gozlemKanaliKur = (d: GozlemKanaliBagimliliklari): GozlemKanali => 
   };
 
   const ayarAl = async (g: Baglanti, m: Ayar): Promise<void> => {
-    const kaynaklar = await gozlem.ayarla({ kaynak: m.kaynak, acik: m.acik, basliklar: m.basliklar });
-    if (!yolla(g, { v: GOZLEM_SURUMU, type: "tamam", islem: "ayar", kaynaklar: [...kaynaklar] })) return;
+    const siteler = "siteler" in m ? m.siteler : undefined;
+    const kaynaklar = await gozlem.ayarla({ kaynak: m.kaynak, acik: m.acik, basliklar: m.basliklar, siteler });
+    if (!yolla(g, { type: "tamam", islem: "ayar", kaynaklar: kaynaklarSurumde(surumu(g), kaynaklar) })) return;
     gunluk.bilgi("gateway", "gozlem_ayar", {
       kanal: "gozlem",
       device_id: (g.kimlik as Kimlik).device_id,
       kaynak: m.kaynak,
       acik: m.acik,
       ...(m.basliklar !== undefined && { basliklar: m.basliklar }),
+      ...(siteler !== undefined && { siteler }),
     });
   };
 
   const silAl = async (g: Baglanti, m: Sil): Promise<void> => {
     const kaynaklar = await gozlem.sil(m.kaynak);
-    if (!yolla(g, { v: GOZLEM_SURUMU, type: "tamam", islem: "sil", kaynaklar: [...kaynaklar] })) return;
+    if (!yolla(g, { type: "tamam", islem: "sil", kaynaklar: kaynaklarSurumde(surumu(g), kaynaklar) })) return;
     gunluk.bilgi("gateway", "gozlem_sil", { kanal: "gozlem", device_id: (g.kimlik as Kimlik).device_id, kaynak: m.kaynak ?? "hepsi" });
   };
 
@@ -358,7 +402,7 @@ export const gozlemKanaliKur = (d: GozlemKanaliBagimliliklari): GozlemKanali => 
   // ------------------------------------------------------------------------------------------
 
   const cerceveIsle = (g: Baglanti, ham: string): void => {
-    const sonuc = gozlemYukariCoz(ham);
+    const sonuc = gozlemYukariCoz(ham, g.surum ?? undefined);
     if (!sonuc.ok) {
       gunluk.uyari("gateway", "cozum_hatasi", { kanal: "gozlem", code: sonuc.kod, yollar: sonuc.yollar.join(",") });
       return reddet(g, sonuc.kod);
@@ -389,7 +433,7 @@ export const gozlemKanaliKur = (d: GozlemKanaliBagimliliklari): GozlemKanali => 
 
   return {
     baglantiAl: (b) => {
-      const g: Baglanti = { b, asama: { ad: "hello_bekliyor" }, sureIptal: null, kimlik: null, sira: Promise.resolve(), bekleyen: 0 };
+      const g: Baglanti = { b, surum: null, asama: { ad: "hello_bekliyor" }, sureIptal: null, kimlik: null, sira: Promise.resolve(), bekleyen: 0, isteGeldi: false };
       baglantilar.add(g);
       g.sureIptal = zamanlayici.sonra(d.elSikismaMs, () => reddet(g, "zaman_asimi"));
       b.kapanisDinle(() => birak(g));

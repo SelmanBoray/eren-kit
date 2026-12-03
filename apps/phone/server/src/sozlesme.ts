@@ -2358,11 +2358,25 @@ export interface GozlemOkumaIstegi {
   readonly sonra_sira: number;
   /** 1..`GOZLEM_SINIRLARI.PARCA_ADET`. */
   readonly azami: number;
+  /**
+   * Bağlantının taşıyabildiği kayıt tipleri (eski sürüm); verilmezse hepsi (en yeni sürüm). Verilirse onay,
+   * bu kümede olmayan ve henüz teslim alınmamış ilk kaydın önünde durur: taşınamayan kayıt bu bağlantının
+   * onayıyla teslim alınmış sayılmaz (Z10, `docs/GOZLEM.md` "Sürümler").
+   */
+  readonly tipler?: readonly string[] | undefined;
+  /**
+   * Bağlantının ilk `iste`'si. Bütün tipleri taşıyan bağlantının ilk isteğinde imleç son teslim noktasını
+   * aşıyorsa okuma teslim noktasından başlar (eski sürümün geçtiği kayıtlar böyle gelir; onay yok).
+   */
+  readonly ilk?: boolean | undefined;
 }
 
 export interface GozlemOkumasi {
   readonly gunluk_id: string | null;
-  /** Okumanın geçerli imleci: kimlik aynıysa isteğin `sonra_sira`'sı, değilse 0. */
+  /**
+   * Okumanın geçerli imleci: kimlik aynıysa isteğin `sonra_sira`'sı (bütün tipleri taşıyan bağlantının ilk
+   * isteğinde en çok son teslim noktası), değilse 0.
+   */
   readonly sonra_sira: number;
   /** Sıra artan, en çok `azami`. Gateway her birini kablo şemasından geçirir; tutmayan atlanır. */
   readonly kayitlar: readonly GozlemKaydi[];
@@ -2379,8 +2393,16 @@ export interface GozlemYuzu {
   ozet(): Promise<GozlemOzeti>;
   /** Teslim onayı ve okuma tek adımda (`iste`). */
   oku(istek: GozlemOkumaIstegi): Promise<GozlemOkumasi>;
-  /** Kaynak anahtarını yazar ve hemen uygular; güncel anahtarları döner. */
-  ayarla(ayar: { readonly kaynak: GozlemYukariKaynagi; readonly acik: boolean; readonly basliklar?: boolean | undefined }): Promise<readonly GozlemKaynakHali[]>;
+  /**
+   * Kaynak anahtarını yazar ve hemen uygular; güncel anahtarları döner. `basliklar` ve `siteler` (Z10, yalnız
+   * sürüm 2 bağlantısı yollar) verilmezse PC'deki değer kalır.
+   */
+  ayarla(ayar: {
+    readonly kaynak: GozlemYukariKaynagi;
+    readonly acik: boolean;
+    readonly basliklar?: boolean | undefined;
+    readonly siteler?: boolean | undefined;
+  }): Promise<readonly GozlemKaynakHali[]>;
   /** PC'deki kopyayı siler (`kaynak` yoksa bütün kaynaklar); güncel anahtarları döner. */
   sil(kaynak: GozlemYukariKaynagi | undefined): Promise<readonly GozlemKaynakHali[]>;
 }

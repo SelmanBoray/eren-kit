@@ -102,7 +102,7 @@ girmez.
 | `yer.sure` | Yerler | Adlı her yer için son 7 günün toplamı; betimleme, eşik yok (yalnız ortak koşul) | "Bu hafta {yer}'de {sure} geçirdin." |
 | `yer.ad_onerisi` | Yerler | Gecelerin (00:00–05:00) gözlenen en az %60'ı aynı yerde → "Ev?"; hafta içi gündüz en az 4 saat, 3 haftanın her birinde en az 3 gün → "Okul ya da iş?" | Fiş olur, madde değil (§8.3): "Gecelerin çoğunu geçirdiğin yer. Adı 'Ev' olsun mu?" |
 | `ilgi.medya` | Çalan medya, PC başlığı | Kanal ya da sanatçı; son 28 günde en az 2 saat ve en az **3 ayrı hafta** | "Son bir ayda en çok {kanal} izledin: {sure}, {n} ayrı haftada." |
-| `ilgi.site` | PC siteleri | Alan adı; son 28 günde en az 10 gün açılmış ya da en az 3 saat | "{site} son dört haftada {n} gün açıldı." |
+| `ilgi.site` | PC siteleri | Alan adı; son 28 günde en az 10 gün açılmış (sitede geçen süre ölçülmez, §3.4) | "{site} son dört haftada {n} gün açıldı." |
 | `ilgi.arama` | PC aramaları | Sorgulardaki içerik sözcüğü (durak sözcükler atılır, Türkçe küçük harf, ek budanmaz); en az 5 sorgu, en az 3 ayrı gün | "Son iki haftada aramalarında en sık geçen sözcük '{sozcuk}': {n} arama, {g} gün." |
 | `ilgi.proje` | PC projeleri (K6) | Son 28 günde en çok süre | "Bu ay en çok {proje} üzerinde çalıştın: {sure}." |
 | `ilgi.oyun` | Steam, PC oyun dilimleri | Son 28 günde en çok süre, en az 3 ayrı gün | "Son bir ayda en çok {oyun} oynadın: {sure}." |
@@ -269,26 +269,30 @@ Kullanıcı "ziyaret edilen bütün sitelerin adları ve arama konuları" dedi. 
 başlığını bilerek atar (`KULIS-KAYNAKLAR.md` §4.3 [K]; `kulis.ts` başı: "Ham başlık bu modülden dışarı çıkmaz").
 Bu tasarım isteği **başlığı saklamadan** karşılar **[Ö]**:
 
-- **Kaynak: tarayıcının kendi geçmiş dosyası.** Chromium ailesi (Chrome, Edge, Brave, Opera, Vivaldi) ve Firefox
-  geçmişini profil klasöründe SQLite dosyasında tutar; servis 15 dakikada bir dosyanın kopyasını açıp son imleçten
-  sonraki ziyaretleri okur. Dosyanın tarayıcı açıkken kopyalanabildiği, tablo ve alan adları (Chromium'da arama
-  terimleri tablosu, Firefox'ta yer ve ziyaret tabloları) **[D?]**: Z10'un ilk adımı kendi makinede ölçmektir.
-- **Saklanan.** Ziyaret için yalnız **alan adı** (kayıt edilebilir alan, ör. `ornek.com`; yol, sorgu dizgesi, sayfa
-  başlığı **yok**) ve an. Arama için arama motorunun adı (kapalı liste) ve **sorgu metni**: kullanıcının açıkça
-  istediği budur. Gizli pencere geçmişe yazılmaz; bu yolla doğal olarak dışarıda kalır.
-- **Süre.** Öndeki tarayıcı diliminin hangi siteye ait olduğu, bellekte pencere başlığı ile geçmişteki sayfa
-  başlığının eşleştirilmesiyle bulunur; başlık yine diske yazılmaz, dilime yalnız alan adı (`site`) yazılır.
-  Eşleşme oranı **[D?]**; eşleşmeyen tarayıcı süresi "tarayıcı" olarak kalır, tahminle dağıtılmaz (K6'daki
-  "eşlenmedi" kuralı).
+- **Kaynak: tarayıcının kendi geçmiş dosyası.** Chromium ailesi (Chrome, Edge, Brave, Vivaldi, Chromium, Opera,
+  Opera GX) ve Firefox ailesi (Firefox, Zen, LibreWolf, Waterfox) geçmişini profil klasöründe SQLite dosyasında
+  tutar; servis anahtar açıkken 15 dakikada bir dosyanın kendi klasöründeki kopyasını açıp son imleçten sonraki
+  ziyaretleri okur ve kopyayı hemen siler (Z10'da kendi makinede ölçüldü: tarayıcı açıkken kopyalanabiliyor).
+  Anahtarın açıldığı andan önceki geçmiş okunmaz. Anahtar kapalıyken hiçbir profil okunmaz.
+- **Saklanan.** Ziyaret için yalnız **alan adı** (kayıt edilebilir alan, ör. `ornek.com`; alt alan, yol, sorgu
+  dizgesi, kapı, sayfa başlığı **yok**), ilk ve son ziyaret anı ve ziyaret sayısı: aynı alanın arasında 30
+  dakikadan uzun boşluk olmayan ziyaretleri bir kayıttır (bir okumanın ve bir profilin içinde; okumalar arasında
+  bölünebilir). Arama için arama motorunun kodu (kapalı liste) ve **sorgu metni**: kullanıcının açıkça istediği
+  budur. **Başka cihazdan eşitlenmiş ya da içe aktarılmış ziyaret sayılmaz** (telefondaki tarayıcının geçmişi PC'nin
+  geçmiş dosyasına eşitlenir; ölçülen makinede son 7 günün yarısı). Gizli pencere ve misafir profili geçmişe
+  yazılmaz; bu yolla doğal olarak dışarıda kalır.
+- **Süre yok.** Sitede geçen süre ölçülmez: öndeki tarayıcı diliminin ziyaretlerle eşleşmesi Z10'da ölçülemedi
+  (örnekte öne tarayıcı gelmedi). `pc_ziyaret`'in `[an_ms, son_ms]` aralığı süre değildir. `pc_dilim.site` eskisi
+  gibi kapalı listedeki medya, mesaj ve sosyal sitelerin adıdır; tarayıcı süresi "tarayıcı" olarak kalır.
 - **Pencere başlıkları atılmaya devam eder [K].** Editör, terminal, ofis belgesi adları istenmedi; istenmeyeni
-  toplamamak kaynakta küçültme kuralının kendisidir.
-- **Kanal.** `/gozlem` aşağı yönde iki yeni kayıt tipi taşır: `pc_ziyaret{an_ms, alan}` ve
-  `pc_arama{an_ms, motor, sorgu}`; `pc_dilim.site` kapalı listeden açık biçime geçer (`^[a-z0-9.-]{1,253}$`). PC
-  kaynağının `ayar` çerçevesine `siteler?: bool` eklenir. Bunlar sözleşme değişikliğidir: `GOZLEM_SURUMU` 2 ya da
-  sürüm müzakeresi **[Ö]**, kanalın sahibi karar verir. Yukarı yönde veri taşıyan alan eklenmez; şema testi aynen
-  geçerlidir.
-- **Ömür.** PC'de bugünkü gibi teslimden 7 gün sonra silinir. Telefonda alan adları 400 gün, sorgular **90 gün**
-  (`medya-ad` kuralı).
+  toplamamak kaynakta küçültme kuralının kendisidir. Geçmişin sayfa başlığı hiç okunmaz.
+- **Kanal.** `/gozlem` sürüm 2 aşağı yönde iki yeni kayıt tipi taşır: `pc_ziyaret{an_ms, son_ms, alan, adet}` ve
+  `pc_arama{an_ms, motor, sorgu}`. PC kaynağının `KaynakHali`'sine ve `ayar` çerçevesine `siteler?: bool` eklenir.
+  Sürüm 1 istemcisi aynen çalışır (yeni kayıtları almaz); onun onayı almadığı kayıtları teslim alınmış saymaz,
+  sürüm 2'ye geçen istemci onları baştan çekmeden alır (`docs/GOZLEM.md` "Sürümler"). Yukarı yönde veri taşıyan
+  alan eklenmez; şema testi aynen geçerlidir.
+- **Ömür.** PC'de öteki kayıtlar gibi teslimden 7 gün sonra, en çok 60 gün. Telefonda alan adları 400 gün,
+  sorgular **90 gün** (`medya-ad` kuralı).
 - **Önkoşul.** Telefonda `/gozlem` istemcisi ve `PC` defteri henüz yok: K4'ün telefon yarısı yazılmadı (okundu:
   `android/.../gozlem/` altında kanal istemcisi yok; `KULIS-KAYNAKLAR.md` §10 K4 satırı). Z10 bu yüzden K4 ve K5'e
   bağlıdır.

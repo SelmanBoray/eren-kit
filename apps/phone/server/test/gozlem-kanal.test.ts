@@ -32,7 +32,7 @@ import { gatewayKur } from "../src/gateway.ts";
 import { GOZLEM_AYAR_SINIRI, GOZLEM_BEKLEYEN_CERCEVE, GOZLEM_TAMPON_SINIRI, gozlemKanaliKur } from "../src/gateway-gozlem.ts";
 import { kulisGunluguKur } from "../src/kulis-gunluk.ts";
 import { KULIS_GUNLUK_KIMLIGI } from "../src/kulis-tipler.ts";
-import type { KulisKayit } from "../src/kulis-tipler.ts";
+import type { GunlukKaydi, KulisKayit } from "../src/kulis-tipler.ts";
 import { kulisKur } from "../src/kulis.ts";
 import type { AnahtarPortu, GatewayBagimliliklari, GozlemYuzu } from "../src/sozlesme.ts";
 import { veriyoluKur } from "../src/veriyolu.ts";
@@ -211,19 +211,19 @@ function kur(sec: { gozlem?: boolean; disk?: SahteKulisDiski } = {}) {
       });
     },
     /** Günlüğe doğrudan yazar (yoklayıcının yerine): kanalın okuduğu dosyalar. */
-    async gunlugeYaz(kayitlar: readonly KulisKayit[], simdiMs = zaman.simdi(), kimlik = "0123456789abcdef"): Promise<void> {
+    async gunlugeYaz(kayitlar: readonly GunlukKaydi[], simdiMs = zaman.simdi(), kimlik = "0123456789abcdef"): Promise<void> {
       const g = kulisGunluguKur({ disk, rastgeleKimlik: () => kimlik });
       await g.yukle();
       for (let i = 0; i < kayitlar.length; i += 100) await g.ekle(kayitlar.slice(i, i + 100), simdiMs);
     },
     /** Kimliği tamamlanmış `/gozlem` bağlantısı; `welcome` gelmiştir. */
-    async giris(device_id = "aj-1", t: Anahtarli = AJ1, ip = IP1): Promise<Ist> {
+    async giris(device_id = "aj-1", t: Anahtarli = AJ1, ip = IP1, v: 1 | 2 = 1): Promise<Ist> {
       const ist = new Ist(ws.baglan("/gozlem", ip));
-      ist.yolla({ v: 1, type: "hello", device_id, client_nonce: NONCE });
+      ist.yolla({ v, type: "hello", device_id, client_nonce: NONCE });
       const ch = ist.son() as Msg;
       assert.equal(ch?.type, "auth_challenge", `sınama gelmedi: ${JSON.stringify(ist.oku())}`);
       ist.yolla({
-        v: 1,
+        v,
         type: "auth_response",
         signature: imzala(t.private, gozlemKimlikImzaMetni({ rol: "telefon", device_id, client_nonce: NONCE, server_nonce: ch.server_nonce })),
       });
@@ -232,9 +232,9 @@ function kur(sec: { gozlem?: boolean; disk?: SahteKulisDiski } = {}) {
       return ist;
     },
     /** Tek `iste` → `parca`. */
-    async iste(ist: Ist, gunluk_id: string | null, sonra_sira: number, azami?: number): Promise<Msg> {
+    async iste(ist: Ist, gunluk_id: string | null, sonra_sira: number, azami?: number, v: 1 | 2 = 1): Promise<Msg> {
       const once = ist.tur("parca").length;
-      ist.yolla({ v: 1, type: "iste", gunluk_id, sonra_sira, ...(azami !== undefined && { azami }) });
+      ist.yolla({ v, type: "iste", gunluk_id, sonra_sira, ...(azami !== undefined && { azami }) });
       await bosalt();
       const p = ist.tur("parca");
       assert.equal(p.length, once + 1, `parca gelmedi: ${JSON.stringify(ist.son())}`);
@@ -374,7 +374,7 @@ describe("gözlem: kimlik", () => {
     durum.kimliksiz = d.hataKodu;
 
     const e = new Ist(o.ws.baglan("/gozlem", IP1));
-    e.yolla({ v: 2, type: "hello", device_id: "aj-1", client_nonce: NONCE });
+    e.yolla({ v: 3, type: "hello", device_id: "aj-1", client_nonce: NONCE });
     durum.surum = e.hataKodu;
 
     const f = new Ist(o.ws.baglan("/gozlem", IP1));
@@ -841,5 +841,125 @@ describe("gözlem: sıra ve mahremiyet", () => {
       yollar: "uyg",
     });
     assert.equal(JSON.stringify(o.gunluk.girdiler).includes("x".repeat(300)), false);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Sürüm 2 (Z10): site ve arama kayıtları, `siteler` anahtarı; sürüm 1 istemcisi aynen çalışır.
+// ---------------------------------------------------------------------------------------------
+
+describe("gözlem kanalı: sürüm 2 ve eski istemci (Z10)", () => {
+  const SITE: GunlukKaydi[] = [
+    { tip: "pc_dilim", bas_ms: T0 - GUN, bit_ms: T0 - GUN + 60_000, uyg: "chrome.exe", ad: "Google Chrome", tur: "tarayici" },
+    { tip: "pc_ziyaret", an_ms: T0 - GUN, son_ms: T0 - GUN + 5_000, alan: "ornek.com", adet: 2 },
+    { tip: "pc_arama", an_ms: T0 - GUN + 1_000, motor: "google", sorgu: "{sorgu}" },
+    { tip: "pc_hal", bas_ms: T0 - GUN, bit_ms: T0 - GUN + 60_000, hal: "izlendi" },
+  ];
+
+  it("sürüm 2 istemcisi yeni kayıtları ve siteler anahtarını alır; çerçeveler v:2", async () => {
+    const o = await hazir();
+    await o.gunlugeYaz(SITE);
+    const ist = await o.giris("aj-1", AJ1, IP1, 2);
+    const w = ist.tur("welcome").at(-1) as Msg;
+    assert.equal(w.v, 2);
+    assert.deepEqual(w.kaynaklar, [{ kaynak: "pc", acik: false, basliklar: true, siteler: false }]);
+    const p = await o.iste(ist, null, 0, undefined, 2);
+    assert.equal(p.v, 2);
+    assert.deepEqual((p.kayitlar as { tip: string }[]).map((k) => k.tip), ["pc_dilim", "pc_ziyaret", "pc_arama", "pc_hal"]);
+    assert.equal(p.son_sira, 4);
+    ist.yolla({ v: 2, type: "ayar", kaynak: "pc", acik: true, siteler: true });
+    await bosalt();
+    assert.deepEqual(ist.son(), { v: 2, type: "tamam", islem: "ayar", kaynaklar: [{ kaynak: "pc", acik: true, basliklar: true, siteler: true }] });
+    assert.equal(o.gunluk.bul("gozlem_ayar").at(-1)?.alanlar?.["siteler"], true);
+  });
+
+  it("sürüm 1 istemcisi: yeni kayıtlar yollanmaz (imleç geçer, hata yazılmaz), siteler alanı görünmez ve korunur", async () => {
+    const o = await hazir();
+    await o.gunlugeYaz(SITE);
+    const ist = await o.giris();
+    assert.deepEqual((ist.tur("welcome").at(-1) as Msg).kaynaklar, [{ kaynak: "pc", acik: false, basliklar: true }]);
+    const p = await o.iste(ist, null, 0);
+    assert.equal(p.v, 1);
+    assert.deepEqual((p.kayitlar as { tip: string }[]).map((k) => k.tip), ["pc_dilim", "pc_hal"]);
+    assert.equal(p.son_sira, 4);
+    assert.equal(p.devami, false);
+    assert.deepEqual(o.gunluk.bul("gozlem_kayit_atlandi"), []);
+    assert.equal(o.gunluk.bul("gozlem_parca").at(-1)?.alanlar?.["surum_disi"], 2);
+    // Sürüm 2'nin açtığı anahtar sürüm 1'in ayarıyla kapanmaz.
+    const ist2 = await o.giris("aj-2", AJ2, IP2, 2);
+    ist2.yolla({ v: 2, type: "ayar", kaynak: "pc", acik: true, siteler: true });
+    await bosalt();
+    ist.yolla({ v: 1, type: "ayar", kaynak: "pc", acik: true, basliklar: false });
+    await bosalt();
+    assert.deepEqual(ist.son(), { v: 1, type: "tamam", islem: "ayar", kaynaklar: [{ kaynak: "pc", acik: true, basliklar: false }] });
+    assert.match(o.disk.dosyalar.get("ayar.json") ?? "", /"siteler": true/);
+  });
+
+  it("sürüm 1'in onayı taşıyamadığı kaydı teslim almış saymaz; sürüm 2'ye geçen istemci onları baştan çekmeden alır", async () => {
+    const o = await hazir();
+    await o.gunlugeYaz(SITE); // 1 pc_dilim, 2 pc_ziyaret, 3 pc_arama, 4 pc_hal
+    const sonTeslim = (): number | undefined =>
+      (JSON.parse(o.disk.dosyalar.get("durum.json") ?? "{}") as { teslim?: { sira: number }[] }).teslim?.at(-1)?.sira;
+    // Eski istemci: kendi kayıtlarını alır, imleci 4'e gider; onayı 2'nin önünde durur (7 gün kuralı 2-4'e işlemez).
+    const eski = await o.giris();
+    const p1 = await o.iste(eski, null, 0);
+    assert.deepEqual([(p1.kayitlar as { tip: string }[]).map((k) => k.tip), p1.son_sira], [["pc_dilim", "pc_hal"], 4]);
+    const p2 = await o.iste(eski, p1.gunluk_id as string, 4);
+    assert.deepEqual([p2.kayitlar, p2.son_sira, p2.devami], [[], 4, false]);
+    assert.equal(sonTeslim(), 1);
+    // Eski istemcinin sonraki bağlantısı da aynı: geri sarılmaz, onay ilerlemez.
+    const eski2 = await o.giris();
+    const p3 = await o.iste(eski2, p1.gunluk_id as string, 4);
+    assert.deepEqual([p3.kayitlar, p3.son_sira], [[], 4]);
+    assert.equal(sonTeslim(), 1);
+    // Yükseltilen istemci (sürüm 2) imleci 4 ile gelir: ilk istekte teslim noktasından (1) okunur.
+    const yeni = await o.giris("aj-2", AJ2, IP2, 2);
+    const q1 = await o.iste(yeni, p1.gunluk_id as string, 4, undefined, 2);
+    assert.deepEqual((q1.kayitlar as { sira: number; tip: string }[]).map((k) => [k.sira, k.tip]), [
+      [2, "pc_ziyaret"],
+      [3, "pc_arama"],
+      [4, "pc_hal"],
+    ]);
+    assert.equal(q1.son_sira, 4);
+    assert.equal(sonTeslim(), 1); // geri sarma onay değildir
+    // Aynı bağlantının sonraki isteği olağan onaydır: döngü yok.
+    const q2 = await o.iste(yeni, p1.gunluk_id as string, 4, undefined, 2);
+    assert.deepEqual([q2.kayitlar, q2.son_sira, q2.devami], [[], 4, false]);
+    assert.equal(sonTeslim(), 4);
+    // Sonraki oturum: imleç teslim noktasında, yeniden yollanan yok.
+    const yeni2 = await o.giris("aj-2", AJ2, IP2, 2);
+    assert.deepEqual((await o.iste(yeni2, p1.gunluk_id as string, 4, undefined, 2)).kayitlar, []);
+  });
+
+  it("geri sarma yalnız ilk istekte: bağlantı ortasında kesilen sürüm 2 istemcisi en çok yarım kalan parçayı yeniden alır", async () => {
+    const o = await hazir();
+    await o.gunlugeYaz(SITE);
+    const a = await o.giris("aj-2", AJ2, IP2, 2);
+    const p1 = await o.iste(a, null, 0, 2, 2);
+    const p2 = await o.iste(a, p1.gunluk_id as string, p1.son_sira, 2, 2); // 1-2 onaylandı
+    assert.deepEqual((p2.kayitlar as { sira: number }[]).map((k) => k.sira), [3, 4]);
+    // Telefon p2'yi yazdı ve kesildi (son boş parçayı istemeden): yeni bağlantı 4 ile gelir, 3-4 yeniden gelir.
+    const b = await o.giris("aj-2", AJ2, IP2, 2);
+    const q = await o.iste(b, p1.gunluk_id as string, 4, undefined, 2);
+    assert.deepEqual([(q.kayitlar as { sira: number }[]).map((k) => k.sira), q.son_sira], [[3, 4], 4]);
+  });
+
+  it("bağlantının sürümü sabittir: v:1 bağlantısında v:2 çerçeve, v:2'de v:1 çerçeve protokol_uyumsuz", async () => {
+    const o = await hazir();
+    const a = await o.giris();
+    a.yolla({ v: 2, type: "iste", gunluk_id: null, sonra_sira: 0 });
+    assert.equal(a.hataKodu, "protokol_uyumsuz");
+    assert.equal((a.son() as Msg).v, 1);
+    const b = await o.giris("aj-2", AJ2, IP2, 2);
+    b.yolla({ v: 1, type: "iste", gunluk_id: null, sonra_sira: 0 });
+    assert.equal(b.hataKodu, "protokol_uyumsuz");
+    assert.equal((b.son() as Msg).v, 2);
+  });
+
+  it("v:1 ayar'ında siteler alanı geçersiz mesajdır (yukarı şema eski sürümde katı)", async () => {
+    const o = await hazir();
+    const a = await o.giris();
+    a.yolla({ v: 1, type: "ayar", kaynak: "pc", acik: true, siteler: true });
+    assert.equal(a.hataKodu, "gecersiz_mesaj");
   });
 });

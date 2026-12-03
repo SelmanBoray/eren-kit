@@ -319,7 +319,7 @@ describe("kulis-gunluk: ekleme hatasından sonra (§5.3)", () => {
     await assert.rejects(g.ekle([dilim(T0 + 60_000)], T0 + 60_000));
     await g.ekle([dilim(T0 + 120_000)], T0 + 120_000);
     assert.deepEqual(dosyadakiSiralar(disk), [1, 2, 3]);
-    assert.deepEqual((await g.sonra(1, 10)).map((k) => [k.sira, k.bas_ms]), [[2, T0 + 60_000], [3, T0 + 120_000]]);
+    assert.deepEqual((await g.sonra(1, 10)).map((k) => [k.sira, (k as KulisKayit).bas_ms]), [[2, T0 + 60_000], [3, T0 + 120_000]]);
     assert.deepEqual((await g.sonra(2, 10)).map((k) => k.sira), [3]);
     // Yeniden yüklemede de aynı: sayaç dosyadaki en büyük sıradan sürer.
     const { g: g2 } = await kur(disk);
@@ -352,7 +352,7 @@ describe("kulis-gunluk: ekleme hatasından sonra (§5.3)", () => {
     assert.ok(tekil(okunan));
     // Yalnız yarıda kesilen satır okunmaz; ona yapışan kayıt yoktur.
     assert.equal(satirlar(disk).filter((s) => satirCoz(s) === null).length, 1);
-    assert.deepEqual((await g.sonra(1, 10)).map((k) => [k.sira, k.bas_ms]), [[2, T0 + 60_000], [4, T0 + 180_000], [5, T0 + 240_000]]);
+    assert.deepEqual((await g.sonra(1, 10)).map((k) => [k.sira, (k as KulisKayit).bas_ms]), [[2, T0 + 60_000], [4, T0 + 180_000], [5, T0 + 240_000]]);
     // Onarım bir kezdir: sonraki eklemeler boş satır biriktirmez.
     assert.equal((disk.dosyalar.get(DOSYA) as string).split("\n\n").length, 1);
   });
@@ -365,7 +365,7 @@ describe("kulis-gunluk: ekleme hatasından sonra (§5.3)", () => {
     await g.ekle([dilim(T0 + 120_000)], T0 + 120_000);
     const okunan = dosyadakiSiralar(disk);
     assert.ok(tekil(okunan));
-    assert.deepEqual((await g.sonra(1, 10)).map((k) => k.bas_ms), [T0 + 120_000]);
+    assert.deepEqual((await g.sonra(1, 10)).map((k) => (k as KulisKayit).bas_ms), [T0 + 120_000]);
     assert.equal(satirlar(disk).every((s) => satirCoz(s) !== null), true);
   });
 });

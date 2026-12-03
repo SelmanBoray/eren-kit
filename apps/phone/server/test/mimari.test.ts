@@ -164,23 +164,40 @@ describe("mimari tarama (genel kural 3, 7)", () => {
     bildir(ihlaller, "Yasak içe aktarma");
   });
 
-  it("node:sqlite yalnız depo.ts'te; depo.ts'te yalnız node:sqlite ve saf node:path", () => {
+  it("node:sqlite yalnız depo.ts'te (ve dar istisna kulis-dis.ts); depo.ts'te yalnız node:sqlite ve saf node:path", () => {
     const ihlaller: string[] = [];
+    // MUAF dosyalar da taranır: istisna dosya düzeyinde değil, yalnız aşağıdaki iki dosyadır.
     for (const yol of liste) {
       const dosyaAdi = ad(yol);
-      if (MUAF.has(dosyaAdi)) continue;
       const kod = ayikla(oku(yol), false);
+      if (dosyaAdi !== "depo.ts" && dosyaAdi !== "kulis-dis.ts" && kod.includes("node:sqlite")) {
+        ihlaller.push(`${yol}:${satir(kod, kod.indexOf("node:sqlite"))}: node:sqlite yalnız depo.ts'te`);
+      }
+      if (dosyaAdi !== "depo.ts") continue;
       for (const e of kod.matchAll(BELIRTEC)) {
         const b = e[2] as string;
-        if (b === "node:sqlite" && dosyaAdi !== "depo.ts") {
-          ihlaller.push(`${yol}:${satir(kod, e.index)}: node:sqlite yalnız depo.ts'te`);
-        }
-        if (dosyaAdi === "depo.ts" && b.startsWith("node:") && b !== "node:sqlite" && !b.startsWith("node:path")) {
+        if (b.startsWith("node:") && b !== "node:sqlite" && !b.startsWith("node:path")) {
           ihlaller.push(`${yol}:${satir(kod, e.index)}: depo.ts'te "${b}" (yalnız node:sqlite)`);
         }
       }
     }
     bildir(ihlaller, "node:sqlite kuralı");
+  });
+
+  // [karar] Z10 (MODULLER.md "depo", "node:sqlite istisnası"): kulis-dis.ts tarayıcı geçmişinin kendi kopyasını
+  // okur. İstisna şuna sabitlenir: yalnız `DatabaseSync` (ve tip olarak `StatementSync`) alınır; tek bağlantı
+  // açılır ve yolu kopyanın değişkenidir (`kopya`); uzantı yükleme yoktur; bağlantı açılır açılmaz `query_only`.
+  it("kulis-dis.ts'in node:sqlite istisnası dar: yalnız kopya, tek bağlantı, yalnız sorgu", () => {
+    const kod = ayikla(oku("kulis-dis.ts"), false);
+    const aktarmalar = [...kod.matchAll(/import\s+(type\s+)?\{([^}]*)\}\s+from\s+"node:sqlite"/g)].map((e) => `${e[1] ?? ""}${(e[2] as string).trim()}`);
+    assert.deepEqual(aktarmalar.sort(), ["DatabaseSync", "type StatementSync"]);
+    assert.equal([...kod.matchAll(/\bnode:sqlite\b/g)].length, 2, "node:sqlite yalnız iki aktarma satırında");
+    const acilislar = [...kod.matchAll(/new\s+DatabaseSync\s*\(([^)]*)\)/g)].map((e) => (e[1] as string).replace(/\s+/g, " ").trim());
+    assert.deepEqual(acilislar, ["kopya, { allowExtension: false }"]);
+    assert.match(kod, /new\s+DatabaseSync\([^)]*\);\s*db\.exec\("PRAGMA query_only = 1"\)/);
+    assert.equal(/loadExtension|enableLoadExtension|backup\s*\(|\.function\s*\(|\.aggregate\s*\(/.test(kod), false);
+    // Kopyanın yolu yalnız kopya kökünden kurulur.
+    assert.match(kod, /const kopya = win32\.join\(g\.kopyaKoku, `\$\{process\.pid\}\.\$\{\+\+sayac\}\.db`\);/);
   });
 
   it("yasak API'ler kullanılmaz (istisnalar dışında)", () => {
