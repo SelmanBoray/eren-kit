@@ -44,12 +44,12 @@ def gosterim_yolu(yol):
 
 def etiket(n, m):
     return (
-        "# ZORUNLU CALISMA KURALI: OPUS ORKESTRA (parça %d/%d)\n\n" % (n, m)
-        + "Bu kurallar %d parça halinde gelir ve parçaların sırası karışık olabilir. " % m
-        + "Tüm parçalar bu oturumda sistem promptu gibi geçerlidir; kod yazma/düzenleme/hata düzeltme/refactor/test "
-        "kapsayan HER görevde bu kurallara uyarsın. Kullanıcı skill'i kapatmanı açıkça istemedikçe bu kural geçerlidir. "
-        "Parçalardan biri eksik ya da kesilmiş görünüyorsa, işe başlamadan " + SKILL_YOLU_GOSTERIM +
-        " dosyasının tamamını Read ile oku. Tüm parçalar eksiksiz geldiyse Skill aracıyla ayrıca yüklemene gerek yok.\n\n"
+        "# MANDATORY WORKING RULE: OPUS ORKESTRA (part %d/%d)\n\n" % (n, m)
+        + "These rules arrive in %d parts, and the parts may be out of order. " % m
+        + "All parts apply like a system prompt for this session; follow these rules in EVERY task involving "
+        "code writing/editing/bug fixing/refactoring/testing. This rule holds unless the user explicitly asks you to turn the skill off. "
+        "If any part looks missing or truncated, Read the whole " + SKILL_YOLU_GOSTERIM +
+        " file before starting. If all parts arrived complete, there is no need to also load it with the Skill tool.\n\n"
     )
 
 
@@ -60,11 +60,11 @@ def uyari(basliklar):
         gosterilen.append(ad if len(ad) <= 60 else ad[:59] + "…")
     liste = ", ".join(gosterilen)
     if len(basliklar) > 5:
-        liste += " ve %d bölüm daha" % (len(basliklar) - 5)
+        liste += " and %d more sections" % (len(basliklar) - 5)
     return (
-        "UYARI: kuralların bir kısmı hook sınırına sığmadı (%s). "
-        "İşe başlamadan dosyanın tamamını Read ile oku.\n\n"
-        "Kullanıcıya kuralların eksik yüklendiğini işe başlamadan söyle.\n\n" % liste
+        "WARNING: some of the rules did not fit the hook limit (%s). "
+        "Read the whole file before starting.\n\n"
+        "Tell the user the rules loaded incompletely before starting work.\n\n" % liste
     )
 
 
@@ -89,7 +89,7 @@ def bloklara_bol(body):
 
 def baslik_adi(blok):
     ilk = blok.split("\n", 1)[0].strip()
-    return ilk[3:].strip() if ilk.startswith("## ") else "başlıksız giriş bölümü"
+    return ilk[3:].strip() if ilk.startswith("## ") else "untitled intro section"
 
 
 def yerlestir(bloklar, uyari_metni):
@@ -177,13 +177,15 @@ def varsayilan_skill():
     return kurulum
 
 
-def yenileme_komutu():
+def yenileme_komutu(model=False):
     """Kurulu skill kopyasini yenileyen komut (depo koku betige gore ../../..)."""
     kok = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
     if os.name == "nt" and os.path.isfile(os.path.join(kok, "install.ps1")):
         return '& "%s" -Components orkestra' % os.path.join(kok, "install.ps1").replace(os.sep, "/")
     if os.name != "nt" and os.path.isfile(os.path.join(kok, "install.sh")):
         return '"%s" --components orkestra' % os.path.join(kok, "install.sh").replace(os.sep, "/")
+    if model:  # modelin baglamina giden metin Ingilizce (token tasarrufu)
+        return "rerun the installer (install.ps1 / install.sh) with the orkestra component"
     return "kurulumu (install.ps1 / install.sh) orkestra bileşeniyle yeniden çalıştır"
 
 
@@ -199,10 +201,10 @@ def bayat_notu():
     """Modelin baglamina (cekirdek modda) eklenecek not; bayat kopya yoksa ''."""
     if not BAYAT_KURULUM:
         return ""
-    return ("\nNot: kurulu kopya " + gosterim_yolu(BAYAT_KURULUM) + " bayat (depodakinden farklı). "
-            "Tam kurallar için yalnız " + SKILL_YOLU_GOSTERIM + " dosyasını oku; Skill aracıyla opus-orkestra "
-            "yükleme (bayat kopyayı yükler). Kullanıcıya bunu bir kez kısaca söyle; yenileme komutu: `"
-            + yenileme_komutu() + "`.\n")
+    return ("\nNote: the installed copy " + gosterim_yolu(BAYAT_KURULUM) + " is stale (differs from the repo). "
+            "For the full rules read only " + SKILL_YOLU_GOSTERIM + "; do not load opus-orkestra with the Skill tool "
+            "(it loads the stale copy). Tell the user this once, briefly; refresh command: `"
+            + yenileme_komutu(model=True) + "`.\n")
 
 
 def cekirdek_yolu():
@@ -267,9 +269,11 @@ def yaz(obj):
         sys.stdout.write(data.decode("utf-8"))
 
 
-def bildir(mesaj):
+def bildir(mesaj, model=None):
+    """mesaj: kullaniciya (systemMessage, Turkce); model: baglama giden Ingilizce metin."""
     yaz({
-        "hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "UYARI: " + mesaj},
+        "hookSpecificOutput": {"hookEventName": "SessionStart",
+                               "additionalContext": "WARNING: " + (model or mesaj)},
         "systemMessage": mesaj,
     })
 
@@ -284,7 +288,9 @@ def main():
     except (OSError, UnicodeDecodeError):
         if n == 1:
             bildir("opus-orkestra SKILL.md okunamadı (" + SKILL_YOLU_GOSTERIM + "); hook boş geçti. "
-                   "Kullanıcıya bunu işe başlamadan söyle; dosyayı Read ile okumayı dene.")
+                   "Kullanıcıya bunu işe başlamadan söyle; dosyayı Read ile okumayı dene.",
+                   "opus-orkestra SKILL.md could not be read (" + SKILL_YOLU_GOSTERIM + "); the hook "
+                   "injected nothing. Tell the user this before starting work; try reading the file with Read.")
         return 0
 
     govde = govde_al(text)
@@ -297,8 +303,8 @@ def main():
             metin += "\n`defter` command here: `" + defter_komutu() + "` (run inside the git repo).\n"
             notu = bayat_notu()
             if len(metin) + len(notu) > SINIR_KARAKTER:
-                metin = (metin[:SINIR_KARAKTER - 200 - len(notu)] + "\n\n[Çekirdek kesildi; tamamı için "
-                         + SKILL_YOLU_GOSTERIM + " oku.]")
+                metin = (metin[:SINIR_KARAKTER - 200 - len(notu)] + "\n\n[Core truncated; read "
+                         + SKILL_YOLU_GOSTERIM + " for the full text.]")
             metin += notu
             yaz({
                 "hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": metin},
@@ -310,7 +316,9 @@ def main():
     if not govde.strip():
         if n == 1:
             bildir("opus-orkestra SKILL.md boş (" + SKILL_YOLU_GOSTERIM + "); hook boş geçti, kurallar eksik. "
-                   "Kullanıcıya bunu işe başlamadan söyle; dosyayı Read ile okumayı dene.")
+                   "Kullanıcıya bunu işe başlamadan söyle; dosyayı Read ile okumayı dene.",
+                   "opus-orkestra SKILL.md is empty (" + SKILL_YOLU_GOSTERIM + "); the hook injected nothing, "
+                   "rules are missing. Tell the user this before starting work; try reading the file with Read.")
         return 0
 
     parcalar, uyari_metni = parcala(govde)
