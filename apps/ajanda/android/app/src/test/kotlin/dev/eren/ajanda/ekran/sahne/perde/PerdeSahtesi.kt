@@ -5,6 +5,7 @@ import dev.eren.ajanda.ekran.sahne.veri.BugunModeli
 import dev.eren.ajanda.ekran.sahne.veri.GunGrubu
 import dev.eren.ajanda.ekran.sahne.veri.Gorunus
 import dev.eren.ajanda.ekran.sahne.veri.LevhaHali
+import dev.eren.ajanda.ekran.sahne.veri.komsuRenkleriAyir
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -21,7 +22,7 @@ internal fun is_(
     iptal: Boolean = false,
     tamamlanabilir: Boolean = true,
 ) = BugunKaydi(
-    anahtar = id, kayitId = id, baslik = baslik, zaman = zaman, cizim = cizim,
+    anahtar = id, kayitId = id, baslik = baslik, zaman = zaman, renk = Gorunus.renkAnahtardan(cizim), cizim = cizim,
     hal = if (bitti || iptal) LevhaHali.BITTI else LevhaHali.ACIK, iptal = iptal, tamamlanabilir = tamamlanabilir,
 )
 
@@ -38,7 +39,7 @@ internal fun perdeGunu(
     yaklasanlar = if (yarin.isEmpty()) emptyList() else listOf(
         GunGrubu(PERDE_GUNU.plusDays(1).toString(), Gorunus.gunBasligi(PERDE_GUNU.plusDays(1), PERDE_GUNU), yarin),
     ),
-)
+).komsuRenkleriAyir()
 
 internal object Gunler {
     /** Dört iş bitti, ikisi açık, yarın iki iş. */

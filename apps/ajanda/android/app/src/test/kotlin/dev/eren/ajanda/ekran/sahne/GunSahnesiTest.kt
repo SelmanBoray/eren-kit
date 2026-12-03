@@ -98,8 +98,7 @@ class GunSahnesiTest {
 
     private fun spotSorusu() = SpotMetinleri.soru(0, false)
     private fun spotYok() = kural.onAllNodesWithText(spotSorusu()).assertCountEquals(0)
-    /** Spot'un düğme sırası listede yüzen alt çubuğun üstünde (gerçek dokunuş çubuğa gitmesin). */
-    private fun spotGorunsun() = kural.cubukUstuneKaydir(DIKEY_LISTE, hasTestTag(SPOT_GEC))
+    private fun spotGorunsun() = kural.onNode(DIKEY_LISTE).performScrollToNode(hasTestTag(SPOT_GEC))
 
     // --- Saat -------------------------------------------------------------------------------------
 
@@ -198,15 +197,12 @@ class GunSahnesiTest {
         // Kart görününce çağırma düğmesi kalkar.
         kural.onAllNodesWithText(SpotMetinleri.CAGIR).assertCountEquals(0)
 
-        // Düğmeler yüzen alt çubuğun üstünde olsun (kart uzarsa dokunuş çubuğa gitmesin).
-        kural.cubukUstuneKaydir(DIKEY_LISTE, hasTestTag(SPOT_KABUL))
         kural.onNodeWithTag(SPOT_KABUL).performClick()
         kural.waitForIdle()
         // Yalnız v2 zamanı yazıldı: saatsiz bugün, düzenleme yolundan (temelli).
         assertEquals(AjandaZamani.Gun(GUN.toString(), null, "Europe/Istanbul", null), c.sahte.kayitlar["zil"]!!.zaman)
         assertTrue("duzenle:zil:temelli" in c.cagrilar)
 
-        kural.cubukUstuneKaydir(DIKEY_LISTE, hasTestTag(SPOT_BUGUN))
         kural.onNodeWithTag(SPOT_BUGUN).performClick()
         kural.waitForIdle()
         assertEquals(Hedef.Sekme.BUGUN, gezgin.sekme)
@@ -403,7 +399,7 @@ class GunSahnesiTest {
         kural.onNodeWithTag(SPOT_KABUL).performClick()
         kural.waitForIdle()
         assertTrue(sahne.spot.model.value is SpotModeli.Alindi)
-        kural.cubukUstuneKaydir(DIKEY_LISTE, hasTestTag(SPOT_GERI_AL))
+        kural.onNode(DIKEY_LISTE).performScrollToNode(hasTestTag(SPOT_GERI_AL))
         kural.onNodeWithTag(SPOT_GERI_AL).performClick()
         kural.waitForIdle()
         assertNull(c.sahte.kayitlar.getValue("zil").zaman)
@@ -423,7 +419,7 @@ class GunSahnesiTest {
         kural.waitForIdle()
         assertEquals(Hedef.Sekme.BUGUN, gezgin.sekme)
         // Akşam Spot kendiliğinden yanmaz, ama az önceki kabulün onayı ve geri alması Bugün'de de durur.
-        kural.cubukUstuneKaydir(DIKEY_LISTE, hasTestTag(SPOT_GERI_AL))
+        kural.onNode(DIKEY_LISTE).performScrollToNode(hasTestTag(SPOT_GERI_AL))
         kural.onNodeWithTag(SPOT_GERI_AL).performClick()
         kural.waitForIdle()
         assertNull(c.sahte.kayitlar.getValue("zil").zaman)

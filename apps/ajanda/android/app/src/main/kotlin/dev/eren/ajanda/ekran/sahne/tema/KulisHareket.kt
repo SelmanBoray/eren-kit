@@ -7,10 +7,9 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 
 /**
- * Kâğıt hareketi belirteçleri (KULIS.md §8.1; DEFTER.md §3.5 ile bütün uygulamaya genelleşti): kayar, düşer,
- * damgalanır, yazılır. [SahneHareket]'e uzantıdır; hepsi "hareketi azalt"ta [snap] olur. Defterde: kart girişi ve alt
- * çubuk çizgisi `kagit()`, Kalam notu `notDusme()`, tik ve üstü çizgi `yazilis()`. `SahneHareket.yay()` artık
- * `kagit()` ile aynı yaydır. Kullanım: `Sahne.hareket.kagit<Float>()`.
+ * Kulis'in hareket belirteçleri (KULIS.md §8.1). Kâğıt hareketi: kayar, düşer, damgalanır; Sahne'nin yayından daha
+ * ağır. [SahneHareket]'e uzantı olarak eklenir (Sahne'nin dosyası değişmez); hepsi "hareketi azalt"ta [snap] olur.
+ * Kullanım: `Sahne.hareket.kagit<Float>()`.
  */
 object KulisHareket {
     const val KAGIT_SONUMU = 0.82f

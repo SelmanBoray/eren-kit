@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -35,12 +34,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
-import dev.eren.ajanda.ekran.sahne.bilesen.YirtikKenar
-import dev.eren.ajanda.ekran.sahne.bilesen.kagitDokusu
 import dev.eren.ajanda.ekran.sahne.kulis.KulisMetin
+import dev.eren.ajanda.ekran.sahne.kulis.YirtikKenar
+import dev.eren.ajanda.ekran.sahne.kulis.kagitDokusu
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import dev.eren.ajanda.ekran.sahne.tema.SahneHareket
+import dev.eren.ajanda.ekran.sahne.tema.kulisRenk
 import kotlinx.coroutines.CoroutineScope
 
 /** Çekilen kâğıdın test etiketi. */
@@ -49,7 +49,7 @@ const val KULIS_CEKME_KAGIDI = "kulis_cekme_kagidi"
 /**
  * "Çek, kulise geç" (KULIS.md §4 G3, §14 dokunuş 6): Bugün listesi en üstteyken aşağı çekilince ekranın üstünden yırtık
  * kenarlı Kulis kâğıdı iner, üstünde Kalam "Bırak, kulise geç". Eşik 96 dp; eşiği geçerken `GestureThresholdActivate`
- * haptiği. Eşik üstünde bırakınca Kulis açılır; altında bırakınca kâğıt `kagitHizli` ile geri çekilir. Liste en üstte
+ * haptiği. Eşik üstünde bırakınca Kulis açılır; altında bırakınca kâğıt `yayHizli` ile geri çekilir. Liste en üstte
  * değilken çekme listenin kendi kaydırmasıdır (yalnız listenin tüketmediği aşağı kayma kâğıda gider). "Hareketi azalt"ta
  * kâğıt parmağı izler, bırakınca hemen geri kalkar (§9).
  *
@@ -101,7 +101,7 @@ class KulisCekmesi internal constructor(
             val ac = cekis >= esikPx
             esikte = false
             if (ac) onKulis()
-            if (hareket.uzamsal) animate(cekis, 0f, animationSpec = hareket.kagitHizli()) { v, _ -> cekis = v } else cekis = 0f
+            if (hareket.uzamsal) animate(cekis, 0f, animationSpec = hareket.yayHizli()) { v, _ -> cekis = v } else cekis = 0f
             return available
         }
     }
@@ -124,14 +124,12 @@ fun rememberKulisCekmesi(onKulis: (() -> Unit)?): KulisCekmesi? {
 fun Modifier.kulisCekmesi(c: KulisCekmesi?): Modifier = if (c == null) this else nestedScroll(c.baglanti)
 
 /**
- * İnen kâğıt: üstten [KulisCekmesi.cekis] kadar, altı yırtık kenar; sözü eşiğe yaklaştıkça belirir (Kalam; eşikte
- * `murekkep`, öncesinde `kursun`). Kart kâğıdı (`kagitKart`, doku 0.5) ve yırtık kenarın altında gölgesi: sayfanın
- * üstüne inen ayrı bir yaprak olarak sayfadan ayrılır. Ortak belirteçler (`Sahne.defter`, `bilesen/Kagit.kt`). Dekoratif.
+ * İnen kâğıt: üstten [KulisCekmesi.cekis] kadar, altı yırtık kenar; sözü eşiğe yaklaştıkça belirir. Dekoratif.
  */
 @Composable
 fun BoxScope.KulisCekmeKagidi(c: KulisCekmesi?) {
     if (c == null) return
-    val r = Sahne.defter
+    val r = Sahne.kulisRenk
     val y = Sahne.kulisYazi
     val kenar = 40.dp
     Box(
@@ -148,7 +146,7 @@ fun BoxScope.KulisCekmeKagidi(c: KulisCekmesi?) {
             .testTag(KULIS_CEKME_KAGIDI),
     ) {
         Column(Modifier.fillMaxWidth()) {
-            Box(Modifier.fillMaxWidth().height(EN_COK + kenar).kagitDokusu(zemin = r.kagitKart, doku = 0.5f), contentAlignment = Alignment.BottomCenter) {
+            Box(Modifier.fillMaxWidth().height(EN_COK + kenar).kagitDokusu(), contentAlignment = Alignment.BottomCenter) {
                 Metin(
                     KulisMetin.BIRAK_KULISE_GEC,
                     Modifier
@@ -163,12 +161,8 @@ fun BoxScope.KulisCekmeKagidi(c: KulisCekmesi?) {
                     satirSiniri = 1,
                 )
             }
-            // Yırtık kenar aşağı bakar (görselin dişleri yukarıda; ters çevrilir). Altında aynı kenarın gölgesi 1.5 dp
-            // aşağıda (Suflörün notlarının emsali): kart kâğıdı sayfadan kenarıyla da ayrılsın.
-            Box(Modifier.fillMaxWidth().height(kenar).graphicsLayer { scaleY = -1f }) {
-                YirtikKenar(Modifier.fillMaxWidth().height(kenar).offset(y = (-1.5).dp), zemin = r.golge.copy(alpha = r.golge.alpha * 0.6f), doku = 0f)
-                YirtikKenar(Modifier.fillMaxWidth().height(kenar), zemin = r.kagitKart, doku = 0.5f)
-            }
+            // Yırtık kenar aşağı bakar (görselin dişleri yukarıda; ters çevrilir).
+            YirtikKenar(Modifier.fillMaxWidth().height(kenar).graphicsLayer { scaleY = -1f })
         }
     }
 }

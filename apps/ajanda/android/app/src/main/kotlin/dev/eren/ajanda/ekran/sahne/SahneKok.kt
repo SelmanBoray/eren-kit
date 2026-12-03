@@ -41,15 +41,19 @@ import dev.eren.ajanda.ekran.sahne.bilesen.BitisSaatleri
 import dev.eren.ajanda.ekran.sahne.bilesen.LocalBitisSaatleri
 import dev.eren.ajanda.ekran.sahne.bilesen.SahneCubugu
 import dev.eren.ajanda.ekran.sahne.bilesen.rememberBitisSaatleri
-import dev.eren.ajanda.ekran.sahne.bilesen.kagitDokusu
+import dev.eren.ajanda.ekran.sahne.bilesen.sahneGreni
+import dev.eren.ajanda.ekran.sahne.cizim.CizimOnerisi
+import dev.eren.ajanda.ekran.sahne.cizim.varsayilanLevhaRengi
 import dev.eren.ajanda.ekran.sahne.ekranlar.AyarlarYerTutucu
 import dev.eren.ajanda.ekran.sahne.ekranlar.AyrintiBayraklari
 import dev.eren.ajanda.ekran.sahne.ekranlar.AyrintiEkrani
 import dev.eren.ajanda.ekran.sahne.ekranlar.BugunEkrani
 import dev.eren.ajanda.ekran.sahne.ekranlar.BugunEylemleri
 import dev.eren.ajanda.ekran.sahne.ekranlar.FormEkrani
+import dev.eren.ajanda.ekran.sahne.ekranlar.Ornekler
 import dev.eren.ajanda.ekran.sahne.ekranlar.TakvimEkrani
 import dev.eren.ajanda.ekran.sahne.ekranlar.TarihsizEkrani
+import dev.eren.ajanda.ekran.sahne.ekranlar.ayrintiKapakRengi
 import dev.eren.ajanda.ekran.sahne.ekranlar.formIstegi
 import dev.eren.ajanda.ekran.sahne.gezinme.Gezgin
 import dev.eren.ajanda.ekran.sahne.gezinme.Hedef
@@ -79,6 +83,7 @@ import dev.eren.ajanda.ekran.sahne.isik.rememberGunIsigi
 import dev.eren.ajanda.ekran.sahne.perde.GunPerdesi
 import dev.eren.ajanda.ekran.sahne.perde.perdeAcilabilir
 import dev.eren.ajanda.ekran.sahne.spot.SpotDeposu
+import dev.eren.ajanda.ekran.sahne.tema.LevhaRengi
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import dev.eren.ajanda.ekran.sahne.veri.AyrintiOzeti
 import dev.eren.ajanda.ekran.sahne.veri.BugunDeposu
@@ -132,7 +137,8 @@ fun SahneKok(
     /** Kulis'in izin isteği (etkinliğin işi: kullanım erişimi ayarı, adım izni penceresi). */
     kulisIzni: ((Kaynak) -> Unit)? = null,
 ) {
-
+    // Formun zemininin takımı (sistem çubukları için) ve hangi form hedefine ait olduğu.
+    var formRengi by remember { mutableStateOf<Pair<String, LevhaRengi>?>(null) }
 
     // Sahnenin anı: tek saatten, dakikada bir. Işık, Spot vakti ve perde bundan.
     val an: ZonedDateTime? = if (saat != null) rememberDakikaAni(saat) else null
@@ -171,7 +177,7 @@ fun SahneKok(
     val gun = an?.toLocalDate()
     LaunchedEffect(spotDeposu, gun) { if (gun != null) spotDeposu?.gunuDenetle() }
 
-    SistemCubuklari(gezgin, perde = perdeAcik, kulisUstte = kulisPerdede)
+    SistemCubuklari(gezgin, bugunDeposu, formRengi, perde = perdeAcik, kulisUstte = kulisPerdede)
     LaunchedEffect(acilacakKayit) {
         if (acilacakKayit != null) {
             // Bildirimden gelen kayıt perdenin arkasında açılmasın.
@@ -200,8 +206,8 @@ fun SahneKok(
         }
     }
     val yogunluk = LocalDensity.current
-    // Zemin: defterin kâğıdı ve dokusu (DEFTER.md §3.3, doku 1.0, Kulis gibi); kartlar ve katmanlar kendi kâğıdını boyar.
-    Box(modifier.fillMaxSize().kagitDokusu()) {
+    // Zemin ve kâğıt greni (KULIS.md §14.2): duvar dokunur; levhalar ve katmanlar kendi yüzeyini boyar, gren almaz.
+    Box(modifier.fillMaxSize().background(Sahne.renk.zemin).sahneGreni()) {
         SahneGezinme(
             gezgin,
             // Perde (ya da perdeden açılmış Kulis) açıkken altındakiler TalkBack'e de kapalı (dokunuşu üstteki tutar).
@@ -306,6 +312,7 @@ fun SahneKok(
                         if (gezgin.sekme == Hedef.Sekme.TAKVIM && gun != null) bugunDeposu?.takvim?.gunSec(gun)
                         kaydedildiSon(s)
                     },
+                    onTakimRengi = { formRengi = h.anahtar to it },
                 )
                 Hedef.Ayarlar -> AyarlarYerTutucu(onKapat = { gezgin.kapat(h) })
                 is Hedef.Kulis -> KulisEkrani(kulisKaynagi, bugun, onKapat = { gezgin.kapat(h) }, gun = h.gun, izinIste = kulisIzni)
@@ -403,12 +410,15 @@ private fun ayrintiOnizlemesi(depo: BugunDeposu?, hedef: Hedef.Ayrinti, sekme: H
 
 /**
  * Durum ve gezinme çubuğu simgelerinin açık/koyu seçimi (SAHNE.md §1.3): zeminde temaya göre; ayrıntıda ve formda
- * üst kenar kâğıttır, simgeler mürekkebin parlaklığına göre (DEFTER.md §3.1). Perde açıkken ([perde]) salon her
- * temada koyudur: simgeler açık.
+ * üst kenar renkli olduğundan o takımın yazı rengine göre. Ayrıntıda kapağın rengi ayrıntı modelinden
+ * ([ayrintiKapakRengi]; okunana dek levhanınki), formda zeminin takımı ([formRengi]; önerilen çizimden). Perde açıkken
+ * ([perde]) salon her temada koyudur: simgeler açık.
  */
 @Composable
 private fun SistemCubuklari(
     gezgin: Gezgin,
+    depo: BugunDeposu?,
+    formRengi: Pair<String, LevhaRengi>?,
     perde: Boolean = false,
     kulisUstte: Boolean = false,
 ) {
@@ -417,7 +427,21 @@ private fun SistemCubuklari(
     val pencere = (view.context as? Activity)?.window ?: return
     val koyuZemin = Sahne.renk.koyu
     val ust = gezgin.ust
-    val ustYazi = if (ust is Hedef.Ayrinti || ust is Hedef.Duzenle) Sahne.defter.murekkep else null
+    val ustRengi = when (ust) {
+        is Hedef.Ayrinti -> {
+            val akan = depo?.ayrinti?.model?.collectAsState()?.value
+                ?.takeIf { it.kayitId == ust.kayitId && it.ornekTarihi == ust.ornek?.toString() && it.kayit != null }
+            val ilk = ayrintiOnizlemesi(depo, ust, gezgin.sekme)
+            when {
+                akan != null -> ayrintiKapakRengi(akan)
+                ilk != null -> ilk.kayit.renk
+                else -> Ornekler.bul(ust.kayitId)?.renk ?: LevhaRengi.KUM
+            }
+        }
+        is Hedef.Duzenle -> formRengi?.takeIf { it.first == ust.anahtar }?.second ?: varsayilanLevhaRengi(CizimOnerisi.GENEL)
+        else -> null
+    }
+    val ustYazi = ustRengi?.let { Sahne.levha(it).yazi }
     SideEffect {
         val denetci = WindowCompat.getInsetsController(pencere, view)
         // Açık görünüm = koyu simge. Kapak yazısı koyuysa (açık zemin) simgeler koyu olmalı.

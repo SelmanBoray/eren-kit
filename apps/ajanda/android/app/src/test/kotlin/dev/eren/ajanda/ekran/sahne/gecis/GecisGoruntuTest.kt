@@ -1,11 +1,7 @@
 package dev.eren.ajanda.ekran.sahne.gecis
 
 import android.app.Application
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.onRoot
-import dev.eren.ajanda.ekran.sahne.bilesen.kagitDokusu
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
@@ -47,10 +43,7 @@ class GecisGoruntuTest {
     private fun ciz(g: GecisOzeti) {
         val depo = gecisDeposu(SahteGecisKaynagi(g)).also { it.acilisOynadi = true; it.basla() }
         kural.setContent {
-            // Uygulamadaki gibi sayfa kâğıdının üstünde (kökün dokusu; SahneKok).
-            SahneTema(hareket = SahneHareket.Tam) {
-                Box(Modifier.fillMaxSize().kagitDokusu()) { BugunEkrani(depo, GUN, onKayit = {}, onAyarlar = {}) }
-            }
+            SahneTema(hareket = SahneHareket.Tam) { BugunEkrani(depo, GUN, onKayit = {}, onAyarlar = {}) }
         }
         kural.waitForIdle()
     }

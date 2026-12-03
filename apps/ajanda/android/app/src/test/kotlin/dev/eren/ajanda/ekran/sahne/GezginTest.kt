@@ -4,6 +4,7 @@ import androidx.compose.animation.core.SnapSpec
 import androidx.compose.animation.core.SpringSpec
 import dev.eren.ajanda.ekran.sahne.gezinme.Gezgin
 import dev.eren.ajanda.ekran.sahne.gezinme.Hedef
+import dev.eren.ajanda.ekran.sahne.tema.LevhaRengi
 import dev.eren.ajanda.ekran.sahne.tema.SahneHareket
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -144,11 +145,20 @@ class GezginTest {
         assertEquals(0, az.kademe(3))
         val tam = SahneHareket.Tam
         val yay = tam.yay<Float>() as SpringSpec
-        // DEFTER.md §3.5: YAY = kâğıt yayı, sönüm 0.82, sertlik 240; oturan = 0.8 / 220.
-        assertEquals(0.82f, yay.dampingRatio)
-        assertEquals(240f, yay.stiffness)
+        // SAHNE.md §4: YAY = sönüm 0.65, sertlik 200; oturan = 0.8 / 220.
+        assertEquals(0.65f, yay.dampingRatio)
+        assertEquals(200f, yay.stiffness)
         assertEquals(220f, (tam.oturma<Float>() as SpringSpec).stiffness)
         assertEquals(140 + 2 * 90, tam.kademe(2, ilkMs = 140))
+    }
+
+    @Test
+    fun koyuTemadaYalnizLevhaZeminiDegisir() {
+        for (r in LevhaRengi.entries) {
+            val a = r.takim(koyu = false)
+            val k = r.takim(koyu = true)
+            assertEquals(a.copy(zemin = k.zemin), k)
+        }
     }
 
     /** G1: katman yalnız kendini kapatır; kapanış sürerken ikinci kapatma (çift dokunuş, gecikmeli kapanış) alttakine dokunmaz. */

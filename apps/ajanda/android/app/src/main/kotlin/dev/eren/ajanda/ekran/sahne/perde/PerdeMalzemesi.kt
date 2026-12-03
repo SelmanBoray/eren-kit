@@ -39,10 +39,8 @@ import kotlin.math.floor
  * Perdenin gerçek malzemesi (KULIS.md §14.3): kadife fotoğrafı (K13) ve fon perdesi olarak haftanın gravürü (§11).
  * Kodla yalnız boyama, kırpma ve gölge yapılır; kumaşın kıvrımı ve gravürün çizgisi görselden gelir.
  *
- * - [kadife]: fotoğrafın sol yarısı; sağ yarı aynalanarak döşenir ([kadifeDose]). Rengi fotoğrafın kendisidir
- *   (DEFTER.md §2.3, §6.9: kadife malzemedir, renk belirteci değil; levha takımları kâğıda dönünce temadan boyamak
- *   onu griye çekiyordu). [kadifeSuzgeci] ([KADIFE_SUZGECI]) yalnız doygunluğu ve ışığı biraz kısar: kumaş kâğıdın
- *   soluk tonlarının yanında bağırmasın (yeni renk yok, oran).
+ * - [kadife]: fotoğrafın sol yarısı; sağ yarı aynalanarak döşenir ([kadifeDose]). [kadifeSuzgeci] fotoğrafın ışığını
+ *   (kırmızı kanalı) levha takımının domatesine çeker: kıvrımlar fotoğraftan, renk temadan (koyu temada bir ton iner).
  * - [gren]: K8 kâğıt greni, kadifenin üstünde `Overlay` ile hav dokusu (fotoğraf tek başına fazla pürüzsüz).
  * - [fon]: haftanın gri gravürü; arka planda çözülüyorsa gelene dek `null`, gelince [fonAlfa] ile belirir.
  */
@@ -79,9 +77,6 @@ internal object PerdeDokusu {
     const val KARARTMA_KENAR = 0.72f
     /** İnen perdede yarım fotoğrafın hedef genişliği (dp); geniş ekranda çift sayıda yarım döşenir. */
     const val YARI_GENISLIK = 200f
-    /** Kadife fotoğrafının doygunluğu ve ışığı (1: fotoğrafın kendisi). */
-    const val KADIFE_DOYGUNLUK = 0.78f
-    const val KADIFE_ISIGI = 0.86f
 }
 
 /**
@@ -95,14 +90,19 @@ internal fun perdeFonOdagi(no: Int): Offset = when (no) {
     else -> Offset(0.5f, 0.2f)
 }
 
-/** Kadifenin süzgeci: doygunluk ×[PerdeDokusu.KADIFE_DOYGUNLUK], ışık ×[PerdeDokusu.KADIFE_ISIGI]. */
-private val KADIFE_SUZGECI: ColorFilter = ColorFilter.colorMatrix(
-    ColorMatrix().apply {
-        setToSaturation(PerdeDokusu.KADIFE_DOYGUNLUK)
-        val i = PerdeDokusu.KADIFE_ISIGI
-        timesAssign(ColorMatrix().apply { setToScale(i, i, i, 1f) })
-    },
-)
+/**
+ * Kadife fotoğrafını takımın rengine çeker: fotoğrafın kırmızı kanalı ışık değeridir (yeşil ve mavi neredeyse boş),
+ * 0 → [golge], 1 → [isik]. [gravurSuzgeci]'nin kadife için olanı (parlaklık yerine tek kanal).
+ */
+internal fun kadifeSuzgeci(golge: Color, isik: Color): ColorFilter {
+    fun satir(g: Float, i: Float) = floatArrayOf(i - g, 0f, 0f, 0f, g * 255f)
+    return ColorFilter.colorMatrix(
+        ColorMatrix(
+            satir(golge.red, isik.red) + satir(golge.green, isik.green) + satir(golge.blue, isik.blue) +
+                floatArrayOf(0f, 0f, 0f, 1f, 0f),
+        ),
+    )
+}
 
 @Composable
 internal fun rememberPerdeMalzemesi(fonNo: Int, r: PerdeRenkleri): PerdeMalzemesi {
@@ -112,10 +112,10 @@ internal fun rememberPerdeMalzemesi(fonNo: Int, r: PerdeRenkleri): PerdeMalzemes
     val parlaklik = Sahne.kulisRenk.gravurParlakligi
     // Baştan hazırsa (önizleme, test, bellekte) hemen; arka plandan geldiyse kısa bir solmayla (hareketi azalt: 150 ms).
     val belirme = animateFloatAsState(if (fon != null) 1f else 0f, Sahne.hareket.solma(180), label = "perdeFonu")
-    return remember(kadife, grenResmi, fon, fonNo, parlaklik) {
+    return remember(kadife, grenResmi, fon, fonNo, parlaklik, r.kadifeGolge, r.kadife) {
         PerdeMalzemesi(
             kadife = kadife,
-            kadifeSuzgeci = KADIFE_SUZGECI,
+            kadifeSuzgeci = kadifeSuzgeci(r.kadifeGolge, r.kadife),
             gren = ShaderBrush(ImageShader(grenResmi, TileMode.Repeated, TileMode.Repeated)),
             fon = fon,
             fonSuzgeci = gravurSuzgeci(parlaklik),

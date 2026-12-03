@@ -1,6 +1,7 @@
 package dev.eren.ajanda.ekran.sahne.isik
 
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.graphics.Color
 import java.time.LocalTime
 import java.time.ZonedDateTime
 import kotlin.math.abs
@@ -17,11 +18,11 @@ enum class GununAni(val ad: String) {
 }
 
 /**
- * Sahnenin ışığı: bir anın güneşi ve ondan türeyen her şey. Saf veridir, [gunIsigi] kurar; ekranda yalnız
- * [GunSeridi] (gök madalyonu ve saat cetveli, DEFTER.md §6.2) bunu çizer. Zeminin saatle renklenmesi ve kartların
- * güneşe göre gölgesi kalktı (kâğıt gölgesi sabittir).
+ * Sahnenin ışığı: bir anın güneşi ve ondan türeyen her şey. Saf veridir, [gunIsigi] kurar; ekranda
+ * [IsikSahnesi] (zemindeki gök ve parıltı), [GunSeridi] (günün renk şeridi, "şimdi" bir güneş) ve
+ * `Modifier.isikGolgesi` (levhaların güneşin karşısına düşen renkli gölgesi) bunu çizer.
  *
- * [Notr]: ışık kapalı. Şerit nötrde hiçbir şey çizmez, yer kaplamaz.
+ * [Notr]: ışık kapalı. Bütün çizenler nötrde hiçbir şey çizmez, yer kaplamaz; ekran bugünkü hâlindedir.
  */
 @Immutable
 class Isik internal constructor(
@@ -37,6 +38,8 @@ class Isik internal constructor(
     val gunes: GunesGunu?,
     /** Gece yarısından bu yana günün geçen payı (0..1): şeritte "şimdi"nin yeri. */
     val gunKesri: Float,
+    /** Günün gök renkleri, gece yarısından gece yarısına eşit aralıklı [SERIT_ORNEGI] + 1 örnek. */
+    val seritRenkleri: List<Color>,
     /** Ekranda adın yanındaki cümle: "Güneş 16:52'de batıyor." */
     val ayrinti: String,
 ) {
@@ -45,11 +48,24 @@ class Isik internal constructor(
     /** TalkBack'in okuduğu tek cümle. */
     val okunus: String get() = if (notr) "" else IsikMetni.okunus(ani, ayrinti)
 
+    /** Şeritteki "şimdi" işaretinin biçimi. */
+    val kurs: Kurs
+        get() = when {
+            yukseklik >= Gunes.UFUK -> Kurs.GUNES
+            yukseklik >= ALACA_SINIRI -> Kurs.YARIM
+            else -> Kurs.AY
+        }
+
+    enum class Kurs { GUNES, YARIM, AY }
+
+    /** Gök ve gölgenin kaynağının yatay yeri (0 sol, 1 sağ): güneş doğuda soldan, batıda sağdan vurur. */
+    val kaynakX: Float get() = if (kurs == Kurs.AY) 0.5f else 0.5f + 0.42f * yon
+
     companion object {
         /** Işık kapalı: hiçbir şey çizilmez. */
         val Notr = Isik(
             an = null, ani = GununAni.OGLE, yukseklik = 90.0, sabah = false, yon = 0f, gunes = null,
-            gunKesri = 0.5f, ayrinti = "",
+            gunKesri = 0.5f, seritRenkleri = emptyList(), ayrinti = "",
         )
 
         /** Sivil alacakaranlığın sınırı (−6°): bunun altı gece. */
@@ -60,6 +76,8 @@ class Isik internal constructor(
 
         /** Öğle: tepe anının iki yanında bu kadar dakika (güneş yeterince yüksekse). */
         const val OGLE_YARI_DK = 75L
+
+        const val SERIT_ORNEGI = 48
     }
 }
 
@@ -87,6 +105,12 @@ fun gunIsigi(an: ZonedDateTime, konum: Konum = Konum.TURKIYE_ORTASI): Isik {
     } else {
         gun.dogus
     }
+    val bas = an.toLocalDate().atStartOfDay(an.zone)
+    val gunSn = java.time.Duration.between(bas, an.toLocalDate().plusDays(1).atStartOfDay(an.zone)).seconds
+    val serit = (0..Isik.SERIT_ORNEGI).map { i ->
+        val z = bas.plusSeconds(gunSn * i / Isik.SERIT_ORNEGI)
+        IsikPaleti.gok(Gunes.yukseklik(z.toInstant(), konum), z.toLocalTime() < gun.tepe)
+    }
     return Isik(
         an = an,
         ani = ani,
@@ -95,6 +119,7 @@ fun gunIsigi(an: ZonedDateTime, konum: Konum = Konum.TURKIYE_ORTASI): Isik {
         yon = yon(t, gun),
         gunes = gun,
         gunKesri = Gunes.gunKesri(an),
+        seritRenkleri = serit,
         ayrinti = IsikMetni.ayrinti(ani, dogus, gun.batis),
     )
 }

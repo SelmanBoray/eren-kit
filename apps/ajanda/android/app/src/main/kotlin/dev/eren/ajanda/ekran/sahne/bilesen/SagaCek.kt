@@ -31,14 +31,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.offset
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
+import dev.eren.ajanda.ekran.sahne.tema.Simge
+import dev.eren.ajanda.ekran.sahne.tema.Simgeler
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
- * Sağa çekerek tamamlama (SAHNE.md §8.3, Tabela'dan; görünüşü DEFTER.md §7.1): içerik kâğıt gibi 0–150 dp sağa kayar
- * (gölgesi 2 dp artar); arkada [zemin] (`kagit`) üstünde [yazi] (`murekkep`) el çizimi tik eşiğe yaklaştıkça çizilir,
- * yanında "Bitti" (tamamlanmışsa "Geri al"). [zeminli]: içeriğin kendi zemini yoksa (çizgili satır) kayarken altına
- * sayfa rengi serilir ki tik yazının arkasından görünmesin. 84 dp'yi geçip ya da 800 dp/s'den hızlı
+ * Sağa çekerek tamamlama (SAHNE.md §8.3, Tabela'dan): içerik parmakla 0–150 dp sağa kayar; arkada [zemin]
+ * üstünde solda tik ve "Bitti" (tamamlanmışsa "Geri al"). 84 dp'yi geçip ya da 800 dp/s'den hızlı
  * bırakılırsa [onTamamla] çağrılır. İçerik her durumda yayla yerine döner. Eşik geçildiği anda bir kez
  * hafif titreşim. Dikey kaydırmayla çakışmaz: yatay eşik aşılmadan sürükleme başlamaz.
  *
@@ -60,12 +60,11 @@ import kotlin.math.roundToInt
 fun SagaCek(
     etkin: Boolean,
     tamam: Boolean,
+    zemin: Color,
+    yazi: Color,
     sekil: Shape,
     onTamamla: () -> Unit,
     modifier: Modifier = Modifier,
-    zemin: Color = Sahne.defter.kagit,
-    yazi: Color = Sahne.defter.murekkep,
-    zeminli: Boolean = false,
     icerik: @Composable () -> Unit,
 ) {
     val hareket = Sahne.hareket
@@ -79,7 +78,7 @@ fun SagaCek(
     val guncelTamamla = rememberUpdatedState(onTamamla)
     // Sürükleme sürerken kilitlenirse (başka yoldan tamamlandı) yarım kalan kayma yerine döner.
     LaunchedEffect(etkin) {
-        if (!etkin && kayma.value != 0f && !kayma.isRunning) kayma.animateTo(0f, hareket.kagitHizli())
+        if (!etkin && kayma.value != 0f && !kayma.isRunning) kayma.animateTo(0f, hareket.yayHizli())
     }
     // Sürükleme dış kutuda dinlenir (kaymayan koordinatlar: hız doğru ölçülür), içerik kayar.
     Box(
@@ -96,10 +95,10 @@ fun SagaCek(
                         val hiz = izci.calculateVelocity().x
                         val tetik = konum > esik || hiz > hizEsigi
                         konum = 0f
-                        kapsam.launch { kayma.animateTo(0f, hareket.kagitHizli()) }
+                        kapsam.launch { kayma.animateTo(0f, hareket.yayHizli()) }
                         if (tetik) guncelTamamla.value()
                     },
-                    onDragCancel = { konum = 0f; kapsam.launch { kayma.animateTo(0f, hareket.kagitHizli()) } },
+                    onDragCancel = { konum = 0f; kapsam.launch { kayma.animateTo(0f, hareket.yayHizli()) } },
                 ) { degisim, miktar ->
                     izci.addPosition(degisim.uptimeMillis, degisim.position)
                     val yeni = (konum + miktar).coerceIn(0f, enCok)
@@ -115,10 +114,7 @@ fun SagaCek(
                 }
             },
     ) {
-        val surukleniyor = kayma.value > 0.5f
-        if (surukleniyor) {
-            // Kâğıt kayar, arkasında sayfa: tik eşiğe dek el çizimiyle tamamlanır (DEFTER.md §7.1 "sağa çekme").
-            val tik = remember { CekmeTiki { (kayma.value / esik).coerceIn(0f, 1f) } }
+        if (kayma.value > 0.5f) {
             Box(
                 Modifier
                     .matchParentSize()
@@ -130,34 +126,18 @@ fun SagaCek(
                 Row(
                     Modifier
                         .padding(start = 18.dp)
-                        .graphicsLayer { alpha = (kayma.value / esik * 2f).coerceIn(0f, 1f) },
+                        .graphicsLayer { alpha = (kayma.value / esik).coerceIn(0f, 1f) },
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    ElTiki(yazi, iz = tik, tohum = "cekme")
+                    Simge(Simgeler.Tik, aciklama = null, modifier = Modifier.size(22.dp), renk = yazi)
                     Metin(if (tamam) "Geri al" else "Bitti", stil = Sahne.yazi.etiket.copy(fontWeight = FontWeight.Bold), renk = yazi, satirSiniri = 1)
                 }
             }
         }
-        val golge = Sahne.defter.golge
-        val kaldirma = with(d) { 2.dp.toPx() }
         Box(
             Modifier
-                .offset { IntOffset(kayma.value.roundToInt(), 0) }
-                // Kayan kâğıt kalkar: kartın 2 dp gölgesine 2 dp daha (2 → 4 dp).
-                .graphicsLayer {
-                    shadowElevation = (kayma.value / esik).coerceIn(0f, 1f) * kaldirma
-                    shape = sekil
-                    ambientShadowColor = golge
-                    spotShadowColor = golge
-                }
-                .then(if (zeminli && surukleniyor) Modifier.background(zemin, sekil) else Modifier),
+                .offset { IntOffset(kayma.value.roundToInt(), 0) },
         ) { icerik() }
     }
-}
-
-/** Çekmenin tiki: çizilmiş oranı parmağın eşiğe yakınlığıdır (çizim evresinde okunur). */
-private class CekmeTiki(private val oran: () -> Float) : KalemIzi {
-    override val ilerleme: Float get() = oran()
-    override val saydamlik: Float get() = 1f
 }

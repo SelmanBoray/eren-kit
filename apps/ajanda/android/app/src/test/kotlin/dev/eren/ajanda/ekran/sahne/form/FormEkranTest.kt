@@ -34,6 +34,7 @@ import dev.eren.ajanda.ekran.sahne.bilesen.MEZURA_ALAN
 import dev.eren.ajanda.ekran.sahne.bilesen.MEZURA_OKUMA
 import dev.eren.ajanda.ekran.sahne.bilesen.MEZURA_SERIT
 import dev.eren.ajanda.ekran.sahne.bugun.GUN
+import dev.eren.ajanda.ekran.sahne.cizim.varsayilanLevhaRengi
 import dev.eren.ajanda.ekran.sahne.ekranlar.FormCizimiAnahtari
 import dev.eren.ajanda.ekran.sahne.ekranlar.FormEkrani
 import dev.eren.ajanda.ekran.sahne.ekranlar.GeciciEkGorseli
@@ -95,8 +96,10 @@ class FormEkranTest {
 
     private fun baslik() = kural.onNode(hasSetTextAction().and(hasContentDescription("Başlık")))
 
-    /** Formun çizdiği çizim. */
+    /** Formun çizdiği çizim (sahnenin rengi bundan: `varsayilanLevhaRengi`). */
     private fun cizim(): String = kural.onNode(SemanticsMatcher.keyIsDefined(FormCizimiAnahtari)).fetchSemanticsNode().config[FormCizimiAnahtari]
+
+    private fun zeminRengi(): Int = varsayilanLevhaRengi(cizim()).takim(false).zemin.toArgb()
 
     @Test
     fun hizliYolYazVeEkle() {
@@ -117,12 +120,14 @@ class FormEkranTest {
         ac(saatDursun = true)
         kural.mainClock.advanceTimeBy(1000)
         assertEquals("genel", cizim())
+        assertEquals(dev.eren.ajanda.ekran.sahne.tema.LevhaRengi.KUM.takim(false).zemin.toArgb(), zeminRengi())
         baslik().performTextInput("Dişçiye git")
         // Öneri yazma 150 ms durunca: hemen değişmez (hızlı yazarken renk titremesin), sonra gelir.
         kural.mainClock.advanceTimeBy(64)
         assertEquals("genel", cizim())
         kural.mainClock.advanceTimeBy(200)
         assertEquals("dis", cizim())
+        assertNotEquals(dev.eren.ajanda.ekran.sahne.tema.LevhaRengi.KUM.takim(false).zemin.toArgb(), zeminRengi())
         // Örnek hap: başlığı doldurur, çizim beklemeden gelir.
         baslik().performTextReplacement("")
         kural.mainClock.advanceTimeBy(1000)

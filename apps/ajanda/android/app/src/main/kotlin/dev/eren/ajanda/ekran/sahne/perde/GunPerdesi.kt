@@ -3,6 +3,7 @@ package dev.eren.ajanda.ekran.sahne.perde
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -67,23 +69,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.runtime.CompositionLocalProvider
-import dev.eren.ajanda.ekran.sahne.bilesen.ElTiki
-import dev.eren.ajanda.ekran.sahne.bilesen.IkincilDugme
-import dev.eren.ajanda.ekran.sahne.bilesen.KagitKart
-import dev.eren.ajanda.ekran.sahne.bilesen.KagitKose
-import dev.eren.ajanda.ekran.sahne.bilesen.KocanKenari
-import dev.eren.ajanda.ekran.sahne.bilesen.PlakaDurumu
-import dev.eren.ajanda.ekran.sahne.bilesen.kagitDokusu
-import dev.eren.ajanda.ekran.sahne.bilesen.kagitKaymasi
-import dev.eren.ajanda.ekran.sahne.cizim.GravurPlakasi
-import dev.eren.ajanda.ekran.sahne.tema.LocalSahneRenkleri
+import dev.eren.ajanda.ekran.sahne.bilesen.HapDugme
+import dev.eren.ajanda.ekran.sahne.cizim.KayitCizimi
+import dev.eren.ajanda.ekran.sahne.tema.LevhaRengi
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
-import dev.eren.ajanda.ekran.sahne.tema.SahneRenkleri
+import dev.eren.ajanda.ekran.sahne.tema.YaziRengi
 import dev.eren.ajanda.ekran.sahne.kulis.KulisMetin
+import dev.eren.ajanda.ekran.sahne.tema.KulisRenkleri
+import androidx.compose.ui.text.style.TextDecoration
 import dev.eren.ajanda.ekran.sahne.veri.BugunModeli
 import java.time.LocalTime
 
@@ -105,11 +99,6 @@ import java.time.LocalTime
  *   vardır; program başlığı `heading`; perde inince alttakiler gizlenir, kapanış sözü kibarca duyurulur.
  *
  * Tam ekran katman olarak tasarlandı (kenardan kenara; durum ve gezinme çubuğu payını kendisi bırakır).
- *
- * Defter (DEFTER.md §6.9): perde defterin tek tiyatro anıdır; kadife, gravür fon, karartma ve hareketler aynıdır.
- * İçerideki defter her temada **gece kâğıdıdır** (`Koyu` takım; salon ve alt panel `Koyu.kagit` + doku, yazılar
- * tebeşir). Sahneye çıkan işler küçük açık kâğıt kartlardır (içlerinde işin gravürü), "Perdeyi indir" ve "Kulise geç"
- * açık kâğıttan **bilet**tir (solda koçan kenarı). Döngüsel çizim hareketi yok (gravürde parça yoktur; §3.5).
  */
 @Composable
 fun GunPerdesi(model: BugunModeli, saat: LocalTime, onKapat: () -> Unit, modifier: Modifier = Modifier, onKulis: (() -> Unit)? = null) {
@@ -133,125 +122,79 @@ fun GunPerdesi(ozet: PerdeOzeti, onKapat: () -> Unit, modifier: Modifier = Modif
     val r = perdeRenkleri()
     val m = rememberPerdeMalzemesi(ozet.fonNo, r)
     val ust = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    // Perde her temada akşamdır: içerideki defter gece kâğıdıdır (DEFTER.md §6.9).
-    CompositionLocalProvider(LocalSahneRenkleri provides SahneRenkleri.Koyu) {
-        BoxWithConstraints(
-            modifier
-                .fillMaxSize()
-                // Tam ekran katman: açıkken (kalkış, iniş ve kapanış dahil) altındakine hiçbir dokunuş geçmez. Olayı
-                // tüketmez (perdenin kendi düğmeleri, kaydırması ve alkışı çalışır); yalnız isabet buradadır.
-                .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
-                .kagitDokusu()
-                .semantics { paneTitle = PERDE_ADI },
-        ) {
-            val sahneBoyu = (maxHeight * SAHNE_ORANI).coerceIn(240.dp, 440.dp)
-            val sacakAlti = ust + SACAK
-            val yanPay = (SahneOlcusu.KENAR * 0.62f).dp + 16.dp
-            val ortulu = durum.evre == PerdeEvresi.INIYOR || durum.evre == PerdeEvresi.KAPALI
+    BoxWithConstraints(
+        modifier
+            .fillMaxSize()
+            // Tam ekran katman: açıkken (kalkış, iniş ve kapanış dahil) altındakine hiçbir dokunuş geçmez. Olayı
+            // tüketmez (perdenin kendi düğmeleri, kaydırması ve alkışı çalışır); yalnız isabet buradadır.
+            .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
+            .background(r.salon)
+            .semantics { paneTitle = PERDE_ADI },
+    ) {
+        val sahneBoyu = (maxHeight * SAHNE_ORANI).coerceIn(240.dp, 440.dp)
+        val sacakAlti = ust + SACAK
+        val yanPay = (SahneOlcusu.KENAR * 0.62f).dp + 16.dp
+        val ortulu = durum.evre == PerdeEvresi.INIYOR || durum.evre == PerdeEvresi.KAPALI
 
-            Column(Modifier.fillMaxSize().then(if (ortulu) Modifier.clearAndSetSemantics {} else Modifier)) {
-                SahneAlani(ozet, durum, r, m, sacakAlti, Modifier.fillMaxWidth().height(sahneBoyu)) { durum.alkisla(kapsam) }
-                Program(ozet, durum, r, yanPay, Modifier.weight(1f).fillMaxWidth())
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .graphicsLayer { alpha = durum.program.value }
-                        // Kayan programın altı düğmenin üstünde yumuşakça kaybolur.
-                        .drawBehind {
-                            val p = 28.dp.toPx()
-                            drawRect(
-                                androidx.compose.ui.graphics.Brush.verticalGradient(0f to r.salon.copy(alpha = 0f), 1f to r.salon, startY = -p, endY = 0f),
-                                topLeft = Offset(0f, -p), size = androidx.compose.ui.geometry.Size(size.width, p),
-                            )
-                        }
-                        .navigationBarsPadding()
-                        .padding(top = 4.dp, bottom = 12.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    AcikBilet(INDIR, onClick = { durum.indir(kapsam) })
-                }
+        Column(Modifier.fillMaxSize().then(if (ortulu) Modifier.clearAndSetSemantics {} else Modifier)) {
+            SahneAlani(ozet, durum, r, m, sacakAlti, Modifier.fillMaxWidth().height(sahneBoyu)) { durum.alkisla(kapsam) }
+            Program(ozet, durum, r, yanPay, Modifier.weight(1f).fillMaxWidth())
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer { alpha = durum.program.value }
+                    // Kayan programın altı düğmenin üstünde yumuşakça kaybolur.
+                    .drawBehind {
+                        val p = 28.dp.toPx()
+                        drawRect(
+                            androidx.compose.ui.graphics.Brush.verticalGradient(0f to r.salon.copy(alpha = 0f), 1f to r.salon, startY = -p, endY = 0f),
+                            topLeft = Offset(0f, -p), size = androidx.compose.ui.geometry.Size(size.width, p),
+                        )
+                    }
+                    .navigationBarsPadding()
+                    .padding(top = 4.dp, bottom = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                HapDugme(INDIR, onClick = { durum.indir(kapsam) }, zemin = Sahne.renk.vurgu, renk = Sahne.renk.vurguUstu)
             }
+        }
 
-            PerdeKatmani(ozet, durum, r, m, onKulis) { kapat() }
+        PerdeKatmani(ozet, durum, r, m, onKulis) { kapat() }
 
-            // Çerçeve (sahne ağzı): yan perdeler ve saçak hep önde; dokunmayı almaz, TalkBack okumaz.
-            Canvas(Modifier.fillMaxSize()) {
-                yanPerdeler(r, m, bagY = sahneBoyu.toPx() * 0.9f)
-                sacak(r, m, ust.toPx(), SACAK.toPx())
-            }
+        // Çerçeve (sahne ağzı): yan perdeler ve saçak hep önde; dokunmayı almaz, TalkBack okumaz.
+        Canvas(Modifier.fillMaxSize()) {
+            yanPerdeler(r, m, bagY = sahneBoyu.toPx() * 0.9f)
+            sacak(r, m, ust.toPx(), SACAK.toPx())
         }
     }
 }
 
 /**
- * Bugün ekranındaki davet: akşam ([perdeAcilabilir]) günün şeridinin gece yarısı ucunun altında küçük bir **bilet**
- * (DEFTER.md §6.9): sayfanın kart kâğıdı (`kagitKart` + doku, 1 px `cizgi` kenar, `golge1`), solda koçan kenarı,
- * `murekkep` minik perde simgesi ve yazı. Görünür boy 34 dp, dokunma alanı 48 dp (§3.1): baş bölümünü bir satır daha
- * büyütmesin diye tam boy düğme değil.
+ * Bugün ekranındaki davet: akşam ([perdeAcilabilir]) günün şeridinin gece yarısı ucunun altında küçük bir kadife hap.
+ * Perdenin kendi kumaşından (domates takımı; yeni renk yok), solunda iki kanatlı minik perde. Görünür boy 34 dp,
+ * dokunma alanı 48 dp (§3.1): baş bölümünü bir satır daha büyütmesin diye tam boy hap değil.
  */
 @Composable
 fun GunuKapatDugmesi(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val d = Sahne.defter
-    val murekkep = d.murekkep
-    Bilet(
-        GUNU_KAPAT, onClick, modifier, boy = 34.dp, zemin = d.kagitKart, yazi = murekkep, kenar = d.cizgi,
-        simge = { minikPerde(murekkep) },
-    )
-}
-
-/** Perdenin içindeki bilet: her temada açık kâğıt ([DefterRenkleri.Acik][dev.eren.ajanda.ekran.sahne.tema.DefterRenkleri]). */
-@Composable
-private fun AcikBilet(metin: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    CompositionLocalProvider(LocalSahneRenkleri provides SahneRenkleri.Acik) {
-        val d = Sahne.defter
-        Bilet(metin, onClick, modifier, zemin = d.kagit, yazi = d.murekkep)
-    }
-}
-
-/**
- * Bilet (DEFTER.md §6.9, §6.14): solda delikli koçan kenarı ([KocanKenari]), gövdesi [zemin] kâğıt + doku, sağ
- * köşeleri 4 dp, `golge1`; [kenar] verilirse 1 px çerçeve. Yazı `etiket` 600 [yazi]. Görünür boy en az [boy], dokunma
- * alanı en az 48 dp. [simge] yazının solunda 14 × 12 dp çizim.
- */
-@Composable
-private fun Bilet(
-    metin: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    boy: Dp = 48.dp,
-    zemin: Color,
-    yazi: Color,
-    kenar: Color? = null,
-    simge: (DrawScope.() -> Unit)? = null,
-) {
+    val kadife = Sahne.levha(LevhaRengi.DOMATES)
     Box(
         modifier
             .heightIn(min = Sahne.olcu.dokunma)
-            .clip(KagitKose)
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Row(Modifier.heightIn(min = boy).height(IntrinsicSize.Min)) {
-            KocanKenari(Modifier.width(BILET_KOCANI).fillMaxHeight(), zemin = zemin)
-            KagitKart(
-                Modifier.fillMaxHeight(),
-                zemin = zemin,
-                kayma = kagitKaymasi(metin),
-                golge = Sahne.olcu.golge1,
-                kenar = kenar,
-                sekil = RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp),
-            ) {
-                Row(
-                    Modifier.align(Alignment.Center).padding(start = 9.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (simge != null) {
-                        Spacer(Modifier.size(width = 14.dp, height = 12.dp).drawBehind(simge))
-                        Spacer(Modifier.width(7.dp))
-                    }
-                    Metin(metin, stil = Sahne.yazi.etiket.copy(fontWeight = FontWeight.SemiBold), renk = yazi, satirSiniri = 2)
-                }
-            }
+        Row(
+            Modifier
+                .heightIn(min = 34.dp)
+                .clip(Sahne.olcu.hap)
+                .background(kadife.zemin)
+                .padding(start = 11.dp, end = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val sirma = kadife.figur
+            Spacer(Modifier.size(width = 14.dp, height = 12.dp).drawBehind { minikPerde(sirma) })
+            Spacer(Modifier.width(7.dp))
+            Metin(GUNU_KAPAT, stil = Sahne.yazi.etiket.copy(fontWeight = FontWeight.SemiBold), renk = kadife.yazi)
         }
     }
 }
@@ -317,14 +260,11 @@ private fun SahneAlani(
                 hayaletLamba(r, Offset(size.width / 2f, zu + (size.height - zu) * 0.66f), 1f, 1f)
             }
         }
-        // Sahnedeki kartlar açık kâğıttır (gece sahnesinde ışık alan nesneler; DEFTER.md §6.9).
-        CompositionLocalProvider(LocalSahneRenkleri provides SahneRenkleri.Acik) {
-            for (y in yer.yerler) {
-                val o = sahnedekiler[y.sira]
-                key(o.anahtar) { OyuncuKarti(o, y, durum, r) }
-            }
-            yer.fazla?.let { FazlaKarti(ozet.oyuncular.size - sahnedekiler.size, it, durum) }
+        for (y in yer.yerler) {
+            val o = sahnedekiler[y.sira]
+            key(o.anahtar) { OyuncuLevhasi(o, y, durum, r) }
         }
+        yer.fazla?.let { FazlaRozeti(ozet.oyuncular.size - sahnedekiler.size, it, durum, r) }
         Canvas(Modifier.fillMaxSize()) {
             if (durum.cicekler.isEmpty()) return@Canvas
             // Çiçekler ön sıranın önüne, sahnenin ön kenarına düşer (levhaların üstüne değil).
@@ -339,12 +279,10 @@ private fun SahneAlani(
     }
 }
 
-/**
- * Selam veren iş (DEFTER.md §6.9): küçük kâğıt kart (`kagitKart` + doku, 4 dp, `golge1`, 1 px `cizgi` kenar), içinde
- * işin gravürü (mürekkep, durağan). Selam hareketi kartın tamamını eğer; arka sıra biraz loşta.
- */
 @Composable
-private fun OyuncuKarti(o: Oyuncu, y: OyuncuYeri, durum: PerdeDurumu, r: PerdeRenkleri) {
+private fun OyuncuLevhasi(o: Oyuncu, y: OyuncuYeri, durum: PerdeDurumu, r: PerdeRenkleri) {
+    val takim = Sahne.levha(o.renk)
+    val sekil = RoundedCornerShape((y.g * 0.16f).dp)
     Box(
         Modifier
             .offset(y.x.dp, y.ust.dp)
@@ -361,40 +299,31 @@ private fun OyuncuKarti(o: Oyuncu, y: OyuncuYeri, durum: PerdeDurumu, r: PerdeRe
                 scaleX = s
                 scaleY = s * (1f - 0.06f * b)
                 cameraDistance = 6f
-            },
+            }
+            .clip(sekil)
+            .background(takim.zemin)
+            .then(
+                if (y.arka) Modifier.drawWithContent { drawContent(); drawRect(r.gece, alpha = 0.24f) } else Modifier,
+            ),
     ) {
-        KagitKart(
-            Modifier.fillMaxSize(),
-            kayma = kagitKaymasi(o.anahtar),
-            golge = Sahne.olcu.golge1,
-            kenar = Sahne.defter.cizgi,
-        ) {
-            GravurPlakasi(
-                o.cizim,
-                PlakaDurumu(1f),
-                Modifier.padding((y.g * 0.09f).dp),
-            )
-            if (y.arka) Spacer(Modifier.matchParentSize().drawBehind { drawRect(r.gece, alpha = 0.24f) })
-        }
+        KayitCizimi(o.cizim, 1f, takim, canli = true, modifier = Modifier.fillMaxSize().padding((y.g * 0.07f).dp))
     }
 }
 
-/** Sahneye sığmayanların sayısı: arka sırada küçük kâğıt kart, "+N" `murekkep`. */
 @Composable
-private fun FazlaKarti(sayi: Int, y: OyuncuYeri, durum: PerdeDurumu) {
+private fun FazlaRozeti(sayi: Int, y: OyuncuYeri, durum: PerdeDurumu, r: PerdeRenkleri) {
     val cap = (minOf(y.g, y.y) * 0.84f).dp
     Box(
         Modifier
             .offset(y.x.dp + (y.g.dp - cap) / 2, y.alt.dp - cap)
             .size(cap)
-            .graphicsLayer { alpha = PerdeZamani.giris(y.sira - 1, durum.giris.value) },
+            .graphicsLayer { alpha = PerdeZamani.giris(y.sira - 1, durum.giris.value) }
+            .clip(CircleShape)
+            .background(r.salon.copy(alpha = 0.85f))
+            .border(1.5.dp, r.sirma.copy(alpha = 0.7f), CircleShape),
+        contentAlignment = Alignment.Center,
     ) {
-        KagitKart(Modifier.fillMaxSize(), kayma = kagitKaymasi(sayi), golge = Sahne.olcu.golge1, kenar = Sahne.defter.cizgi) {
-            Metin(
-                "+$sayi", Modifier.align(Alignment.Center),
-                stil = Sahne.yazi.levhaAlt.copy(fontWeight = FontWeight.Bold), renk = Sahne.defter.murekkep, satirSiniri = 1,
-            )
-        }
+        Metin("+$sayi", stil = Sahne.yazi.levhaAlt.copy(fontWeight = FontWeight.Bold), renk = r.sirma, satirSiniri = 1)
     }
 }
 
@@ -418,10 +347,10 @@ private fun Program(ozet: PerdeOzeti, durum: PerdeDurumu, r: PerdeRenkleri, yanP
         if (ozet.alkislanir) {
             Metin(
                 ALKIS_IPUCU, Modifier.align(Alignment.CenterHorizontally).padding(bottom = 12.dp),
-                stil = yazi.kucuk.copy(textAlign = TextAlign.Center), renk = r.soluk,
+                stil = yazi.kucuk.copy(textAlign = TextAlign.Center), renk = r.soluk.copy(alpha = 0.7f),
             )
         }
-        Metin(ozet.tarih, stil = yazi.etiket.copy(fontWeight = FontWeight.SemiBold), renk = r.soluk)
+        Metin(ozet.tarih, stil = yazi.etiket.copy(fontWeight = FontWeight.SemiBold), renk = r.sirma)
         Spacer(Modifier.height(6.dp))
         Metin(ozet.baslik, Modifier.semantics { heading() }, stil = yazi.gunBasligi, renk = r.yazi)
         Spacer(Modifier.height(10.dp))
@@ -437,9 +366,7 @@ private fun Program(ozet: PerdeOzeti, durum: PerdeDurumu, r: PerdeRenkleri, yanP
         ozet.emanetMetni?.let { metin ->
             BolumBasligi(EMANET, r)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CompositionLocalProvider(LocalSahneRenkleri provides SahneRenkleri.Acik) {
-                    for (o in ozet.emanetler.take(EMANET_CIZIMI)) EmanetKarti(o)
-                }
+                for (o in ozet.emanetler.take(EMANET_CIZIMI)) Karakalem(o, r)
             }
             Spacer(Modifier.height(10.dp))
             Metin(metin, stil = yazi.govde, renk = r.yazi)
@@ -456,19 +383,20 @@ private fun BolumBasligi(yazi: String, r: PerdeRenkleri) {
     Metin(
         yazi,
         Modifier.padding(top = 22.dp, bottom = 8.dp).semantics { heading() },
-        stil = Sahne.yazi.etiket.copy(fontWeight = FontWeight.SemiBold),
-        renk = r.soluk,
+        stil = Sahne.yazi.kucuk.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.08.em),
+        renk = r.sirma,
     )
 }
 
 /**
- * Programdaki kadro satırı: tebeşir tik (14 dp [ElTiki]; DEFTER.md §6.9), basılı ad ve hemen yanında elle düşülmüş saat (KULIS.md §14.4: noktalı
+ * Programdaki kadro satırı: renk noktası, basılı ad ve hemen yanında elle düşülmüş saat (KULIS.md §14.4: noktalı
  * çizgi yerine Kalam). Saat, programın kenarına kalemle not alınmış gibi adın bitişiğinde durur ve satırdan satıra
  * biraz farklı eğilir (kayıt anahtarından sabit; her açılışta aynı). Rengi Kulis'in kuralıyla "gerçek"in mürekkebi:
- * gece kâğıdında tebeşire dönen mürekkep (`Koyu.murekkep`).
+ * koyu zeminde tebeşire dönen mürekkep ([KulisRenkleri.Koyu]).
  */
 @Composable
 private fun KadroSatiri(o: Oyuncu, r: PerdeRenkleri) {
+    val nokta = Sahne.levha(o.renk).zemin
     Row(
         Modifier
             .fillMaxWidth()
@@ -476,8 +404,8 @@ private fun KadroSatiri(o: Oyuncu, r: PerdeRenkleri) {
             .semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ElTiki(r.yazi, boyut = 14.dp, kalinlik = 2.dp, tohum = o.anahtar)
-        Spacer(Modifier.width(9.dp))
+        Box(Modifier.size(10.dp).clip(CircleShape).background(nokta))
+        Spacer(Modifier.width(10.dp))
         Row(Modifier.weight(1f)) {
             Metin(
                 o.baslik, Modifier.weight(1f, fill = false).alignBy(LastBaseline),
@@ -494,38 +422,30 @@ private fun KadroSatiri(o: Oyuncu, r: PerdeRenkleri) {
                             rotationZ = egim
                             transformOrigin = TransformOrigin(0f, 1f)
                         },
-                    stil = Sahne.kulisYazi.elNotuKucuk, renk = r.yazi, satirSiniri = 1,
+                    stil = Sahne.kulisYazi.elNotuKucuk, renk = KulisRenkleri.Koyu.murekkep, satirSiniri = 1,
                 )
             }
         }
     }
 }
 
-/**
- * Yarına emanet edilen iş: taslak kâğıdı (DEFTER.md §5.3: `aydinger`, kesikli `kursun` kenar, gölgesiz), içinde
- * gravürü kurşun kipinde ("yarın mürekkeple geçilecek"). Açık takımda çağrılır.
- */
+/** Yarına emanet edilen iş: karakalem (taslak) hâli, kesik çerçeveli küçük levha; yarın boyanacak. */
 @Composable
-private fun EmanetKarti(o: Oyuncu) {
-    val d = Sahne.defter
-    val kenar = d.kursun
+private fun Karakalem(o: Oyuncu, r: PerdeRenkleri) {
+    val sekil = RoundedCornerShape(12.dp)
     Box(
         Modifier
             .size(60.dp, 44.dp)
-            .clip(KagitKose)
-            .kagitDokusu(zemin = d.aydinger, doku = 0.5f, kayma = kagitKaymasi(o.anahtar))
-            .drawWithContent {
-                drawContent()
-                val k = 1.5.dp.toPx()
+            .drawBehind {
                 drawRoundRect(
-                    kenar, topLeft = Offset(k / 2f, k / 2f), size = Size(size.width - k, size.height - k),
-                    cornerRadius = CornerRadius(4.dp.toPx()),
-                    style = Stroke(width = k, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))),
+                    r.soluk.copy(alpha = 0.55f), cornerRadius = CornerRadius(12.dp.toPx()),
+                    style = Stroke(width = 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))),
                 )
             }
-            .padding(5.dp),
+            .clip(sekil)
+            .padding(6.dp),
     ) {
-        GravurPlakasi(o.cizim, PlakaDurumu(0f))
+        KayitCizimi(o.cizim, 0f, Sahne.levha(o.renk), canli = false, modifier = Modifier.fillMaxSize(), karakalemRengi = r.soluk)
     }
 }
 
@@ -590,13 +510,26 @@ private fun PerdeKatmani(
                     .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Metin(ozet.kapanis, stil = yazi.gunBasligi.copy(textAlign = TextAlign.Center), renk = r.yazi)
+                Metin(ozet.kapanis, stil = yazi.gunBasligi.copy(textAlign = TextAlign.Center), renk = r.sirma)
                 Spacer(Modifier.height(12.dp))
-                Metin(ozet.kapanisAlt, stil = yazi.govde.copy(textAlign = TextAlign.Center), renk = r.yazi)
-                // G1 (KULIS.md §4): kapanış sözünün altında "Kulise geç"; DEFTER.md §6.9: "Perdeyi indir" gibi açık bilet.
+                Metin(ozet.kapanisAlt, stil = yazi.govde.copy(textAlign = TextAlign.Center), renk = r.sirma.copy(alpha = 0.85f))
+                // G1 (KULIS.md §4): kapanış sözünün altında ikincil, çerçevesiz "Kulise geç"; kâğıt rengi yazı.
                 if (onKulis != null) {
-                    Spacer(Modifier.height(18.dp))
-                    AcikBilet(KulisMetin.KULISE_GEC, onClick = onKulis)
+                    Spacer(Modifier.height(10.dp))
+                    Box(
+                        Modifier
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .clickable(role = Role.Button, onClick = onKulis)
+                            .padding(horizontal = 12.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Metin(
+                            KulisMetin.KULISE_GEC,
+                            stil = Sahne.kulisYazi.dugme.copy(textDecoration = TextDecoration.Underline),
+                            renk = KulisRenkleri.Acik.kagit,
+                        )
+                    }
                 }
             }
             Box(
@@ -606,7 +539,7 @@ private fun PerdeKatmani(
                     .navigationBarsPadding()
                     .padding(bottom = 14.dp),
             ) {
-                IkincilDugme(KAPAT, onClick = onKapat, renk = r.yazi)
+                YaziRengi(r.sirma) { HapDugme(KAPAT, onKapat, dolu = false) }
             }
         }
     }
@@ -628,8 +561,6 @@ internal const val KADRO_EGIMI_EN_COK = -4f
 internal const val KADRO_EGIMI_EN_AZ = -1f
 /** Kapanışta lambanın ayağının ekran yüksekliğindeki yeri. */
 internal const val LAMBA_YERI = 0.80f
-/** Biletin delikli koçan kenarının genişliği. */
-private val BILET_KOCANI = 10.dp
 
 const val PERDE_ADI = "Günün perdesi"
 const val ALKIS_IPUCU = "Alkışlamak için sahneye dokun."

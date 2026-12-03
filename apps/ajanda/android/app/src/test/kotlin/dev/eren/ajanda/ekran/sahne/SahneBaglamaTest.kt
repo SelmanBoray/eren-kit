@@ -9,9 +9,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
@@ -28,8 +26,6 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.height
 import dev.eren.ajanda.cekirdek.AjandaZamani
 import dev.eren.ajanda.cekirdek.Cekirdek
 import dev.eren.ajanda.cekirdek.Degisim
@@ -310,25 +306,6 @@ class SahneBaglamaTest {
         sahte.kayitlar["r"] = kayit("r", "Fatura", gun(GUN.toString()))
         val govde = KayitGovdesi(KayitTuru.GOREV, "Fatura öde", null, gun(GUN.toString()), emptyList(), null)
         sahte.ret += RetGirdisi("i1", "r", IslemTuru.GUNCELLE, KuyrukRetNedeni.IC_HATA, govde, 0)
-    }
-
-    /**
-     * Bugün'ün durum şeridinde metne dokunulan gövde, metin tek satıra sığsa da en az 48 dp (DEFTER.md §10.3; eski
-     * `DurumSeridi` 56 dp'ydi). Geniş pencere: metin tek satır (testin duyarlılığı).
-     */
-    @Config(qualifiers = "w600dp-h900dp-port-xhdpi")
-    @Test
-    fun durumSeridininGovdesiEnAz48Dp() {
-        retKur()
-        ac()
-        val metin = "1 değişiklik Eren servisine gönderilemedi."
-        val satir = kural.onNode(hasText(metin), useUnmergedTree = true).getBoundsInRoot()
-        assertTrue("metin tek satır olmalı: ${satir.height}", satir.height < 30.dp)
-        val govde = kural.onNode(hasText(metin).and(hasClickAction())).getBoundsInRoot()
-        assertTrue("gövdenin dokunma hedefi ${govde.height}", govde.height >= 48.dp)
-        kural.onNode(hasText(metin).and(hasClickAction())).performClick()
-        kural.waitForIdle()
-        kural.onNode(hasText("Düzelt").and(hasAnyAncestor(isDialog()))).assertExists()
     }
 
     /** Bugün'ün gönderilemeyenler penceresindeki "Düzelt" Sahne formunu açar (eski kayıt ekranını değil); gönderince düzelir. */

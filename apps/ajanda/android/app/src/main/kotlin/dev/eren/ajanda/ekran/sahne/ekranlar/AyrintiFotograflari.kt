@@ -37,7 +37,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import dev.eren.ajanda.ekran.sahne.bilesen.kagitGolgesi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -101,38 +100,25 @@ internal class FotografGosterimi {
     }
 }
 
-private val FOTO_SEKLI = RoundedCornerShape(2.dp)
+private val FOTO_SEKLI = RoundedCornerShape(20.dp)
 
-/**
- * Tam ekran fotoğraf görüntüleyicinin perdesi: bilinçli istisna (DEFTER.md §13 madde 2). Fotoğraf kendi renkleriyle
- * görülsün diye kâğıt değil, temadan bağımsız neredeyse siyah ışık kutusudur; sayfa göstergesi de bu yüzden beyazdır.
- */
-private val GORUNTULEYICI_PERDESI = Color(0xF0000000)
-
-/**
- * Şeritteki ya da ızgaradaki fotoğraf: yapıştırılmış baskı (DEFTER.md §5.6, §6.5): 5 dp `aydinger` kenar, `golge1`,
- * köşe 2 dp; 4:3, dokununca büyür. Koyu temada ×0.85 parlaklık.
- */
+/** Şeritteki ya da ızgaradaki fotoğraf karesi: 4:3, köşe 20, dokununca büyür. */
 @Composable
 internal fun FotografKaresi(e: AyrintiEki, i: Int, g: FotografGosterimi, modifier: Modifier = Modifier) {
     Box(
         modifier
             .aspectRatio(4f / 3f)
             .onGloballyPositioned { g.kareler[i] = Rect(it.positionInRoot(), it.size.toSize()) }
-            .kagitGolgesi(2.dp, FOTO_SEKLI)
             .clip(FOTO_SEKLI)
-            .background(Sahne.defter.aydinger)
             .clickable(role = Role.Button, onClickLabel = "Büyüt") { g.ac(i) }
-            .semantics { contentDescription = e.aciklama }
-            .padding(5.dp),
+            .semantics { contentDescription = e.aciklama },
     ) {
         EkGorseli(e.ekId, contentDescription = null, modifier = Modifier.fillMaxSize(), kirp = true)
-        KapakKarartmasi()
     }
 }
 
-/** Baskılar sırayla −1.3° ve +1.3° eğik (DEFTER.md §3.3, §5.6). */
-internal fun egiklik(i: Int): Float = if (i % 2 == 0) -1.3f else 1.3f
+/** Kareler sırayla −1.2° ve +1.4° eğik (§3.7). */
+internal fun egiklik(i: Int): Float = if (i % 2 == 0) -1.2f else 1.4f
 
 /**
  * Fotoğraf şeridi (§3.7): yatay, ortaya oturan; her kare genişliğin %72'si. [ekle] verilirse sonda kesikli
@@ -159,27 +145,26 @@ internal fun FotografSeridi(fotograflar: List<AyrintiEki>, g: FotografGosterimi,
     }
 }
 
-/** "Fotoğraf ekle" kutusu (§6.5): aydınger, 1.5 dp kesikli `kursun` kenar. */
+/** Kesikli "Fotoğraf ekle" kutusu. */
 @Composable
 internal fun FotografEkleKutusu(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val cizgi = Sahne.defter.kursun
+    val cizgi = Sahne.renk.soluk
     Box(
         modifier
             .clip(FOTO_SEKLI)
-            .background(Sahne.defter.aydinger)
             .drawBehind {
-                val k = 1.5.dp.toPx()
+                val k = 2.dp.toPx()
                 drawRoundRect(
                     cizgi, topLeft = Offset(k / 2, k / 2), size = Size(size.width - k, size.height - k),
-                    cornerRadius = CornerRadius(2.dp.toPx()),
-                    style = Stroke(k, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))),
+                    cornerRadius = CornerRadius(20.dp.toPx()),
+                    style = Stroke(k, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))),
                 )
             }
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Simge(AyrintiSimgeleri.Fotograf, aciklama = null, modifier = Modifier.size(30.dp), renk = Sahne.defter.murekkep)
+            Simge(AyrintiSimgeleri.Fotograf, aciklama = null, modifier = Modifier.size(30.dp))
             Metin("Fotoğraf ekle", stil = Sahne.yazi.etiket.copy(fontWeight = FontWeight.SemiBold))
         }
     }
@@ -250,7 +235,7 @@ internal fun FotografGosterici(g: FotografGosterimi, fotograflar: List<AyrintiEk
             Modifier
                 .fillMaxSize()
                 .graphicsLayer { alpha = (ilerleme.value * (340f / 260f)).coerceIn(0f, 1f) }
-                .background(GORUNTULEYICI_PERDESI)
+                .background(Color(0xF0000000))
                 .pointerInput(Unit) { detectTapGestures { g.kapat() } },
         )
         HorizontalPager(
@@ -282,7 +267,7 @@ internal fun FotografGosterici(g: FotografGosterimi, fotograflar: List<AyrintiEk
             Box(
                 Modifier
                     .fillMaxSize()
-                    .clip(FOTO_SEKLI)
+                    .clip(RoundedCornerShape(16.dp))
                     .pointerInput(Unit) {
                         detectTapGestures(
                             onTap = { g.kapat() },
@@ -316,9 +301,9 @@ internal fun FotografGosterici(g: FotografGosterimi, fotograflar: List<AyrintiEk
                     .windowInsetsPadding(WindowInsets.navigationBars)
                     .padding(bottom = 28.dp)
                     .heightIn(min = 32.dp)
-                    .clip(Sahne.olcu.kose)
+                    .clip(Sahne.olcu.hap)
                     .background(Color.White.copy(alpha = 0.16f))
-                    .border(1.dp, Color.White.copy(alpha = 0.2f), Sahne.olcu.kose)
+                    .border(1.dp, Color.White.copy(alpha = 0.2f), Sahne.olcu.hap)
                     .padding(horizontal = 14.dp, vertical = 6.dp),
                 contentAlignment = Alignment.Center,
             ) {

@@ -19,5 +19,6 @@ interface KayitIslemleri {
     /** Öneriden vazgeçer: taslak silinir, tostla geri yüklenebilir. */
     fun vazgec(id: String, bitince: () -> Unit = {})
 
-
+    /** Bir kez oynayan imza (SAHNE.md §5.15) bu gösterimde oynasın mı. Canlı çizimi olmayan ekranda hep `false`. */
+    fun imzaOynasin(anahtar: String): Boolean
 }

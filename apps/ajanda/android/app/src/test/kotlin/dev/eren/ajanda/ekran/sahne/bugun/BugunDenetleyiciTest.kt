@@ -228,6 +228,7 @@ class BugunDenetleyiciTest {
 
     @Test
     fun renkVeCizimKararli() {
+        assertEquals(Gorunus.renk("k_1"), Gorunus.renk("k_1"))
         assertEquals(Gorunus.cizim(null, "Kahve molası"), Gorunus.cizim(null, "Kahve molası"))
     }
 
@@ -352,6 +353,7 @@ class BugunDenetleyiciTest {
         val o = d.ayrintiOzeti("t")!!
         assertEquals("Kitap oku", o.kayit.baslik)
         assertEquals("Tarihsiz", o.yer)
+        assertEquals(Gorunus.renkAnahtardan(o.kayit.cizim!!), o.kayit.renk)
         assertNull(d.ayrintiOzeti("s"))
         assertNull(d.ayrintiOzeti("yok"))
     }

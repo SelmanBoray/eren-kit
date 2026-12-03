@@ -1,14 +1,7 @@
 package dev.eren.ajanda.ekran.sahne.perde
 
 import android.app.Application
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import dev.eren.ajanda.ekran.sahne.bilesen.kagitDokusu
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -18,7 +11,6 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -41,8 +33,7 @@ import java.time.LocalTime
 /**
  * Perdenin cihazsız görüntüleri: dolu gün (açılış, selam ortası, oturmuş), hepsi bitti (alkış çiçekleriyle), hiçbir şeyin
  * bitmediği gün, boş gün, kalabalık gün (açık, büyük yazı, küçük ekran), koyu tema, hareketi azalt, perde inerken ve inmiş
- * (açık ve koyu), öteki haftaların fon gravürleri; "Kulise geç" bileti (açık, koyu, büyük yazı, küçük ekran); Bugün'deki
- * "Günü kapat" bileti (dört koşul); dolu gün büyük yazı ve küçük ekranda.
+ * (açık ve koyu), öteki haftaların fon gravürleri.
  * Saat sabit (21:40); çizimlerin sürekli canlanmaları durgun yaşam döngüsüyle dinlenme karesinde tutulur.
  *
  * Kaydet:  gradlew recordRoborazziDebug --tests "*perde*"
@@ -179,71 +170,21 @@ class PerdeGoruntuTest {
         }
     }
 
-    /** Kulis girişi verilmişken kapanış: "Kulise geç" kadifenin üstünde açık kâğıt bilet. */
-    private fun indiKulis(ad: String, koyu: Boolean = false) {
+    /** Kulis girişi verilmişken kapanış: "Kulise geç" kadifenin üstünde okunur. */
+    @Test
+    fun perdeIndiKulisGirisiyle() {
         kural.mainClock.autoAdvance = false
         kural.setContent {
             val durgun = remember { DurgunYasam() }
             CompositionLocalProvider(LocalLifecycleOwner provides durgun) {
-                SahneTema(koyu = koyu, hareket = SahneHareket.Tam) { GunPerdesi(Gunler.DOLU, AKSAM, onKapat = {}, onKulis = {}) }
+                SahneTema(koyu = false, hareket = SahneHareket.Tam) { GunPerdesi(Gunler.DOLU, AKSAM, onKapat = {}, onKulis = {}) }
             }
         }
         ilerle(OTURMUS)
         kural.onNodeWithText(INDIR).performClick()
         ilerle(OTURMUS)
-        kare(ad)
+        kare("indi_kulis")
     }
-
-    @Test fun perdeIndiKulisGirisiyle() = indiKulis("indi_kulis")
-
-    @Config(qualifiers = "+night")
-    @Test fun perdeIndiKulisKoyu() = indiKulis("indi_kulis_koyu", koyu = true)
-
-    @Config(fontScale = 2f)
-    @Test fun perdeIndiKulisBuyukYazi() = indiKulis("indi_kulis_buyuk_yazi")
-
-    @Config(qualifiers = "w320dp-h568dp-port-xhdpi", fontScale = 1.3f)
-    @Test fun perdeIndiKulisKucukEkran() = indiKulis("indi_kulis_kucuk_ekran")
-
-    /** Bugün'deki giriş: "Günü kapat" bileti sayfa kâğıdının üstünde (D1'in baş bölümünden bağımsız). */
-    private fun girisDugmesi(ad: String, koyu: Boolean = false) {
-        kural.setContent {
-            SahneTema(koyu = koyu, hareket = SahneHareket.Azaltilmis) {
-                Box(Modifier.fillMaxWidth().kagitDokusu().padding(24.dp), contentAlignment = Alignment.CenterEnd) {
-                    GunuKapatDugmesi(onClick = {})
-                }
-            }
-        }
-        kural.waitForIdle()
-        kare("giris_dugmesi_$ad")
-    }
-
-    @Test fun girisDugmesiAcik() = girisDugmesi("acik")
-
-    @Config(qualifiers = "+night")
-    @Test fun girisDugmesiKoyu() = girisDugmesi("koyu", koyu = true)
-
-    @Config(fontScale = 2f)
-    @Test fun girisDugmesiBuyukYazi() = girisDugmesi("buyuk_yazi")
-
-    @Config(qualifiers = "w320dp-h568dp-port-xhdpi", fontScale = 1.3f)
-    @Test fun girisDugmesiKucukEkran() = girisDugmesi("kucuk_ekran")
-
-    /** Programın sonu: "Yarına emanet" taslak kartları ve "Yarının afişi" (program kaydırılmış). */
-    @Test
-    fun doluProgramSonu() {
-        kur(Gunler.DOLU)
-        // Saat elle ilerlediği için kaydırma parmakla (performScrollTo boşta kalmayı bekler, saat durunca bekler durur).
-        kural.onNodeWithText(KADRO).performTouchInput { swipeUp(startY = bottom, endY = top - 600f, durationMillis = 300) }
-        ilerle(1_000)
-        kare("dolu_program_sonu")
-    }
-
-    @Config(fontScale = 2f)
-    @Test fun doluBuyukYazi() { kur(Gunler.DOLU); kare("dolu_buyuk_yazi") }
-
-    @Config(qualifiers = "w320dp-h568dp-port-xhdpi", fontScale = 1.3f)
-    @Test fun doluKucukEkran() { kur(Gunler.DOLU); kare("dolu_kucuk_ekran") }
 
     @Test
     fun bosGunPerdeIndi() {
