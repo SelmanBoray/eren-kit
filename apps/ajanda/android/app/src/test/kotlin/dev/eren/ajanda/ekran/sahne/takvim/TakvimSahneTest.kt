@@ -92,7 +92,6 @@ class TakvimSahneTest {
         assertEquals(listOf(2 to 6, 0 to 1), fuar.map { it.basSutun to it.sonSutun })
         assertTrue(fuar[0].basliyor && !fuar[0].bitiyor)
         assertTrue(!fuar[1].basliyor && fuar[1].bitiyor)
-        assertEquals(Gorunus.renkAnahtardan(Gorunus.cizim(null, "Fuar")), fuar[0].renk)
         // Aynı haftada çakışan kongre ayrı sırada.
         val kongre = ay.seritler.single { it.kayitId == "k" }
         assertTrue(kongre.sira != fuar[0].sira)
@@ -101,21 +100,6 @@ class TakvimSahneTest {
         val h = ay.hucre(LocalDate.of(2026, 3, 11))!!
         assertTrue(h.noktalar.isEmpty())
         assertTrue(h.okunus, h.okunus.contains("2 çok günlü"))
-    }
-
-    /** Şeridin rengi kaydın simgesinin takımından (köprüde `TakvimSeridi.simge`); simgesizde başlıktan öneri. */
-    @Test
-    fun seritRengiSimgedenGelirSimgesizdeBasliktan() {
-        // "Fuar" başlığı araba çizimini önermez: renk başlıktan gelseydi arabanınkiyle aynı olmazdı.
-        c.ekle(
-            kayit("f", "Fuar", donem("2026-03-11", "2026-03-13")).copy(v3 = V3Alanlari(simge = "araba")),
-            kayit("k", "Kongre", donem("2026-03-10", "2026-03-11")),
-        )
-        val ay = model().aylar.getValue(YearMonth.of(2026, 3))
-        val simgeli = ay.seritler.first { it.kayitId == "f" }.renk
-        assertEquals(Gorunus.renkAnahtardan("araba"), simgeli)
-        assertTrue("başlıktan gelen renk ayırt etmiyor", Gorunus.renkAnahtardan(Gorunus.cizim(null, "Fuar")) != simgeli)
-        assertEquals(Gorunus.renkAnahtardan(Gorunus.cizim(null, "Kongre")), ay.seritler.first { it.kayitId == "k" }.renk)
     }
 
     @Test
@@ -169,7 +153,7 @@ class TakvimSahneTest {
         assertTrue(c.cagrilar.contains("takvimAyi:2026-04"))
         // Komşu aylar önceden okunur (kaydırınca hemen çizilsin).
         assertNotNull(tk.model.value.aylar[YearMonth.of(2026, 5)])
-        assertEquals(Gorunus.renkAnahtardan(Gorunus.cizim(null, "Nisan işi")), tk.model.value.aylar.getValue(YearMonth.of(2026, 4)).hucre(LocalDate.of(2026, 4, 3))!!.noktalar.single().renk)
+        assertEquals(1, tk.model.value.aylar.getValue(YearMonth.of(2026, 4)).hucre(LocalDate.of(2026, 4, 3))!!.noktalar.size)
         tk.bugune()
         assertEquals(GUN, tk.secim.value.secili)
         assertTrue(tk.secim.value.bugunde)
@@ -238,7 +222,6 @@ class TakvimSahneTest {
         assertTrue(h.okunus, h.okunus.contains("1 çok günlü"))
         // Noktalar: tek günlükler, günün sırasıyla, kaydın renginde; taslak kesikli halka.
         assertEquals(listOf(Takvim.Nokta.TASLAK, Takvim.Nokta.ACIK, Takvim.Nokta.ACIK), h.noktalar.map { it.tur })
-        assertEquals(Gorunus.renkAnahtardan(Gorunus.cizim(null, "Kahve")), h.noktalar[1].renk)
         val bos = ay.hucre(GUN.plusDays(5))!!
         assertEquals("Salı, 17 Mart. Kayıt yok.", bos.okunus)
         // Ay dışı hücre (önceki ayın günleri): soluk, okunuşu ayı söyler.

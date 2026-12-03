@@ -68,8 +68,7 @@ class BugunDeposu(
     @Volatile var acilisOynadi: Boolean = false
 
     // Yalnız ana iş parçacığında (Compose).
-    private var imzaGunu: java.time.LocalDate? = null
-    private val imzaOynayanlar = HashSet<String>()
+
 
     /**
      * Tostun ekranda kalacağı süre (SAHNE.md §5.13; [TostKanali.tostSuresi]): ekran yeniden kurulunca aynı tost
@@ -83,18 +82,6 @@ class BugunDeposu(
     /** Tostun "Geri al"ı: her tost için bir kez, tostu çıkaran depoya. */
     fun tostuGeriAl(t: TostIstegi) = tostKanali.tostuGeriAl(t) { geriAl(it) }
 
-    /**
-     * Bir kez oynayan imza ve kalem (SAHNE.md §5.15) bu gösterimde oynasın mı: kayıt başına **gün içinde bir
-     * kez**. İlk soruşta `true` döner ve kaydı işaretler; aynı gün sonraki gösterimlerde imza çizili gelir.
-     */
-    override fun imzaOynasin(anahtar: String): Boolean {
-        val gun = saat().toLocalDate()
-        if (gun != imzaGunu) {
-            imzaGunu = gun
-            imzaOynayanlar.clear()
-        }
-        return imzaOynayanlar.add(anahtar)
-    }
 
     // ---------------------------------------------------------------------------------------------
     // Kardeşler

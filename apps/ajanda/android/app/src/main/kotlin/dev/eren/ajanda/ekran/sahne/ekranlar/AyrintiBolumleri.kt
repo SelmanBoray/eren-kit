@@ -42,7 +42,6 @@ import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import dev.eren.ajanda.ekran.sahne.tema.Agirlik
-import dev.eren.ajanda.ekran.sahne.tema.LevhaTakimi
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import dev.eren.ajanda.ekran.sahne.tema.Simge

@@ -235,7 +235,7 @@ abstract class KardesDepo<M : Any>(protected val ortam: DepoOrtami, ilk: M) : Ka
 
     override fun vazgec(id: String, bitince: () -> Unit) = islem(bitince, kayitlar(id)) { KayitKurucu.vazgec(c, id) }
 
-    override fun imzaOynasin(anahtar: String): Boolean = false
+
 
     /** "Bitenler: Gizle/Göster" (Bugün'le ortak, kalıcı). */
     fun bitenleriGizle(b: Boolean) = ortam.bitenleriGizleDegistir(b)

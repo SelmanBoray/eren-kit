@@ -2,6 +2,7 @@ package dev.eren.ajanda.ekran.sahne.ekranlar
 
 import dev.eren.ajanda.ekran.sahne.bilesen.KagitKose
 import dev.eren.ajanda.ekran.sahne.bilesen.PlakaDurumu
+import dev.eren.ajanda.ekran.sahne.cizim.CizimOnerisi
 import dev.eren.ajanda.ekran.sahne.cizim.GravurPlakasi
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
@@ -52,8 +53,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import dev.eren.ajanda.ekran.sahne.cizim.CIZIM_ANAHTARLARI
-import dev.eren.ajanda.ekran.sahne.cizim.varsayilanLevhaRengi
+import dev.eren.ajanda.ekran.sahne.tema.DefterRenkleri
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import dev.eren.ajanda.ekran.sahne.tema.Simge
@@ -95,7 +95,7 @@ internal fun CizimPaneli(h: FormHali, degistir: ((FormHali) -> FormHali) -> Unit
             CizimKutusu("öneri", h.oneri, "Öneri: ${CIZIM_ADLARI[h.oneri] ?: h.oneri}", secili = h.v3.elleCizim == null, koyu = koyu, sira = 0) {
                 degistir { it.cizimSec(null) }
             }
-            CIZIM_ANAHTARLARI.forEachIndexed { i, a ->
+            CizimOnerisi.ANAHTARLAR.forEachIndexed { i, a ->
                 CizimKutusu(a, a, CIZIM_ADLARI[a] ?: a, secili = h.v3.elleCizim == a, koyu = koyu, sira = i + 1) {
                     degistir { it.cizimSec(a) }
                 }
@@ -107,7 +107,7 @@ internal fun CizimPaneli(h: FormHali, degistir: ((FormHali) -> FormHali) -> Unit
 @Composable
 private fun CizimKutusu(anahtar: String, cizim: String, ad: String, secili: Boolean, koyu: Boolean, sira: Int, onSec: () -> Unit) {
     val r = LocalFormRenkleri.current
-    val takim = varsayilanLevhaRengi(cizim).takim(koyu)
+    val kd = if (koyu) DefterRenkleri.Koyu else DefterRenkleri.Acik
     Box(
         Modifier
             .size(64.dp)
@@ -115,18 +115,18 @@ private fun CizimKutusu(anahtar: String, cizim: String, ad: String, secili: Bool
             .clip(KagitKose)
             .selectable(selected = secili, role = Role.RadioButton, onClick = onSec)
             .semantics { contentDescription = ad }
-            .background(takim.zemin)
+            .background(kd.kagitKart)
             .border(if (secili) 2.dp else 1.dp, if (secili) r.yazi else Sahne.defter.cizgi, KagitKose)
             .padding(8.dp),
     ) {
-        GravurPlakasi(cizim, PlakaDurumu(takim, 1f, canli = false, pul = true))
+        GravurPlakasi(cizim, PlakaDurumu(1f, pul = true))
         if (anahtar == "öneri") {
             Box(
                 Modifier
                     .align(Alignment.TopEnd)
                     .size(14.dp)
                     .clip(CircleShape)
-                    .background(takim.yazi),
+                    .background(kd.murekkep),
             )
         }
     }
@@ -188,7 +188,7 @@ internal fun FotografPaneli(
                                 modifier = Modifier
                                     .align(Alignment.BottomStart)
                                     .padding(8.dp)
-                                    .clip(Sahne.olcu.hap)
+                                    .clip(Sahne.olcu.kose)
                                     .background(r.yazi)
                                     .padding(horizontal = 8.dp, vertical = 2.dp),
                             )

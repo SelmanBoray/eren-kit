@@ -7,7 +7,6 @@ import dev.eren.ajanda.cekirdek.KayitDurumu
 import dev.eren.ajanda.cekirdek.KayitGovdesi
 import dev.eren.ajanda.cekirdek.KayitTuru
 import dev.eren.ajanda.cekirdek.TakvimOgesi
-import dev.eren.ajanda.ekran.sahne.tema.LevhaRengi
 import dev.eren.ajanda.ekran.sahne.veri.Gorunus
 import java.time.Instant
 import java.time.LocalDate
@@ -39,7 +38,6 @@ data class SpotAdayi(
     /** Belirsiz zamanın sözü (tırnaklı) ya da açıklamanın ilk satırı; yoksa `null`. */
     val alt: String?,
     val cizim: String,
-    val renk: LevhaRengi,
     /** Yığına girdiği günden bu yana geçen gün (cihaz diliminde; en az 0). */
     val bekledigiGun: Int,
     val gorulen: KayitGovdesi,
@@ -54,7 +52,7 @@ data class SpotAdayi(
                 baslik = k.baslik,
                 alt = (k.zaman as? AjandaZamani.Belirsiz)?.let { "“${it.ifade}”" } ?: ilkSatir(k.aciklama),
                 cizim = cizim,
-                renk = Gorunus.renkAnahtardan(cizim),
+               
                 bekledigiGun = ChronoUnit.DAYS.between(eklendigi, bugun).toInt().coerceAtLeast(0),
                 gorulen = SpotKurali.govde(k),
             )

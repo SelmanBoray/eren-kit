@@ -63,7 +63,6 @@ import dev.eren.ajanda.ekran.sahne.bilesen.KagitKart
 import dev.eren.ajanda.ekran.sahne.bilesen.PlakaDurumu
 import dev.eren.ajanda.ekran.sahne.bilesen.YuvarlakDugme
 import dev.eren.ajanda.ekran.sahne.bilesen.kagitKaymasi
-import dev.eren.ajanda.ekran.sahne.bilesen.kagitTakimi
 import dev.eren.ajanda.ekran.sahne.bilesen.kartKenari
 import dev.eren.ajanda.ekran.sahne.bilesen.kesikCerceve
 import dev.eren.ajanda.ekran.sahne.bilesen.plakaRenkleri
@@ -511,7 +510,7 @@ private fun Plaka(aday: SpotAdayi?, isik: IsikYeri?, tamam: Boolean? = null) {
                 .border(1.dp, kartKenari(), kose)
                 .padding(10.dp),
         ) {
-            GravurPlakasi(aday.cizim, PlakaDurumu(kagitTakimi(), 1f, false, murekkep = r.murekkep, kagit = r.kagit), Modifier.fillMaxSize())
+            GravurPlakasi(aday.cizim, PlakaDurumu(1f, murekkep = r.murekkep, kagit = r.kagit), Modifier.fillMaxSize())
         }
         if (tamam != null) TamamIsareti(tamam, Modifier.align(Alignment.TopEnd).padding(end = 12.dp))
     }

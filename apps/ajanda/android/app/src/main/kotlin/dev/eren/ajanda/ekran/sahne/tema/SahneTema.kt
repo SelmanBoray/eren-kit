@@ -78,8 +78,6 @@ data class SahneOlculer(
     val levha get() = RoundedCornerShape(levhaYaricapi)
     val satir get() = RoundedCornerShape(satirYaricapi)
 
-    /** Eski hap biçimi; artık [kose] (hap biçimi kalmadı, DEFTER.md §13.3). */
-    val hap get() = kose
 }
 
 val LocalSahneRenkleri = staticCompositionLocalOf { SahneRenkleri.Acik }
@@ -104,9 +102,6 @@ object Sahne {
     val hareket: SahneHareket @Composable @ReadOnlyComposable get() = LocalSahneHareket.current
     val olcu: SahneOlculer @Composable @ReadOnlyComposable get() = LocalSahneOlculer.current
 
-    /** Bir levha renginin bu temadaki takımı (aşama 1'de hepsi aynı kâğıt takımı). */
-    @Composable @ReadOnlyComposable
-    fun levha(r: LevhaRengi): LevhaTakimi = r.takim(LocalSahneRenkleri.current.koyu)
 }
 
 /**

@@ -99,10 +99,10 @@ class TarihsizDenetleyici(private val c: CekirdekYuzu) {
         }
         return TarihsizModeli(
             yuklendi = liste != null || hata != null,
-            taslaklar = KomsuRenk.ayir(taslaklar.map(::kayit)),
-            yapilacaklar = KomsuRenk.ayir(yapilacak.map(::kayit)),
-            notlar = KomsuRenk.ayir(notlar.map(::kayit)),
-            bitenler = KomsuRenk.ayir(kapali.sortedByDescending { it.kayit.guncellemeMs }.map(::kayit)),
+            taslaklar = taslaklar.map(::kayit),
+            yapilacaklar = yapilacak.map(::kayit),
+            notlar = notlar.map(::kayit),
+            bitenler = kapali.sortedByDescending { it.kayit.guncellemeMs }.map(::kayit),
             bitenleriGizle = gizle,
             okumaHatasi = hata,
         )

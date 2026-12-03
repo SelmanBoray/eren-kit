@@ -194,13 +194,10 @@ class TakvimSahneDenetleyici(private val c: CekirdekYuzu, private val saat: () -
         }
         val seritler = yer.parcalar.map { p ->
             val s = p.serit
-            // Rengi kaydın simgesinin takımı (nokta ve levhayla aynı); simgesiz (v2) kayıtta başlıktan öneri.
-            val renk = Gorunus.renkAnahtardan(Gorunus.cizim(s.simge, s.baslik))
             DonemSeridi(
                 anahtar = "${s.kayitId}@${s.ornekTarihi ?: ""}:${p.hafta}",
                 kayitId = s.kayitId,
                 baslik = s.baslik,
-                renk = renk,
                 hafta = p.hafta,
                 sira = p.sira,
                 basSutun = p.basSutun,
@@ -229,12 +226,12 @@ class TakvimSahneDenetleyici(private val c: CekirdekYuzu, private val saat: () -
                     o.gorunum.kayit.taslak -> Takvim.Nokta.TASLAK
                     else -> Takvim.Nokta.ACIK
                 }
-                TakvimNoktasi(Gorunus.renkAnahtardan(Gorunus.cizim(o.gorunum.kayit.v3.simge, o.gorunum.kayit.baslik)), tur)
+                TakvimNoktasi(tur)
             }
         } else {
             val i = Takvim.isaretler(ozet)
-            val n = i.noktalar.map { TakvimNoktasi(null, it) }
-            if (i.fazla) n + TakvimNoktasi(null, Takvim.Nokta.ACIK) else n
+            val n = i.noktalar.map { TakvimNoktasi(it) }
+            if (i.fazla) n + TakvimNoktasi(Takvim.Nokta.ACIK) else n
         }
         val fazla = hepsi.size > Takvim.ENCOK_NOKTA || gizliSerit > 0
         val gorunen = if (fazla) hepsi.take(Takvim.ENCOK_NOKTA - 1) else hepsi
@@ -245,7 +242,7 @@ class TakvimSahneDenetleyici(private val c: CekirdekYuzu, private val saat: () -
     private fun gunKayitlari(ogeler: List<TakvimOgesi>, gun: LocalDate, simdi: ZonedDateTime, gonderim: Liste.Gonderim): List<BugunKaydi> {
         val sirali = Siralama.takvim(ogeler, gun)
         val (acik, kapali) = sirali.partition { it.durum == KayitDurumu.ACIK }
-        return KomsuRenk.ayir((acik + kapali).map { takvimKaydi(it, gun, simdi, gonderim) })
+        return (acik + kapali).map { takvimKaydi(it, gun, simdi, gonderim) }
     }
 
     private fun takvimKaydi(o: TakvimOgesi, gun: LocalDate, simdi: ZonedDateTime, gonderim: Liste.Gonderim): BugunKaydi {

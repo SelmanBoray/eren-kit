@@ -33,7 +33,6 @@ import dev.eren.ajanda.ekran.sahne.bugun.BugunCekirdegi
 import dev.eren.ajanda.ekran.sahne.bugun.GUN
 import dev.eren.ajanda.ekran.sahne.bugun.sahteDepo
 import dev.eren.ajanda.ekran.sahne.ekranlar.BugunEkrani
-import dev.eren.ajanda.ekran.sahne.tema.LevhaRengi
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import dev.eren.ajanda.ekran.sahne.tema.SahneHareket
@@ -71,10 +70,10 @@ class IsikGoruntuTest {
     private val mart = LocalDate.of(2026, 3, 12)
 
     private val noktalar = listOf(
-        SeritNoktasi(LocalTime.of(9, 30), LevhaRengi.KUM),
-        SeritNoktasi(LocalTime.of(14, 45), LevhaRengi.KOBALT),
-        SeritNoktasi(LocalTime.of(15, 30), LevhaRengi.HARDAL),
-        SeritNoktasi(LocalTime.of(17, 0), LevhaRengi.PEMBE),
+        SeritNoktasi(LocalTime.of(9, 30)),
+        SeritNoktasi(LocalTime.of(14, 45)),
+        SeritNoktasi(LocalTime.of(15, 30)),
+        SeritNoktasi(LocalTime.of(17, 0)),
     )
 
     private class Bas(val tarih: String, val cumle: String, val alt: String)
@@ -106,7 +105,7 @@ class IsikGoruntuTest {
                 "Arabayı yıkat", "14:45", LevhaBoyu.BUYUK, onAc = {},
                 cizim = gravurYuvasiOnbellekli("araba"),
                 modifier = Modifier.padding(top = 10.dp).fillMaxWidth(),
-                kose = { Daire("Arabayı yıkat", LevhaRengi.KOBALT) },
+                kose = { Daire("Arabayı yıkat") },
             )
             // Bugün'ün mozaiği 1.5 ve üstü yazıda tek sütuna geçer; vitrin o ölçekte yan yana kare çizmez.
             if (LocalDensity.current.fontScale < 1.5f) Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -114,21 +113,21 @@ class IsikGoruntuTest {
                     "Kargo teslimi", "Öğleden sonra", LevhaBoyu.KARE, onAc = {},
                     cizim = gravurYuvasiOnbellekli("kargo"),
                     modifier = Modifier.weight(1f),
-                    kose = { Daire("Kargo teslimi", LevhaRengi.DOMATES, 42) },
+                    kose = { Daire("Kargo teslimi", 42) },
                 )
                 IsKarti(
                     "Market alışverişi", "Akşam", LevhaBoyu.KARE, onAc = {},
                     cizim = gravurYuvasiOnbellekli("market"),
                     modifier = Modifier.weight(1f),
-                    kose = { Daire("Market alışverişi", LevhaRengi.HARDAL, 42) },
+                    kose = { Daire("Market alışverişi", 42) },
                 )
             }
         }
     }
 
     @Composable
-    private fun Daire(baslik: String, renk: LevhaRengi, boyut: Int = 46) =
-        TamamlaDugmesi(false, baslik, onDegis = {}, oyukRengi = Sahne.levha(renk).zemin, boyut = boyut.dp)
+    private fun Daire(baslik: String, boyut: Int = 46) =
+        TamamlaDugmesi(false, baslik, onDegis = {}, oyukRengi = Sahne.defter.kagitKart, boyut = boyut.dp)
 
     private val toplanti = Bas("Perşembe, 12 Mart", "Sırada ekip toplantısı var.", "2 saat sonra, 09:30")
     private val araba = Bas("Perşembe, 12 Mart", "Sırada arabayı yıkat var.", "2 saat sonra, 14:45")

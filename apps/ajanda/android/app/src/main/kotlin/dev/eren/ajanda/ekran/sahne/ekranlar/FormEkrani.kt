@@ -74,8 +74,6 @@ import dev.eren.ajanda.ekran.FormAlani
 import dev.eren.ajanda.ekran.FormSorunu
 import dev.eren.ajanda.ekran.sahne.bilesen.YuvarlakDugme
 import dev.eren.ajanda.ekran.sahne.cizim.CizimOnerisi
-import dev.eren.ajanda.ekran.sahne.cizim.varsayilanLevhaRengi
-import dev.eren.ajanda.ekran.sahne.tema.LevhaRengi
 import dev.eren.ajanda.ekran.sahne.tema.LocalSahneMetinStili
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
@@ -154,8 +152,7 @@ private fun FormPaneli.alanlar(): Set<FormAlani> = when (this) {
  * [depo]'da (arka iş parçacığı). Başarıda tostu depo gösterir (yeni kayıtta "Geri al" siler), sonra [onKaydedildi]
  * (izin anı: [FormSonucu.Kaydedildi.hatirlatmaVar]; çağıran yeni levhaya ya da güne döner) ve [onKapat].
  *
- * [depo] `null`: yer tutucu (önizleme); [ilkHali] verilirse yükleme yerine o kullanılır. [onTakimRengi]: zeminin takımı
- * (önerilen çizimden; durum ve gezinme çubuğu simgeleri buna göre açık ya da koyu).
+ * [depo] `null`: yer tutucu (önizleme); [ilkHali] verilirse yükleme yerine o kullanılır.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -172,7 +169,6 @@ fun FormEkrani(
     simdi: () -> LocalTime = { LocalTime.now() },
     cihazDilimi: String = ZoneId.systemDefault().id,
     ilkHali: FormHali? = null,
-    onTakimRengi: (LevhaRengi) -> Unit = {},
 ) {
     var hali by rememberSaveable(stateSaver = HALI_SAKLAYICI) { mutableStateOf(ilkHali) }
     var sorunlar by rememberSaveable(stateSaver = SORUN_SAKLAYICI) { mutableStateOf(emptyList<FormSorunu>()) }
@@ -322,16 +318,11 @@ fun FormEkrani(
 
     val h = hali
     val cizim = h?.cizim ?: CizimOnerisi.GENEL
-    val takimRengi = varsayilanLevhaRengi(cizim)
-    val takim = Sahne.levha(takimRengi)
-    // Sistem çubuklarının simge rengi formun takımına uysun (SahneKok): değişince bildirilir.
-    val takimBildir by rememberUpdatedState(onTakimRengi)
-    SideEffect { takimBildir(takimRengi) }
     val hareket = Sahne.hareket
     // Boş fiş (DEFTER.md §6.6): zemin kâğıt + doku, yazı mürekkep; öneri değişince zemin artık renk değiştirmez.
     val zemin = Sahne.defter.kagit
     val yazi = Sahne.defter.murekkep
-    val renkler = FormRenkleri(zemin, yazi, takim)
+    val renkler = FormRenkleri(zemin, yazi)
     fun sorunu(vararg a: FormAlani) = sorunlar.firstOrNull { it.alan in a }?.mesaj
 
     CompositionLocalProvider(
@@ -356,7 +347,6 @@ fun FormEkrani(
                         val kapak = h?.v3?.kapak?.takeIf { v3Acik }
                         FormSahnesi(
                             cizim = cizim,
-                            takim = takim,
                             kapak = kapak,
                             ekGorseli = ekGorseli,
                             ilkGiris = acilisOynasin,

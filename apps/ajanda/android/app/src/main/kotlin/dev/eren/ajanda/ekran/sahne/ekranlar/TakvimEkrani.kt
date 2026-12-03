@@ -474,7 +474,6 @@ private fun TakvimKarti(k: BugunKaydi, h: BugunHareketleri, onKayit: (BugunKaydi
         isaret = if (k.gecti && k.hal == LevhaHali.ACIK) "Geçti" else null,
         yikama = h.yikama[k.anahtar] ?: 0f,
         kilitli = kilitli,
-        imzaOynasin = false,
         aciklama = k.aciklama,
         erisim = { tamamlaEylemi(k, h, levha = true) },
         kose = if (k.tamamlanabilir) {
@@ -498,7 +497,7 @@ private fun androidx.compose.ui.semantics.SemanticsPropertyReceiver.taslakEyleml
 private fun TakvimSatiri(k: BugunKaydi, h: BugunHareketleri, onKayit: (BugunKaydi) -> Unit, modifier: Modifier) {
     if (k.hal == LevhaHali.TASLAK) {
         TaslakSatir(
-            baslik = k.baslik, alt = k.zaman, renk = k.renk, cizim = gravurYuvasiOnbellekli(k.cizim),
+            baslik = k.baslik, alt = k.zaman, cizim = gravurYuvasiOnbellekli(k.cizim),
             onAc = { onKayit(k) }, onOnayla = { h.onayla(listOf(k)) }, onVazgec = { h.vazgec(k) },
             modifier = modifier,
             boyama = h.boyama[k.anahtar] ?: Boyama.KARAKALEM,

@@ -6,7 +6,6 @@ import dev.eren.ajanda.ekran.sahne.veri.DurumOzeti
 import dev.eren.ajanda.ekran.sahne.veri.Gorunus
 import dev.eren.ajanda.ekran.sahne.veri.GunGrubu
 import dev.eren.ajanda.ekran.sahne.veri.LevhaHali
-import dev.eren.ajanda.ekran.sahne.veri.komsuRenkleriAyir
 import java.time.LocalDate
 
 /**
@@ -17,7 +16,7 @@ internal fun vitrinModeli(bugun: LocalDate): BugunModeli {
     fun BugunKaydi(o: OrnekKayit, hal: LevhaHali): BugunKaydi {
         val cizim = Gorunus.cizim(simge = null, baslik = o.baslik)
         return BugunKaydi(
-            anahtar = o.id, kayitId = o.id, baslik = o.baslik, zaman = o.zaman, renk = Gorunus.renkAnahtardan(cizim), cizim = cizim, hal = hal,
+            anahtar = o.id, kayitId = o.id, baslik = o.baslik, zaman = o.zaman, cizim = cizim, hal = hal,
             aciklama = listOfNotNull(o.baslik, o.zaman).joinToString(", "),
         )
     }
@@ -42,5 +41,5 @@ internal fun vitrinModeli(bugun: LocalDate): BugunModeli {
         bitenleriGizle = false,
         yaklasanlar = yaklasan,
         durum = DurumOzeti.Okunuyor,
-    ).komsuRenkleriAyir()
+    )
 }

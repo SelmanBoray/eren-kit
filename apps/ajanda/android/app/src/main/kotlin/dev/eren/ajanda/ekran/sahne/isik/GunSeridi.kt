@@ -41,7 +41,6 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import dev.eren.ajanda.ekran.sahne.bilesen.Gravur
 import dev.eren.ajanda.ekran.sahne.kulis.KulisGorselleri
-import dev.eren.ajanda.ekran.sahne.tema.LevhaRengi
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import dev.eren.ajanda.ekran.sahne.tema.SahneHareket
 import dev.eren.ajanda.ekran.sahne.veri.BugunKaydi
@@ -49,9 +48,9 @@ import dev.eren.ajanda.ekran.sahne.veri.LevhaHali
 import kotlinx.coroutines.delay
 import java.time.LocalTime
 
-/** Şeritte bir iş: saati ([renk] eski levha renginden kalır, çizilmez). [bitti] ise kurşunla durur. */
+/** Şeritte bir iş: saati. [bitti] ise kurşunla durur. */
 @Immutable
-data class SeritNoktasi(val saat: LocalTime, val renk: LevhaRengi, val bitti: Boolean = false)
+data class SeritNoktasi(val saat: LocalTime, val bitti: Boolean = false)
 
 /**
  * Bugünün kayıtlarından şeridin çentikleri: zaman satırı saatle başlayanlar ("14:45", "13:00–21:00 @ İş yeri").
@@ -63,7 +62,7 @@ fun seritNoktalari(kayitlar: List<BugunKaydi>): List<SeritNoktasi> = kayitlar.ma
     val s = m.groupValues[1].toInt()
     val d = m.groupValues[2].toInt()
     if (s > 23 || d > 59) return@mapNotNull null
-    SeritNoktasi(LocalTime.of(s, d), k.renk, bitti = k.hal == LevhaHali.BITTI)
+    SeritNoktasi(LocalTime.of(s, d), bitti = k.hal == LevhaHali.BITTI)
 }
 
 private val SAAT_DESENI = Regex("^\\s*(\\d{1,2}):(\\d{2})")

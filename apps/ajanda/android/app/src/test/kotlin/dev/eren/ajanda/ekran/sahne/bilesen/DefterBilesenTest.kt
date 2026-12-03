@@ -30,7 +30,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.BrushPainter
 import androidx.compose.ui.test.onRoot
-import dev.eren.ajanda.ekran.sahne.tema.LevhaRengi
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -382,8 +381,8 @@ private fun KartBicimleriSayfasi() = Sayfa {
     IsKarti("Diş hekimi", "10:00–11:00 @ Klinik", LevhaBoyu.SERIT, {}, gravurYuvasiOnbellekli("dis"), Modifier.fillMaxWidth(0.64f), kose = { Daire("Diş hekimi") })
     Baslik("Satır (çizgili sayfa, 44 dp pul)")
     Column {
-        KompaktSatir("Faturayı öde", "Tüm gün", LevhaRengi.KUM, gravurYuvasiOnbellekli("fatura"), false, {}, {})
-        KompaktSatir("Annemi ara", "19:00", LevhaRengi.KUM, gravurYuvasiOnbellekli("telefon"), false, {}, {})
+        KompaktSatir("Faturayı öde", "Tüm gün", gravurYuvasiOnbellekli("fatura"), false, {}, {})
+        KompaktSatir("Annemi ara", "19:00", gravurYuvasiOnbellekli("telefon"), false, {}, {})
     }
 }
 
@@ -404,7 +403,7 @@ private fun KartDurumlariSayfasi() = Sayfa {
         IsKarti("Toplantı", "15:00", LevhaBoyu.KARE, {}, gravurYuvasiOnbellekli("toplanti"), Modifier.weight(1f), iptal = true)
         IsKarti("Kitap kulübü", "Öğleden sonra", LevhaBoyu.KARE, {}, gravurYuvasiOnbellekli("kitap"), Modifier.weight(1f), isaret = "Geçti", kose = { Daire("Kitap kulübü") })
     }
-    KalanKarti("Vergi beyannamesi", "Sal 10 Mar · 2 gün geçti", LevhaRengi.KUM, gravurYuvasiOnbellekli("fatura"), false, {}, {})
+    KalanKarti("Vergi beyannamesi", "Sal 10 Mar · 2 gün geçti", gravurYuvasiOnbellekli("fatura"), false, {}, {})
     Baslik("Taslak (aydınger, kesikli kurşun, gölgesiz)")
     IsKarti(
         "Bisiklet tamiri", "Asistan önerdi, bugün, tüm gün", LevhaBoyu.GENIS, {}, gravurYuvasiOnbellekli("tamir"),
@@ -429,24 +428,24 @@ private val FOTO = BrushPainter(Brush.linearGradient(listOf(Color(0xFF2F6B8A), C
 private fun SatirSayfasi() = Sayfa {
     Baslik("Satır: açık · Geçti · tamamlanmış · silinen")
     Column {
-        KompaktSatir("Faturayı öde", "Tüm gün", LevhaRengi.KUM, gravurYuvasiOnbellekli("fatura"), false, {}, {})
-        KompaktSatir("Vitamin al", "09:00", LevhaRengi.KUM, gravurYuvasiOnbellekli("ilac"), false, {}, {}, isaret = "Geçti")
-        KompaktSatir("Kitap oku", "Akşam", LevhaRengi.KUM, gravurYuvasiOnbellekli("kitap"), true, {}, {})
-        KompaktSatir("Eski not", "Silindi: 2 Mar", LevhaRengi.KUM, gravurYuvasiOnbellekli("genel"), false, {}, null, silinen = true)
+        KompaktSatir("Faturayı öde", "Tüm gün", gravurYuvasiOnbellekli("fatura"), false, {}, {})
+        KompaktSatir("Vitamin al", "09:00", gravurYuvasiOnbellekli("ilac"), false, {}, {}, isaret = "Geçti")
+        KompaktSatir("Kitap oku", "Akşam", gravurYuvasiOnbellekli("kitap"), true, {}, {})
+        KompaktSatir("Eski not", "Silindi: 2 Mar", gravurYuvasiOnbellekli("genel"), false, {}, null, silinen = true)
     }
     Baslik("Taslak satır")
-    TaslakSatir("Bisiklet tamiri", "bugün, tüm gün", LevhaRengi.KUM, gravurYuvasiOnbellekli("tamir"), {}, {}, {})
+    TaslakSatir("Bisiklet tamiri", "bugün, tüm gün", gravurYuvasiOnbellekli("tamir"), {}, {}, {})
     Baslik("Önceki günlerden kalan: açık · tamamlanmış")
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        KalanKarti("Vergi beyannamesi", "Sal 10 Mar · 2 gün geçti", LevhaRengi.KUM, gravurYuvasiOnbellekli("fatura"), false, {}, {})
-        KalanKarti("Kira", "Pzt 9 Mar · 3 gün geçti", LevhaRengi.KUM, gravurYuvasiOnbellekli("ev"), true, {}, {})
+        KalanKarti("Vergi beyannamesi", "Sal 10 Mar · 2 gün geçti", gravurYuvasiOnbellekli("fatura"), false, {}, {})
+        KalanKarti("Kira", "Pzt 9 Mar · 3 gün geçti", gravurYuvasiOnbellekli("ev"), true, {}, {})
     }
     Baslik("Bitenler koçanı")
     Durumlar {
-        BitenHapi("Formu imzala", LevhaRengi.KUM, {}, saat = "09:12")
-        BitenHapi("Vitamin", LevhaRengi.KUM, {})
-        BitenHapi("Kargo teslimi", LevhaRengi.KUM, {}, iptal = true)
-        BitenHapi("Yıllık izin formunu insan kaynaklarına teslim et", LevhaRengi.KUM, {}, saat = "16:05")
+        BitenHapi("Formu imzala", {}, saat = "09:12")
+        BitenHapi("Vitamin", {})
+        BitenHapi("Kargo teslimi", {}, iptal = true)
+        BitenHapi("Yıllık izin formunu insan kaynaklarına teslim et", {}, saat = "16:05")
     }
     Baslik("Geçiş kartı")
     GecisKarti("Yeni sürüm", listOf("Kayıtlar kâğıda geçti."), {}, {})

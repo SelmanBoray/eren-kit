@@ -78,7 +78,6 @@ import dev.eren.ajanda.ekran.sahne.bilesen.KocanKenari
 import dev.eren.ajanda.ekran.sahne.bilesen.PlakaDurumu
 import dev.eren.ajanda.ekran.sahne.bilesen.kagitDokusu
 import dev.eren.ajanda.ekran.sahne.bilesen.kagitKaymasi
-import dev.eren.ajanda.ekran.sahne.bilesen.kagitTakimi
 import dev.eren.ajanda.ekran.sahne.cizim.GravurPlakasi
 import dev.eren.ajanda.ekran.sahne.tema.LocalSahneRenkleri
 import dev.eren.ajanda.ekran.sahne.tema.Metin
@@ -372,7 +371,7 @@ private fun OyuncuKarti(o: Oyuncu, y: OyuncuYeri, durum: PerdeDurumu, r: PerdeRe
         ) {
             GravurPlakasi(
                 o.cizim,
-                PlakaDurumu(kagitTakimi(), 1f, canli = false),
+                PlakaDurumu(1f),
                 Modifier.padding((y.g * 0.09f).dp),
             )
             if (y.arka) Spacer(Modifier.matchParentSize().drawBehind { drawRect(r.gece, alpha = 0.24f) })
@@ -526,7 +525,7 @@ private fun EmanetKarti(o: Oyuncu) {
             }
             .padding(5.dp),
     ) {
-        GravurPlakasi(o.cizim, PlakaDurumu(kagitTakimi(), 0f, canli = false))
+        GravurPlakasi(o.cizim, PlakaDurumu(0f))
     }
 }
 

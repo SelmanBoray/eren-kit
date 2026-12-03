@@ -632,7 +632,6 @@ private fun Kalanlar(kalanlar: List<BugunKaydi>, h: BugunHareketleri, onKayit: (
                     KalanKarti(
                         baslik = k.baslik,
                         alt = k.zaman,
-                        renk = k.renk,
                         cizim = gravurYuvasiOnbellekli(k.cizim),
                         tamam = h.tamamGorunsun(k),
                         onAc = { onKayit(k) },
@@ -705,7 +704,6 @@ private fun Bitenler(
             key(k.anahtar) {
                 BitenHapi(
                     ad = k.baslik,
-                    renk = k.renk,
                     onAc = { onKayit(k) },
                     modifier = Modifier.giris(if (!ilk[0] && k.anahtar !in gorulen) Giris.YENI else Giris.YOK, i),
                     aciklama = k.aciklama,

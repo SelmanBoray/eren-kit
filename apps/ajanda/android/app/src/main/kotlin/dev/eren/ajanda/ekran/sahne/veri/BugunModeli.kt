@@ -6,8 +6,6 @@ import dev.eren.ajanda.ekran.HatirlatmaUyarilari
 import dev.eren.ajanda.ekran.RetListesi
 import dev.eren.ajanda.ekran.sahne.cizim.CizimOnerisi
 import dev.eren.ajanda.ekran.sahne.cizim.cizimAnahtari
-import dev.eren.ajanda.ekran.sahne.cizim.varsayilanLevhaRengi
-import dev.eren.ajanda.ekran.sahne.tema.LevhaRengi
 import java.time.LocalDate
 
 /** Levhanın (ya da satırın) hâli. */
@@ -19,7 +17,6 @@ enum class LevhaHali { ACIK, BITTI, TASLAK }
  *
  * - [anahtar] ekranda benzersizdir: tekrarın örneği aynı kaydın başka günü olabilir (`kayitId@ornekTarihi`).
  * - [cizim]: çizim anahtarı ([Gorunus.cizim]: kaydın simgesi, yoksa başlıktan öneri, yoksa `genel`).
- * - [renk]: levha takımı; anahtarın varsayılanı, komşusuyla çakışırsa yakın bir takım ([KomsuRenk]).
  * - [aciklama]: TalkBack'in levha için okuduğu tek cümle.
  */
 @Immutable
@@ -28,7 +25,6 @@ data class BugunKaydi(
     val kayitId: String,
     val baslik: String,
     val zaman: String?,
-    val renk: LevhaRengi,
     val cizim: String?,
     val hal: LevhaHali,
     /** Bugün, saati geçmiş ve açık. Solmaz; levhada "Geçti" işareti taşır. */
@@ -207,18 +203,6 @@ object Gorunus {
 
     fun kucuk(s: String): String = s.lowercase(TR)
 
-    /**
-     * Kimlikten sabit bir takım. Bugün levhaları bunu kullanmaz (renk çizim anahtarından gelir, [cizim]);
-     * yalnız anahtarı bilinmeyen eski yer tutucuların yedeği.
-     */
-    fun renk(kayitId: String): LevhaRengi {
-        var h = 0x811C9DC5.toInt()
-        for (ch in kayitId) {
-            h = h xor ch.code
-            h *= 0x01000193
-        }
-        return LevhaRengi.entries[Math.floorMod(h, LevhaRengi.entries.size)]
-    }
 
     /** Sözleşmedeki simge deseni (`AjandaSimge`). */
     private val SIMGE_DESENI = Regex("^[a-z][a-z0-9_]{0,31}$")
@@ -253,8 +237,6 @@ object Gorunus {
         return (listOfNotNull(zaman) + isaretler).joinToString(" · ")
     }
 
-    /** Anahtarın varsayılan takımı (kayıtta renk seçimi yok); komşu kuralı sonra uygulanır ([KomsuRenk]). */
-    fun renkAnahtardan(cizim: String): LevhaRengi = varsayilanLevhaRengi(cizim)
 
     /** "20 dakika sonra" / "3 saat sonra" (SAHNE.md §3.2: 60 dakikadan azsa dakika, değilse yuvarlanmış saat). */
     fun kalanSure(dk: Long): String = when {
@@ -272,64 +254,4 @@ object Gorunus {
         k.bekleyen?.let { append(", ").append(it) }
         if (k.ertelenen) append(", ").append(ERTELENEN_OKUNUSU)
     }
-}
-
-/**
- * Komşu levhalar aynı takıma düşmesin (renk anahtardan geldiği için iki kahve, ya da kahve ile market
- * — ikisi de hardal — yan yana gelebilir). Kural, ekranın okuma sırasıyla verilen bir listede:
- *
- * - Her kayıt önceki [PENCERE] kaydın takımından farklı olur. Mozaikte iki sütunlu sırada bu, yan yana
- *   ve üst üste her komşuyu kapsar (büyük → kare, kare | kare, kare ↓ kare); satırda ve şeritte ardışık
- *   kayıtları.
- * - Çakışan kayıt önce anahtarının kendi takımını ister, olmazsa [YAKIN] sırasıyla ona en yakın takıma kayar
- *   (kobalt → gece → gök …): kaydın "rengi" tanınır kalır. Seçim belirlenimci: aynı liste aynı renkleri verir.
- * - Kaymayı yalnız çakışan kayıt yapar; ilk kayıt (sıradaki iş) her zaman kendi takımındadır.
- */
-object KomsuRenk {
-    const val PENCERE = 2
-
-    /** Her takım için yakınlık sırası (ton ve sıcaklık): ilk uygun olan seçilir. */
-    val YAKIN: Map<LevhaRengi, List<LevhaRengi>> = mapOf(
-        LevhaRengi.KOBALT to listOf(LevhaRengi.GECE, LevhaRengi.GOK, LevhaRengi.CAM),
-        LevhaRengi.CAM to listOf(LevhaRengi.GOK, LevhaRengi.GECE, LevhaRengi.KOBALT),
-        LevhaRengi.HARDAL to listOf(LevhaRengi.DOMATES, LevhaRengi.KUM, LevhaRengi.PEMBE),
-        LevhaRengi.PEMBE to listOf(LevhaRengi.DOMATES, LevhaRengi.KUM, LevhaRengi.HARDAL),
-        LevhaRengi.DOMATES to listOf(LevhaRengi.PEMBE, LevhaRengi.HARDAL, LevhaRengi.KUM),
-        LevhaRengi.GOK to listOf(LevhaRengi.KOBALT, LevhaRengi.CAM, LevhaRengi.KUM),
-        LevhaRengi.KUM to listOf(LevhaRengi.HARDAL, LevhaRengi.GOK, LevhaRengi.PEMBE),
-        LevhaRengi.GECE to listOf(LevhaRengi.KOBALT, LevhaRengi.CAM, LevhaRengi.GOK),
-    )
-
-    /** [istenen] ya da [yasak]ta olmayan en yakın takım. */
-    fun sec(istenen: LevhaRengi, yasak: Set<LevhaRengi>): LevhaRengi =
-        sequenceOf(istenen).plus(YAKIN.getValue(istenen)).plus(LevhaRengi.entries).first { it !in yasak }
-
-    /** Okuma sırasındaki [liste]nin renklerini kurala göre düzeltir; değişmeyen kayıt aynı nesne kalır. */
-    fun ayir(liste: List<BugunKaydi>): List<BugunKaydi> {
-        if (liste.size < 2) return liste
-        val sonuc = ArrayList<BugunKaydi>(liste.size)
-        val yasak = HashSet<LevhaRengi>(PENCERE)
-        for (k in liste) {
-            yasak.clear()
-            for (i in maxOf(0, sonuc.size - PENCERE) until sonuc.size) yasak += sonuc[i].renk
-            val r = sec(k.renk, yasak)
-            sonuc += if (r == k.renk) k else k.copy(renk = r)
-        }
-        return sonuc
-    }
-}
-
-/**
- * Modelin bütün görünür sıralarına komşu kuralını uygular: taslaklar ve günün mozaiği tek sıra (ekranda öyle
- * dizilir), kalanlar şeridi, bitenler ve her yaklaşan gün ayrı sıra.
- */
-fun BugunModeli.komsuRenkleriAyir(): BugunModeli {
-    val sahne = KomsuRenk.ayir(taslaklar + acikler)
-    return copy(
-        kalanlar = KomsuRenk.ayir(kalanlar),
-        taslaklar = sahne.subList(0, taslaklar.size).toList(),
-        acikler = sahne.subList(taslaklar.size, sahne.size).toList(),
-        bitenler = KomsuRenk.ayir(bitenler),
-        yaklasanlar = yaklasanlar.map { g -> KomsuRenk.ayir(g.kayitlar).let { if (it === g.kayitlar) g else g.copy(kayitlar = it) } },
-    )
 }

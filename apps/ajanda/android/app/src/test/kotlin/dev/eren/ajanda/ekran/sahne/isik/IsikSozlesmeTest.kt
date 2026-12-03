@@ -36,7 +36,6 @@ import dev.eren.ajanda.ekran.sahne.TestEtkinligi
 import dev.eren.ajanda.ekran.sahne.bugun.BugunCekirdegi
 import dev.eren.ajanda.ekran.sahne.bugun.GUN
 import dev.eren.ajanda.ekran.sahne.bugun.sahteDepo
-import dev.eren.ajanda.ekran.sahne.tema.LevhaRengi
 import dev.eren.ajanda.ekran.sahne.tema.SahneHareket
 import dev.eren.ajanda.ekran.sahne.tema.SahneTema
 import org.junit.Assert.assertArrayEquals
@@ -153,7 +152,7 @@ class IsikSozlesmeTest {
         kural.setContent {
             SahneTema(koyu = false, hareket = SahneHareket.Tam) {
                 Column {
-                    GunSeridi(Isik.Notr, noktalar = listOf(SeritNoktasi(LocalTime.NOON, LevhaRengi.KOBALT)))
+                    GunSeridi(Isik.Notr, noktalar = listOf(SeritNoktasi(LocalTime.NOON)))
                     Box(Modifier.size(10.dp).testTag("alt"))
                 }
             }

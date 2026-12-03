@@ -133,8 +133,6 @@ import dev.eren.ajanda.ekran.sahne.bilesen.plakaRenkleri
 import dev.eren.ajanda.ekran.sahne.cizim.GravurPlakasi
 import dev.eren.ajanda.ekran.sahne.gezinme.LocalHedefKapsami
 import dev.eren.ajanda.ekran.sahne.gezinme.paylasilanLevha
-import dev.eren.ajanda.ekran.sahne.tema.LevhaRengi
-import dev.eren.ajanda.ekran.sahne.tema.LevhaTakimi
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import dev.eren.ajanda.ekran.sahne.tema.Simgeler
@@ -317,8 +315,6 @@ fun AyrintiEkrani(
     )
 }
 
-/** Kapağın (ve sistem çubuklarının) rengi: kaydın levha rengi; kayıt yoksa (okunuyor, bulunamadı) kum. */
-internal fun ayrintiKapakRengi(model: AyrintiModeli): LevhaRengi = model.kayit?.renk ?: LevhaRengi.KUM
 
 /** Depo yokken (vitrin, iskelet testleri) yer tutucu örnekten eylemsiz model. */
 private fun vitrinModeli(kayitId: String, ornek: String?): AyrintiModeli {
@@ -329,7 +325,7 @@ private fun vitrinModeli(kayitId: String, ornek: String?): AyrintiModeli {
         else -> LevhaHali.ACIK
     }
     val k = BugunKaydi(
-        anahtar = o.id, kayitId = o.id, baslik = o.baslik, zaman = o.zaman, renk = o.renk,
+        anahtar = o.id, kayitId = o.id, baslik = o.baslik, zaman = o.zaman,
         cizim = Gorunus.cizim(null, o.baslik), hal = hal,
     )
     return AyrintiModeli(
@@ -464,7 +460,6 @@ internal fun AyrintiSahnesi(
 ) {
     val hareket = Sahne.hareket
     val renk = Sahne.renk
-    val takim = Sahne.levha(ayrintiKapakRengi(model))
     val anahtar = "${model.kayitId}@${model.ornekTarihi.orEmpty()}"
     val gosterim = remember(anahtar) { FotografGosterimi() }
     val giris = rememberGirisSaati(anahtar)
@@ -568,7 +563,7 @@ internal fun AyrintiSahnesi(
             ) {
                 item(key = "kapak") {
                     Kapak(
-                        model, takim, kapakBoyu, bas, son, bayraklar,
+                        model, kapakBoyu, bas, son, bayraklar,
                         onKapat = onKapat,
                         onDuzenle = if (AyrintiEylemi.DUZENLE in e) ({ onEylem(AyrintiEylemi.DUZENLE) }) else null,
                         onKapakSec = onKapakSec,
@@ -783,7 +778,6 @@ private val SAAT_DESENI = Regex("""\d{1,2}:\d{2}(\s?[–-]\s?\d{1,2}:\d{2})?""")
 @Composable
 private fun Kapak(
     model: AyrintiModeli,
-    takim: LevhaTakimi,
     boy: Dp,
     bas: Dp,
     son: Dp,
@@ -798,7 +792,7 @@ private fun Kapak(
     var secilen by remember(model.kayitId, kapakEki) { mutableStateOf(kapakEki) }
     // Taslakta kurşun kipi; onaylanınca mürekkeple geçilir (§7.3).
     val boyama by animateFloatAsState(if (model.taslak) 0f else 1f, hareket.murekkepleGecme(), label = "boyama")
-    val durum = PlakaDurumu(takim, boyama, canli = false, soluk = model.bitti || model.silindi)
+    val durum = PlakaDurumu(boyama, soluk = model.bitti || model.silindi)
     val anahtar = model.kayit?.cizim
     // Kapak fotoğrafı bu cihazda yoksa (başka cihazdan eklendi, henüz gelmedi) kapak gravürde kalır; dosya gelince
     // fotoğraf belirir. Dosyaya arka planda bakılır.

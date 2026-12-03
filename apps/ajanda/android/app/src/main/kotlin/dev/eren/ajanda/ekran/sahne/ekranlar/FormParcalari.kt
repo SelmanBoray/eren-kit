@@ -72,8 +72,6 @@ import kotlin.math.roundToInt
 data class FormRenkleri(
     val zemin: Color,
     val yazi: Color,
-    /** Önerilen çizimin takımı (gravür plakasının durumu için; mezura artık kâğıttır). */
-    val takim: dev.eren.ajanda.ekran.sahne.tema.LevhaTakimi? = null,
 )
 
 internal val LocalFormRenkleri = staticCompositionLocalOf { FormRenkleri(Color.White, Color.Black) }
@@ -239,8 +237,8 @@ internal fun FormBuyukDugme(
         modifier
             .fillMaxWidth()
             .heightIn(min = if (dolu) 58.dp else Sahne.olcu.dokunma)
-            .clip(Sahne.olcu.hap)
-            .then(if (dolu) Modifier.background(r.yazi) else Modifier.border(1.5.dp, r.yazi, Sahne.olcu.hap))
+            .clip(Sahne.olcu.kose)
+            .then(if (dolu) Modifier.background(r.yazi) else Modifier.border(1.5.dp, r.yazi, Sahne.olcu.kose))
             .clickable(enabled = etkin && !mesgul, role = Role.Button, onClick = onClick)
             .graphicsLayer { alpha = solgun },
         contentAlignment = Alignment.Center,

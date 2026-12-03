@@ -24,7 +24,6 @@ import dev.eren.ajanda.ekran.sahne.bilesen.MEZURA_ALAN
 import dev.eren.ajanda.ekran.sahne.bilesen.MEZURA_OKUMA
 import dev.eren.ajanda.ekran.sahne.bilesen.MezuraAralikSecici
 import dev.eren.ajanda.ekran.sahne.bilesen.MezuraSaatSecici
-import dev.eren.ajanda.ekran.sahne.tema.LevhaRengi
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import dev.eren.ajanda.ekran.sahne.tema.SahneHareket
@@ -67,15 +66,14 @@ class MezuraGoruntuTest {
     }
 
     @Composable
-    private fun Bolum(baslik: String, zemin: LevhaRengi?, icerik: @Composable () -> Unit) {
-        val z = zemin?.let { Sahne.levha(it) }
+    private fun Bolum(baslik: String, zemin: Boolean = true, icerik: @Composable () -> Unit) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .then(if (z != null) Modifier.background(z.zemin) else Modifier)
+                .then(if (zemin) Modifier.background(Sahne.defter.kagitKart) else Modifier)
                 .padding(vertical = 12.dp),
         ) {
-            Metin(baslik, stil = Sahne.yazi.kucuk, renk = z?.yazi ?: Sahne.renk.soluk, modifier = Modifier.padding(horizontal = 16.dp))
+            Metin(baslik, stil = Sahne.yazi.kucuk, renk = if (zemin) Sahne.defter.murekkep else Sahne.renk.soluk, modifier = Modifier.padding(horizontal = 16.dp))
             icerik()
         }
     }
@@ -83,19 +81,19 @@ class MezuraGoruntuTest {
     @Composable
     private fun Vitrin() {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(0.dp)) {
-            Bolum("Düz zemin", null) {
+            Bolum("Düz zemin", false) {
                 MezuraSaatSecici(deger = t("14:30"), degisti = {}, bosKonum = t("09:00"))
             }
-            Bolum("Kobalt", LevhaRengi.KOBALT) {
-                MezuraSaatSecici(deger = t("07:45"), degisti = {}, takim = Sahne.levha(LevhaRengi.KOBALT))
+            Bolum("Kobalt") {
+                MezuraSaatSecici(deger = t("07:45"), degisti = {})
             }
-            Bolum("Hardal", LevhaRengi.HARDAL) {
-                MezuraSaatSecici(deger = t("00:05"), degisti = {}, takim = Sahne.levha(LevhaRengi.HARDAL))
+            Bolum("Hardal") {
+                MezuraSaatSecici(deger = t("00:05"), degisti = {})
             }
-            Bolum("Gece", LevhaRengi.GECE) {
-                MezuraSaatSecici(deger = t("23:45"), degisti = {}, takim = Sahne.levha(LevhaRengi.GECE))
+            Bolum("Gece") {
+                MezuraSaatSecici(deger = t("23:45"), degisti = {})
             }
-            Bolum("Saat yok", null) {
+            Bolum("Saat yok", false) {
                 MezuraSaatSecici(deger = null, degisti = {}, bosKonum = t("09:00"))
             }
         }
@@ -110,28 +108,28 @@ class MezuraGoruntuTest {
     @Config(qualifiers = KUCUK, fontScale = 1.3f) @Test fun kucukEkran() = ciz("mezura_kucuk_ekran") { Vitrin() }
 
     @Test fun bos() = ciz("mezura_bos") {
-        Bolum("Saat yok (kum takımı)", LevhaRengi.KUM) {
-            MezuraSaatSecici(deger = null, degisti = {}, takim = Sahne.levha(LevhaRengi.KUM), bosKonum = t("09:00"))
+        Bolum("Saat yok (kum takımı)") {
+            MezuraSaatSecici(deger = null, degisti = {}, bosKonum = t("09:00"))
         }
     }
 
     @Config(qualifiers = "+night") @Test fun bosKoyu() = ciz("mezura_bos_koyu") {
-        Bolum("Saat yok", null) {
+        Bolum("Saat yok", false) {
             MezuraSaatSecici(deger = null, degisti = {}, bosKonum = t("09:00"))
         }
     }
 
     @Test fun aralik() = ciz("mezura_aralik") {
-        Bolum("Aralık (cam takımı)", LevhaRengi.CAM) {
-            MezuraAralikSecici(baslangic = t("09:30"), bitis = null, degisti = { _, _ -> }, takim = Sahne.levha(LevhaRengi.CAM))
+        Bolum("Aralık (cam takımı)") {
+            MezuraAralikSecici(baslangic = t("09:30"), bitis = null, degisti = { _, _ -> })
         }
     }
 
     @Test
     fun yaziyor() {
         ciz(null) {
-            Bolum("Sayıyla yazma (domates)", LevhaRengi.DOMATES) {
-                MezuraSaatSecici(deger = t("10:00"), degisti = {}, takim = Sahne.levha(LevhaRengi.DOMATES))
+            Bolum("Sayıyla yazma (domates)") {
+                MezuraSaatSecici(deger = t("10:00"), degisti = {})
             }
         }
         kural.onNodeWithTag(MEZURA_OKUMA).performClick()

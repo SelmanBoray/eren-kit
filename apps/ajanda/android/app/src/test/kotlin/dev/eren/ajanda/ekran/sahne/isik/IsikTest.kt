@@ -1,7 +1,6 @@
 package dev.eren.ajanda.ekran.sahne.isik
 
 import dev.eren.ajanda.ekran.sahne.kulis.KulisGorselleri
-import dev.eren.ajanda.ekran.sahne.tema.LevhaRengi
 import dev.eren.ajanda.ekran.sahne.veri.BugunKaydi
 import dev.eren.ajanda.ekran.sahne.veri.LevhaHali
 import org.junit.Assert.assertEquals
@@ -112,12 +111,12 @@ class IsikTest {
 
     @Test
     fun seritNoktalariSaatliIslerdenKurulur() {
-        fun k(id: String, zaman: String?, hal: LevhaHali = LevhaHali.ACIK, renk: LevhaRengi = LevhaRengi.KOBALT) =
-            BugunKaydi(anahtar = id, kayitId = id, baslik = id, zaman = zaman, renk = renk, cizim = null, hal = hal)
+        fun k(id: String, zaman: String?, hal: LevhaHali = LevhaHali.ACIK) =
+            BugunKaydi(anahtar = id, kayitId = id, baslik = id, zaman = zaman, cizim = null, hal = hal)
         val n = seritNoktalari(
             listOf(
                 k("a", "14:45"),
-                k("b", "13:00–21:00 @ İş yeri", renk = LevhaRengi.CAM),
+                k("b", "13:00–21:00 @ İş yeri"),
                 k("c", "Akşam"),
                 k("d", null),
                 k("e", "9:05", hal = LevhaHali.BITTI),
@@ -127,9 +126,9 @@ class IsikTest {
         )
         assertEquals(
             listOf(
-                SeritNoktasi(LocalTime.of(14, 45), LevhaRengi.KOBALT),
-                SeritNoktasi(LocalTime.of(13, 0), LevhaRengi.CAM),
-                SeritNoktasi(LocalTime.of(9, 5), LevhaRengi.KOBALT, bitti = true),
+                SeritNoktasi(LocalTime.of(14, 45)),
+                SeritNoktasi(LocalTime.of(13, 0)),
+                SeritNoktasi(LocalTime.of(9, 5), bitti = true),
             ),
             n,
         )

@@ -65,8 +65,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import dev.eren.ajanda.ekran.sahne.gezinme.paylasilanLevha
 import dev.eren.ajanda.ekran.sahne.tema.DefterRenkleri
-import dev.eren.ajanda.ekran.sahne.tema.LevhaRengi
-import dev.eren.ajanda.ekran.sahne.tema.LevhaTakimi
 import dev.eren.ajanda.ekran.sahne.tema.LocalSahneMetinStili
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
@@ -78,13 +76,12 @@ import kotlin.math.roundToInt
 
 /*
  * İş kartı (DEFTER.md §5; eski levha): 4 dp köşeli kâğıt kart. Baş satırı (saat ya da gün bölümü, Kalam notu), plaka
- * (gravürün ya da ara hâlde vektör çizimin oturduğu alan, çevresinde plaka izi), başlık ve alt satır kâğıdın üstünde.
+ * (gravürün oturduğu alan, çevresinde plaka izi), başlık ve alt satır kâğıdın üstünde.
  * Görselin üstüne yazı yazılmaz. Renk yalnız kalem işaretlerinde kalır (§2.3).
  *
  * Plaka yuvası ([PlakaYuvasi]) kartın tek değişken parçasıdır: kart plaka izini, koyu temadaki açık plaka kâğıdını,
  * 8 dp payı ve mürekkeple geçmenin cephesini kendisi çizer; yuva yalnız verilen alana görseli koyar ([PlakaDurumu]'na
- * göre). Kartlar gravür yuvası alır ([gravurYuvasiOnbellekli] → `cizim/GravurPlakasi`); vektör yuvası
- * ([cizimYuvasiOnbellekli]) yalnız G2b'ye dek özel yerlerde kalır.
+ * göre). Kartlar gravür yuvası alır ([gravurYuvasiOnbellekli] → `cizim/GravurPlakasi`).
  */
 
 /**
@@ -125,15 +122,10 @@ data class Boyama(val daire: Float, val yazi: Float, val cizim: Float) {
  * - [pul]: satır pulu (44 dp; gravür kırpılır, plaka izi yok, pay yuvanın işi).
  * - [murekkep], [kagit]: plakanın iki tonu (açıkta `murekkep` / `kagitKart`; koyuda açık kâğıt ×0.82: [plakaRenkleri]).
  *   `Unspecified` ise yuva temadan alır.
- * - [takim], [canli], [patlama], [imzaOynasin]: yalnız vektör takımı içindir (aşama 2'de ölür).
  */
 @Immutable
 data class PlakaDurumu(
-    val takim: LevhaTakimi,
     val boyama: Float,
-    val canli: Boolean,
-    val patlama: Float = 0f,
-    val imzaOynasin: Boolean = true,
     val soluk: Boolean = false,
     val pul: Boolean = false,
     val murekkep: Color = Color.Unspecified,
@@ -143,11 +135,6 @@ data class PlakaDurumu(
 /** Plakanın içeriği: verilen alanı doldurur. Dekoratiftir; TalkBack okumaz. */
 typealias PlakaYuvasi = @Composable BoxScope.(PlakaDurumu) -> Unit
 
-/** Eski ad (ekranlar ve Ayrıntı kapağı); G2b'de kalkar. */
-typealias LevhaCizimi = PlakaDurumu
-
-/** Eski ad; G2b'de kalkar. */
-typealias LevhaCizimYuvasi = PlakaYuvasi
 
 /** Plakanın mürekkebi ve kâğıdı: açıkta kartın kendisi, koyuda karta yapıştırılmış açık baskı (×0.82). */
 @Immutable
@@ -163,10 +150,6 @@ fun plakaRenkleri(): PlakaRenkleri {
     return PlakaRenkleri(DefterRenkleri.GravurKoyu.carp(), DefterRenkleri.GravurAcik.carp(), acikBaski = true)
 }
 
-/** Vektör takımına verilecek herhangi bir takım (sekizi de aynı kâğıt takımıdır, DEFTER.md §3.1). */
-@Composable
-@ReadOnlyComposable
-internal fun kagitTakimi(): LevhaTakimi = Sahne.levha(LevhaRengi.KUM)
 
 /**
  * İş kartı (DEFTER.md §5).
@@ -181,7 +164,7 @@ internal fun kagitTakimi(): LevhaTakimi = Sahne.levha(LevhaRengi.KUM)
  * - [isaret]: "Geçti" (gecikmiş): saatin sağında kırmızı kalemle, el çizimi elips içinde.
  * - [eskiZaman]: ertelenmiş işin eski saati/tarihi (kurşun, üstü çizili); yeni saat yanında mavi; Kalam "ertelendi".
  * - [fotograf]: kullanıcının kapak fotoğrafı plakanın yerine yapıştırılmış baskı olur (§5.6); gravür görünmez.
- * - [yikama]: tamamlama hareketinde başlığın üstü çizgisinin ilerlemesi (0..1, §7.1); [patlama] vektör köpüğü.
+ * - [yikama]: tamamlama hareketinde başlığın üstü çizgisinin ilerlemesi (0..1, §7.1).
  * - [kilitli]: hareket sürerken dokunmaya kapalı. [kayitId] verilirse ayrıntı kapağıyla paylaşılan öğe olur.
  * - [kose]: açık işte tamamlama dairesi (büyük ve geniş sağ-alt, kare ve şerit sağ-üst); ayrı dokunma hedefidir.
  * - [cizim]: plaka yuvası (`null`: boş plaka).
@@ -209,10 +192,7 @@ fun IsKarti(
     fotograf: Painter? = null,
     boyama: Boyama = if (taslak) Boyama.KARAKALEM else Boyama.BOYALI,
     yikama: Float = 0f,
-    patlama: Float = 0f,
     kilitli: Boolean = false,
-    canli: Boolean = false,
-    imzaOynasin: Boolean = true,
     aciklama: String? = null,
     erisim: (SemanticsPropertyReceiver.() -> Unit)? = null,
     kose: (@Composable () -> Unit)? = null,
@@ -319,9 +299,6 @@ fun IsKarti(
                     cizim = cizim,
                     cephe = cephe,
                     soluk = soluk,
-                    canli = canli,
-                    patlama = patlama,
-                    imzaOynasin = imzaOynasin,
                     fotograf = fotograf,
                     tohum = tohum,
                 )
@@ -501,9 +478,6 @@ private fun Plaka(
     cizim: PlakaYuvasi?,
     cephe: Float,
     soluk: Boolean,
-    canli: Boolean,
-    patlama: Float,
-    imzaOynasin: Boolean,
     fotograf: Painter?,
     tohum: Any,
 ) {
@@ -523,7 +497,7 @@ private fun Plaka(
             },
     ) {
         if (cizim != null) {
-            PlakaKatmanlari(cizim, cephe, soluk, pul = false, canli = canli, patlama = patlama, imzaOynasin = imzaOynasin, pay = PLAKA_PAYI)
+            PlakaKatmanlari(cizim, cephe, soluk, pul = false, pay = PLAKA_PAYI)
         }
     }
 }
@@ -535,14 +509,10 @@ internal fun BoxScope.PlakaKatmanlari(
     cephe: Float,
     soluk: Boolean,
     pul: Boolean,
-    canli: Boolean = false,
-    patlama: Float = 0f,
-    imzaOynasin: Boolean = false,
     pay: androidx.compose.ui.unit.Dp = 0.dp,
     kagitCiz: Boolean = true,
 ) {
     val renk = plakaRenkleri()
-    val takim = kagitTakimi()
     val azalt = Sahne.hareket.azalt
     val k = cephe.coerceIn(0f, 1f)
     if (k > 0f) {
@@ -554,7 +524,7 @@ internal fun BoxScope.PlakaKatmanlari(
                 .then(if (renk.acikBaski && kagitCiz) Modifier.background(renk.kagit) else Modifier)
                 .padding(pay),
         ) {
-            cizim(PlakaDurumu(takim, 1f, canli && k >= 1f, patlama, imzaOynasin, soluk, pul, renk.murekkep, renk.kagit))
+            cizim(PlakaDurumu(1f, soluk, pul, renk.murekkep, renk.kagit))
         }
     }
     if (k < 1f) {
@@ -565,7 +535,7 @@ internal fun BoxScope.PlakaKatmanlari(
                 .then(if (azalt && k > 0f) Modifier.graphicsLayer { alpha = 1f - k } else Modifier)
                 .padding(pay),
         ) {
-            cizim(PlakaDurumu(takim, 0f, false, 0f, false, soluk, pul, Sahne.defter.kursun, Sahne.defter.aydinger))
+            cizim(PlakaDurumu(0f, soluk, pul, Sahne.defter.kursun, Sahne.defter.aydinger))
         }
     }
 }
@@ -672,35 +642,6 @@ internal fun KartBasligi(
 private class SabitIz(override val ilerleme: Float) : KalemIzi {
     override val saydamlik = 1f
 }
-
-/**
- * Yer tutucu çizim (takvim ve tarihsizlerin boş hâli): simge mürekkeple; [boyama] 0'da kurşun kesikli daire içinde
- * kurşun, 1'de mürekkep. Renkli leke yok (DEFTER.md §2.3).
- */
-@Composable
-fun LevhaFiguru(figur: ImageVector, @Suppress("UNUSED_PARAMETER") takim: LevhaTakimi, boyama: Float, modifier: Modifier = Modifier) {
-    val d = Sahne.defter
-    val b = boyama.coerceIn(0f, 1f)
-    Box(modifier, contentAlignment = Alignment.Center) {
-        Box(Modifier.aspectRatio(1f), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.fillMaxSize()) {
-                val r = size.minDimension * 0.46f
-                if (b < 1f) {
-                    drawCircle(
-                        color = d.kursun.copy(alpha = 0.6f * (1f - b)), radius = r,
-                        style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))),
-                    )
-                }
-            }
-            Simge(figur, aciklama = null, modifier = Modifier.fillMaxSize(0.82f), renk = lerp(d.kursun, d.murekkep, b))
-        }
-    }
-}
-
-/** Eski imza: [taslak] kurşun, değilse mürekkep. */
-@Composable
-fun LevhaFiguru(figur: ImageVector, takim: LevhaTakimi, taslak: Boolean, modifier: Modifier = Modifier) =
-    LevhaFiguru(figur, takim, if (taslak) 0f else 1f, modifier)
 
 /** Taslağın kenarı (DEFTER.md §5.3): 1.5 dp, 5 / 4 dp kesikli, içe çizili. [renk] çağırandan (kurşun). */
 fun Modifier.kesikCerceve(renk: Color, yaricapDp: Float): Modifier = drawWithCache {

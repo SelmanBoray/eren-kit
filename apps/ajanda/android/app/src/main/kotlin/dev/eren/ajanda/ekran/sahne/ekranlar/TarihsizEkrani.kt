@@ -68,7 +68,6 @@ import dev.eren.ajanda.ekran.sahne.spot.SpotSahnesi
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import dev.eren.ajanda.ekran.sahne.veri.BugunKaydi
-import dev.eren.ajanda.ekran.sahne.veri.KomsuRenk
 import dev.eren.ajanda.ekran.sahne.veri.TarihsizDeposu
 import dev.eren.ajanda.ekran.sahne.veri.TarihsizModeli
 import dev.eren.ajanda.ekran.sahne.veri.YogunGun
@@ -150,7 +149,7 @@ fun TarihsizEkrani(
             }
             items(model.taslaklar, key = { "t:${it.anahtar}" }) { k ->
                 TaslakSatir(
-                    baslik = k.baslik, alt = k.zaman, renk = k.renk, cizim = gravurYuvasiOnbellekli(k.cizim),
+                    baslik = k.baslik, alt = k.zaman, cizim = gravurYuvasiOnbellekli(k.cizim),
                     onAc = { onKayit(k) }, onOnayla = { hareketler.onayla(listOf(k)) }, onVazgec = { hareketler.vazgec(k) },
                     modifier = Modifier.then(takvimOgeHareketi()),
                     boyama = hareketler.boyama[k.anahtar] ?: Boyama.KARAKALEM,
@@ -286,7 +285,6 @@ private fun BitenHaplari(
             key(k.anahtar) {
                 BitenHapi(
                     ad = k.baslik,
-                    renk = k.renk,
                     onAc = { onKayit(k) },
                     modifier = Modifier.giris(if (!ilk[0] && k.anahtar !in gorulen) Giris.YENI else Giris.YOK, i),
                     aciklama = k.aciklama,
@@ -341,7 +339,7 @@ internal fun tarihsizVitrini(gizle: Boolean): TarihsizModeli {
     return TarihsizModeli(
         yuklendi = true,
         taslaklar = emptyList(),
-        yapilacaklar = KomsuRenk.ayir(l),
+        yapilacaklar = l,
         notlar = emptyList(),
         bitenler = emptyList(),
         bitenleriGizle = gizle,

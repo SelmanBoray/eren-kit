@@ -36,7 +36,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
-import dev.eren.ajanda.ekran.sahne.tema.LevhaTakimi
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import kotlinx.coroutines.delay
 
@@ -52,6 +51,7 @@ typealias EkGorseliYuvasi = @Composable (ekId: String, aciklama: String?, modifi
  */
 @Composable
 fun GeciciEkGorseli(ekId: String, aciklama: String?, modifier: Modifier) {
+    // Bilinçli istisna (DEFTER.md §13 madde 2): bu tonlar arayüz rengi değil, gerçek fotoğrafın yerine geçen içeriktir.
     val renkler = remember(ekId) {
         val h = ekId.hashCode()
         val tonlar = listOf(
@@ -86,7 +86,6 @@ fun GeciciEkGorseli(ekId: String, aciklama: String?, modifier: Modifier) {
 @Composable
 internal fun FormSahnesi(
     cizim: String,
-    takim: LevhaTakimi,
     kapak: String?,
     ekGorseli: EkGorseliYuvasi,
     ilkGiris: Boolean,
@@ -101,7 +100,7 @@ internal fun FormSahnesi(
             modifier = Modifier.fillMaxSize(),
         ) { k ->
             if (k == null) {
-                DegisenGravur(cizim, takim, ilkGiris, Modifier.fillMaxSize())
+                DegisenGravur(cizim, ilkGiris, Modifier.fillMaxSize())
             } else {
                 Box(
                     Modifier
@@ -113,7 +112,7 @@ internal fun FormSahnesi(
                 ) {
                     ekGorseli(k, null, Modifier.fillMaxSize())
                     KapakKarartmasi()
-                    GravurEtiketi(cizim, takim)
+                    GravurEtiketi(cizim)
                 }
             }
         }
@@ -123,7 +122,7 @@ internal fun FormSahnesi(
 private val FOTO_KOSESI = RoundedCornerShape(2.dp)
 
 @Composable
-private fun DegisenGravur(cizim: String, takim: LevhaTakimi, ilkGiris: Boolean, modifier: Modifier) {
+private fun DegisenGravur(cizim: String, ilkGiris: Boolean, modifier: Modifier) {
     val hareket = Sahne.hareket
     val d = Sahne.defter
     val pr = plakaRenkleri()
@@ -146,7 +145,7 @@ private fun DegisenGravur(cizim: String, takim: LevhaTakimi, ilkGiris: Boolean, 
             LaunchedEffect(Unit) { if (p.value < 1f) p.animateTo(1f, tween(BASKI_MS, easing = SahneHareket.YUMUSAK)) }
             GravurPlakasi(
                 anahtar,
-                PlakaDurumu(takim, p.value, canli = false, murekkep = if (pr.acikBaski) pr.murekkep else Color.Unspecified),
+                PlakaDurumu(p.value, murekkep = if (pr.acikBaski) pr.murekkep else Color.Unspecified),
             )
         }
     }
@@ -157,7 +156,7 @@ private const val BASKI_MS = 300
 
 /** Fotoğraf kapakta gravür pulu: 64 dp kâğıt kart, −6°, `golge1`; hafif büyükten oturur (ilkGiris yok sayılır). */
 @Composable
-private fun BoxScope.GravurEtiketi(cizim: String, takim: LevhaTakimi) {
+private fun BoxScope.GravurEtiketi(cizim: String) {
     val hareket = Sahne.hareket
     val p = remember { Animatable(if (hareket.uzamsal) 0f else 1f) }
     LaunchedEffect(Unit) {
@@ -183,7 +182,7 @@ private fun BoxScope.GravurEtiketi(cizim: String, takim: LevhaTakimi) {
         zemin = if (pr.acikBaski) pr.kagit else Sahne.defter.kagitKart,
     ) {
         Box(Modifier.fillMaxSize().padding(6.dp)) {
-            GravurPlakasi(cizim, PlakaDurumu(takim, 1f, canli = false, pul = true, murekkep = if (pr.acikBaski) pr.murekkep else Color.Unspecified))
+            GravurPlakasi(cizim, PlakaDurumu(1f, pul = true, murekkep = if (pr.acikBaski) pr.murekkep else Color.Unspecified))
         }
     }
 }

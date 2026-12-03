@@ -81,7 +81,6 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import dev.eren.ajanda.ekran.sahne.tema.LevhaTakimi
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import kotlinx.coroutines.launch
@@ -106,7 +105,7 @@ import java.time.LocalTime
  * Görünüş (DEFTER.md §6.7): şerit kâğıt (`kagitKart` + doku, 4 dp köşe, 1 px `cizgi` kenar, 72 dp; yazıyla büyür),
  * çentikler mürekkep, ibre ve okuma `maviKalem`. [oneri]: saat dokunulmamış bir öneri (formdaki önerilen saat,
  * SAHNE.md §3.8): okuma ve ibre `kursun` ve okumanın sağında Kalam "öneri" notu (TalkBack okumaz); öneri kalkınca
- * mavi kaleme 220 ms'de döner, not solar. [takim] artık yok sayılır (eski çağıranlar derlensin diye kalır).
+ * mavi kaleme 220 ms'de döner, not solar.
  * [etiketGoster] okumanın üstüne [etiket]'i yazar (aralıkta "Başlangıç" / "Bitiş" için).
  *
  * [kullaniciDokundu]: kullanıcı mezuraya dokundu, saat aynı kalsa da (şeride dokunma, sürükleme, klavye ve TalkBack
@@ -122,7 +121,6 @@ fun MezuraSaatSecici(
     degisti: (LocalTime) -> Unit,
     modifier: Modifier = Modifier,
     etiket: String = "Saat",
-    takim: LevhaTakimi? = null,
     bosKonum: LocalTime? = null,
     etiketGoster: Boolean = false,
     kullaniciDokundu: () -> Unit = {},
@@ -302,7 +300,6 @@ fun MezuraAralikSecici(
     bitis: LocalTime?,
     degisti: (baslangic: LocalTime?, bitis: LocalTime?) -> Unit,
     modifier: Modifier = Modifier,
-    takim: LevhaTakimi? = null,
     bosKonum: LocalTime? = null,
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -313,7 +310,6 @@ fun MezuraAralikSecici(
                 degisti(b, s)
             },
             etiket = "Başlangıç",
-            takim = takim,
             bosKonum = bosKonum,
             etiketGoster = true,
         )
@@ -325,7 +321,6 @@ fun MezuraAralikSecici(
                 degisti(b, s)
             },
             etiket = "Bitiş",
-            takim = takim,
             bosKonum = bitisBos,
             etiketGoster = true,
         )

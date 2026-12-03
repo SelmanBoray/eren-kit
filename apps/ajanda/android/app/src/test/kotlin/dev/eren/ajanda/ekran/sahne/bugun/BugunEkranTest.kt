@@ -17,7 +17,6 @@ import dev.eren.ajanda.cekirdek.KayitDurumu
 import dev.eren.ajanda.ekran.sahne.SahneKok
 import dev.eren.ajanda.ekran.sahne.gezinme.Hedef
 import dev.eren.ajanda.ekran.sahne.gezinme.rememberGezgin
-import dev.eren.ajanda.ekran.sahne.tema.LevhaRengi
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -581,7 +580,7 @@ class BugunEkranTest {
     fun ayrintiGercekKaydiGosterirVeGercektenTamamlar() {
         ornekGun()
         depo = sahteDepo(c).also { it.acilisOynadi = true; it.basla() }
-        val k = depo.model.value.acikler.first { it.renk != LevhaRengi.KUM }
+        val k = depo.model.value.acikler.first { it.cizim !in setOf("genel", "doktor", "yemek") }
         kural.setContent {
             SahneTema(koyu = false, hareket = SahneHareket.Azaltilmis) {
                 SahneKok(bugun = GUN, gezgin = rememberGezgin(Hedef.Sekme.BUGUN, Hedef.Ayrinti(k.kayitId)), bugunDeposu = depo)
@@ -593,7 +592,7 @@ class BugunEkranTest {
         // Kapağın sol kenarı (plakanın yan payı) levhanın takım zemini (`kagitKart`); kâğıt dokusu (DEFTER.md §6.5)
         // tonu birkaç basamak oynatır, bu yüzden kanal başına 16 basamak pay.
         val resim = goruntu()
-        val beklenen = k.renk.takim(koyu = false).zemin.toArgb()
+        val beklenen = dev.eren.ajanda.ekran.sahne.tema.DefterRenkleri.Acik.kagitKart.toArgb()
         val piksel = resim.getPixel((resim.width * 0.04f).toInt(), (resim.height * 0.2f).toInt())
         val fark = listOf(16, 8, 0).maxOf { kay -> kotlin.math.abs(((beklenen shr kay) and 0xFF) - ((piksel shr kay) and 0xFF)) }
         org.junit.Assert.assertTrue("kapak zemini ${Integer.toHexString(piksel)}, beklenen ~${Integer.toHexString(beklenen)}", fark <= 16)

@@ -11,7 +11,6 @@ import dev.eren.ajanda.ekran.sahne.bugun.GUN
 import dev.eren.ajanda.ekran.sahne.bugun.Hemen
 import dev.eren.ajanda.ekran.sahne.bugun.SIMDI
 import dev.eren.ajanda.ekran.sahne.bugun.sahteDepo
-import dev.eren.ajanda.ekran.sahne.tema.LevhaRengi
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -133,7 +132,7 @@ class OrtakAltyapiTest {
         val atan = object : dev.eren.ajanda.ekran.CekirdekYuzu by c {
             override fun durumDegistir(kayitId: String, durum: KayitDurumu, ornekTarihi: String?) = throw UnsatisfiedLinkError("libajanda yok")
         }
-        val k = BugunKaydi("d", "d", "Diş", "17:00", LevhaRengi.KUM, null, LevhaHali.ACIK)
+        val k = BugunKaydi("d", "d", "Diş", "17:00", null, LevhaHali.ACIK)
         // Kardeş depo.
         val kanal = TostKanali()
         val ortam = DepoOrtami({ atan }, { SIMDI }, Hemen, { it() }, kanal, { false }, {})
@@ -153,7 +152,7 @@ class OrtakAltyapiTest {
     @Test
     fun reddedilenIsteKilitAcilir() {
         val ret = java.util.concurrent.Executor { throw java.util.concurrent.RejectedExecutionException("kapanıyor") }
-        val k = BugunKaydi("d", "d", "Diş", "17:00", LevhaRengi.KUM, null, LevhaHali.ACIK)
+        val k = BugunKaydi("d", "d", "Diş", "17:00", null, LevhaHali.ACIK)
         var bitti = 0
         val ortam = DepoOrtami({ c }, { SIMDI }, ret, { it() }, TostKanali(), { false }, {})
         val kardes = AtanDepo(ortam)
@@ -193,7 +192,7 @@ class OrtakAltyapiTest {
         // Telefonda tamamlandı, PC iptal etti; ekranın solmuş kopyası hâlâ "tamamlandı". "Yeniden aç"ın geri
         // alması işi TAMAM'a değil IPTAL'e götürmeli.
         c.ekle(kayit("d", "Diş", an(GUN.toString(), "17:00"), durum = KayitDurumu.IPTAL))
-        val kopya = BugunKaydi("d", "d", "Diş", "17:00", LevhaRengi.KUM, null, LevhaHali.BITTI, iptal = false)
+        val kopya = BugunKaydi("d", "d", "Diş", "17:00", null, LevhaHali.BITTI, iptal = false)
         val s = KayitKurucu.tamamla(c, kopya, tamam = false)
         assertEquals(GeriAlma.Durum("d", KayitDurumu.IPTAL, null), s.geriAlma)
     }
@@ -232,7 +231,7 @@ class OrtakAltyapiTest {
         depo.goruldu()
         depo.at = true
         var bitti = false
-        depo.tamamla(BugunKaydi("d", "d", "Diş", "17:00", LevhaRengi.KUM, null, LevhaHali.ACIK), bitince = { bitti = true })
+        depo.tamamla(BugunKaydi("d", "d", "Diş", "17:00", null, LevhaHali.ACIK), bitince = { bitti = true })
         assertTrue("kilit açılır", bitti)
         assertEquals(KayitDurumu.TAMAM, c.sahte.kayitlar.getValue("d").durum)
         val t = kanal.tost.value!!

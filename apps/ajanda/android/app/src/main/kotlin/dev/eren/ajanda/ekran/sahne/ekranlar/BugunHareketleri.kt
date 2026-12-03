@@ -68,11 +68,6 @@ class BugunHareketleri internal constructor(
      */
     val yikama = mutableStateMapOf<String, Float>()
 
-    /**
-     * Eski vektör köpüğünün patlaması. Kartlar gravüre geçince köpük kalmadı (DEFTER.md §7.1: aşama 2'de ölür); bu
-     * sınıf artık yazmaz, hep boştur. Takvim hâlâ okuduğu için alan durur.
-     */
-    val patlama = mutableStateMapOf<String, Float>()
 
     /** Onay: mürekkeple geçmenin ara değerleri (DEFTER.md §7.3) ve düğmelerin saydamlığı. */
     val boyama = mutableStateMapOf<String, Boyama>()
@@ -122,7 +117,6 @@ class BugunHareketleri internal constructor(
     private fun bitir(anahtar: String) {
         surec.remove(anahtar)
         yikama.remove(anahtar)
-        patlama.remove(anahtar)
         boyama.remove(anahtar)
         dugmeAlfa.remove(anahtar)
         cikis.remove(anahtar)
@@ -160,11 +154,7 @@ class BugunHareketleri internal constructor(
         yurut(listOf(k.anahtar), { depo?.tamamla(k, tamam, it) }, gorunus)
     }
 
-    /**
-     * Bir kez oynayan imza (§5.15) bu gösterimde oynasın mı: gün içinde bir kez (depo sayar). Depo yoksa
-     * (vitrin) her gösterimde.
-     */
-    fun imzaOynasin(k: BugunKaydi): Boolean = depo?.imzaOynasin(k.anahtar) ?: true
+
 
     /**
      * Taslağı onaylar: çekirdeğe hemen; ekranda **mürekkeple geçme** (DEFTER.md §7.3): 120 ms hiçbir şey, sonra 600 ms

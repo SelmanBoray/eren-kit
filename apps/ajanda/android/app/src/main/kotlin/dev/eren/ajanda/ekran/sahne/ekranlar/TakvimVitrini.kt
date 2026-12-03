@@ -5,7 +5,6 @@ import dev.eren.ajanda.ekran.TakvimDurumu
 import dev.eren.ajanda.ekran.sahne.veri.AyIzgarasi
 import dev.eren.ajanda.ekran.sahne.veri.BugunKaydi
 import dev.eren.ajanda.ekran.sahne.veri.Gorunus
-import dev.eren.ajanda.ekran.sahne.veri.KomsuRenk
 import dev.eren.ajanda.ekran.sahne.veri.LevhaHali
 import dev.eren.ajanda.ekran.sahne.veri.SeciliGun
 import dev.eren.ajanda.ekran.sahne.veri.TakvimNoktasi
@@ -17,7 +16,7 @@ import java.time.LocalDate
 internal fun vitrinKaydi(o: OrnekKayit): BugunKaydi {
     val cizim = Gorunus.cizim(simge = null, baslik = o.baslik)
     return BugunKaydi(
-        anahtar = o.id, kayitId = o.id, baslik = o.baslik, zaman = o.zaman, renk = Gorunus.renkAnahtardan(cizim), cizim = cizim,
+        anahtar = o.id, kayitId = o.id, baslik = o.baslik, zaman = o.zaman, cizim = cizim,
         hal = when {
             o.taslak -> LevhaHali.TASLAK
             o.bitti -> LevhaHali.BITTI
@@ -44,7 +43,6 @@ internal fun takvimVitrini(d: TakvimDurumu, gizle: Boolean): TakvimSahneModeli {
                 val l = gunun(h.tarih)
                 val noktalar = l.map { o ->
                     TakvimNoktasi(
-                        vitrinKaydi(o).renk,
                         when {
                             o.bitti -> Takvim.Nokta.KAPALI
                             o.taslak -> Takvim.Nokta.TASLAK
@@ -63,7 +61,7 @@ internal fun takvimVitrini(d: TakvimDurumu, gizle: Boolean): TakvimSahneModeli {
     return TakvimSahneModeli(
         durum = d,
         aylar = aylar,
-        gun = SeciliGun(d.secili, TakvimSahneDenetleyici.gunBasligi(d.secili, bugun), KomsuRenk.ayir(l)),
+        gun = SeciliGun(d.secili, TakvimSahneDenetleyici.gunBasligi(d.secili, bugun), l),
         bitenleriGizle = gizle,
         yuklendi = true,
     )

@@ -47,7 +47,7 @@ internal object KayitKurucu {
             kayitId = k.kayitId,
             baslik = k.baslik,
             zaman = Gorunus.altSatir(zamanSatiri, ekSayisi, g.ertelenen),
-            renk = Gorunus.renkAnahtardan(cizim),
+           
             cizim = cizim,
             hal = hal,
             gecti = gecti,

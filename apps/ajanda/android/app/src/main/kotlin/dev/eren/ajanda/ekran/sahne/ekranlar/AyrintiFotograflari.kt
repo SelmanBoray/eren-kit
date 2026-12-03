@@ -104,6 +104,12 @@ internal class FotografGosterimi {
 private val FOTO_SEKLI = RoundedCornerShape(2.dp)
 
 /**
+ * Tam ekran fotoğraf görüntüleyicinin perdesi: bilinçli istisna (DEFTER.md §13 madde 2). Fotoğraf kendi renkleriyle
+ * görülsün diye kâğıt değil, temadan bağımsız neredeyse siyah ışık kutusudur; sayfa göstergesi de bu yüzden beyazdır.
+ */
+private val GORUNTULEYICI_PERDESI = Color(0xF0000000)
+
+/**
  * Şeritteki ya da ızgaradaki fotoğraf: yapıştırılmış baskı (DEFTER.md §5.6, §6.5): 5 dp `aydinger` kenar, `golge1`,
  * köşe 2 dp; 4:3, dokununca büyür. Koyu temada ×0.85 parlaklık.
  */
@@ -244,7 +250,7 @@ internal fun FotografGosterici(g: FotografGosterimi, fotograflar: List<AyrintiEk
             Modifier
                 .fillMaxSize()
                 .graphicsLayer { alpha = (ilerleme.value * (340f / 260f)).coerceIn(0f, 1f) }
-                .background(Color(0xF0000000))
+                .background(GORUNTULEYICI_PERDESI)
                 .pointerInput(Unit) { detectTapGestures { g.kapat() } },
         )
         HorizontalPager(
@@ -276,7 +282,7 @@ internal fun FotografGosterici(g: FotografGosterimi, fotograflar: List<AyrintiEk
             Box(
                 Modifier
                     .fillMaxSize()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(FOTO_SEKLI)
                     .pointerInput(Unit) {
                         detectTapGestures(
                             onTap = { g.kapat() },
@@ -310,9 +316,9 @@ internal fun FotografGosterici(g: FotografGosterimi, fotograflar: List<AyrintiEk
                     .windowInsetsPadding(WindowInsets.navigationBars)
                     .padding(bottom = 28.dp)
                     .heightIn(min = 32.dp)
-                    .clip(Sahne.olcu.hap)
+                    .clip(Sahne.olcu.kose)
                     .background(Color.White.copy(alpha = 0.16f))
-                    .border(1.dp, Color.White.copy(alpha = 0.2f), Sahne.olcu.hap)
+                    .border(1.dp, Color.White.copy(alpha = 0.2f), Sahne.olcu.kose)
                     .padding(horizontal = 14.dp, vertical = 6.dp),
                 contentAlignment = Alignment.Center,
             ) {

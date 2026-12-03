@@ -4,7 +4,6 @@ import androidx.compose.animation.core.SnapSpec
 import androidx.compose.animation.core.SpringSpec
 import dev.eren.ajanda.ekran.sahne.gezinme.Gezgin
 import dev.eren.ajanda.ekran.sahne.gezinme.Hedef
-import dev.eren.ajanda.ekran.sahne.tema.LevhaRengi
 import dev.eren.ajanda.ekran.sahne.tema.SahneHareket
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -150,15 +149,6 @@ class GezginTest {
         assertEquals(240f, yay.stiffness)
         assertEquals(220f, (tam.oturma<Float>() as SpringSpec).stiffness)
         assertEquals(140 + 2 * 90, tam.kademe(2, ilkMs = 140))
-    }
-
-    @Test
-    fun koyuTemadaYalnizLevhaZeminiDegisir() {
-        // DEFTER.md §3.1: renkli levhalar öldü; her levha temanın aynı kâğıt takımını alır.
-        for (r in LevhaRengi.entries) {
-            assertEquals(LevhaRengi.KOBALT.takim(koyu = false), r.takim(koyu = false))
-            assertEquals(LevhaRengi.KOBALT.takim(koyu = true), r.takim(koyu = true))
-        }
     }
 
     /** G1: katman yalnız kendini kapatır; kapanış sürerken ikinci kapatma (çift dokunuş, gecikmeli kapanış) alttakine dokunmaz. */

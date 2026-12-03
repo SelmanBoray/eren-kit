@@ -6,7 +6,6 @@ import dev.eren.ajanda.ekran.GeriAlma
 import dev.eren.ajanda.ekran.an
 import dev.eren.ajanda.ekran.gun
 import dev.eren.ajanda.ekran.kayit
-import dev.eren.ajanda.ekran.sahne.tema.LevhaRengi
 import dev.eren.ajanda.ekran.sahne.veri.BugunKaydi
 import dev.eren.ajanda.ekran.sahne.veri.LevhaHali
 import dev.eren.ajanda.ekran.sahne.veri.MozaikBicimi
@@ -22,7 +21,7 @@ import org.junit.Test
 /** Mozaik düzeni, yoğun gün eşiği ve durum tutucunun iş parçacığı/gözlemci davranışı. */
 class BugunDuzenTest {
     private fun k(i: Int, hal: LevhaHali = LevhaHali.ACIK) =
-        BugunKaydi("k$i", "k$i", "İş $i", "1$i:00", LevhaRengi.KOBALT, null, hal)
+        BugunKaydi("k$i", "k$i", "İş $i", "1$i:00", null, hal)
 
     private fun bicimler(acik: Int, taslak: Int = 0, yogun: Boolean = false, tekSutun: Boolean = false) =
         MozaikPlani.kur((1..acik).map { k(it) }, (1..taslak).map { k(100 + it, LevhaHali.TASLAK) }, yogun, tekSutun).map { it.bicim }

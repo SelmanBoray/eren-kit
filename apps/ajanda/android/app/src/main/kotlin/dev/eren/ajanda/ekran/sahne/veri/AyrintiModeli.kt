@@ -229,10 +229,8 @@ internal object AyrintiKurucu {
             ornekTarihi = ornek, gonderim = gonderim, durumMetni = KayitKurucu.durumMetni(durum),
             iptal = durum == KayitDurumu.IPTAL,
         ).let { lk ->
-            // Levhadaki renk (komşu kuralıyla kaymış olabilir) çizim aynıysa korunur: kapak levhadan aynı renkte büyür.
-            val renk = onizleme?.kayit?.takeIf { it.kayitId == k.kayitId && it.cizim == lk.cizim }?.renk ?: lk.renk
             val seri = lk.tekrar && ornek == null
-            lk.copy(renk = renk, zaman = zaman, tamamlanabilir = lk.tamamlanabilir && !seri)
+            lk.copy(zaman = zaman, tamamlanabilir = lk.tamamlanabilir && !seri)
         }
         val seri = k.tekrar != null && ornek == null
         val ekler = v3.ekler.filter { it.mime.startsWith("image/") }

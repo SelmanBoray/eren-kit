@@ -10,7 +10,6 @@ import dev.eren.ajanda.ekran.kayit
 import dev.eren.ajanda.ekran.sahne.bugun.BugunCekirdegi
 import dev.eren.ajanda.ekran.sahne.bugun.GUN
 import dev.eren.ajanda.ekran.sahne.bugun.SIMDI
-import dev.eren.ajanda.ekran.sahne.cizim.varsayilanLevhaRengi
 import dev.eren.ajanda.ekran.sahne.takvim.TakvimCekirdegi
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -64,7 +63,6 @@ class V3GosterimTest {
         val m = BugunDenetleyici(c) { SIMDI }.run { hepsiniOku(); model() }
         val k = m.acikler.associateBy { it.kayitId }
         assertEquals("araba", k.getValue("s").cizim)
-        assertEquals(varsayilanLevhaRengi("araba"), k.getValue("s").renk)
         assertEquals("kahve", k.getValue("o").cizim)
         assertEquals("genel", k.getValue("b").cizim)
         assertEquals("genel", k.getValue("y").cizim)
@@ -125,9 +123,7 @@ class V3GosterimTest {
         assertEquals("10:00 @ Ev · 1 fotoğraf · eşitlenecek", k.zaman)
         assertEquals("kitap", k.cizim)
         assertTrue(k.ertelenen)
-        // Ay ızgarasındaki nokta da kaydın simgesinin rengini taşır.
-        val nokta = m.aylar.values.firstNotNullOf { it.hucre(GUN) }.noktalar.single()
-        assertEquals(varsayilanLevhaRengi("kitap"), nokta.renk)
+        assertEquals(1, m.aylar.values.firstNotNullOf { it.hucre(GUN) }.noktalar.size)
     }
 
     @Test

@@ -35,7 +35,6 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.eren.ajanda.ekran.sahne.tema.Agirlik
-import dev.eren.ajanda.ekran.sahne.tema.LevhaRengi
 import dev.eren.ajanda.ekran.sahne.tema.LocalSahneMetinStili
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
@@ -44,8 +43,7 @@ import dev.eren.ajanda.ekran.sahne.tema.Simgeler
 
 /*
  * Satırlar (DEFTER.md §5.2 "satır", §5.3, §5.5): çizgili sayfanın satırı (kendi kartı yok, yalnız pulu kâğıt kart),
- * önceki günlerden kalan iş kartı, bitenler koçanı, taslak satırı. `renk` parametreleri eski imzadan kalır (renk
- * artık anlam taşımaz; G2b'de `LevhaRengi` ile birlikte kalkar).
+ * önceki günlerden kalan iş kartı, bitenler koçanı, taslak satırı.
  */
 
 /**
@@ -91,7 +89,6 @@ fun SatirPulu(
 fun KompaktSatir(
     baslik: String,
     alt: String?,
-    @Suppress("UNUSED_PARAMETER") renk: LevhaRengi,
     cizim: PlakaYuvasi?,
     tamam: Boolean,
     onAc: () -> Unit,
@@ -156,7 +153,6 @@ fun KompaktSatir(
 /** Eski ad: satırın küçük resmi artık pul. */
 @Composable
 fun KucukResim(
-    @Suppress("UNUSED_PARAMETER") renk: LevhaRengi,
     cizim: PlakaYuvasi?,
     boyut: Dp,
     modifier: Modifier = Modifier,
@@ -172,7 +168,6 @@ fun KucukResim(
 fun KalanKarti(
     baslik: String,
     alt: String?,
-    @Suppress("UNUSED_PARAMETER") renk: LevhaRengi,
     cizim: PlakaYuvasi?,
     tamam: Boolean,
     onAc: () -> Unit,
@@ -243,7 +238,6 @@ private fun SapmaliAltSatir(alt: String) {
 @Composable
 fun BitenHapi(
     ad: String,
-    @Suppress("UNUSED_PARAMETER") renk: LevhaRengi,
     onAc: () -> Unit,
     modifier: Modifier = Modifier,
     aciklama: String? = null,
@@ -323,7 +317,6 @@ private val BITIS_SAATI_ARASI = 7.dp
 fun TaslakSatir(
     baslik: String,
     alt: String?,
-    @Suppress("UNUSED_PARAMETER") renk: LevhaRengi,
     cizim: PlakaYuvasi?,
     onAc: () -> Unit,
     onOnayla: () -> Unit,

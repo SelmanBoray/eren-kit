@@ -3,7 +3,6 @@ package dev.eren.ajanda.ekran.sahne.veri
 import androidx.compose.runtime.Immutable
 import dev.eren.ajanda.ekran.Takvim
 import dev.eren.ajanda.ekran.TakvimDurumu
-import dev.eren.ajanda.ekran.sahne.tema.LevhaRengi
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -13,7 +12,7 @@ import java.time.YearMonth
  * kapalı (tamamlanmış ya da iptal) %40 saydam.
  */
 @Immutable
-data class TakvimNoktasi(val renk: LevhaRengi?, val tur: Takvim.Nokta)
+data class TakvimNoktasi(val tur: Takvim.Nokta)
 
 /**
  * Ay ızgarasının bir hücresi. [ayda] yanlışsa önceki ya da sonraki ayın günüdür (soluk, işaretsiz; dokununca o
@@ -39,7 +38,6 @@ data class DonemSeridi(
     val anahtar: String,
     val kayitId: String,
     val baslik: String,
-    val renk: LevhaRengi,
     val hafta: Int,
     val sira: Int,
     val basSutun: Int,
@@ -117,11 +115,6 @@ data class TakvimSahneModeli(
 ) {
     val bugun: LocalDate get() = durum.bugun
 
-    /** [t] gününün ilk kaydının rengi (seçili gün lekesi, §3.6): gün okunduysa listeden, yoksa hücrenin ilk noktasından. */
-    fun lekeRengi(t: LocalDate): LevhaRengi? {
-        if (gun?.gun == t && gun.kayitlar != null) return gun.kayitlar.firstOrNull()?.renk
-        return aylar[YearMonth.from(t)]?.hucre(t)?.noktalar?.firstOrNull()?.renk
-    }
 
     /**
      * Kaydın [ornek] örneğinin takvimdeki hâli (ayrıntı için; seçili günde ise). Örnek tam eşleşir: gece yarısını

@@ -349,3 +349,12 @@ object CizimOnerisi {
         return sonuc
     }
 }
+
+private val BILINEN_ANAHTARLAR: Set<String> = CizimOnerisi.ANAHTARLAR.toHashSet()
+
+/**
+ * Anahtarın bu sürümde çizilebilen karşılığı (Kol C v3 `simge` alanı; küme açıktır): sözleşmedeki 29 anahtardan biri,
+ * bilinmeyen ya da boş anahtar için [CizimOnerisi.GENEL]. Büyük/küçük harf ve baştaki/sondaki boşluk yok sayılır.
+ */
+fun cizimAnahtari(anahtar: String?): String =
+    anahtar?.trim()?.lowercase()?.takeIf { it in BILINEN_ANAHTARLAR } ?: CizimOnerisi.GENEL

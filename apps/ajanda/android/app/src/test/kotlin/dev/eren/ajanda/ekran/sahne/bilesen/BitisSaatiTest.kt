@@ -36,7 +36,6 @@ import dev.eren.ajanda.ekran.sahne.gezinme.rememberGezgin
 import dev.eren.ajanda.ekran.sahne.kulis.MotorKulisKaynagi
 import dev.eren.ajanda.ekran.sahne.kulis.halka.HalkaGunu
 import dev.eren.ajanda.ekran.sahne.kulis.halka.HalkaIsi
-import dev.eren.ajanda.ekran.sahne.tema.LevhaRengi
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import dev.eren.ajanda.ekran.sahne.tema.SahneHareket
 import dev.eren.ajanda.ekran.sahne.tema.SahneTema
@@ -82,7 +81,7 @@ class BitisSaatiTest {
         HalkaGunu(tarih = tarih, dilim = DILIM, simdiDk = 15.0 * 60, isler = isler.toList())
 
     private fun biten(id: String, hal: LevhaHali = LevhaHali.BITTI, iptal: Boolean = false, ornek: String? = null) = BugunKaydi(
-        anahtar = id, kayitId = id, baslik = id, zaman = null, renk = LevhaRengi.KUM, cizim = null, hal = hal,
+        anahtar = id, kayitId = id, baslik = id, zaman = null, cizim = null, hal = hal,
         iptal = iptal, ornekTarihi = ornek,
     )
 
@@ -144,11 +143,11 @@ class BitisSaatiTest {
             SahneTema(koyu = koyu, hareket = SahneHareket.Azaltilmis) {
                 Box(Modifier.fillMaxSize().kagitDokusu().padding(16.dp)) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        BitenHapi("Formu imzala", LevhaRengi.CAM, {}, saat = "09:12")
-                        BitenHapi("Vitamin", LevhaRengi.GOK, {})
-                        BitenHapi("Kahve molası", LevhaRengi.HARDAL, {}, saat = "14:28")
-                        BitenHapi("Kargo teslimi", LevhaRengi.DOMATES, {}, iptal = true)
-                        BitenHapi("Yıllık izin formunu insan kaynaklarına teslim et", LevhaRengi.KOBALT, {}, saat = "16:05")
+                        BitenHapi("Formu imzala", {}, saat = "09:12")
+                        BitenHapi("Vitamin", {})
+                        BitenHapi("Kahve molası", {}, saat = "14:28")
+                        BitenHapi("Kargo teslimi", {}, iptal = true)
+                        BitenHapi("Yıllık izin formunu insan kaynaklarına teslim et", {}, saat = "16:05")
                     }
                 }
             }
@@ -185,7 +184,7 @@ class BitisSaatiTest {
 
     @Test
     fun iptalHapindaSaatDurumaGirmez() {
-        kural.setContent { SahneTema(koyu = false) { BitenHapi("İptal", LevhaRengi.KUM, {}, iptal = true, saat = "10:00") } }
+        kural.setContent { SahneTema(koyu = false) { BitenHapi("İptal", {}, iptal = true, saat = "10:00") } }
         assertEquals("iptal edildi", durum("İptal"))
     }
 
