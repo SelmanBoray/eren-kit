@@ -10,6 +10,10 @@ export const KULIS_KLASORU = "kulis";
 export const KULIS_AYAR_DOSYASI = "ayar.json";
 export const KULIS_DURUM_DOSYASI = "durum.json";
 export const KULIS_GUNLUK_DIZINI = "gunluk";
+/** Tarayıcı geçmişi imleçleri (Z10). */
+export const KULIS_SITELER_DOSYASI = "siteler.json";
+/** Geçmiş dosyasının okunurken durduğu kopya klasörü; okumadan hemen sonra ve açılışta boşaltılır. */
+export const KULIS_KOPYA_DIZINI = "kopya";
 /**
  * Kanalın kabul ettiği günlük kimliği biçimi (`@eren/protocol` `GOZLEM_GUNLUK_KIMLIGI_DESENI` ile aynı; Kulis
  * modülleri protokolü içe aktarmaz, `test/gozlem-kanal.test.ts` eşitliği sabitler). Gerçek `rastgeleKimlik` hep
@@ -36,6 +40,14 @@ export const KULIS_SABITLERI = {
   AZAMI_BEKLEME_MS: 60 * 86_400_000,
   /** Saklanan medya başlığının en çok uzunluğu. */
   AZAMI_BASLIK: 200,
+  /** Tarayıcı geçmişi bu aralıkla okunur (Z10; EZBER.md §3.4). */
+  SITE_ARALIK_MS: 15 * 60_000,
+  /** Bir okumada profil başına en çok ziyaret satırı; fazlası sonraki okumaya kalır. */
+  SITE_AZAMI_SATIR: 5_000,
+  /** Aynı alanın ziyaretleri aralarında bundan uzun boşluk yoksa tek kayıttır; aynı arama bu süre içinde bir kez sayılır. */
+  SITE_BIRLESME_MS: 30 * 60_000,
+  /** Anından bu kadar ileride görünen ziyaret (bozuk saat ya da satır) atılır. */
+  SITE_GELECEK_PAYI_MS: 24 * 3_600_000,
 } as const;
 
 /** Motorun `UygulamaTuru` kodları (`GozlemTipleri.kt`); bilinmeyen kod telefonda "diğer" okunur. */
@@ -104,9 +116,31 @@ export interface PcHalKaydi {
   readonly hal: PcHal;
 }
 
-/** §5.3 kayıt türlerinden bu dilimin ürettikleri. Tel biçimi K4'ün işidir; alan adları tablodakilerdir. */
+/**
+ * Tarayıcı geçmişinden bir sitenin ziyaretleri (Z10): `[an_ms, son_ms]` içinde `adet` ziyaret. Yalnız kayıt
+ * edilebilir alan adı; sayfa adresi, sorgu dizgesi ve başlık yoktur (`kulis-site.ts`).
+ */
+export interface PcZiyaretKaydi {
+  readonly tip: "pc_ziyaret";
+  readonly an_ms: number;
+  readonly son_ms: number;
+  readonly alan: string;
+  readonly adet: number;
+}
+
+/** Tanınan bir arama motorunda yapılan arama (Z10). `sorgu` yalnız gözlem günlüğünde yaşar. */
+export interface PcAramaKaydi {
+  readonly tip: "pc_arama";
+  readonly an_ms: number;
+  readonly motor: string;
+  readonly sorgu: string;
+}
+
+/** Yoklayıcının aralık kayıtları (dilim ve hâl): denetim noktası yalnız bunları taşır. */
 export type KulisKayit = PcDilimKaydi | PcHalKaydi;
-export type SiraliKayit = KulisKayit & { readonly sira: number };
+/** Günlüğün bütün kayıt türleri. Tel biçimi `/gozlem`'indir (`@eren/protocol` `GozlemKaydi`); alan adları aynıdır. */
+export type GunlukKaydi = KulisKayit | PcZiyaretKaydi | PcAramaKaydi;
+export type SiraliKayit = GunlukKaydi & { readonly sira: number };
 
 export interface ZamanAraligi {
   readonly bas: number;
@@ -148,6 +182,57 @@ export interface OlayGunluguPortu {
   gucOlaylari(aralik: ZamanAraligi): Promise<string | null>;
 }
 
+/** Tarayıcı ailesi: geçmiş dosyasının şeması buna göre okunur. */
+export type TarayiciAilesi = "chromium" | "firefox";
+
+/**
+ * Bir tarayıcı profilinin geçmişi. `anahtar` profilin kalıcı adıdır (`chrome/Default`, `firefox/<klasör>`):
+ * imleç dosyasında bununla tutulur; kullanıcı yolu taşımaz.
+ */
+export interface GecmisProfili {
+  readonly anahtar: string;
+  readonly aile: TarayiciAilesi;
+  /** Geçmiş dosyasının son değişme anı ve boyutu: değişmediyse kopyalanmaz. */
+  readonly degisme_ms: number;
+  readonly boyut: number;
+}
+
+/**
+ * Geçmişin bir ziyaret satırı, ham hâliyle. `url` TAM adrestir: yalnız bellekte yaşar, `kulis-site.ts`
+ * kurallarından geçmeden hiçbir yere yazılmaz. Sayfa başlığı hiç okunmaz.
+ */
+export interface GecmisSatiri {
+  /** Ziyaretin tablodaki kimliği (artan). */
+  readonly id: number;
+  readonly an_ms: number;
+  readonly url: string;
+  /** Chromium `visits.transition` (32 bit) ya da Firefox `moz_historyvisits.visit_type`. */
+  readonly gecis: number;
+  /** Başka cihazdan eşitlenmiş ya da içe aktarılmış ziyaret (bu PC'de yapılmadı). */
+  readonly disaridan: boolean;
+}
+
+export type GecmisOkumasi =
+  | { readonly durum: "tamam"; readonly satirlar: readonly GecmisSatiri[]; readonly enBuyukId: number }
+  /** Dosya kopyalanamadı ya da açılamadı (kilit, izin, bozuk); imleç ilerlemez, sonraki okumada yeniden denenir. */
+  | { readonly durum: "okunamadi"; readonly neden: string }
+  /** Profil ya da dosya artık yok. */
+  | { readonly durum: "yok" };
+
+/**
+ * Tarayıcı geçmişi portu (Z10). Gerçeği `kulis-dis.ts`: profil dosyasını yalnız okur ve kopyalar; tarayıcının
+ * dosyasına yazmaz, onu kilitlemez. Hiç atmaz.
+ */
+export interface GecmisPortu {
+  /** Bu makinedeki profiller (gizli ve misafir profilleri hariç). Tarayıcı yoksa boş. */
+  profiller(): Promise<readonly GecmisProfili[]>;
+  /**
+   * `sonraId`'den büyük kimlikli ve anı `enErkenMs`'ten önce olmayan ziyaretler, kimlik artan, en çok `azami`.
+   * `enBuyukId` tablodaki en büyük kimliktir (imleçten küçükse geçmiş temizlenmiş, kimlikler baştan başlamıştır).
+   */
+  oku(anahtar: string, sonraId: number, enErkenMs: number, azami: number): Promise<GecmisOkumasi>;
+}
+
 export interface KulisZamanlayici {
   herAralik(ms: number, f: () => void): IptalEt;
   sonra(ms: number, f: () => void): IptalEt;
@@ -161,13 +246,44 @@ export interface KulisBagimliliklari {
   olayGunlugu: OlayGunluguPortu;
   /** Günlük kimliği için 16 hex. */
   rastgeleKimlik: () => string;
+  /** Tarayıcı geçmişi (Z10). Verilmezse "siteler ve aramalar" açık olsa da hiçbir profil okunmaz. */
+  gecmis?: GecmisPortu;
   /** Servis günlüğü: yalnız sayı ve kapalı liste değeri yazılır; uygulama adı ve başlık yazılmaz. */
   gunluk: Gunluk;
 }
 
-/** `kulis\ayar.json`: kullanıcının isteği. Dosya yoksa her şey kapalıdır (§4.3: anahtar açılana dek toplanmaz). */
+/**
+ * `kulis\ayar.json`: kullanıcının isteği. Dosya yoksa her şey kapalıdır (§4.3: anahtar açılana dek toplanmaz).
+ * `siteler` (Z10, "siteler ve aramalar"): varsayılan kapalı; yalnız `acik` iken iş görür. Kapalıyken hiçbir
+ * tarayıcı profili okunmaz.
+ */
 export interface KulisAyari {
-  readonly pc: { readonly acik: boolean; readonly basliklar: boolean };
+  readonly pc: { readonly acik: boolean; readonly basliklar: boolean; readonly siteler?: boolean };
+}
+
+/** `/gozlem` `ayar` isteği; `siteler` sözleşmenin (`sozlesme.ts`) satır içi tipinde henüz yok, buradan okunur. */
+export interface KulisAyarIstegi {
+  readonly kaynak: "pc";
+  readonly acik: boolean;
+  readonly basliklar?: boolean | undefined;
+  readonly siteler?: boolean | undefined;
+}
+
+/** `kulis\siteler.json`: profil başına okuma imleci (Z10). Kullanıcı yolu, adres ve sorgu taşımaz. */
+export interface SiteImleci {
+  /** Okunan son ziyaret kimliği. */
+  readonly id: number;
+  /** Okunan son ziyaretin anı: kimlikler baştan başlarsa (geçmiş silindi) bundan öncesi yeniden okunmaz. */
+  readonly an_ms: number;
+  readonly degisme_ms: number;
+  readonly boyut: number;
+}
+
+export interface SiteDurumu {
+  readonly v: 1;
+  /** Anahtarın açıldığı an: bundan önceki ziyaret okunmaz (geçmiş geriye doğru toplanmaz). */
+  readonly baslangic_ms: number;
+  readonly profiller: Readonly<Record<string, SiteImleci>>;
 }
 
 export interface Kulis {

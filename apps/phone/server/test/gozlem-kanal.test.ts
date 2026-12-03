@@ -32,7 +32,7 @@ import { gatewayKur } from "../src/gateway.ts";
 import { GOZLEM_AYAR_SINIRI, GOZLEM_BEKLEYEN_CERCEVE, GOZLEM_TAMPON_SINIRI, gozlemKanaliKur } from "../src/gateway-gozlem.ts";
 import { kulisGunluguKur } from "../src/kulis-gunluk.ts";
 import { KULIS_GUNLUK_KIMLIGI } from "../src/kulis-tipler.ts";
-import type { KulisKayit } from "../src/kulis-tipler.ts";
+import type { GunlukKaydi, KulisKayit } from "../src/kulis-tipler.ts";
 import { kulisKur } from "../src/kulis.ts";
 import type { AnahtarPortu, GatewayBagimliliklari, GozlemYuzu } from "../src/sozlesme.ts";
 import { veriyoluKur } from "../src/veriyolu.ts";
@@ -211,19 +211,19 @@ function kur(sec: { gozlem?: boolean; disk?: SahteKulisDiski } = {}) {
       });
     },
     /** Günlüğe doğrudan yazar (yoklayıcının yerine): kanalın okuduğu dosyalar. */
-    async gunlugeYaz(kayitlar: readonly KulisKayit[], simdiMs = zaman.simdi(), kimlik = "0123456789abcdef"): Promise<void> {
+    async gunlugeYaz(kayitlar: readonly GunlukKaydi[], simdiMs = zaman.simdi(), kimlik = "0123456789abcdef"): Promise<void> {
       const g = kulisGunluguKur({ disk, rastgeleKimlik: () => kimlik });
       await g.yukle();
       for (let i = 0; i < kayitlar.length; i += 100) await g.ekle(kayitlar.slice(i, i + 100), simdiMs);
     },
     /** Kimliği tamamlanmış `/gozlem` bağlantısı; `welcome` gelmiştir. */
-    async giris(device_id = "aj-1", t: Anahtarli = AJ1, ip = IP1): Promise<Ist> {
+    async giris(device_id = "aj-1", t: Anahtarli = AJ1, ip = IP1, v: 1 | 2 = 1): Promise<Ist> {
       const ist = new Ist(ws.baglan("/gozlem", ip));
-      ist.yolla({ v: 1, type: "hello", device_id, client_nonce: NONCE });
+      ist.yolla({ v, type: "hello", device_id, client_nonce: NONCE });
       const ch = ist.son() as Msg;
       assert.equal(ch?.type, "auth_challenge", `sınama gelmedi: ${JSON.stringify(ist.oku())}`);
       ist.yolla({
-        v: 1,
+        v,
         type: "auth_response",
         signature: imzala(t.private, gozlemKimlikImzaMetni({ rol: "telefon", device_id, client_nonce: NONCE, server_nonce: ch.server_nonce })),
       });
@@ -232,9 +232,9 @@ function kur(sec: { gozlem?: boolean; disk?: SahteKulisDiski } = {}) {
       return ist;
     },
     /** Tek `iste` → `parca`. */
-    async iste(ist: Ist, gunluk_id: string | null, sonra_sira: number, azami?: number): Promise<Msg> {
+    async iste(ist: Ist, gunluk_id: string | null, sonra_sira: number, azami?: number, v: 1 | 2 = 1): Promise<Msg> {
       const once = ist.tur("parca").length;
-      ist.yolla({ v: 1, type: "iste", gunluk_id, sonra_sira, ...(azami !== undefined && { azami }) });
+      ist.yolla({ v, type: "iste", gunluk_id, sonra_sira, ...(azami !== undefined && { azami }) });
       await bosalt();
       const p = ist.tur("parca");
       assert.equal(p.length, once + 1, `parca gelmedi: ${JSON.stringify(ist.son())}`);
@@ -841,5 +841,76 @@ describe("gözlem: sıra ve mahremiyet", () => {
       yollar: "uyg",
     });
     assert.equal(JSON.stringify(o.gunluk.girdiler).includes("x".repeat(300)), false);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Sürüm 2 (Z10): site ve arama kayıtları, `siteler` anahtarı; sürüm 1 istemcisi aynen çalışır.
+// ---------------------------------------------------------------------------------------------
+
+describe("gözlem kanalı: sürüm 2 ve eski istemci (Z10)", () => {
+  const SITE: GunlukKaydi[] = [
+    { tip: "pc_dilim", bas_ms: T0 - GUN, bit_ms: T0 - GUN + 60_000, uyg: "chrome.exe", ad: "Google Chrome", tur: "tarayici" },
+    { tip: "pc_ziyaret", an_ms: T0 - GUN, son_ms: T0 - GUN + 5_000, alan: "ornek.com", adet: 2 },
+    { tip: "pc_arama", an_ms: T0 - GUN + 1_000, motor: "google", sorgu: "{sorgu}" },
+    { tip: "pc_hal", bas_ms: T0 - GUN, bit_ms: T0 - GUN + 60_000, hal: "izlendi" },
+  ];
+
+  it("sürüm 2 istemcisi yeni kayıtları ve siteler anahtarını alır; çerçeveler v:2", async () => {
+    const o = await hazir();
+    await o.gunlugeYaz(SITE);
+    const ist = await o.giris("aj-1", AJ1, IP1, 2);
+    const w = ist.tur("welcome").at(-1) as Msg;
+    assert.equal(w.v, 2);
+    assert.deepEqual(w.kaynaklar, [{ kaynak: "pc", acik: false, basliklar: true, siteler: false }]);
+    const p = await o.iste(ist, null, 0, undefined, 2);
+    assert.equal(p.v, 2);
+    assert.deepEqual((p.kayitlar as { tip: string }[]).map((k) => k.tip), ["pc_dilim", "pc_ziyaret", "pc_arama", "pc_hal"]);
+    assert.equal(p.son_sira, 4);
+    ist.yolla({ v: 2, type: "ayar", kaynak: "pc", acik: true, siteler: true });
+    await bosalt();
+    assert.deepEqual(ist.son(), { v: 2, type: "tamam", islem: "ayar", kaynaklar: [{ kaynak: "pc", acik: true, basliklar: true, siteler: true }] });
+    assert.equal(o.gunluk.bul("gozlem_ayar").at(-1)?.alanlar?.["siteler"], true);
+  });
+
+  it("sürüm 1 istemcisi: yeni kayıtlar yollanmaz (imleç geçer, hata yazılmaz), siteler alanı görünmez ve korunur", async () => {
+    const o = await hazir();
+    await o.gunlugeYaz(SITE);
+    const ist = await o.giris();
+    assert.deepEqual((ist.tur("welcome").at(-1) as Msg).kaynaklar, [{ kaynak: "pc", acik: false, basliklar: true }]);
+    const p = await o.iste(ist, null, 0);
+    assert.equal(p.v, 1);
+    assert.deepEqual((p.kayitlar as { tip: string }[]).map((k) => k.tip), ["pc_dilim", "pc_hal"]);
+    assert.equal(p.son_sira, 4);
+    assert.equal(p.devami, false);
+    assert.deepEqual(o.gunluk.bul("gozlem_kayit_atlandi"), []);
+    assert.equal(o.gunluk.bul("gozlem_parca").at(-1)?.alanlar?.["surum_disi"], 2);
+    // Sürüm 2'nin açtığı anahtar sürüm 1'in ayarıyla kapanmaz.
+    const ist2 = await o.giris("aj-2", AJ2, IP2, 2);
+    ist2.yolla({ v: 2, type: "ayar", kaynak: "pc", acik: true, siteler: true });
+    await bosalt();
+    ist.yolla({ v: 1, type: "ayar", kaynak: "pc", acik: true, basliklar: false });
+    await bosalt();
+    assert.deepEqual(ist.son(), { v: 1, type: "tamam", islem: "ayar", kaynaklar: [{ kaynak: "pc", acik: true, basliklar: false }] });
+    assert.match(o.disk.dosyalar.get("ayar.json") ?? "", /"siteler": true/);
+  });
+
+  it("bağlantının sürümü sabittir: v:1 bağlantısında v:2 çerçeve, v:2'de v:1 çerçeve protokol_uyumsuz", async () => {
+    const o = await hazir();
+    const a = await o.giris();
+    a.yolla({ v: 2, type: "iste", gunluk_id: null, sonra_sira: 0 });
+    assert.equal(a.hataKodu, "protokol_uyumsuz");
+    assert.equal((a.son() as Msg).v, 1);
+    const b = await o.giris("aj-2", AJ2, IP2, 2);
+    b.yolla({ v: 1, type: "iste", gunluk_id: null, sonra_sira: 0 });
+    assert.equal(b.hataKodu, "protokol_uyumsuz");
+    assert.equal((b.son() as Msg).v, 2);
+  });
+
+  it("v:1 ayar'ında siteler alanı geçersiz mesajdır (yukarı şema eski sürümde katı)", async () => {
+    const o = await hazir();
+    const a = await o.giris();
+    a.yolla({ v: 1, type: "ayar", kaynak: "pc", acik: true, siteler: true });
+    assert.equal(a.hataKodu, "gecersiz_mesaj");
   });
 });

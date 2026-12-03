@@ -18,16 +18,21 @@ import {
   KULIS_DURUM_DOSYASI,
   KULIS_GUNLUK_DIZINI,
   KULIS_GUNLUK_KIMLIGI,
+  KULIS_KOPYA_DIZINI,
   KULIS_SABITLERI,
+  KULIS_SITELER_DOSYASI,
 } from "./kulis-tipler.ts";
+import { siteDurumuCoz, siteDurumuYaz, siteleriOku, yeniSiteDurumu } from "./kulis-site.ts";
 import { ornekCoz } from "./kulis-tur.ts";
 import type { DilimMakinesi } from "./kulis-dilim.ts";
 import type {
+  KulisAyarIstegi,
   KulisAyari,
   KulisFabrikasi,
   KulisKayit,
   KulisKurallari,
   SiraliKayit,
+  SiteDurumu,
   YoklayiciSureci,
   ZamanAraligi,
 } from "./kulis-tipler.ts";
@@ -37,6 +42,8 @@ const MODUL = "kulis";
 const DAKIKA_MS = 60_000;
 /** Temizlik bu kadar dakikada bir koşar. */
 const TEMIZLIK_DAKIKA = 60;
+/** Tarayıcı geçmişi bu kadar dakikada bir okunur (Z10). */
+const SITE_DAKIKA = KULIS_SABITLERI.SITE_ARALIK_MS / DAKIKA_MS;
 const YENIDEN_ILK_MS = 5_000;
 const YENIDEN_AZAMI_MS = 5 * 60_000;
 /** Bu kadar sorunsuz çalışan yoklayıcının yeniden başlatma sayacı sıfırlanır. */
@@ -46,15 +53,21 @@ const AZAMI_BEKLEYEN_ORNEK = 500;
 
 const bos = (): void => undefined;
 
-/** Kanala bildirilen kaynak anahtarları (bu dilimde yalnız PC kaynağı var). */
-const kaynakHalleri = (a: KulisAyari) => [{ kaynak: "pc" as const, acik: a.pc.acik, basliklar: a.pc.basliklar }];
+/** Kanala bildirilen kaynak anahtarları (bu dilimde yalnız PC kaynağı var). Sürüm 1 bağlantısı `siteler`'i görmez. */
+const kaynakHalleri = (a: KulisAyari) => [
+  { kaynak: "pc" as const, acik: a.pc.acik, basliklar: a.pc.basliklar, siteler: a.pc.siteler === true },
+];
 
-/** Kaydın kaynağı PC mi (`pc_dilim`, `pc_hal`; §5.3). Bu dilimin bütün kayıtları PC'nindir. */
-const pcKaydiMi = (k: SiraliKayit): boolean => k.tip === "pc_dilim" || k.tip === "pc_hal";
+/** Kaydın kaynağı PC mi (`pc_dilim`, `pc_hal`, Z10'un `pc_ziyaret` ve `pc_arama`'sı; §5.3). */
+const pcKaydiMi = (k: SiraliKayit): boolean =>
+  k.tip === "pc_dilim" || k.tip === "pc_hal" || k.tip === "pc_ziyaret" || k.tip === "pc_arama";
 
 export const KULIS_KAPALI: KulisAyari = { pc: { acik: false, basliklar: true } };
 
-/** `ayar.json` içeriği; yoksa ya da bozuksa her şey kapalı. `basliklar` verilmezse açıktır (§9 soru 5). */
+/**
+ * `ayar.json` içeriği; yoksa ya da bozuksa her şey kapalı. `basliklar` verilmezse açıktır (§9 soru 5).
+ * `siteler` (Z10) yalnız açıkça `true` yazılmışsa açıktır; kapalıyken alan hiç taşınmaz.
+ */
 export function kulisAyariCoz(icerik: string | null): KulisAyari {
   if (icerik === null) return KULIS_KAPALI;
   try {
@@ -63,14 +76,14 @@ export function kulisAyariCoz(icerik: string | null): KulisAyari {
     const pc = (j as Record<string, unknown>)["pc"];
     if (typeof pc !== "object" || pc === null) return KULIS_KAPALI;
     const p = pc as Record<string, unknown>;
-    return { pc: { acik: p["acik"] === true, basliklar: p["basliklar"] !== false } };
+    return { pc: { acik: p["acik"] === true, basliklar: p["basliklar"] !== false, ...(p["siteler"] === true && { siteler: true }) } };
   } catch {
     return KULIS_KAPALI;
   }
 }
 
 export const kulisAyariYaz = (a: KulisAyari): string =>
-  `${JSON.stringify({ pc: { acik: a.pc.acik, basliklar: a.pc.basliklar } }, null, 2)}\n`;
+  `${JSON.stringify({ pc: { acik: a.pc.acik, basliklar: a.pc.basliklar, ...(a.pc.siteler === true && { siteler: true }) } }, null, 2)}\n`;
 
 /** Denetim noktasındaki kayıtları, günlüğe zaten yazılmış kısımla çakışmayacak biçimde kırpar. */
 export function denetimNoktasiniKirp(
@@ -105,6 +118,12 @@ export const kulisKur: KulisFabrikasi = (b) => {
   let dusmeBildirildi = false;
   let kapandi = false;
   let kuyruk: Promise<void> = Promise.resolve();
+  /** "Siteler ve aramalar" (Z10) açık ve PC kaynağı çalışırken doludur: profil imleçleri. */
+  let siteDurumu: SiteDurumu | null = null;
+  /** Kapalıyken imleç dosyası ve kopya artığı bir kez denetlenir; her açılış bayrağı indirir. */
+  let sitelerDenetlendi = false;
+  /** Son aramalar (motor + sorgu → an): aynı arama yarım saatte bir kez. Yalnız bellekte. */
+  const aramalar = new Map<string, number>();
 
   const hataAlanlari = (e: unknown): GunlukAlanlari => {
     // Hata iletisi yol ve dosya adı taşıyabilir: yalnız kapalı küme değeri (hata kodu ya da sınıf adı).
@@ -280,6 +299,87 @@ export const kulisKur: KulisFabrikasi = (b) => {
     b.gunluk.bilgi(MODUL, "pc_kapandi", { devre_disi: devreDisi });
   };
 
+  // ------------------------------------------------------------------------------------------
+  // Siteler ve aramalar (Z10)
+  // ------------------------------------------------------------------------------------------
+
+  /** Geçmiş kopyası artıkları (çökmeden kalan): okumadan önce ve kapanınca silinir. Silinemeyen atlanır. */
+  const kopyaSupur = async (): Promise<number> => {
+    let n = 0;
+    for (const ad of await b.disk.listele(KULIS_KOPYA_DIZINI)) {
+      try {
+        await b.disk.sil(`${KULIS_KOPYA_DIZINI}/${ad}`);
+        n += 1;
+      } catch {
+        // sonraki süpürmede
+      }
+    }
+    return n;
+  };
+
+  /**
+   * Anahtarı uygular. Açılınca imleç dosyası o anla kurulur: geçmişe dönük hiçbir ziyaret okunmaz. Kapanınca
+   * imleç dosyası ve kopya artıkları silinir, bellekteki arama izi boşalır; yeniden açılış yeni bir başlangıçtır.
+   * Kapalıyken hiçbir profil okunmaz ve hiçbir dosya oluşmaz.
+   */
+  const sitelerUygula = async (simdiMs: number): Promise<void> => {
+    const istenen = !kapandi && makine !== null && ayar.pc.siteler === true && b.gecmis !== undefined;
+    if (istenen) {
+      sitelerDenetlendi = false;
+      if (siteDurumu !== null) return;
+      const diskteki = siteDurumuCoz(await b.disk.oku(KULIS_SITELER_DOSYASI));
+      siteDurumu = diskteki ?? yeniSiteDurumu(simdiMs);
+      if (diskteki === null) await b.disk.atomikYaz(KULIS_SITELER_DOSYASI, siteDurumuYaz(siteDurumu));
+      b.gunluk.bilgi(MODUL, "siteler_acildi", { surdu: diskteki !== null, profil: Object.keys(siteDurumu.profiller).length });
+      return;
+    }
+    if (sitelerDenetlendi) return;
+    const vardi = siteDurumu !== null || (await b.disk.oku(KULIS_SITELER_DOSYASI)) !== null;
+    siteDurumu = null;
+    aramalar.clear();
+    // Servis kapanırken (ya da PC kaynağı yalnız duraklarken) imleç kalır: anahtar hâlâ açıktır.
+    if (!kapandi && !(ayar.pc.acik && ayar.pc.siteler === true)) {
+      if (vardi) await b.disk.sil(KULIS_SITELER_DOSYASI);
+      const artik = await kopyaSupur();
+      if (vardi) b.gunluk.bilgi(MODUL, "siteler_kapandi", { kopya_artigi: artik });
+      sitelerDenetlendi = true;
+    }
+  };
+
+  /** Bütün profilleri imleçlerinden okur, kayıtları günlüğe ekler, imleci sonra yazar (çökmede çift kayıt olur, kayıp olmaz). */
+  const siteleriIsle = async (simdiMs: number): Promise<void> => {
+    const d = siteDurumu;
+    if (d === null || b.gecmis === undefined) return;
+    const artik = await kopyaSupur();
+    const s = await siteleriOku({ gecmis: b.gecmis, durum: d, simdiMs, aramalar });
+    if (s.kayitlar.length > 0) await gunlugu.ekle(s.kayitlar, simdiMs);
+    if (siteDurumu !== d) return; // okurken kapandı
+    if (siteDurumuYaz(s.durum) !== siteDurumuYaz(d)) await b.disk.atomikYaz(KULIS_SITELER_DOSYASI, siteDurumuYaz(s.durum));
+    siteDurumu = s.durum;
+    const o = s.ozet;
+    if (o.satir > 0 || o.okunamayan > 0 || o.bastan > 0 || artik > 0) {
+      const alanlar: GunlukAlanlari = {
+        profil: o.profil,
+        okunan: o.okunan_profil,
+        degismeyen: o.degismeyen,
+        okunamayan: o.okunamayan,
+        satir: o.satir,
+        ziyaret: o.ziyaret,
+        arama: o.arama,
+        bastan: o.bastan,
+        disaridan: o.atlanan.disaridan,
+        adres_disi: o.atlanan.adres,
+        zaman_disi: o.atlanan.zaman,
+        gecis_disi: o.atlanan.gecis,
+        tekrar_arama: o.atlanan.tekrar_arama,
+        kopya_artigi: artik,
+        ...(o.nedenler.length > 0 && { hata_turu: o.nedenler.join(",").slice(0, 80) }),
+      };
+      if (o.okunamayan > 0) b.gunluk.uyari(MODUL, "siteler_okundu", alanlar);
+      else b.gunluk.bilgi(MODUL, "siteler_okundu", alanlar);
+    }
+  };
+
   const uygula = async (yeni: KulisAyari): Promise<void> => {
     ayar = yeni;
     if (kapandi) return;
@@ -287,6 +387,7 @@ export const kulisKur: KulisFabrikasi = (b) => {
     if (yeni.pc.acik && makine === null) await pcBaslat(simdiMs);
     else if (!yeni.pc.acik && makine !== null) await pcDurdur(simdiMs, true);
     else if (!yeni.pc.acik) await kapaliArtigiKapat(simdiMs);
+    await sitelerUygula(simdiMs);
   };
 
   const dakikalik = async (): Promise<void> => {
@@ -314,10 +415,11 @@ export const kulisKur: KulisFabrikasi = (b) => {
         // Açılış yarıda kaldıysa (ör. durum yazılamadı) yoklayıcı burada başlar.
         yoklayiciBaslat();
       }
+      if (siteDurumu !== null && dakika % SITE_DAKIKA === 0) await siteleriIsle(simdiMs);
     }
     // Ömür kuralları kaynak kapalıyken de işler; diskte günlükten hiçbir şey yoksa dosya oluşturulmaz.
     if (dakika % TEMIZLIK_DAKIKA === 1) {
-      const artik = await gunlugu.artikSupur();
+      const artik = (await gunlugu.artikSupur()) + (await kopyaSupur());
       if (artik > 0) b.gunluk.bilgi(MODUL, "artik_supuruldu", { adet: artik });
       if (makine === null) {
         // Durum dosyası kaybolmuş olsa da gün dosyaları ömür kuralına girer (yükleme dizini onlardan kurar).
@@ -385,13 +487,15 @@ export const kulisKur: KulisFabrikasi = (b) => {
         const liste = await gunlugu.sonra(sonra, azami + 1);
         return { gunluk_id: id, sonra_sira: sonra, kayitlar: liste.slice(0, azami), devami: liste.length > azami };
       }),
-    ayarla: ({ acik, basliklar }) =>
+    // `siteler` sözleşmenin satır içi tipinde yok (gateway değişkenle geçirir): istek tipi Kulis'inkidir.
+    ayarla: ({ acik, basliklar, siteler }: KulisAyarIstegi) =>
       kanalda(async () => {
         const simdiki = await ayarOku();
-        const yeni: KulisAyari = { pc: { acik, basliklar: basliklar ?? simdiki.pc.basliklar } };
+        const sitelerAcik = siteler ?? simdiki.pc.siteler === true;
+        const yeni: KulisAyari = { pc: { acik, basliklar: basliklar ?? simdiki.pc.basliklar, ...(sitelerAcik && { siteler: true }) } };
         await b.disk.atomikYaz(KULIS_AYAR_DOSYASI, kulisAyariYaz(yeni));
         await uygula(yeni);
-        b.gunluk.bilgi(MODUL, "kanal_ayar", { acik: yeni.pc.acik, basliklar: yeni.pc.basliklar });
+        b.gunluk.bilgi(MODUL, "kanal_ayar", { acik: yeni.pc.acik, basliklar: yeni.pc.basliklar, siteler: sitelerAcik });
         return kaynakHalleri(yeni);
       }),
     sil: (kaynak) =>
