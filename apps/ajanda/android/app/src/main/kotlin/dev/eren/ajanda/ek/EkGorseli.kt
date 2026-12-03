@@ -74,7 +74,7 @@ val LocalEkDeposu = staticCompositionLocalOf<EkDeposu?> { null }
  *
  * - Görsel arka planda, kutunun piksel boyutuna göre alt örneklenerek çözülür ve bellek önbelleğine
  *   ([EkGorselOnbellegi]) girer; kaydırıp geri gelince önbellekten anında çizilir, yer tutucu görünmez.
- * - Yüklenirken sakin bir yer tutucu: düz `Sahne.renk.yuz` (yazı, simge, hareket yok). Yüklenince görsel
+ * - Yüklenirken sakin bir yer tutucu: düz `Sahne.defter.kagitKart` (yazı, simge, hareket yok). Yüklenince görsel
  *   240 ms'de belirir; hareket azaltılmışsa solma yok, görsel doğrudan gelir.
  * - Dosya bu cihazda yoksa gri yer tutucu: simge ve "Bu cihazda değil" (küçük kutuda yalnız simge). Dosya
  *   sonradan gelirse (eşitleme, yedekten geri yükleme) kendiliğinden yeniden bakar.
@@ -138,7 +138,6 @@ internal fun belirmeEgrisi(hareket: SahneHareket): AnimationSpec<Float> =
 
 @Composable
 internal fun EkGorseliIcerik(durum: EkGorselDurumu, contentDescription: String?, kirp: Boolean, modifier: Modifier = Modifier) {
-    val renk = Sahne.renk
     val okunan = when (durum) {
         Yok -> contentDescription?.let { "$it, bu cihazda değil" }
         Bozuk -> contentDescription?.let { "$it, açılamadı" }
@@ -152,7 +151,7 @@ internal fun EkGorseliIcerik(durum: EkGorselDurumu, contentDescription: String?,
         this[EkGorselDurumAnahtari] = durum.ad
     }
     when (durum) {
-        Yukleniyor -> Box(modifier.then(anlam).background(renk.yuz))
+        Yukleniyor -> Box(modifier.then(anlam).background(Sahne.defter.kagitKart))
         Yok -> YerTutucu(EkSimgeleri.BuradaDegil, "Bu cihazda değil", modifier.then(anlam))
         Bozuk -> YerTutucu(EkSimgeleri.Bozuk, "Açılamadı", modifier.then(anlam))
         is Hazir -> {
@@ -160,7 +159,7 @@ internal fun EkGorseliIcerik(durum: EkGorselDurumu, contentDescription: String?,
             val alfa = remember(durum.resim) { Animatable(if (durum.anlik || hareket.azalt) 1f else 0f) }
             LaunchedEffect(durum.resim) { if (alfa.value < 1f) alfa.animateTo(1f, belirmeEgrisi(hareket)) }
             Box(modifier.then(anlam)) {
-                if (alfa.value < 1f) Box(Modifier.matchParentSize().background(renk.yuz))
+                if (alfa.value < 1f) Box(Modifier.matchParentSize().background(Sahne.defter.kagitKart))
                 Image(
                     bitmap = durum.resim,
                     contentDescription = null,
@@ -176,7 +175,7 @@ internal fun EkGorseliIcerik(durum: EkGorselDurumu, contentDescription: String?,
 @Composable
 private fun YerTutucu(simge: ImageVector, yazi: String, modifier: Modifier) {
     val renk = Sahne.renk
-    BoxWithConstraints(modifier.background(renk.yuz), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(modifier.background(Sahne.defter.kagitKart), contentAlignment = Alignment.Center) {
         val yaziSigar = maxWidth >= 112.dp && maxHeight >= 76.dp
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,

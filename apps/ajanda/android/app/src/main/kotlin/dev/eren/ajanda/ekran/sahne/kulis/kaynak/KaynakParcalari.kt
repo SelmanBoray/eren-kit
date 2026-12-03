@@ -303,14 +303,14 @@ private val Denetim.dugmeYazisi: String
 
 /**
  * İzin bu oturumda verildi: adın yanında Kalam el notu "açıldı", kalemle düşülmüş gibi eğik; ilk görünüşte büyükten
- * yerine basar (`yayHizli`). "Hareketi azalt"ta yerinde belirir.
+ * yerine basar (`kagitHizli`). "Hareketi azalt"ta yerinde belirir.
  */
 @Composable
 private fun IzinNotu(gorunur: Boolean) {
     if (!gorunur) return
     val h = Sahne.hareket
     val g = remember { Animatable(if (h.azalt) 1f else 0f) }
-    LaunchedEffect(Unit) { if (!h.azalt) g.animateTo(1f, h.yayHizli()) }
+    LaunchedEffect(Unit) { if (!h.azalt) g.animateTo(1f, h.kagitHizli()) }
     Metin(
         KaynakMetni.ACILDI,
         Modifier

@@ -110,7 +110,7 @@ class KulisHalkaDurumu internal constructor() {
                 delay(SUPURME_GECIKMESI_MS)
                 launch { ekranSupurme.animateTo(1f, tween(HALKA_CIZ_MS, easing = SahneHareket.YUMUSAK)) }
                 supurme.animateTo(1f, tween(HALKA_CIZ_MS, easing = SahneHareket.YUMUSAK))
-                tutamakGorunur.animateTo(1f, hareket.yayHizli())
+                tutamakGorunur.animateTo(1f, hareket.kagitHizli())
             }
         }
     }

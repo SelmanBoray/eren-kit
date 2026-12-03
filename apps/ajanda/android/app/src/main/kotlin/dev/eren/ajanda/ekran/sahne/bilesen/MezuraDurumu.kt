@@ -181,12 +181,12 @@ internal class MezuraDurumu(ilkKonum: Float, ilkDeger: LocalTime?, private val k
         ucDisiDeger(x0 + if (hareket.azalt) 0f else hiz / MezuraHesap.SURTUNME)?.let { d ->
             // İleri (ya da yerinde) bırakıldı: uç dışındaki değer korunur, şerit ona döner.
             kullanici = false
-            otur(d, if (hareket.azalt) 0f else hiz, hareket.yayHizli())
+            otur(d, if (hareket.azalt) 0f else hiz, hareket.kagitHizli())
             return
         }
         if (hareket.azalt) {
             val h = MezuraHesap.oturt(x0)
-            otur(h, 0f, hareket.yayHizli())
+            otur(h, 0f, hareket.kagitHizli())
             bildir(h)
             return
         }
@@ -202,7 +202,7 @@ internal class MezuraDurumu(ilkKonum: Float, ilkDeger: LocalTime?, private val k
             }
             v = durum.velocity
         }
-        otur(h, v, hareket.yayHizli())
+        otur(h, v, hareket.kagitHizli())
         bildir(h)
     }
 
@@ -219,7 +219,7 @@ internal class MezuraDurumu(ilkKonum: Float, ilkDeger: LocalTime?, private val k
             if (d != null) {
                 if (konum != d.toFloat()) ucDisinaDon(d)
             } else if (konum != adim.toFloat()) {
-                baslat(true) { val h = adim; otur(h, 0f, hareket.yayHizli()); bildir(h) }
+                baslat(true) { val h = adim; otur(h, 0f, hareket.kagitHizli()); bildir(h) }
             }
         }
     }
@@ -250,7 +250,7 @@ internal class MezuraDurumu(ilkKonum: Float, ilkDeger: LocalTime?, private val k
         val h = dk.coerceIn(MezuraHesap.EN_AZ_DK, MezuraHesap.EN_COK_DK)
         dokundu()
         bildir(h)
-        baslat(false) { otur(h, 0f, hareket.yayHizli()) }
+        baslat(false) { otur(h, 0f, hareket.kagitHizli()) }
         hedef = h
     }
 

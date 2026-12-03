@@ -50,6 +50,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import android.view.HapticFeedbackConstants
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -99,10 +101,16 @@ internal fun FormHapi(
     etiket: Boolean = false,
 ) {
     val d = Sahne.defter
+    val gorunum = LocalView.current
+    // DEFTER.md §7.2: seçenek daire içine alınınca (seçili değilken seçilince) CLOCK_TICK; sistem ayarına uyar.
+    val secerek = {
+        if (!secili) gorunum.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        onClick()
+    }
     val tiklama = when {
         !secimli -> Modifier.clickable(enabled = etkin, role = rol, onClick = onClick)
-        rol == Role.Checkbox -> Modifier.toggleable(value = secili, enabled = etkin, role = rol) { onClick() }
-        else -> Modifier.selectable(selected = secili, enabled = etkin, role = rol, onClick = onClick)
+        rol == Role.Checkbox -> Modifier.toggleable(value = secili, enabled = etkin, role = rol) { secerek() }
+        else -> Modifier.selectable(selected = secili, enabled = etkin, role = rol, onClick = secerek)
     }
     Box(
         modifier
@@ -125,8 +133,11 @@ internal fun FormHapi(
                         .padding(horizontal = 14.dp, vertical = 9.dp),
                 )
             }
+            // 4 dp dikey dış pay: 40 dp etiket 48 dp dokunma alanını aynen doldurur; büyük yazıda etiket 40 dp'yi
+            // aşınca alt alta kayan satırlar birbirine değmez (FlowRow'da aralarında 8 dp kalır).
             etiket -> Box(
                 Modifier
+                    .padding(vertical = 4.dp)
                     .heightIn(min = 40.dp)
                     .clip(KagitKose)
                     .kagitDokusu(d.kagitKart, doku = 0.5f, kayma = kagitKaymasi(yazi))
@@ -138,6 +149,7 @@ internal fun FormHapi(
             }
             else -> Box(
                 Modifier
+                    .padding(vertical = 4.dp)
                     .heightIn(min = 40.dp)
                     .clip(KagitKose)
                     .then(if (secili) Modifier.background(d.murekkep) else Modifier)

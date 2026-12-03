@@ -104,7 +104,7 @@ fun KulisKocani(
     val hareket = Sahne.hareket
     val etkilesim = remember { MutableInteractionSource() }
     val basili by etkilesim.collectIsPressedAsState()
-    val basma by animateFloatAsState(if (basili && hareket.uzamsal) 1f else 0f, hareket.yayHizli(), label = "kocanBasma")
+    val basma by animateFloatAsState(if (basili && hareket.uzamsal) 1f else 0f, hareket.kagitHizli(), label = "kocanBasma")
     val odak = remember { FocusRequester() }
     LaunchedEffect(odakIste) {
         if (!odakIste) return@LaunchedEffect

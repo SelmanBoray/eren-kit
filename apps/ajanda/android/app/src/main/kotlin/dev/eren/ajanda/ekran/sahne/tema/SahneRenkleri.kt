@@ -7,15 +7,13 @@ import androidx.compose.ui.graphics.Color
  * Sahne renkleri, defterin kâğıt değerlerine **eşlenmiş** hâliyle (DEFTER.md §3.1 eşleme tablosu). Yalnız hâlâ
  * okunan adlar kalır; yeni kod `Sahne.defter` ([DefterRenkleri]) kullanır.
  *
- * Eşleme: [zemin] = `kagit`, [yuz] = `kagitKart`, [murekkep] = `murekkep`, [soluk] = `kursun`, [perde] = `murekkep` %50 (açık) / siyah
+ * Eşleme: [zemin] = `kagit`, [murekkep] = `murekkep`, [soluk] = `kursun`, [perde] = `murekkep` %50 (açık) / siyah
  * %60 (koyu).
  */
 @Immutable
 data class SahneRenkleri(
     /** Sayfa zemini (= `kagit`). */
     val zemin: Color,
-    /** Zeminden bir ton ayrılan yüzey (= `kagitKart`). Yalnız `P/ek/EkGorseli.kt` okur (bu dilimin sahipliği dışında). */
-    val yuz: Color,
     /** Ana yazı ve koyu dolgu (= `murekkep`). */
     val murekkep: Color,
     /** İkincil yazı (= `kursun`). */
@@ -27,7 +25,6 @@ data class SahneRenkleri(
     companion object {
         private fun esle(d: DefterRenkleri, perde: Color) = SahneRenkleri(
             zemin = d.kagit,
-            yuz = d.kagitKart,
             murekkep = d.murekkep,
             soluk = d.kursun,
             perde = perde,

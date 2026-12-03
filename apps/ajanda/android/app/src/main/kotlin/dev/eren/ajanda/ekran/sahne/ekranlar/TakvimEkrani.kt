@@ -368,9 +368,9 @@ private fun IzgaraAlani(secim: TakvimDurumu, model: TakvimSahneModeli, kumanda: 
                                 else -> 0L
                             }
                             if (n != 0L) kumanda.ayKaydir(n)
-                            kapsam.launch { kayma.animateTo(0f, hareket.yayHizli()) }
+                            kapsam.launch { kayma.animateTo(0f, hareket.kagitHizli()) }
                         },
-                        onDragCancel = { kapsam.launch { kayma.animateTo(0f, hareket.yayHizli()) } },
+                        onDragCancel = { kapsam.launch { kayma.animateTo(0f, hareket.kagitHizli()) } },
                     ) { degisim, miktar ->
                         degisim.consume()
                         toplam += miktar

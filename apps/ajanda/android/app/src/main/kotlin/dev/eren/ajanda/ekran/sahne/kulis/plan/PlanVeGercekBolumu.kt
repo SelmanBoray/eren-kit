@@ -207,10 +207,10 @@ private class SatirHareketi(bas: Float) {
     suspend fun oynat(h: SahneHareket, gecikmeMs: Long) = coroutineScope {
         delay(gecikmeMs)
         launch { giris.animateTo(1f, h.yumusak(360)) }
-        launch { centik.animateTo(1f, h.yayHizli()) }
+        launch { centik.animateTo(1f, h.kagitHizli()) }
         delay(CENTIK_MS)
         cizgi.animateTo(1f, h.yumusak(CIZGI_MS))
-        launch { nokta.animateTo(1f, h.yayHizli()) }
+        launch { nokta.animateTo(1f, h.kagitHizli()) }
         not.animateTo(1f, h.yazilis())
     }
 

@@ -180,7 +180,13 @@ private fun GunHucresiCiz(h: GunHucresi, secili: Boolean, bugunMu: Boolean, onSe
                     .clearAndSetSemantics {}
                     .widthIn(min = NUMARA_ENI)
                     .elElipsi(d.maviKalem, iz = elips, tohum = h.tarih, pay = ELIPS_PAYI)
-                    .then(if (bugunMu) Modifier.elAltCizgisi(d.murekkep, tohum = h.tarih, asagi = 2.dp) else Modifier),
+                    .then(
+                        if (bugunMu) {
+                            Modifier.elAltCizgisi(d.murekkep, tohum = h.tarih, asagi = 2.dp, elipsIcinde = if (secili) ELIPS_PAYI else null)
+                        } else {
+                            Modifier
+                        },
+                    ),
             )
             Spacer(Modifier.height(9.dp))
             KalemIsaretleri(h.noktalar, h.fazla)

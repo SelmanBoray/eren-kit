@@ -79,6 +79,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.layout.Layout
+import kotlin.math.roundToInt
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.eren.ajanda.ekran.sahne.tema.Metin
@@ -230,23 +232,24 @@ fun MezuraSaatSecici(
             } else {
                 val okumaSaydam by animateFloatAsState(if (secili) 1f else 0.4f, hareket.solma(), label = "okuma")
                 val notSaydam by animateFloatAsState(if (oneri && secili) 1f else 0f, hareket.solma(ONERI_NOTU_MS), label = "oneriNotu")
-                if (notSaydam > 0f) {
-                    Metin(
-                        "öneri",
-                        stil = Sahne.kulisYazi.elNotu,
-                        renk = d.kursun,
-                        satirSiniri = 1,
-                        modifier = Modifier
-                            .align(Alignment.CenterEnd)
-                            .padding(end = 8.dp)
-                            .clearAndSetSemantics {}
-                            .graphicsLayer {
-                                alpha = notSaydam
-                                rotationZ = -3f
-                                translationY = (1f - notSaydam) * -6.dp.toPx()
-                            },
-                    )
-                }
+                OkumaVeNot(
+                    not = {
+                        // Not hep ölçülür (görünmezken saydam): öneri gelip gidince ibre ve şerit yerinden oynamasın.
+                        Metin(
+                            "öneri",
+                            stil = Sahne.kulisYazi.elNotu,
+                            renk = d.kursun,
+                            satirSiniri = 1,
+                            modifier = Modifier
+                                .clearAndSetSemantics {}
+                                .graphicsLayer {
+                                    alpha = notSaydam
+                                    rotationZ = -3f
+                                    translationY = (1f - notSaydam) * -6.dp.toPx()
+                                },
+                        )
+                    },
+                ) {
                 Metin(
                     okumaMetni,
                     stil = okumaStili,
@@ -265,6 +268,7 @@ fun MezuraSaatSecici(
                         .graphicsLayer { translationY = ziplama.value }
                         .padding(horizontal = 16.dp, vertical = 2.dp),
                 )
+                }
             }
         }
         if (hata) {
@@ -513,4 +517,37 @@ internal const val HATA_METNI = "00:00 ile 23:45 arasında bir saat yaz"
 private const val ZIPLAMA_MS = 90
 private const val ONERI_GECISI_MS = 220
 private const val ONERI_NOTU_MS = 160
+
+/**
+ * Büyük okuma ortada, Kalam "öneri" notu sağ kenarda (8 dp içeride, okumayla dikey ortalı). Büyük yazıda dar ekranda
+ * not okumanın yanına sığmazsa (okumanın 16 dp iç payı dışındaki rakamlarına binerdi) okumanın altına, yine sağa
+ * yaslı iner; o zaman kutu notun boyu kadar uzar. Karar öneri gelip gitmeden bağımsızdır (not hep ölçülür): şerit,
+ * kullanıcı dokunurken yerinden oynamaz.
+ */
+@Composable
+private fun OkumaVeNot(not: @Composable () -> Unit, okuma: @Composable () -> Unit) {
+    Layout(content = { not(); okuma() }, modifier = Modifier.fillMaxWidth()) { olculer, kisit ->
+        val serbest = kisit.copy(minWidth = 0, minHeight = 0)
+        val n = olculer[0].measure(serbest)
+        val o = olculer[1].measure(serbest)
+        val en = if (kisit.hasBoundedWidth) kisit.maxWidth else maxOf(o.width, n.width)
+        // Ortalamalar Box'un Alignment.Center'ı gibi yuvarlanır (eski yerleşimle piksel piksel aynı).
+        fun orta(bosluk: Int) = (bosluk / 2f).roundToInt()
+        val okumaX = orta(en - o.width)
+        val notX = en - n.width - 8.dp.roundToPx()
+        val yanda = notX >= okumaX + o.width - 16.dp.roundToPx()
+        val boy = if (yanda) maxOf(o.height, n.height) else o.height + n.height
+        val tam = boy.coerceIn(kisit.minHeight, if (kisit.hasBoundedHeight) kisit.maxHeight else boy)
+        val ust = orta(tam - boy)
+        layout(en, tam) {
+            if (yanda) {
+                o.place(okumaX, ust + orta(boy - o.height))
+                n.place(notX, ust + orta(boy - n.height))
+            } else {
+                o.place(okumaX, ust)
+                n.place(notX, ust + o.height)
+            }
+        }
+    }
+}
 private const val DAR_EKRAN_DP = 340

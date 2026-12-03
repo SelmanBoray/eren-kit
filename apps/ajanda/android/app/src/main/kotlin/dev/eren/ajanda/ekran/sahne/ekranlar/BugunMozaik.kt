@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -282,6 +283,35 @@ private fun TaslakLevha(k: BugunKaydi, h: BugunHareketleri, onKayit: (BugunKaydi
  * kaydırılan taslak kartlar, her birinde Onayla / Vazgeç (SAHNE.md §9). Kart en çok 300 dp, dar ekranda yaprağın içine
  * sığar; kaydırma penceresi kesikli kenarın içinde biter (kartlar kenarın üstüne binmez).
  */
+/**
+ * Başlık solda (kalan eni doldurur), düğme sağda, dikey ortalı; başlığın en uzun sözcüğü düğmenin yanına sığmazsa
+ * (büyük yazı, dar ekran) düğme başlığın altına, sola yaslı iner: başlık hece hece bölünmez.
+ */
+@Composable
+private fun BaslikVeDugme(modifier: Modifier, icerik: @Composable () -> Unit) {
+    Layout(content = icerik, modifier = modifier) { olculer, kisit ->
+        val serbest = kisit.copy(minWidth = 0, minHeight = 0)
+        val dugme = olculer[1].measure(serbest)
+        val kalan = (kisit.maxWidth - dugme.width).coerceAtLeast(0)
+        fun orta(bosluk: Int) = (bosluk / 2f).roundToInt()
+        if (olculer[0].minIntrinsicWidth(Constraints.Infinity) <= kalan) {
+            val baslik = olculer[0].measure(Constraints(minWidth = kalan, maxWidth = kalan))
+            val boy = maxOf(baslik.height, dugme.height)
+            layout(kisit.maxWidth, boy) {
+                baslik.place(0, orta(boy - baslik.height))
+                dugme.place(kalan, orta(boy - dugme.height))
+            }
+        } else {
+            val baslik = olculer[0].measure(serbest)
+            val ara = 8.dp.roundToPx()
+            layout(kisit.maxWidth, baslik.height + ara + dugme.height) {
+                baslik.place(0, 0)
+                dugme.place(0, baslik.height + ara)
+            }
+        }
+    }
+}
+
 @Composable
 private fun OneriGrubu(kayitlar: List<BugunKaydi>, h: BugunHareketleri, onKayit: (BugunKaydi) -> Unit) {
     val d = Sahne.defter
@@ -294,12 +324,12 @@ private fun OneriGrubu(kayitlar: List<BugunKaydi>, h: BugunHareketleri, onKayit:
     ) {
         val kartEni = minOf(ONERI_KARTI_EN_COK, maxWidth - ONERI_PAYI * 2)
         Column(Modifier.padding(top = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            BaslikVeDugme(Modifier.fillMaxWidth().padding(start = 18.dp, end = 10.dp)) {
                 Metin(
                     "Asistanın ${kayitlar.size} önerisi",
                     stil = Sahne.yazi.levhaGenis,
                     renk = d.kursun,
-                    modifier = Modifier.weight(1f).semantics { heading() },
+                    modifier = Modifier.semantics { heading() },
                 )
                 BirincilDugme("Hepsini onayla", onClick = { h.onayla(kayitlar) }, boy = 40.dp)
             }

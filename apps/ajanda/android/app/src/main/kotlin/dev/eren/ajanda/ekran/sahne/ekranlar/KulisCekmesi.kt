@@ -48,7 +48,7 @@ const val KULIS_CEKME_KAGIDI = "kulis_cekme_kagidi"
 /**
  * "Çek, kulise geç" (KULIS.md §4 G3, §14 dokunuş 6): Bugün listesi en üstteyken aşağı çekilince ekranın üstünden yırtık
  * kenarlı Kulis kâğıdı iner, üstünde Kalam "Bırak, kulise geç". Eşik 96 dp; eşiği geçerken `GestureThresholdActivate`
- * haptiği. Eşik üstünde bırakınca Kulis açılır; altında bırakınca kâğıt `yayHizli` ile geri çekilir. Liste en üstte
+ * haptiği. Eşik üstünde bırakınca Kulis açılır; altında bırakınca kâğıt `kagitHizli` ile geri çekilir. Liste en üstte
  * değilken çekme listenin kendi kaydırmasıdır (yalnız listenin tüketmediği aşağı kayma kâğıda gider). "Hareketi azalt"ta
  * kâğıt parmağı izler, bırakınca hemen geri kalkar (§9).
  *
@@ -100,7 +100,7 @@ class KulisCekmesi internal constructor(
             val ac = cekis >= esikPx
             esikte = false
             if (ac) onKulis()
-            if (hareket.uzamsal) animate(cekis, 0f, animationSpec = hareket.yayHizli()) { v, _ -> cekis = v } else cekis = 0f
+            if (hareket.uzamsal) animate(cekis, 0f, animationSpec = hareket.kagitHizli()) { v, _ -> cekis = v } else cekis = 0f
             return available
         }
     }

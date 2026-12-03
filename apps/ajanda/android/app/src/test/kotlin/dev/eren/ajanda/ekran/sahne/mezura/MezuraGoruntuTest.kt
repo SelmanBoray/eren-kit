@@ -37,9 +37,9 @@ import dev.eren.ajanda.ekran.sahne.SahneKosucusu
 import java.time.LocalTime
 
 /**
- * Mezura saat seçicinin cihazsız ekran görüntüleri. Vitrin: düz zeminde Cetvel'in sarı şeridi (14:30), takım
- * zemininde (kobalt, hardal, gece) takımdan boyanmış şerit, en altta "saat yok" (null). Ayrıca yalnız boş
- * durum, aralık (başlangıç + bitiş) ve sayı alanı açıkken.
+ * Mezura saat seçicinin cihazsız ekran görüntüleri. Vitrin: sayfa zemininde (14:30), önerilen saat (kurşun okuma +
+ * Kalam "öneri" notu), kart zemininde sabah, gece yarısı kıyısı (şeridin sol ucu) ve gün sonu, en altta "saat yok"
+ * (null). Ayrıca yalnız boş durum, aralık (başlangıç + bitiş), sayı alanı açıkken ve 320 dp + yazı ölçeği 2'de öneri.
  *
  * Kaydet:  gradlew recordRoborazziDebug --tests "dev.eren.ajanda.ekran.sahne.mezura.MezuraGoruntuTest"
  */
@@ -84,13 +84,16 @@ class MezuraGoruntuTest {
             Bolum("Düz zemin", false) {
                 MezuraSaatSecici(deger = t("14:30"), degisti = {}, bosKonum = t("09:00"))
             }
-            Bolum("Kobalt") {
+            Bolum("Önerilen saat") {
+                MezuraSaatSecici(deger = t("15:30"), degisti = {}, oneri = true)
+            }
+            Bolum("Sabah") {
                 MezuraSaatSecici(deger = t("07:45"), degisti = {})
             }
-            Bolum("Hardal") {
+            Bolum("Gece yarısından sonra") {
                 MezuraSaatSecici(deger = t("00:05"), degisti = {})
             }
-            Bolum("Gece") {
+            Bolum("Gün sonu") {
                 MezuraSaatSecici(deger = t("23:45"), degisti = {})
             }
             Bolum("Saat yok", false) {
@@ -107,8 +110,15 @@ class MezuraGoruntuTest {
 
     @Config(qualifiers = KUCUK, fontScale = 1.3f) @Test fun kucukEkran() = ciz("mezura_kucuk_ekran") { Vitrin() }
 
+    /** En dar durum: 320 dp ve yazı ölçeği 2'de "öneri" notu okumanın rakamlarına binmez (gerekirse altına iner). */
+    @Config(qualifiers = KUCUK, fontScale = 2f) @Test fun oneriDarBuyukYazi() = ciz("mezura_oneri_320_buyuk_yazi") {
+        Bolum("Önerilen saat") {
+            MezuraSaatSecici(deger = t("15:30"), degisti = {}, oneri = true)
+        }
+    }
+
     @Test fun bos() = ciz("mezura_bos") {
-        Bolum("Saat yok (kum takımı)") {
+        Bolum("Saat yok") {
             MezuraSaatSecici(deger = null, degisti = {}, bosKonum = t("09:00"))
         }
     }
@@ -120,7 +130,7 @@ class MezuraGoruntuTest {
     }
 
     @Test fun aralik() = ciz("mezura_aralik") {
-        Bolum("Aralık (cam takımı)") {
+        Bolum("Aralık") {
             MezuraAralikSecici(baslangic = t("09:30"), bitis = null, degisti = { _, _ -> })
         }
     }
@@ -128,7 +138,7 @@ class MezuraGoruntuTest {
     @Test
     fun yaziyor() {
         ciz(null) {
-            Bolum("Sayıyla yazma (domates)") {
+            Bolum("Sayıyla yazma") {
                 MezuraSaatSecici(deger = t("10:00"), degisti = {})
             }
         }

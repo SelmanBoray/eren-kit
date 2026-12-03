@@ -42,14 +42,9 @@ class SahneHareket(val azalt: Boolean) {
         if (azalt) snap() else spring(dampingRatio = YAY_SONUMU, stiffness = YAY_SERTLIGI)
 
     /**
-     * Eski kısa yay (sönüm 0.65, sertlik 300). Kulis'in koçan basması, plan çentiği, tutamak ve rekor kartı bunu
-     * kullanır; Kulis görüntüleri değişmesin diye değeri korunur (DEFTER.md §3.5'ten ayrılış). Sahne yüzleri
-     * dönüştürülürken [kagitHizli]'ya geçer.
+     * Kâğıdın kısa yayı (DEFTER.md §3.5: sönüm 0.85, sertlik 320): geri yaylanma, kısa girişler; Kulis'in koçan
+     * basması, plan çentiği, tutamak ve rekor kartı da (D5'te eski 0.65 / 300 yayından geçti).
      */
-    fun <T> yayHizli(): FiniteAnimationSpec<T> =
-        if (azalt) snap() else spring(dampingRatio = YAY_SONUMU_ESKI, stiffness = YAY_HIZLI_SERTLIGI_ESKI)
-
-    /** Kâğıdın kısa yayı (DEFTER.md §3.5: sönüm 0.85, sertlik 320): geri yaylanma, kısa girişler. */
     fun <T> kagitHizli(): FiniteAnimationSpec<T> =
         if (azalt) snap() else spring(dampingRatio = YAY_HIZLI_SONUMU, stiffness = YAY_HIZLI_SERTLIGI)
 
@@ -57,12 +52,8 @@ class SahneHareket(val azalt: Boolean) {
     fun <T> oturma(): FiniteAnimationSpec<T> =
         if (azalt) snap() else spring(dampingRatio = OTURMA_SONUMU, stiffness = OTURMA_SERTLIGI)
 
-    /**
-     * Basılınca %97'ye inme ve bırakınca dönme (temanın `BasmaIzi`'si). DEFTER.md §3.5 bunu [kagitHizli]'ya çeker; ama
-     * Kulis koçanının basılı görüntüsü (`kocan_donerken`) bu yayın ara karesini kaydediyor ve Kulis değişmemeli. Bu
-     * yüzden D0'da eski [yayHizli] kalır; D5 Kulis'i bağlarken [kagitHizli]'ya geçirip o görüntüyü yeniden kaydeder.
-     */
-    fun <T> basma(): FiniteAnimationSpec<T> = yayHizli()
+    /** Basılınca %97'ye inme ve bırakınca dönme (temanın `BasmaIzi`'si): DEFTER.md §3.5, [kagitHizli]. */
+    fun <T> basma(): FiniteAnimationSpec<T> = kagitHizli()
 
     /** `YUM`: aşmasız yavaşlayan eğri (baş yazısı, kapak resmi, tost). */
     fun <T> yumusak(sureMs: Int = 460): FiniteAnimationSpec<T> =
@@ -116,8 +107,6 @@ class SahneHareket(val azalt: Boolean) {
     companion object {
         const val YAY_SONUMU = KulisHareket.KAGIT_SONUMU
         const val YAY_SERTLIGI = KulisHareket.KAGIT_SERTLIGI
-        const val YAY_SONUMU_ESKI = 0.65f
-        const val YAY_HIZLI_SERTLIGI_ESKI = 300f
         const val YAY_HIZLI_SONUMU = 0.85f
         const val YAY_HIZLI_SERTLIGI = 320f
         const val OTURMA_SONUMU = 0.8f

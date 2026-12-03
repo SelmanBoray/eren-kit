@@ -82,6 +82,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.eren.ajanda.R
+import dev.eren.ajanda.ekran.sahne.tema.DefterRenkleri
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import dev.eren.ajanda.ekran.sahne.tema.SahneHareket
@@ -539,7 +540,8 @@ private fun SevincNotu(durum: KulisHalkaDurumu, renk: HalkaRenkleri, modifier: M
     }
 }
 
-private val GOLGE = Color(0x593A2E1A)
+/** Halkanın üstündeki açık kâğıt notların gölgesi: notlar iki temada da açık kâğıt olduğu için açık temanın gölgesi. */
+private val GOLGE = DefterRenkleri.Acik.golge
 
 const val HALKA = "kulis_halka"
 const val HALKA_OKUMA = "kulis_halka_okuma"

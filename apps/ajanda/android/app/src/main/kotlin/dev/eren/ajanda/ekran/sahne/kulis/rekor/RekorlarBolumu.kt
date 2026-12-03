@@ -98,7 +98,7 @@ internal fun DamgaSeridi(damgalar: List<DamgaModeli>, modifier: Modifier = Modif
                         DamgaYeri(d, boyut, defter, titresim, hareket) {
                             kapsam.launch {
                                 kart.snapTo(KART_COKMESI_DP)
-                                kart.animateTo(0f, hareket.yayHizli())
+                                kart.animateTo(0f, hareket.kagitHizli())
                             }
                         }
                     }

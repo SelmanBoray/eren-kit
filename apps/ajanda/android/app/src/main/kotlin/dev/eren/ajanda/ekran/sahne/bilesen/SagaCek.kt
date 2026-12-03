@@ -79,7 +79,7 @@ fun SagaCek(
     val guncelTamamla = rememberUpdatedState(onTamamla)
     // Sürükleme sürerken kilitlenirse (başka yoldan tamamlandı) yarım kalan kayma yerine döner.
     LaunchedEffect(etkin) {
-        if (!etkin && kayma.value != 0f && !kayma.isRunning) kayma.animateTo(0f, hareket.yayHizli())
+        if (!etkin && kayma.value != 0f && !kayma.isRunning) kayma.animateTo(0f, hareket.kagitHizli())
     }
     // Sürükleme dış kutuda dinlenir (kaymayan koordinatlar: hız doğru ölçülür), içerik kayar.
     Box(
@@ -96,10 +96,10 @@ fun SagaCek(
                         val hiz = izci.calculateVelocity().x
                         val tetik = konum > esik || hiz > hizEsigi
                         konum = 0f
-                        kapsam.launch { kayma.animateTo(0f, hareket.yayHizli()) }
+                        kapsam.launch { kayma.animateTo(0f, hareket.kagitHizli()) }
                         if (tetik) guncelTamamla.value()
                     },
-                    onDragCancel = { konum = 0f; kapsam.launch { kayma.animateTo(0f, hareket.yayHizli()) } },
+                    onDragCancel = { konum = 0f; kapsam.launch { kayma.animateTo(0f, hareket.kagitHizli()) } },
                 ) { degisim, miktar ->
                     izci.addPosition(degisim.uptimeMillis, degisim.position)
                     val yeni = (konum + miktar).coerceIn(0f, enCok)

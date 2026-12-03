@@ -26,6 +26,7 @@ import dev.eren.ajanda.ekran.sahne.tema.yazilis
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /*
  * Kalem izleri (DEFTER.md §4.1): kodla çizilen arayüz işaretleri. Hepsi el çizimi titrekliğini **sabit** bir yoldan
@@ -307,10 +308,30 @@ fun Modifier.elAltCizgisi(
     tohum: Any? = null,
     kalinlik: Dp = 2.dp,
     asagi: Dp = (-2).dp,
+    /**
+     * Aynı kutuya [elElipsi] de bu payla çiziliyorsa: çizginin uçları elipsin içinde kalacak kadar kısalır (büyük
+     * yazıda uzun-dar elipste uçlar elipsi kesmesin). Uçlar zaten içerideyse çizgi aynen kalır.
+     */
+    elipsIcinde: Dp? = null,
 ): Modifier = izCizimi(
     kur = {
         val k = kalinlik.toPx()
-        elAltCizgisiYolu(k / 2f, size.width - k / 2f, size.height + asagi.toPx() - 1.dp.toPx(), 1.dp.toPx(), tohum, TITREKLIK.toPx() * 0.5f)
+        val y = size.height + asagi.toPx() - 1.dp.toPx()
+        var sol = k / 2f
+        var sag = size.width - k / 2f
+        if (elipsIcinde != null) {
+            val rx = size.width / 2f + elipsIcinde.toPx()
+            val ry = size.height / 2f + elipsIcinde.toPx()
+            // Uç noktası elipsin dışındaysa uçlar, elipsin o yükseklikteki eninden bir kalınlık içeride biter.
+            val ex = (size.width / 2f - k / 2f) / rx
+            val ey = (y - size.height / 2f) / ry
+            if (ex * ex + ey * ey > 1f) {
+                val sigan = if (ey < 1f) (rx * sqrt(1f - ey * ey) - k).coerceAtLeast(0f) else 0f
+                sol = size.width / 2f - sigan
+                sag = size.width / 2f + sigan
+            }
+        }
+        elAltCizgisiYolu(sol, sag, y, 1.dp.toPx(), tohum, TITREKLIK.toPx() * 0.5f)
     },
     iz = iz, renk = renk, kalinlik = kalinlik, ustte = true,
 )
