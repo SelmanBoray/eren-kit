@@ -46,6 +46,7 @@ import dev.eren.ajanda.ekran.sahne.kagit.BosMetni
 import dev.eren.ajanda.ekran.sahne.kagit.HataNotu
 import dev.eren.ajanda.ekran.sahne.kagit.IkincilDugme
 import dev.eren.ajanda.ekran.sahne.kagit.kagitDokusu
+import dev.eren.ajanda.ekran.sahne.kagit.KagitEtkilesimi
 import dev.eren.ajanda.ekran.sahne.kagit.KagitKart
 import dev.eren.ajanda.ekran.sahne.kagit.KagitKose
 import dev.eren.ajanda.ekran.sahne.kagit.MetinBaglantisi
@@ -119,7 +120,8 @@ fun EzberSayfasi(
     kaydirma: ScrollState = rememberScrollState(),
 ) {
     val alt = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    Box(modifier.fillMaxSize().kagitDokusu()) {
+    // Kâğıdın dokunma izi (Sahne'ninki değil): Kulis'in dışında çizildiğinde de sayfa kaydedildiği gibi basılır.
+    KagitEtkilesimi { Box(modifier.fillMaxSize().kagitDokusu()) {
         Column(
             Modifier
                 .fillMaxSize()
@@ -160,7 +162,7 @@ fun EzberSayfasi(
                     .padding(start = 16.dp, end = 16.dp, bottom = alt + 16.dp),
             )
         }
-    }
+    } }
 }
 
 private val KENAR = 20.dp

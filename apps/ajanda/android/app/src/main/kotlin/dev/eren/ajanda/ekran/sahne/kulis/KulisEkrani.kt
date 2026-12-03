@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.core.view.WindowCompat
 import dev.eren.ajanda.ekran.sahne.gezinme.LocalHedefKapsami
+import dev.eren.ajanda.ekran.sahne.kagit.KagitEtkilesimi
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import dev.eren.ajanda.ekran.sahne.tema.kagit
 import dev.eren.ajanda.ekran.sahne.tema.kulisRenk
@@ -238,7 +239,8 @@ fun KulisSahnesi(
                 }
                 .background(r.kagit),
         ) {
-            when (hal) {
+            // Kâğıdın dokunma izi (Sahne'ninki değil): Kulis ve üst katmanları (afiş, Ezber) kaydedildikleri gibi basılır.
+            KagitEtkilesimi { when (hal) {
                 KulisHali.Yukleniyor -> TekSayfa(gun ?: bugun, bugun, onKapat, saat = { saat.value }, onKagitta = { kagitta = it }) {
                     YukleniyorNotu()
                 }
@@ -257,7 +259,7 @@ fun KulisSahnesi(
                         izinIste = izinIste,
                     )
                 }
-            }
+            } }
         }
     }
 }
