@@ -29,6 +29,46 @@ internal class HazirParca(
 
     /** Boyalı hâldeki çizgi (yuvarlak uç ve köşe); dolgu parçasında `null`. */
     val boyaliCizgi: Stroke? = parca.cizgi?.let { Stroke(width = it, cap = StrokeCap.Round, join = StrokeJoin.Round) }
+
+    /** Mürekkep kipinde parçanın görevi (DEFTER.md §8.5); yapıcıdaki rol, saydamlık ve canlanmadan bir kez çıkarılır. */
+    val murekkepRolu: MurekkepRolu = murekkepRolu(parca)
+}
+
+/**
+ * Mürekkep kipinin (DEFTER.md §8.5) parça görevleri. `Parca` hangi kurucuyla (`pf`, `pd`, `zemin`…) eklendiğini
+ * saklamaz; rol, saydamlık, çizgi ve canlanmadan geri çıkarılır.
+ */
+internal enum class MurekkepRolu {
+    /** `pf`: dolgu `murekkep` %16 + 1.2 birim kontur. */
+    GOVDE,
+
+    /** `pd`: dolgu `murekkep` %78 (parçanın kendi saydamlığıyla çarpılır). */
+    KOYU,
+
+    /** `pl`: dolgu `kagit` (kâğıdın kendi ışığı) + kontur. */
+    ACIK,
+
+    /** `zemin` (yer gölgesi, `rs-zemin`): dolgu `murekkep` %10. */
+    GOLGE,
+
+    /** Köpük: yalnız kontur. */
+    KONTUR,
+
+    /** `ps`, `ps2`, `ps3`, imza: rolün kalınlığında `murekkep` çizgi, parçanın saydamlığıyla. */
+    CIZGI,
+
+    /** `pb2`: çizilmez. */
+    ATLA,
+}
+
+private fun murekkepRolu(p: Parca): MurekkepRolu = when {
+    p.cizgi != null -> MurekkepRolu.CIZGI
+    p.rol == Rol.B -> MurekkepRolu.ATLA
+    p.canli == Canlanma.KOPUK -> MurekkepRolu.KONTUR
+    p.rol == Rol.F -> MurekkepRolu.GOVDE
+    p.rol == Rol.L -> MurekkepRolu.ACIK
+    p.rol == Rol.D && p.alfa == 0.28f -> MurekkepRolu.GOLGE
+    else -> MurekkepRolu.KOYU
 }
 
 internal class HazirCizim(val parcalar: List<HazirParca>) {

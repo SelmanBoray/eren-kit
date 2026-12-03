@@ -107,6 +107,15 @@ private const val SILINME_MS = 160
 private const val TITREK_NOKTA = 6
 private val TITREKLIK = 0.6.dp
 
+/**
+ * Tamamlama dairesinin titrekliği (DEFTER.md §4.1'deki ±0.6 dp'den ayrılış): 42–46 dp'lik dairede 0.6 dp gözle
+ * seçilmiyor; 1.3 dp el çizimi gibi okunuyor ama "bozuk daire" görünmüyor. Uçların üst üste binmesi de 8° yerine 14°.
+ */
+private val DAIRE_TITREKLIGI = 1.3.dp
+
+/** Tamamlama dairesinin dikey basıklığı. */
+private const val DAIRE_BASIKLIGI = 0.95f
+
 /** [tohum]'dan [-1, 1] aralığında [adet] sabit sayı. */
 internal fun titrekSayilar(tohum: Any?, adet: Int): FloatArray {
     var h = karistir(tohum.hashCode())
@@ -239,8 +248,11 @@ fun ElDairesi(
     Spacer(
         modifier.size(cap).izCizimi(
             kur = {
-                val r = size.minDimension / 2f - kalinlik.toPx() / 2f - TITREKLIK.toPx()
-                elElipsiYolu(Offset(size.width / 2f, size.height / 2f), r, r, tohum, TITREKLIK.toPx())
+                // ±0.6 dp 46 dp'lik dairede seçilmiyordu (kusursuz daire gibi duruyordu): daire ±1.3 dp oynar ve
+                // %5 basıktır (elle çizilen daire hiç tam yuvarlak olmaz). Bkz. DAIRE_TITREKLIGI.
+                val s = DAIRE_TITREKLIGI.toPx()
+                val r = size.minDimension / 2f - kalinlik.toPx() / 2f - s
+                elElipsiYolu(Offset(size.width / 2f, size.height / 2f), r, r * DAIRE_BASIKLIGI, tohum, s, ustUste = 14f)
             },
             iz = iz, renk = renk, kalinlik = kalinlik, ustte = true,
         ),

@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.dp
 import dev.eren.ajanda.ekran.sahne.bilesen.Boyama
 import dev.eren.ajanda.ekran.sahne.bilesen.HapDugme
 import dev.eren.ajanda.ekran.sahne.bilesen.KompaktSatir
-import dev.eren.ajanda.ekran.sahne.bilesen.Levha
+import dev.eren.ajanda.ekran.sahne.bilesen.IsKarti
 import dev.eren.ajanda.ekran.sahne.bilesen.LevhaBoyu
 import dev.eren.ajanda.ekran.sahne.bilesen.SagaCek
 import dev.eren.ajanda.ekran.sahne.bilesen.TamamlaDugmesi
@@ -213,18 +213,14 @@ private fun AcikLevha(k: BugunKaydi, boy: LevhaBoyu, siradaki: Boolean, h: Bugun
     SagaCek(
         etkin = k.tamamlanabilir && !kilitli,
         tamam = tamam,
-        // [Ö] Levhanın kendi zemini zaten b: arkası bir ton koyu olsun ki kayan kenar görünsün (§8.3 "b" der).
-        zemin = takim.koyuAyrinti,
-        yazi = takim.acikAyrinti,
         sekil = Sahne.olcu.levha,
         onTamamla = { h.tamamla(k, !tamam, levha = true) },
         // Güneşin karşısına levhanın renginde gölge (ışık bağlıysa; nötrde hiçbir şey).
         modifier = Modifier.isikGolgesi(k.renk),
     ) {
-        Levha(
+        IsKarti(
             baslik = k.baslik,
             altSatir = k.zaman,
-            renk = k.renk,
             boy = boy,
             onAc = { onKayit(k) },
             cizim = cizimYuvasiOnbellekli(k.cizim),
@@ -257,10 +253,9 @@ private fun AcikLevha(k: BugunKaydi, boy: LevhaBoyu, siradaki: Boolean, h: Bugun
 private fun TaslakLevha(k: BugunKaydi, h: BugunHareketleri, onKayit: (BugunKaydi) -> Unit, modifier: Modifier = Modifier) {
     val cikis = h.cikis[k.anahtar] ?: 0f
     val alfa = h.dugmeAlfa[k.anahtar] ?: 1f
-    Levha(
+    IsKarti(
         baslik = k.baslik,
         altSatir = listOfNotNull("Asistan önerdi", k.zaman).joinToString(", "),
-        renk = k.renk,
         boy = LevhaBoyu.GENIS,
         onAc = { onKayit(k) },
         cizim = cizimYuvasiOnbellekli(k.cizim),

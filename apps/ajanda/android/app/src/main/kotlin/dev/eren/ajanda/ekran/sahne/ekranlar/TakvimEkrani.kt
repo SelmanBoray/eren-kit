@@ -82,7 +82,7 @@ import dev.eren.ajanda.ekran.EkranMetinleri
 import dev.eren.ajanda.ekran.TakvimDurumu
 import dev.eren.ajanda.ekran.sahne.bilesen.Boyama
 import dev.eren.ajanda.ekran.sahne.bilesen.HapDugme
-import dev.eren.ajanda.ekran.sahne.bilesen.Levha
+import dev.eren.ajanda.ekran.sahne.bilesen.IsKarti
 import dev.eren.ajanda.ekran.sahne.bilesen.LevhaBoyu
 import dev.eren.ajanda.ekran.sahne.bilesen.LevhaFiguru
 import dev.eren.ajanda.ekran.sahne.bilesen.TamamlaDugmesi
@@ -427,10 +427,9 @@ private fun TakvimKarti(k: BugunKaydi, h: BugunHareketleri, onKayit: (BugunKaydi
     if (k.hal == LevhaHali.TASLAK) {
         val cikis = h.cikis[k.anahtar] ?: 0f
         val alfa = h.dugmeAlfa[k.anahtar] ?: 1f
-        Levha(
+        IsKarti(
             baslik = k.baslik,
             altSatir = listOfNotNull("Asistan önerdi", k.zaman).joinToString(", "),
-            renk = k.renk,
             boy = LevhaBoyu.SERIT,
             onAc = { onKayit(k) },
             cizim = cizimYuvasiOnbellekli(k.cizim),
@@ -456,10 +455,9 @@ private fun TakvimKarti(k: BugunKaydi, h: BugunHareketleri, onKayit: (BugunKaydi
         return
     }
     val tamam = h.tamamGorunsun(k)
-    Levha(
+    IsKarti(
         baslik = k.baslik,
         altSatir = k.zaman,
-        renk = k.renk,
         boy = LevhaBoyu.SERIT,
         onAc = { onKayit(k) },
         cizim = cizimYuvasiOnbellekli(k.cizim),

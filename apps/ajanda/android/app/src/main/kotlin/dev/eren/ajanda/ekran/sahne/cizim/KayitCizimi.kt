@@ -56,6 +56,9 @@ import kotlin.math.roundToInt
  * - [imzaOynasin]: bir kez oynayan imza bu gösterimde oynasın mı (§5.15: gün içinde bir kez). `false` ise imza
  *   baştan çizili gelir.
  *
+ * - [kip]: [CizimKipi.MUREKKEP] (varsayılan; DEFTER.md §8.5): tek renkli linol baskı, [murekkep] ve [kagit] ile;
+ *   [CizimKipi.BOYALI] eski takım renkleri (aşama 2'ye dek geri dönüş için). Karakalem (taslak) iki kipte aynıdır.
+ *
  * Boyut: 240 × 160 kutusu verilen alana ortalanarak sığdırılır (`contain`). Genişlik verilip yükseklik
  * serbestse yükseklik 2:3 oranından gelir. TalkBack için süstür; anlamı başlık taşır.
  */
@@ -66,9 +69,12 @@ fun KayitCizimi(
     takim: LevhaTakimi,
     canli: Boolean,
     modifier: Modifier = Modifier,
-    karakalemRengi: Color = Sahne.renk.murekkep,
+    karakalemRengi: Color = Sahne.defter.kursun,
     patlama: Float = 0f,
     imzaOynasin: Boolean = true,
+    kip: CizimKipi = CizimKipi.MUREKKEP,
+    murekkep: Color = Sahne.defter.murekkep,
+    kagit: Color = Sahne.defter.kagit,
 ) {
     val hazir = cizimBul(anahtar).hazir
     val hareketAcik = canli && Sahne.hareket.surekli && (hazir.surekliVar || hazir.tekSeferVar)
@@ -113,10 +119,22 @@ fun KayitCizimi(
             .drawBehind {
                 // Saatler burada okunur: kare başına yalnız çizim yenilenir, yeniden oluşturma olmaz.
                 val surekliMs = if (hareketAcik) surekliSaat.longValue else 0L
-                cizimiCiz(hazir, takim, karakalemRengi, ilerleme, surekliMs, tekSefer.value, patlama, poz)
+                cizimiCiz(hazir, takim, karakalemRengi, ilerleme, surekliMs, tekSefer.value, patlama, poz, kip, murekkep, kagit)
             },
     )
 }
+
+/** Vektör çizimin boyanışı (DEFTER.md §8.5). */
+enum class CizimKipi {
+    /** Eski renkli takım (yalnız geri dönüş için; G2b'de silinir). */
+    BOYALI,
+
+    /** Tek renkli linol baskı: mürekkep dolgu ve kontur, kâğıdın kendi ışığı. */
+    MUREKKEP,
+}
+
+/** Mürekkep kipinde dolgu parçalarının kontur kalınlığı (viewBox birimi). */
+private val KONTUR by lazy(LazyThreadSafetyMode.NONE) { Stroke(width = 1.2f, cap = StrokeCap.Round, join = StrokeJoin.Round) }
 
 /** Köpük patlamasının süresi (SAHNE.md §5.2): [KayitCizimi] `patlama` parametresi bu sürede 0 → 1 sürülür. */
 const val KOPUK_PATLAMA_MS = 550
@@ -174,7 +192,11 @@ internal fun DrawScope.cizimiCiz(
     tekSeferMs: Float,
     patlama: Float,
     poz: Poz,
+    kip: CizimKipi = CizimKipi.BOYALI,
+    murekkep: Color = Color.Black,
+    kagit: Color = Color.White,
 ) {
+    val murekkepKipi = kip == CizimKipi.MUREKKEP
     val s = min(size.width / CIZIM_GENISLIK, size.height / CIZIM_YUKSEKLIK)
     if (s <= 0f) return
     val boya = ilerleme.coerceIn(0f, 1f)
@@ -186,21 +208,29 @@ internal fun DrawScope.cizimiCiz(
     }) {
         for (hp in hazir.parcalar) {
             CizimHareketi.hesapla(hp.parca, surekliMs, tekSeferMs, patlama, poz)
-            val boyaAlfa = (hp.parca.alfa * boya * poz.alfa).coerceIn(0f, 1f)
+            // Mürekkep kipinde saydamlığı rol belirler (murekkepCiz); burada yalnız ilerleme ve hareket.
+            val boyaAlfa = ((if (murekkepKipi) 1f else hp.parca.alfa) * boya * poz.alfa).coerceIn(0f, 1f)
             val kalemAlfa = ((1f - boya) * poz.alfa).coerceIn(0f, 1f)
             if (boyaAlfa <= SIZMA && kalemAlfa <= SIZMA) continue
+            if (murekkepKipi && hp.murekkepRolu == MurekkepRolu.ATLA && kalemAlfa <= SIZMA) continue
             val yol = kirpilmis(hp, poz.kirp) ?: continue
             val renk = rolRengi(hp.parca.rol, takim)
+            val ciz: DrawScope.() -> Unit = {
+                if (murekkepKipi) {
+                    if (boyaAlfa > SIZMA) murekkepCiz(hp, yol, boyaAlfa, murekkep, kagit)
+                    if (kalemAlfa > SIZMA) parcaCiz(hp, yol, renk, 0f, karakalem, kalemAlfa)
+                } else {
+                    parcaCiz(hp, yol, renk, boyaAlfa, karakalem, kalemAlfa)
+                }
+            }
             if (poz.dx == 0f && poz.dy == 0f && poz.olcek == 1f && poz.aci == 0f) {
-                parcaCiz(hp, yol, renk, boyaAlfa, karakalem, kalemAlfa)
+                ciz()
             } else {
                 withTransform({
                     translate(poz.dx, poz.dy)
                     if (poz.aci != 0f) rotate(poz.aci, hp.merkez)
                     if (poz.olcek != 1f) scale(poz.olcek, poz.olcek, hp.merkez)
-                }) {
-                    parcaCiz(hp, yol, renk, boyaAlfa, karakalem, kalemAlfa)
-                }
+                }) { ciz() }
             }
         }
     }
@@ -210,6 +240,25 @@ private fun DrawScope.parcaCiz(hp: HazirParca, yol: Path, renk: Color, boyaAlfa:
     if (boyaAlfa > SIZMA) drawPath(yol, renk, alpha = boyaAlfa, style = hp.boyaliCizgi ?: Fill)
     if (kalemAlfa > SIZMA) {
         drawPath(yol, karakalem, alpha = kalemAlfa, style = if (hp.parca.cizgi != null) KARAKALEM_CIZGI else KARAKALEM_DOLGU)
+    }
+}
+
+/** Mürekkep kipi (DEFTER.md §8.5): [a] ilerleme × hareket saydamlığı. */
+private fun DrawScope.murekkepCiz(hp: HazirParca, yol: Path, a: Float, murekkep: Color, kagit: Color) {
+    when (hp.murekkepRolu) {
+        MurekkepRolu.GOVDE -> {
+            drawPath(yol, murekkep, alpha = 0.16f * a)
+            drawPath(yol, murekkep, alpha = a, style = KONTUR)
+        }
+        MurekkepRolu.KOYU -> drawPath(yol, murekkep, alpha = (0.78f * hp.parca.alfa * a).coerceIn(0f, 1f))
+        MurekkepRolu.ACIK -> {
+            drawPath(yol, kagit, alpha = a)
+            drawPath(yol, murekkep, alpha = a, style = KONTUR)
+        }
+        MurekkepRolu.GOLGE -> drawPath(yol, murekkep, alpha = 0.10f * a)
+        MurekkepRolu.KONTUR -> drawPath(yol, murekkep, alpha = a, style = KONTUR)
+        MurekkepRolu.CIZGI -> drawPath(yol, murekkep, alpha = (hp.parca.alfa * a).coerceIn(0f, 1f), style = hp.boyaliCizgi ?: KONTUR)
+        MurekkepRolu.ATLA -> Unit
     }
 }
 

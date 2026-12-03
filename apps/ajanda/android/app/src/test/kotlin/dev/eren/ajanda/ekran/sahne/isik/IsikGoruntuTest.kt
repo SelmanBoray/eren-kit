@@ -24,7 +24,7 @@ import dev.eren.ajanda.ekran.kayit
 import dev.eren.ajanda.ekran.sahne.SahneKosucusu
 import dev.eren.ajanda.ekran.sahne.TELEFON
 import dev.eren.ajanda.ekran.sahne.TestEtkinligi
-import dev.eren.ajanda.ekran.sahne.bilesen.Levha
+import dev.eren.ajanda.ekran.sahne.bilesen.IsKarti
 import dev.eren.ajanda.ekran.sahne.bilesen.LevhaBoyu
 import dev.eren.ajanda.ekran.sahne.bilesen.TamamlaDugmesi
 import dev.eren.ajanda.ekran.sahne.bilesen.cizimYuvasiOnbellekli
@@ -101,22 +101,22 @@ class IsikGoruntuTest {
                 Metin(bas.alt, stil = Sahne.yazi.govde, renk = Sahne.renk.soluk, modifier = Modifier.padding(top = 10.dp))
                 GunSeridi(isik, Modifier.padding(top = 18.dp), noktalar = noktalar)
             }
-            Levha(
-                "Arabayı yıkat", "14:45", LevhaRengi.KOBALT, LevhaBoyu.BUYUK, onAc = {},
+            IsKarti(
+                "Arabayı yıkat", "14:45", LevhaBoyu.BUYUK, onAc = {},
                 cizim = cizimYuvasiOnbellekli("araba"),
                 modifier = Modifier.padding(top = 10.dp).fillMaxWidth().isikGolgesi(LevhaRengi.KOBALT),
                 kose = { Daire("Arabayı yıkat", LevhaRengi.KOBALT) },
             )
             // Bugün'ün mozaiği 1.5 ve üstü yazıda tek sütuna geçer; vitrin o ölçekte yan yana kare çizmez.
             if (LocalDensity.current.fontScale < 1.5f) Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Levha(
-                    "Kargo teslimi", "Öğleden sonra", LevhaRengi.DOMATES, LevhaBoyu.KARE, onAc = {},
+                IsKarti(
+                    "Kargo teslimi", "Öğleden sonra", LevhaBoyu.KARE, onAc = {},
                     cizim = cizimYuvasiOnbellekli("kargo"),
                     modifier = Modifier.weight(1f).isikGolgesi(LevhaRengi.DOMATES),
                     kose = { Daire("Kargo teslimi", LevhaRengi.DOMATES, 42) },
                 )
-                Levha(
-                    "Market alışverişi", "Akşam", LevhaRengi.HARDAL, LevhaBoyu.KARE, onAc = {},
+                IsKarti(
+                    "Market alışverişi", "Akşam", LevhaBoyu.KARE, onAc = {},
                     cizim = cizimYuvasiOnbellekli("market"),
                     modifier = Modifier.weight(1f).isikGolgesi(LevhaRengi.HARDAL),
                     kose = { Daire("Market alışverişi", LevhaRengi.HARDAL, 42) },

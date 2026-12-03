@@ -5,48 +5,94 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.eren.ajanda.ekran.sahne.tema.Agirlik
 import dev.eren.ajanda.ekran.sahne.tema.LevhaRengi
+import dev.eren.ajanda.ekran.sahne.tema.LocalSahneMetinStili
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import dev.eren.ajanda.ekran.sahne.tema.Simge
 import dev.eren.ajanda.ekran.sahne.tema.Simgeler
 
+/*
+ * Satırlar (DEFTER.md §5.2 "satır", §5.3, §5.5): çizgili sayfanın satırı (kendi kartı yok, yalnız pulu kâğıt kart),
+ * önceki günlerden kalan iş kartı, bitenler koçanı, taslak satırı. `renk` parametreleri eski imzadan kalır (renk
+ * artık anlam taşımaz; G2b'de `LevhaRengi` ile birlikte kalkar).
+ */
+
 /**
- * Kompakt satır (SAHNE.md §3.4 tarihsiz satırı, §9 yoğun günün sırası, yaklaşan günler): solda 44 dp renkli
- * küçük resim, ortada başlık ve zaman, sağda tamamlama dairesi; en az 60 dp. Satıra dokunmak ayrıntıyı
- * açar; daire ayrı hedeftir; [cekilebilir] ise sağa çekerek de tamamlanır (§8.3).
+ * Satır pulu (DEFTER.md §5.2): 44 dp kare kâğıt kart (`golge1`, plaka izi yok), içinde plaka yuvası pul kipinde
+ * (gravür kırpılır). Koyu temada pul plakanın açık baskı kâğıdıdır. [boyama] 0 taslak (aydınger, kesikli kurşun
+ * kenar, kurşun kipi), 1 mürekkep; arası mürekkeple geçme cephesi. [soluk]: tamamlanmış ya da silinen iş.
+ */
+@Composable
+fun SatirPulu(
+    cizim: PlakaYuvasi?,
+    modifier: Modifier = Modifier,
+    boyut: Dp = 44.dp,
+    boyama: Float = 1f,
+    soluk: Boolean = false,
+    tohum: Any? = null,
+) {
+    val d = Sahne.defter
+    val r = plakaRenkleri()
+    val b = boyama.coerceIn(0f, 1f)
+    val kenar = kartKenari()
+    KagitKart(
+        modifier.size(boyut).clearAndSetSemantics {},
+        zemin = lerp(d.aydinger, if (r.acikBaski) r.kagit else d.kagitKart, b),
+        kayma = remember(tohum) { kagitKaymasi(tohum) },
+        golge = Sahne.olcu.golge1 * b,
+        kenar = if (b > 0f) kenar.copy(alpha = kenar.alpha * b) else null,
+    ) {
+        if (b < 1f) Box(Modifier.matchParentSize().kesikCerceve(d.kursun.copy(alpha = 1f - b), Sahne.olcu.koseYaricapi.value))
+        if (cizim != null) PlakaKatmanlari(cizim, b, soluk, pul = true, kagitCiz = false)
+    }
+}
+
+/**
+ * Çizgili sayfa satırı (DEFTER.md §4.3, §5.2; yoğun günün sırası, tarihsizler, yaklaşan günler, Silinenler): solda
+ * 44 dp pul, ortada ad ve zaman, sağda 42 dp tamamlama dairesi; en az 64 dp; altında 1 px `cizgi`. Satırın zemini
+ * yoktur. Dokunmak ayrıntıyı açar; daire ayrı hedeftir; [cekilebilir] ise sağa çekerek de tamamlanır.
+ * - [tamam]: ad kurşun + el çizimi üstü çizgi, pul soluk.
+ * - [isaret]: "Geçti" (kırmızı kalem, elips).
+ * - [silinen]: Silinenler listesi: pul soluk, ad kurşun, daire yok (alt satır silinme tarihidir).
  * TalkBack satırı tek düğüm okur ([aciklama]); daire ayrıca odaklanır; [erisim] ile özel eylemler.
  */
 @Composable
 fun KompaktSatir(
     baslik: String,
     alt: String?,
-    renk: LevhaRengi,
-    cizim: LevhaCizimYuvasi?,
+    @Suppress("UNUSED_PARAMETER") renk: LevhaRengi,
+    cizim: PlakaYuvasi?,
     tamam: Boolean,
     onAc: () -> Unit,
     onTamamla: ((Boolean) -> Unit)?,
@@ -56,88 +102,78 @@ fun KompaktSatir(
     cekilebilir: Boolean = onTamamla != null,
     aciklama: String? = null,
     erisim: (SemanticsPropertyReceiver.() -> Unit)? = null,
+    silinen: Boolean = false,
 ) {
-    val renkler = Sahne.renk
-    val takim = Sahne.levha(renk)
-    val sekil = Sahne.olcu.satir
+    val d = Sahne.defter
+    val soluk = tamam || silinen
     SagaCek(
-        etkin = cekilebilir && onTamamla != null && !kilitli,
+        etkin = cekilebilir && onTamamla != null && !kilitli && !silinen,
         tamam = tamam,
-        zemin = takim.zemin,
-        yazi = takim.yazi,
-        sekil = sekil,
+        sekil = KagitKose,
         onTamamla = { onTamamla?.invoke(!tamam) },
         modifier = modifier,
+        zeminli = true,
     ) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .heightIn(min = 60.dp)
-                .clip(sekil)
-                .background(renkler.yuz)
+                .heightIn(min = 64.dp)
+                .defterSatiri(solBosluk = 0.dp)
                 .clickable(enabled = !kilitli, onClickLabel = "Aç", onClick = onAc)
                 .semantics(mergeDescendants = true) {
                     contentDescription = aciklama ?: listOfNotNull(baslik, alt).joinToString(", ")
-                    if (tamam) stateDescription = "tamamlandı"
+                    when {
+                        tamam -> stateDescription = "tamamlandı"
+                        isaret != null -> stateDescription = "saati geçti"
+                    }
                     erisim?.invoke(this)
                 }
-                .padding(start = 8.dp, end = 3.dp, top = 8.dp, bottom = 8.dp),
+                .padding(start = 2.dp, end = 3.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            KucukResim(renk, cizim, 44.dp, Modifier.then(if (tamam) Modifier.soldur() else Modifier))
+            SatirPulu(cizim, soluk = soluk, tohum = baslik)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Metin(
-                    baslik,
-                    stil = Sahne.yazi.satirAd.let { if (tamam) it.copy(textDecoration = TextDecoration.LineThrough) else it },
-                    renk = if (tamam) renkler.soluk else renkler.murekkep,
-                    satirSiniri = 2,
+                KartBasligi(
+                    baslik, Sahne.yazi.satirAd,
+                    renk = if (soluk) d.kursun else d.murekkep,
+                    cizgi = if (tamam) 1f else 0f, cizgiRengi = d.murekkep, tohum = baslik, satirSiniri = 2,
                 )
                 if (alt != null || isaret != null) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (alt != null) Metin(alt, stil = Sahne.yazi.levhaAlt, renk = renkler.soluk, satirSiniri = 1, modifier = Modifier.weight(1f, fill = false))
-                        if (isaret != null) Isaret(isaret, renkler.murekkep)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (alt != null) Metin(alt, stil = Sahne.yazi.levhaAlt, renk = d.kursun, satirSiniri = 1, modifier = Modifier.weight(1f, fill = false))
+                        if (isaret != null) GectiIsareti(isaret)
                     }
                 }
             }
-            if (onTamamla != null) {
-                TamamlaDugmesi(tamam, baslik, { onTamamla(it) }, oyukRengi = renkler.zemin, boyut = 42.dp, renk = renkler.murekkep)
+            if (onTamamla != null && !silinen) {
+                TamamlaDugmesi(tamam, baslik, { onTamamla(it) }, oyukRengi = d.kagit, boyut = 42.dp, renk = d.murekkep)
             }
         }
     }
 }
 
-/** Kaydın küçük resmi: takım zemini üstünde çizim (§3.4: köşe 14 dp, 5 dp iç boşluk). */
+/** Eski ad: satırın küçük resmi artık pul. */
 @Composable
-fun KucukResim(renk: LevhaRengi, cizim: LevhaCizimYuvasi?, boyut: Dp, modifier: Modifier = Modifier, boyama: Float = 1f) {
-    val takim = Sahne.levha(renk)
-    val sekil = RoundedCornerShape(boyut * 14f / 44f)
-    Box(
-        modifier
-            .size(boyut)
-            .clip(sekil)
-            .background(takim.zemin.copy(alpha = takim.zemin.alpha * boyama.coerceIn(0f, 1f)))
-            .then(if (boyama < 1f) Modifier.kesikCerceve(Sahne.renk.soluk.copy(alpha = 1f - boyama), boyut.value * 14f / 44f) else Modifier)
-            .padding(boyut * 5f / 44f)
-            .clearAndSetSemantics {},
-        contentAlignment = Alignment.Center,
-    ) {
-        if (cizim != null) Box(Modifier.fillMaxSize()) { cizim(LevhaCizimi(takim, boyama, false)) }
-    }
-}
+fun KucukResim(
+    @Suppress("UNUSED_PARAMETER") renk: LevhaRengi,
+    cizim: PlakaYuvasi?,
+    boyut: Dp,
+    modifier: Modifier = Modifier,
+    boyama: Float = 1f,
+) = SatirPulu(cizim, modifier, boyut, boyama)
 
 /**
- * Önceki günlerden kalan açık iş (Bugün'ün başındaki "kalanlar" şeridi): küçük kart; renkli resim, ad, ne
- * kadar geçtiği ve tamamlama dairesi. Kart ayrıntıyı açar, daire tamamlar. Yatay kaydırılan şeritte durduğu
- * için sağa çekme yok (§8.3: yatay kaydırmayla çakışır). Tamamlanınca solar (resim soluk, ad üstü çizili)
- * ve şeritte kalır.
+ * Önceki günlerden kalan açık iş (Bugün'ün başındaki yatay şerit; DEFTER.md §5.3): kâğıt kart, pul, ad ve "Sal 10 Mar ·
+ * 2 gün geçti" (tarih `kursun`, "N gün geçti" `kirmiziKalem`; metin aynı). Kart ayrıntıyı açar, daire tamamlar.
+ * Yatay kaydırılan şeritte durduğu için sağa çekme yok. Tamamlanınca ad üstü çizili, pul soluk; şeritte kalır.
  */
 @Composable
 fun KalanKarti(
     baslik: String,
     alt: String?,
-    renk: LevhaRengi,
-    cizim: LevhaCizimYuvasi?,
+    @Suppress("UNUSED_PARAMETER") renk: LevhaRengi,
+    cizim: PlakaYuvasi?,
     tamam: Boolean,
     onAc: () -> Unit,
     onTamamla: (Boolean) -> Unit,
@@ -146,50 +182,68 @@ fun KalanKarti(
     aciklama: String? = null,
     erisim: (SemanticsPropertyReceiver.() -> Unit)? = null,
 ) {
-    val renkler = Sahne.renk
-    Row(
+    val d = Sahne.defter
+    KagitKart(
         modifier
             .width(248.dp)
-            .heightIn(min = 64.dp)
-            .clip(Sahne.olcu.satir)
-            .background(renkler.yuz)
             .clickable(enabled = !kilitli, onClickLabel = "Aç", onClick = onAc)
             .semantics(mergeDescendants = true) {
                 contentDescription = aciklama ?: listOfNotNull(baslik, alt).joinToString(", ")
                 if (tamam) stateDescription = "tamamlandı"
                 erisim?.invoke(this)
-            }
-            .padding(start = 8.dp, end = 3.dp, top = 8.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+            },
+        kayma = remember(baslik) { kagitKaymasi(baslik) },
+        golge = Sahne.olcu.golge1,
+        kenar = kartKenari(),
     ) {
-        KucukResim(renk, cizim, 40.dp, Modifier.then(if (tamam) Modifier.soldur() else Modifier))
-        Column(Modifier.weight(1f)) {
-            Metin(
-                baslik,
-                stil = Sahne.yazi.etiket.copy(fontWeight = Agirlik.Kalin650).let { if (tamam) it.copy(textDecoration = TextDecoration.LineThrough) else it },
-                renk = if (tamam) renkler.soluk else renkler.murekkep,
-                satirSiniri = 2,
-            )
-            if (alt != null) Metin(alt, stil = Sahne.yazi.kucuk, renk = renkler.soluk, satirSiniri = 2)
+        Row(
+            Modifier.heightIn(min = 64.dp).padding(start = 10.dp, end = 3.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            SatirPulu(cizim, boyut = 40.dp, soluk = tamam, tohum = baslik)
+            Column(Modifier.weight(1f)) {
+                KartBasligi(
+                    baslik, Sahne.yazi.etiket.copy(fontWeight = Agirlik.Kalin650),
+                    renk = if (tamam) d.kursun else d.murekkep,
+                    cizgi = if (tamam) 1f else 0f, cizgiRengi = d.murekkep, tohum = baslik, satirSiniri = 2,
+                )
+                if (alt != null) SapmaliAltSatir(alt)
+            }
+            TamamlaDugmesi(tamam, baslik, onTamamla, oyukRengi = d.kagitKart, boyut = 38.dp, renk = d.murekkep)
         }
-        TamamlaDugmesi(tamam, baslik, onTamamla, oyukRengi = renkler.zemin, boyut = 38.dp, renk = renkler.murekkep)
     }
 }
 
+/** "Sal 10 Mar · 2 gün geçti": " · " ile ayrılan parçalardan "geçti" ile bitenler kırmızı kalemle, öteki kurşun. */
+@Composable
+private fun SapmaliAltSatir(alt: String) {
+    val d = Sahne.defter
+    val stil = LocalSahneMetinStili.current.merge(Sahne.yazi.kucuk).copy(color = d.kursun)
+    val metin = remember(alt, d.kirmiziKalem) {
+        buildAnnotatedString {
+            alt.split(" · ").forEachIndexed { i, p ->
+                if (i > 0) append(" · ")
+                if (p.endsWith("geçti")) withStyle(SpanStyle(color = d.kirmiziKalem)) { append(p) } else append(p)
+            }
+        }
+    }
+    BasicText(metin, style = stil, maxLines = 2, overflow = TextOverflow.Ellipsis)
+}
+
 /**
- * Biten hap'ı (SAHNE.md §3.4): renk dairesinde tik, üstü çizili ad. Dokununca ayrıntı açılır; "Yeniden aç"
- * özel eylem olarak ([erisim]) verilir. [iptal]: iş tamamlanmadı, iptal edildi (PC'den); dairede tik yerine
- * çarpı, TalkBack durumu "iptal edildi".
+ * Bitenler koçanı (DEFTER.md §5.5; eski "biten hap'ı"): 44 dp, `kagitKart`, 4 dp köşe, `golge1`; sol kenarda 8 dp
+ * delikli koçan kenarı; içinde 22 dp el çizimi tik, ad `kursun` + el çizimi üstü çizgi, sonunda Kalam bitiş saati.
+ * Dokununca ayrıntı açılır; "Yeniden aç" özel eylem olarak ([erisim]) verilir. [iptal]: tik yerine çarpı, TalkBack
+ * durumu "iptal edildi".
  *
- * [saat]: işin bittiği saat ("14:28"), adın yanına el yazısıyla (Kalam; KULIS.md §14.4). Yalnız güvenilir saat
- * verilir ([bitisSaati]: Kulis'in gözlem motorunun bugün, kesin gördüğü bitiş); bilinmiyorsa `null` ve hap eskisi
- * gibi saatsizdir. TalkBack durumu "tamamlandı, saat 14:28". Dar yerde ad kısalır, saat kalır.
+ * [saat]: işin bittiği saat ("14:28"), yalnız güvenilir saat verilir ([bitisSaati]); bilinmiyorsa `null`. TalkBack
+ * durumu "tamamlandı, saat 14:28". Dar yerde ad kısalır, saat kalır.
  */
 @Composable
 fun BitenHapi(
     ad: String,
-    renk: LevhaRengi,
+    @Suppress("UNUSED_PARAMETER") renk: LevhaRengi,
     onAc: () -> Unit,
     modifier: Modifier = Modifier,
     aciklama: String? = null,
@@ -197,12 +251,11 @@ fun BitenHapi(
     erisim: (SemanticsPropertyReceiver.() -> Unit)? = null,
     saat: String? = null,
 ) {
-    val takim = Sahne.levha(renk)
-    // Görünür hap 44 dp (§3.4); dokunma alanı en az 48 dp (§3.1): tıklama dış kutuda.
+    val d = Sahne.defter
+    // Görünür koçan 44 dp; dokunma alanı en az 48 dp: tıklama dış kutuda.
     Box(
         modifier
             .heightIn(min = Sahne.olcu.dokunma)
-            .clip(Sahne.olcu.hap)
             .clickable(role = Role.Button, onClickLabel = "Aç", onClick = onAc)
             .semantics(mergeDescendants = true) {
                 contentDescription = aciklama ?: ad
@@ -215,51 +268,63 @@ fun BitenHapi(
             },
         contentAlignment = Alignment.Center,
     ) {
-    Row(
-        Modifier
-            .heightIn(min = 44.dp)
-            .clip(Sahne.olcu.hap)
-            .background(Sahne.renk.yuz)
-            .padding(start = 6.dp, end = if (saat != null) 14.dp else 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Box(Modifier.size(32.dp).clip(CircleShape).background(takim.zemin), contentAlignment = Alignment.Center) {
-            Simge(if (iptal) Simgeler.Kapat else Simgeler.Tik, aciklama = null, modifier = Modifier.size(if (iptal) 16.dp else 18.dp), renk = takim.yazi)
-        }
-        val adStili = Sahne.yazi.etiket.copy(fontWeight = Agirlik.Orta550, textDecoration = TextDecoration.LineThrough)
-        if (saat == null) {
-            Metin(ad, stil = adStili, renk = Sahne.renk.soluk, satirSiniri = 1)
-        } else {
-            // Ad ve saat aynı taban çizgisinde: üstü çizili basılı adın yanına sonradan kalemle düşülmüş not.
-            Row(horizontalArrangement = Arrangement.spacedBy(BITIS_SAATI_ARASI)) {
-                Metin(ad, Modifier.weight(1f, fill = false).alignByBaseline(), stil = adStili, renk = Sahne.renk.soluk, satirSiniri = 1)
-                Metin(saat, Modifier.alignByBaseline(), stil = Sahne.kulisYazi.elNotuKucuk, renk = Sahne.renk.murekkep.copy(alpha = BITIS_SAATI_ALFA), satirSiniri = 1)
+        Row(Modifier.height(IntrinsicSize.Min)) {
+            KocanKenari(Modifier.width(KOCAN_KENARI).fillMaxHeight())
+            KagitKart(
+                kayma = remember(ad) { kagitKaymasi(ad) },
+                golge = Sahne.olcu.golge1,
+                kenar = kartKenari(),
+                sekil = KOCAN_SEKLI,
+            ) {
+                Row(
+                    Modifier.heightIn(min = 44.dp).padding(start = 8.dp, end = if (saat != null) 12.dp else 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (iptal) {
+                        Simge(Simgeler.Kapat, aciklama = null, modifier = Modifier.size(18.dp), renk = d.kursun)
+                    } else {
+                        ElTiki(d.murekkep, tohum = ad)
+                    }
+                    val adStili = Sahne.yazi.etiket.copy(fontWeight = Agirlik.Orta550)
+                    val adCizgisi = Modifier.elUstuCizgisi(d.murekkep, tohum = ad)
+                    if (saat == null) {
+                        Metin(ad, stil = adStili, renk = d.kursun, satirSiniri = 1, modifier = adCizgisi)
+                    } else {
+                        // Ad ve saat aynı taban çizgisinde: üstü çizili adın yanına sonradan kalemle düşülmüş not.
+                        Row(horizontalArrangement = Arrangement.spacedBy(BITIS_SAATI_ARASI)) {
+                            Metin(ad, Modifier.weight(1f, fill = false).alignByBaseline().then(adCizgisi), stil = adStili, renk = d.kursun, satirSiniri = 1)
+                            Metin(saat, Modifier.alignByBaseline(), stil = Sahne.kulisYazi.elNotuKucuk, renk = d.murekkep.copy(alpha = BITIS_SAATI_ALFA), satirSiniri = 1)
+                        }
+                    }
+                }
             }
         }
     }
-    }
 }
 
-/** Biten hap'ında ad ile el yazısı saat arası. */
+/** Koçanın delikli kenarı (§5.5: 8 dp). */
+private val KOCAN_KENARI = 8.dp
+
+/** Koçan gövdesi: delikli kenarın bittiği sol yan düz, sağ köşeler 4 dp. */
+private val KOCAN_SEKLI = RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp)
+
+/** Koçanda ad ile el yazısı saat arası. */
 private val BITIS_SAATI_ARASI = 7.dp
 
-/** El yazısı saatin mürekkebi: tam mürekkep soluk, üstü çizili adın yanında bağırıyordu (özellikle koyu temada). */
-private const val BITIS_SAATI_ALFA = 0.84f
-
 /**
- * Asistanın önerdiği (taslak) kaydın satırı: karakalem (SAHNE.md §3.3): boyasız, 2 dp kesikli çerçeveli; küçük
- * resim de karakalem. Başlığın altında "Asistan önerdi, …" ve Onayla / Vazgeç. Onayda ([boyama]) satır yüzey rengine
- * boyanır, resim boyanır, düğmeler söner ([dugmeAlfa]); vazgeçte ([cikis]) söner, küçülür, döner. Sağa çekme yok
- * (§8.3: taslaklarda kapalı). TalkBack: tek düğüm, durum "asistan önerisi, onay bekliyor"; [erisim] ile Onayla /
- * Vazgeç özel eylemleri.
+ * Asistanın önerdiği (taslak) kaydın satırı (DEFTER.md §5.3): aydınger zemin, 1.5 dp kesikli kurşun kenar, gölgesiz;
+ * pul kurşun kipinde, ad kurşun. Altında "Asistan önerdi, …" ve Onayla / Vazgeç. Onayda ([boyama]) aydınger söner (satır
+ * çizgili sayfaya iner), ad mürekkebe, pul mürekkep cephesiyle geçer, düğmeler söner ([dugmeAlfa]); vazgeçte ([cikis])
+ * söner, küçülür, döner. Sağa çekme yok. TalkBack: tek düğüm, durum "asistan önerisi, onay bekliyor"; [erisim] ile
+ * Onayla / Vazgeç özel eylemleri.
  */
 @Composable
 fun TaslakSatir(
     baslik: String,
     alt: String?,
-    renk: LevhaRengi,
-    cizim: LevhaCizimYuvasi?,
+    @Suppress("UNUSED_PARAMETER") renk: LevhaRengi,
+    cizim: PlakaYuvasi?,
     onAc: () -> Unit,
     onOnayla: () -> Unit,
     onVazgec: () -> Unit,
@@ -271,9 +336,9 @@ fun TaslakSatir(
     aciklama: String? = null,
     erisim: (SemanticsPropertyReceiver.() -> Unit)? = null,
 ) {
-    val renkler = Sahne.renk
-    val sekil = Sahne.olcu.satir
-    val boyali = boyama.daire >= 1f
+    val d = Sahne.defter
+    val kagit = boyama.daire.coerceIn(0f, 1f)
+    val onaylandi = kagit >= 1f
     Column(
         modifier
             .graphicsLayer {
@@ -282,27 +347,26 @@ fun TaslakSatir(
                 rotationZ = 3f * cikis
             }
             .fillMaxWidth()
-            .heightIn(min = 60.dp)
-            .clip(sekil)
-            .background(renkler.yuz.copy(alpha = boyama.daire.coerceIn(0f, 1f)))
-            .then(if (!boyali) Modifier.kesikCerceve(renkler.soluk.copy(alpha = 1f - boyama.daire), Sahne.olcu.satirYaricapi.value) else Modifier)
+            .heightIn(min = 64.dp)
+            .background(d.aydinger.copy(alpha = 1f - kagit), KagitKose)
+            .then(if (!onaylandi) Modifier.kesikCerceve(d.kursun.copy(alpha = (1f - kagit * 3f).coerceIn(0f, 1f)), Sahne.olcu.koseYaricapi.value) else Modifier)
             .clickable(enabled = !kilitli, onClickLabel = "Aç", onClick = onAc)
             .semantics(mergeDescendants = true) {
                 contentDescription = aciklama ?: listOfNotNull(baslik, alt).joinToString(", ")
-                if (!boyali) stateDescription = "asistan önerisi, onay bekliyor"
+                if (!onaylandi) stateDescription = "asistan önerisi, onay bekliyor"
                 erisim?.invoke(this)
             }
-            .padding(start = 8.dp, end = 10.dp, top = 8.dp, bottom = 6.dp),
+            .padding(start = 8.dp, end = 10.dp, top = 10.dp, bottom = 8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            KucukResim(renk, cizim, 44.dp, boyama = boyama.cizim)
+            SatirPulu(cizim, boyama = boyama.cizim, tohum = baslik)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Metin(baslik, stil = Sahne.yazi.satirAd, renk = renkler.murekkep, satirSiniri = 2)
-                Metin(listOfNotNull("Asistan önerdi", alt).joinToString(", "), stil = Sahne.yazi.levhaAlt, renk = renkler.soluk, satirSiniri = 2)
+                Metin(baslik, stil = Sahne.yazi.satirAd, renk = lerp(d.kursun, d.murekkep, boyama.yazi.coerceIn(0f, 1f)), satirSiniri = 2)
+                Metin(listOfNotNull("Asistan önerdi", alt).joinToString(", "), stil = Sahne.yazi.levhaAlt, renk = d.kursun, satirSiniri = 2)
             }
         }
         Row(
-            Modifier.padding(start = 56.dp).graphicsLayer { alpha = dugmeAlfa },
+            Modifier.padding(start = 56.dp, top = 6.dp).graphicsLayer { alpha = dugmeAlfa },
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             HapDugme("Onayla", onClick = { if (!kilitli) onOnayla() }, onayDugmesi = true)

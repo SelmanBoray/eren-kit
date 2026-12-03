@@ -28,14 +28,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import dev.eren.ajanda.ekran.sahne.kulis.KagitKart
 import dev.eren.ajanda.ekran.sahne.kulis.KapakBellegi
 import dev.eren.ajanda.ekran.sahne.kulis.KulisGorselleri
 import dev.eren.ajanda.ekran.sahne.kulis.LocalKapakArkaPlani
-import dev.eren.ajanda.ekran.sahne.kulis.gravurSuzgeci
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
-import dev.eren.ajanda.ekran.sahne.tema.kulisRenk
 import kotlinx.coroutines.withContext
 
 /**
@@ -57,14 +54,15 @@ fun BosGunGravuru(modifier: Modifier = Modifier, soz: String = BOS_GUN_SOZU) {
         modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        KagitKart(Modifier.width(KART_ENI).testTag(BOS_GUN_KARTI), egim = EGIM) {
+        // İş kartıyla aynı kâğıt: koyu temada kenar olmadan sayfadan ayrılmıyor (DEFTER.md §3.3 kart kenarı).
+        KagitKart(Modifier.width(KART_ENI).testTag(BOS_GUN_KARTI), egim = EGIM, kenar = kartKenari()) {
             BosGunBaskisi(Modifier.padding(PAY).fillMaxWidth().aspectRatio(4f / 5f))
         }
         Metin(
             soz,
             Modifier.padding(top = 18.dp, start = 8.dp, end = 8.dp),
             stil = bosGunSozuStili(),
-            renk = Sahne.renk.murekkep,
+            renk = Sahne.defter.murekkep,
         )
     }
 }
@@ -74,7 +72,7 @@ fun BosGunGravuru(modifier: Modifier = Modifier, soz: String = BOS_GUN_SOZU) {
 private fun BosGunBaskisi(modifier: Modifier) {
     val id = KulisGorselleri.kapak(BOS_GUN_KAPAGI)
     val odak = KulisGorselleri.kapakOdagi(BOS_GUN_KAPAGI)
-    val parlaklik = Sahne.kulisRenk.gravurParlakligi
+    val parlaklik = Sahne.defter.gravurParlakligi
     val suzgec = remember(parlaklik) { gravurSuzgeci(parlaklik) }
     val arkaPlan = LocalKapakArkaPlani.current
     val kaynaklar = LocalContext.current.resources

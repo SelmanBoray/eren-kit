@@ -1,38 +1,55 @@
 package dev.eren.ajanda.ekran.sahne.bilesen
 
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.unit.dp
+import dev.eren.ajanda.ekran.sahne.cizim.CizimKipi
 import dev.eren.ajanda.ekran.sahne.cizim.KayitCizimi
 import dev.eren.ajanda.ekran.sahne.cizim.cizimAnahtari
+import dev.eren.ajanda.ekran.sahne.tema.Sahne
 
 /**
- * Çizim anahtarından levhanın çizim yuvası: kaydın gerçek çizimi ([KayitCizimi], SAHNE.md §7). Yuva verilen
- * alanı (levhanın "çizim kutusu", §3.2) doldurur; çizim 240 × 160 kutusunu oraya ortalayarak sığdırır.
+ * Çizim anahtarından plaka yuvası ([PlakaYuvasi]): aşama 1'in ara hâli, kaydın vektör çizimi **mürekkep kipinde**
+ * ([KayitCizimi], DEFTER.md §8.5). Aşama 2'de (G2a) bu dosyanın yerine gravür yuvası (`GravurPlakasi`) gelir; imza
+ * (`(String?) -> PlakaYuvasi`) aynı kalırsa çağıran ekranlar ve kart değişmez.
  *
- * - Boyama ([LevhaCizimi.boyama]): taslakta 0 (karakalem), onayda 0 → 1 (§5.4), açık levhada 1.
- * - Canlı parçalar ([LevhaCizimi.canli]) yalnız çağıran açtığında oynar (Bugün'de büyük levha, §5.15);
- *   hareket azaltılmışsa ya da çizim görünmüyorsa `KayitCizimi` kendisi durdurur.
- * - Köpük patlaması ([LevhaCizimi.patlama]) tamamlama anında sürülür (§5.2).
+ * - [PlakaDurumu.boyama] 0: kurşun kipi (taslağın kesikli karakalemi, `kursun`); 1: mürekkep; arası (yalnız Ayrıntı
+ *   kapağı doğrudan çağırırsa) iki kipin çapraz solması. Kart geçmeyi kendisi cepheyle yapar.
+ * - [PlakaDurumu.soluk]: mürekkep kâğıda doğru yarı yarıya açılır (tamamlanmış, iptal, silinen).
+ * - [PlakaDurumu.pul]: 44 dp pul; vektör kendi payını bırakır (gravür kırpılarak doldururdu).
+ * - Canlı parçalar ([PlakaDurumu.canli]) yalnız çağıran açtığında oynar; köpük patlaması [PlakaDurumu.patlama].
  *
  * Bilinmeyen ya da boş anahtar `genel` çizer.
  */
-fun cizimYuvasi(anahtar: String?): LevhaCizimYuvasi {
+fun cizimYuvasi(anahtar: String?): PlakaYuvasi {
     val a = cizimAnahtari(anahtar)
     return { d ->
+        val m = d.murekkep.takeIf { it != Color.Unspecified } ?: Sahne.defter.murekkep
+        val k = d.kagit.takeIf { it != Color.Unspecified } ?: Sahne.defter.kagit
         KayitCizimi(
             anahtar = a,
             ilerleme = d.boyama,
             takim = d.takim,
             canli = d.canli,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().then(if (d.pul) Modifier.padding(4.dp) else Modifier),
+            karakalemRengi = Sahne.defter.kursun,
             patlama = d.patlama,
             imzaOynasin = d.imzaOynasin,
+            kip = CizimKipi.MUREKKEP,
+            murekkep = if (d.soluk) lerp(m, k, SOLUK_ORANI) else m,
+            kagit = k,
         )
     }
 }
 
-private val YUVALAR = HashMap<String, LevhaCizimYuvasi>()
+/** Soluk plakada mürekkebin kâğıda doğru açılma oranı ("karşıtlık ×0.5", DEFTER.md §5.3). */
+private const val SOLUK_ORANI = 0.5f
+
+private val YUVALAR = HashMap<String, PlakaYuvasi>()
 
 /** Aynı anahtar için aynı nesne (yeniden çizimde yuva değişmiş sayılmasın). Anahtar önce kayıttaki karşılığına iner. */
-fun cizimYuvasiOnbellekli(anahtar: String?): LevhaCizimYuvasi =
+fun cizimYuvasiOnbellekli(anahtar: String?): PlakaYuvasi =
     cizimAnahtari(anahtar).let { a -> YUVALAR.getOrPut(a) { cizimYuvasi(a) } }

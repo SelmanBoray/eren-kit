@@ -7,11 +7,16 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -77,12 +82,14 @@ fun GecisKarti(
 ) {
     val cizildi by rememberUpdatedState(onCizildi)
     LaunchedEffect(Unit) { cizildi() }
+    // DEFTER.md §6.14: geçiş bir "devir biletidir": solda delikli koçan kenarı, gövde kâğıt kart.
+    Row(modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+    KocanKenari(Modifier.width(8.dp).fillMaxHeight())
+    KagitKart(Modifier.weight(1f), kayma = kagitKaymasi(baslik), kenar = kartKenari(), sekil = RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp)) {
     Column(
-        modifier
+        Modifier
             .fillMaxWidth()
-            .clip(Sahne.olcu.satir)
-            .background(Sahne.renk.yuz)
-            .padding(start = 16.dp, end = 4.dp, top = 14.dp, bottom = 4.dp),
+            .padding(start = 14.dp, end = 4.dp, top = 14.dp, bottom = 4.dp),
     ) {
         Column(
             Modifier
@@ -113,6 +120,8 @@ fun GecisKarti(
                 .semantics { contentDescription = "$GECIS_TAMAM: $baslik" },
         )
     }
+    }
+    }
 }
 
 /** İçi boş nokta: bilgi (uyarı değil); rengi soluk yazı rengi. */
@@ -122,7 +131,7 @@ private fun BilgiNoktasi() {
         Modifier
             .size(9.dp)
             .clip(CircleShape)
-            .border(2.dp, Sahne.renk.soluk, CircleShape),
+            .border(2.dp, Sahne.defter.kursun, CircleShape),
     )
 }
 
@@ -171,8 +180,10 @@ fun GecisPenceresi(
                     alpha = alfa.value
                 }
                 .widthIn(max = 520.dp)
-                .clip(Sahne.olcu.levha)
-                .background(Sahne.renk.zemin)
+                // Pencere kâğıdı (DEFTER.md §4.3): kagit + doku, 4 dp, golge4.
+                .kagitGolgesi(Sahne.olcu.golge4)
+                .clip(KagitKose)
+                .kagitDokusu()
                 .semantics {
                     paneTitle = baslik
                     gecisOlcegi = olcekSimdi
