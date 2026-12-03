@@ -273,6 +273,7 @@ internal fun KulisinKaynaklari(
             onSil = ::sil,
             onVazgec = { if (!durum.mesgul) durum.onayAcik = false },
             medya = KaynakHesap.medyaVar(durum.kaynaklar),
+            bildirim = KaynakHesap.bildirimVar(durum.kaynaklar),
         )
     }
 }

@@ -74,7 +74,7 @@ data class AltAnahtar(val ad: String, val acik: Boolean, val aciklama: String)
 /** Kaynaklar bölümünün saf hesabı: modelden satırlar, dönüşte neyin değiştiği. */
 object KaynakHesap {
     /** §5.11 sırası; çalan medya telefon kaynaklarının sonunda (KULIS-KAYNAKLAR.md §7.7). */
-    val SIRA = listOf(Kaynak.AJANDA, Kaynak.EKRAN, Kaynak.ADIM, Kaynak.SARJ, Kaynak.MEDYA)
+    val SIRA = listOf(Kaynak.AJANDA, Kaynak.EKRAN, Kaynak.ADIM, Kaynak.SARJ, Kaynak.MEDYA, Kaynak.BILDIRIM)
 
     fun hali(k: KulisKaynaklari, kaynak: Kaynak): KaynakHali = when (kaynak) {
         Kaynak.AJANDA -> KaynakHali.ACIK
@@ -82,6 +82,7 @@ object KaynakHesap {
         Kaynak.ADIM -> k.adim
         Kaynak.SARJ -> k.sarj
         Kaynak.MEDYA -> k.medya
+        Kaynak.BILDIRIM -> bildirimHali(k)
         // PC satırı K5b'de (kanalın durumundan); bu liste onu henüz göstermez.
         Kaynak.PC -> KaynakHali.CIHAZDA_YOK
     }
@@ -94,17 +95,28 @@ object KaynakHesap {
     fun medyaVar(k: KulisKaynaklari): Boolean = k.medya != KaynakHali.CIHAZDA_YOK
 
     /**
+     * Bildirim sayıları kaynağının hâli, motorun durumundan ([KulisKaynaklari.ham]); durumu hiç bildirilmemişse (bu yapıda
+     * yok, eski örnekler) [KaynakHali.CIHAZDA_YOK]: satırı çizilmez.
+     */
+    fun bildirimHali(k: KulisKaynaklari): KaynakHali =
+        k.ham.firstOrNull { it.kaynak == Kaynak.BILDIRIM }?.let { KaynakHali.durumdan(it) } ?: KaynakHali.CIHAZDA_YOK
+
+    /** Bu yapıda bildirim sayıları kaynağı var mı (yoksa satırı çizilmez, silme dökümü onu saymaz). */
+    fun bildirimVar(k: KulisKaynaklari): Boolean = bildirimHali(k) != KaynakHali.CIHAZDA_YOK
+
+    /**
      * Satırlar, [SIRA] ile. Çalan medya bu yapıda yoksa satırı hiç çizilmez (öteki kaynakların "bu telefonda yok"
      * satırı durur: adım sayacı olmayan telefon bunu bilmeli).
      */
     fun satirlar(k: KulisKaynaklari, adimReddedildi: Boolean, bugun: LocalDate, dilim: ZoneId, kisitliAyar: Boolean = false): List<KaynakSatiri> =
-        SIRA.filter { it != Kaynak.MEDYA || medyaVar(k) }.map { satir(k, it, adimReddedildi, bugun, dilim, kisitliAyar) }
+        SIRA.filter { (it != Kaynak.MEDYA || medyaVar(k)) && (it != Kaynak.BILDIRIM || bildirimVar(k)) }.map { satir(k, it, adimReddedildi, bugun, dilim, kisitliAyar) }
 
     fun satir(k: KulisKaynaklari, kaynak: Kaynak, adimReddedildi: Boolean, bugun: LocalDate, dilim: ZoneId, kisitliAyar: Boolean = false): KaynakSatiri {
         val hal = hali(k, kaynak)
         val beri = ilkGun(k, kaynak, dilim)?.let { KaynakMetni.nedenBeri(it, bugun) }
         val izinli = kaynak == Kaynak.EKRAN || kaynak == Kaynak.ADIM || kaynak == Kaynak.MEDYA
         if (kaynak == Kaynak.MEDYA) medyaSatiri(k, hal, beri, bugun, dilim, kisitliAyar)?.let { return it }
+        if (kaynak == Kaynak.BILDIRIM) return bildirimSatiri(k, hal, beri, bugun, dilim, kisitliAyar)
         fun s(denetim: Denetim, acik: Boolean, durum: String?, geriAl: Boolean = false) = KaynakSatiri(
             kaynak = kaynak,
             ad = KaynakMetni.ad(kaynak),
@@ -176,6 +188,50 @@ object KaynakHesap {
         }
     }
 
+    /**
+     * Bildirim sayılarının satırı (EZBER.md §3.2, §8.7). Varsayılan kapalıdır: izin verilince anahtar kapalı gelir ve
+     * sayım kullanıcı açınca başlar.
+     * - Toplanıyor: durum dinleyicinin bağlantısını söyler (bağlı değilse o aradan sonrası bilinmiyor), altında son bir
+     *   günün sayımı ve adların ömrü.
+     * - İzin yok: iznin ne için kullanıldığı ve verme yolu; veri varken izin kapatılmışsa ne zamandan beri sayılmadığı.
+     * - Kapalı: veri yoksa anahtarın ne başlatacağı; varsa öteki kaynaklarla aynı söz.
+     */
+    private fun bildirimSatiri(k: KulisKaynaklari, hal: KaynakHali, beri: String?, bugun: LocalDate, dilim: ZoneId, kisitliAyar: Boolean): KaynakSatiri {
+        val ham = k.ham.firstOrNull { it.kaynak == Kaynak.BILDIRIM }
+        val b = ham?.bildirim
+        fun s(denetim: Denetim, acik: Boolean, durum: String?) = KaynakSatiri(
+            kaynak = Kaynak.BILDIRIM,
+            ad = KaynakMetni.ad(Kaynak.BILDIRIM),
+            aciklama = KaynakMetni.aciklama(Kaynak.BILDIRIM),
+            denetim = denetim,
+            acik = acik,
+            durum = durum,
+            geriAlinabilir = hal == KaynakHali.ACIK || hal == KaynakHali.KAPALI,
+            murekkepli = acik,
+        )
+        return when (hal) {
+            KaynakHali.ACIK -> {
+                val durum = when {
+                    b == null -> beri ?: KaynakMetni.HENUZ_YOK
+                    !b.bagli -> b.sonGorulmeMs?.let { KaynakMetni.bildirimDinleyicisiKopuk(it, bugun, dilim) } ?: KaynakMetni.BILDIRIM_DINLEYICI_BEKLENIYOR
+                    else -> beri ?: KaynakMetni.BILDIRIM_HENUZ_YOK
+                }
+                val teshis = listOfNotNull(b?.let { KaynakMetni.bildirimTeshisi(it.sonGunSayisi, it.sonGunKonusma) }, KaynakMetni.BILDIRIM_ADLAR)
+                s(Denetim.ANAHTAR, true, durum).copy(teshis = teshis.joinToString(" "))
+            }
+            KaynakHali.KAPALI -> s(Denetim.ANAHTAR, false, if (beri != null) KaynakMetni.KAPALI else KaynakMetni.BILDIRIM_ILK_KAPALI)
+            KaynakHali.IZIN_YOK -> s(
+                Denetim.AYARLARDAN_IZIN_VER,
+                false,
+                if (beri != null) KaynakMetni.bildirimSayimiKapandi(ham?.sonToplamaMs, bugun, dilim) else KaynakMetni.BILDIRIM_IZIN_GEREKLI,
+            ).copy(
+                adimlar = listOfNotNull(KaynakMetni.BILDIRIM_ADIM_1, if (kisitliAyar) KaynakMetni.MEDYA_ADIM_KISITLI else null),
+                ikinciDugme = if (kisitliAyar) KaynakMetni.UYGULAMA_BILGISINI_AC else null,
+            )
+            KaynakHali.CIHAZDA_YOK -> s(Denetim.YOK, false, KaynakMetni.cihazdaYok(Kaynak.BILDIRIM))
+        }
+    }
+
     /** İki okuma arasında hâli değişen kaynaklar (dönüşte Kulis'i yenilemek için). */
     fun degisenler(eski: KulisKaynaklari, yeni: KulisKaynaklari): Set<Kaynak> =
         SIRA.filter { hali(eski, it) != hali(yeni, it) }.toSet()
@@ -190,6 +246,12 @@ object KaynakHesap {
         Kaynak.ADIM -> k.copy(adim = hal)
         Kaynak.SARJ -> k.copy(sarj = hal)
         Kaynak.MEDYA -> k.copy(medya = hal)
+        // Bildirimin hâli motorun durumundan okunur: anahtar yalnız açıklığı değiştirir.
+        Kaynak.BILDIRIM -> if (hal == KaynakHali.ACIK || hal == KaynakHali.KAPALI) {
+            k.copy(ham = k.ham.map { d -> if (d.kaynak == Kaynak.BILDIRIM) d.copy(acik = hal == KaynakHali.ACIK) else d })
+        } else {
+            k
+        }
         Kaynak.AJANDA -> k
         Kaynak.PC -> k
     }

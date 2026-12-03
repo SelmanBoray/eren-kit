@@ -89,6 +89,8 @@ internal fun gravuru(k: Kaynak): Int = when (k) {
     Kaynak.SARJ -> KulisGorselleri.KAYNAK_PIL
     // Çalan medyanın kendi gravürü henüz yok: suflör gravürü (sahnenin altından dinleyen) kullanılır.
     Kaynak.MEDYA -> KulisGorselleri.SUFLER
+    // Bildirimlerin kendi gravürü henüz yok: suflör gravürü.
+    Kaynak.BILDIRIM -> KulisGorselleri.SUFLER
     // PC satırının gravürü K5b'de seçilir; şimdilik nötr.
     Kaynak.PC -> KulisGorselleri.SUFLER
 }
@@ -373,7 +375,7 @@ private fun lerpRenk(a: Color, b: Color, t: Float): Color = androidx.compose.ui.
  * azaltta yerinde belirir. Silme sürerken düğmeler kilitli, dışarı dokunmak kapatmaz.
  */
 @Composable
-internal fun SilmeOnayi(mesgul: Boolean, onSil: () -> Unit, onVazgec: () -> Unit, medya: Boolean = false) {
+internal fun SilmeOnayi(mesgul: Boolean, onSil: () -> Unit, onVazgec: () -> Unit, medya: Boolean = false, bildirim: Boolean = false) {
     val r = Sahne.kulisRenk
     val y = Sahne.kulisYazi
     val h = Sahne.hareket
@@ -407,7 +409,7 @@ internal fun SilmeOnayi(mesgul: Boolean, onSil: () -> Unit, onVazgec: () -> Unit
                     Metin(KulisMetin.SIL_ONAYI.substringAfter("? ").trim(), stil = y.govde, renk = r.murekkep)
                     Metin(KaynakMetni.GERI_ALINMAZ, stil = y.govde, renk = r.murekkep)
                     Spacer(Modifier.size(8.dp))
-                    Metin(KaynakMetni.silinecekler(medya), stil = y.kucuk, renk = r.kursun)
+                    Metin(KaynakMetni.silinecekler(medya, bildirim), stil = y.kucuk, renk = r.kursun)
                     Spacer(Modifier.size(20.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)) {
                         KulisDugmesi(KulisMetin.VAZGEC, { if (!mesgul) onVazgec() }, Modifier.testTag(VAZGEC_DUGMESI_ETIKETI), birincil = false)
