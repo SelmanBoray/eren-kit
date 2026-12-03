@@ -1,7 +1,7 @@
 # Ajanda — Rust çekirdek + Kotlin kabuk
 
-Yalnız Android. İş mantığı Rust'ta (`cekirdek/`), ekranlar ve Android API'leri Kotlin'de
-(`android/`). Köprü: [UniFFI](https://mozilla.github.io/uniffi-rs/) 0.32 (proc-macro, Kotlin+JNA).
+İş mantığı Rust'ta (`cekirdek/`), ekranlar ve Android API'leri Kotlin'de
+(`android/`). **iOS/iPadOS:** aynı çekirdek üstünde SwiftUI kabuğu, `ios/` ([ios/README.md](ios/README.md)). Köprü: [UniFFI](https://mozilla.github.io/uniffi-rs/) 0.32 (proc-macro, Kotlin+JNA).
 Sözleşme: `apps/phone/docs/AJANDA.md` (**sürüm 2 ve 3**: kanal v3 ile açılır, v2 servise düşer; v1 servisle
 bağlanmaz, "güncelle" der). **Mimari, iş bölümü ve ikinci dalganın iş parçaları: [MIMARI.md](MIMARI.md).**
 

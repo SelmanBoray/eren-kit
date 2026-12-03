@@ -170,7 +170,19 @@ class GozlemMotoru(
         toplayici.kaynagiSil(k)
         onbellegiBosalt()
         if (k == Kaynak.MEDYA) medyayiYenidenEsle()
+        try {
+            kaynakSilinince?.invoke(k)
+        } catch (e: Exception) {
+            // Ezber'in deposu bu sefer silinemediyse sonraki hesabında kaynağın maddeleri yine düşer.
+        }
     }
+
+    /**
+     * Bir kaynağın verisi silindikten sonra ([kaynagiSil]; "Kulis geçmişini sil" dahil) çağrılır: Ezber kendi deposundan
+     * o kaynağa dayananları siler (`EzberMotoru.kaynakSilindi`). Çağıranın iş parçacığında koşar; atarsa yutulur.
+     */
+    @Volatile
+    var kaynakSilinince: ((Kaynak) -> Unit)? = null
 
     private fun medyayiYenidenEsle() {
         try {
@@ -261,6 +273,43 @@ class GozlemMotoru(
 
     /** Verinin başladığı günden bugüne günlük özetler (en çok [GECMIS_GUN] gün). */
     fun gecmis(): List<GunOzeti> = Toplu(saat()).gecmis()
+
+    /**
+     * Ezber için (`dev.eren.ajanda.ezber`): son [enCokGun] günün (bugün dahil) bütün hesabı, halka ve özetle, eskiden
+     * yeniye. Verinin başladığı günden önceki gün yoktur; biten günler önbellekten gelir.
+     */
+    fun gunSonuclari(enCokGun: Long = GECMIS_GUN): List<GunHesabi.Sonuc> {
+        val t = Toplu(saat())
+        val ilk = t.ilkVeriGunu() ?: return emptyList()
+        val l = ArrayList<GunHesabi.Sonuc>()
+        var g = maxOf(ilk, t.bugun.minusDays(enCokGun))
+        while (!g.isAfter(t.bugun)) {
+            l.add(t.sonuc(g))
+            g = g.plusDays(1)
+        }
+        return l
+    }
+
+    /**
+     * Ezber'in "Unut"u: [eslesir]'e uyan medya adının **oturumlarının** bütün ad satırları (`medya-ad`: başlık, sanatçı)
+     * silinir; oturumun ne zaman çaldığı (`medya`, ad taşımaz) kalır. [yalnizSay] doğruysa silmez, silinecek satırları
+     * sayar (onay penceresi). Toplamayla aynı kilitte. Döner: silinen (ya da silinecek) satır sayısı.
+     */
+    fun medyaAdlariniSil(yalnizSay: Boolean = false, eslesir: (MedyaAdi) -> Boolean): Int {
+        val n = synchronized(toplayici) {
+            val ilk = depo.ilkAn(Defter.MEDYA_AD) ?: return@synchronized 0
+            val oturumlar = kayit.medyaAdlari(ilk, Long.MAX_VALUE).filter(eslesir).map { it.oturum }.toSet()
+            // medya-ad satırının ilk sütunu oturumdur (GozlemKayitlari.medyaYaz).
+            val at = { s: HamSatir -> TsvKacis.coz(s.govde.substringBefore('\t')) in oturumlar }
+            when {
+                oturumlar.isEmpty() -> 0
+                yalnizSay -> depo.oku(Defter.MEDYA_AD, ilk, Long.MAX_VALUE).count(at)
+                else -> depo.ayikla(Defter.MEDYA_AD, at)
+            }
+        }
+        if (!yalnizSay && n > 0) onbellegiBosalt()
+        return n
+    }
 
     // ---- önbellek ------------------------------------------------------------------------------------------------
 

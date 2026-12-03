@@ -98,6 +98,9 @@ interface GozlemDeposu {
      * `null`: bilinmiyor (günlük o kadar geriyi tutmuyor): hepsi değişmiş say.
      */
     fun uzakDegisimler(sonra: Long): List<Aralik>? = null
+
+    /** [at]'ın doğru döndüğü satırları siler (Ezber'in "Unut"u: bir nesnenin ham verisi). Döner: silinen satır sayısı. */
+    fun ayikla(defter: Defter, at: (HamSatir) -> Boolean): Int
 }
 
 /** Uzak defter değişimlerinin kısa günlüğü (depo kilidinde kullanılır). */
@@ -385,6 +388,47 @@ class DosyaGozlemDeposu(private val kok: File) : GozlemDeposu {
         val son = uzakSon
         if (ilk != null && son != null) uzak.ekle(Aralik(ilk.toEpochDay() * GUN_MS, (son.toEpochDay() + 1) * GUN_MS))
     }
+
+    /**
+     * Kova kova: bozuk (ayrıştırılamayan) satır kalır; kalan satırlar geçici dosyaya yazılır, **diske eşitlenir**, sonra
+     * yerine taşınır ([tabloYaz] ile aynı sıra: güç kesilirse kova ya eskidir ya yenidir, boş kalmaz). Kovanın kalan
+     * satırları baştan yazıldığı için defterin kendi yazımı eşitleme bekliyorsa bu da onu karşılar.
+     */
+    @Synchronized
+    override fun ayikla(defter: Defter, at: (HamSatir) -> Boolean): Int {
+        var silinen = 0
+        defterDizini(defter).listFiles()?.filter { it.isFile && it.name.endsWith(".tsv") }?.forEach { f ->
+            val satirlar = f.readLines(Charsets.UTF_8).filter { it.isNotEmpty() }
+            val kalan = satirlar.filterNot { satir ->
+                val sekme = satir.indexOf('\t')
+                val an = if (sekme > 0) satir.substring(0, sekme).toLongOrNull() else null
+                an != null && at(HamSatir(an, satir.substring(sekme + 1)))
+            }
+            if (kalan.size == satirlar.size) return@forEach
+            silinen += satirlar.size - kalan.size
+            if (kalan.isEmpty()) {
+                f.delete()
+                return@forEach
+            }
+            val gecici = File(f.parentFile, f.name + ".yeni")
+            java.io.FileOutputStream(gecici).use { akis ->
+                akis.write(kalan.joinToString("") { "$it\n" }.toByteArray(Charsets.UTF_8))
+                akis.flush()
+                try {
+                    akis.fd.sync()
+                } catch (e: java.io.IOException) {
+                    // eşitlenemedi; taşıma yine atomik
+                }
+            }
+            try {
+                Files.move(gecici.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+            } catch (e: AtomicMoveNotSupportedException) {
+                Files.move(gecici.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
+        }
+        if (silinen > 0) _surum++
+        return silinen
+    }
 }
 
 /** Bellek deposu: testler, önizleme ve örnek veri ([OrnekGozlem]) için. Davranışı [DosyaGozlemDeposu] ile aynı. */
@@ -486,5 +530,16 @@ class BellekGozlemDeposu : GozlemDeposu {
         if (degisti) _surum++
         if (yerelDegisti) _yerel++
         if (uzakSon > uzakBas) uzak.ekle(Aralik(uzakBas, uzakSon))
+    }
+
+    @Synchronized
+    override fun ayikla(defter: Defter, at: (HamSatir) -> Boolean): Int {
+        val liste = defterler[defter] ?: return 0
+        val silinecek = liste.filter(at)
+        if (silinecek.isEmpty()) return 0
+        liste.removeAll(silinecek.toSet())
+        anahtarlar[defter]?.removeAll(silinecek.map { "${it.anMs}\t${it.govde}" }.toSet())
+        _surum++
+        return silinecek.size
     }
 }
