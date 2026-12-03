@@ -83,8 +83,13 @@ object Gozlem {
             // (Medya kaynağı yeniden açılınca ya da silinince dinleyicinin süren oturumları baştan göstermesini motor
             // kendisi ister: MedyaOkuyucu.yenidenEsle.)
             m.kaynakDegisince = { isiAyarla(u, m) }
+            // Kaynağın verisi silinince ("Kulis geçmişini sil" dahil) Ezber'in deposundan da o kaynağa dayananlar gider.
+            // (`kaynagiSil(Kaynak.PC)` de buradan geçer ama Ezber'de etkisizdir: Ezber'in PC'ye dayanan maddesi yok.)
+            m.kaynakSilinince = { k -> dev.eren.ajanda.ezber.Ezber.kaynakSilindi(u, k) }
             // Kulis açılınca PC'nin günlüğü bayatsa arka planda çekilir (çizim beklemez; PcKanali).
             m.kulisAcilinca = { PcKanali.gerekirseCek(u) }
+            m.pcAcilinca = { acik -> PcKanali.ayarIste(u, acik) }
+            m.pcSilinince = { PcKanali.sil(u, SilKapsami.PC) }
         }
     }
 
@@ -168,19 +173,25 @@ object Gozlem {
 class GozlemIsi : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         val u = applicationContext
-        // İki iş: toplama (gözlemin iş parçacığında) ve PC'nin çekilmesi (kendi iş parçacığında; ağ toplamayı ve
-        // Kulis'i bekletmesin). İkisi de bitince iş biter.
+        // İki kol: toplama (gözlemin iş parçacığında) ve ardından Ezber'in günlük hesabı (Ezber'in iş parçacığında);
+        // PC'nin çekilmesi (kendi iş parçacığında; ağ toplamayı ve Kulis'i bekletmesin). İkisi de bitince iş biter.
         val kalan = java.util.concurrent.atomic.AtomicInteger(2)
         val biri = { if (kalan.decrementAndGet() == 0) jobFinished(params, false) }
         Gozlem.yurutucu.execute {
             var motor: GozlemMotoru? = null
+            var ezbereDevredildi = false
             try {
                 motor = Gozlem.motor(u)
                 motor.topla()
+                // Günün ilk çalışmasında Ezber maddeleri, Ezber'in kendi iş parçacığında (Kulis'in işleri bu tek iş
+                // parçacığında onun arkasında beklemesin); bu kol hesap bitince biter. Kendi hatasını yutar.
+                dev.eren.ajanda.ezber.Ezber.gunlukHesapArkada(u) { biri() }
+                ezbereDevredildi = true
             } catch (e: Exception) {
                 Log.w("AjandaGozlem", "periyodik toplama düştü (${e.javaClass.simpleName})")
             } finally {
-                biri()
+                // Ezber'e devredilemediyse (toplama düştü ya da yürütücü reddetti) bu kol burada biter.
+                if (!ezbereDevredildi) biri()
             }
             // Çalışan kaynak kalmadıysa (hepsi kapalı ya da izinsiz) iş iptal edilir; kaynak açılınca ya da
             // uygulama açılınca yeniden kurulur ([Gozlem.kur], [Gozlem.isiAyarla]).

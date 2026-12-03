@@ -86,7 +86,8 @@ class SaatSicramasiTest {
         )
         val satirlar = Defter.entries.associateWith { depo.oku(it, 0, gecmisSonu) }
         for ((d, l) in satirlar) assertTrue("${d.anahtar} defteri boş: senaryo eksik", l.isNotEmpty())
-        val donemler = Kaynak.entries.associateWith { kayit.imlec(it).kapsam }
+        // PC'nin dönemi yoktur (kayıtları kanal çeker; kapsamı `pc_hal`'den): yalnız telefon kaynakları.
+        val donemler = Kaynak.entries.filter { it != Kaynak.PC }.associateWith { kayit.imlec(it).kapsam }
         for ((k, l) in donemler) assertTrue("${k.anahtar} kaynağının dönemi yok: senaryo eksik", l.isNotEmpty())
         assertEquals("her bağlantı ayrı dönemdir", SON_GUN + 1, donemler.getValue(Kaynak.MEDYA).size)
         val gunler = gunSayilari(motor)
@@ -112,7 +113,7 @@ class SaatSicramasiTest {
     /** Hiçbir defterin geçmiş satırı ve hiçbir kaynağın gözlem dönemi düşmedi. */
     private fun hicbirSeySilinmedi(once: Gecmis) {
         for (d in Defter.entries) assertEquals("${d.anahtar} defterinin geçmişi silindi", once.satirlar[d], depo.oku(d, 0, gecmisSonu))
-        for (k in Kaynak.entries) {
+        for (k in once.donemler.keys) {
             val simdi = kayit.imlec(k).kapsam
             val eski = once.donemler.getValue(k)
             for (p in eski.dropLast(1)) assertTrue("${k.anahtar}: $p dönemi düştü (kalan: $simdi)", p in simdi)

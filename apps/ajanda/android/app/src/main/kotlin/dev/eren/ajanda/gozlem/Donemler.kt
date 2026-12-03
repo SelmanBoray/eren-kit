@@ -33,6 +33,8 @@ data class HaftaSayilari(
     val saatliIs: Int? = null,
     /** Biten tarihsiz işler. */
     val tarihsizBiten: Int? = null,
+    /** PC başında ortalama dakika (bitmiş ve PC'den bilinen günler; `GunOzeti.pc`); PC çalışmıyorsa `null`. */
+    val pcDk: Int? = null,
 )
 
 /** Haftaya kendiliğinden verilen ad ve kısa gerekçesi. [anahtar] arayüzün simge/renk seçimi içindir (değişmez). */
@@ -79,6 +81,7 @@ object Hafta {
             erteleme = top { it.erteleme },
             ilkElAlmaDk = medyan(biten.mapNotNull { it.ilkElAlmaDk }),
             sonKullanimDk = medyan(biten.mapNotNull { it.sonKullanimDk }),
+            pcDk = ort { it.pc?.dk },
         )
     }
 

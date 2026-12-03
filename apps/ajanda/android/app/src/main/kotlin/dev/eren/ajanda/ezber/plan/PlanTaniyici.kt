@@ -1,0 +1,193 @@
+package dev.eren.ajanda.ezber.plan
+
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
+
+/**
+ * Tek iletinin çözümü: bulunan zaman seçenekleri, işaretler ve tek ileti kararı. Metni taşımaz;
+ * [ifade] yalnız iletideki zaman ifadesidir (en çok 40 karakter).
+ */
+class IletiCozumu internal constructor(
+    /** Referanstan sonra ve ufuk içinde kalan gün x saat seçenekleri, sıralı. */
+    val secenekler: List<LocalDateTime>,
+    /** Saat söylenmediyse ufuk içindeki gün(ler). */
+    val gunler: List<LocalDate>,
+    /** İletide söylenen saat(ler) (gün parçası uygulanmış). */
+    val saatler: List<LocalTime>,
+    val gunBolumu: GunBolumu?,
+    /** Bir gün ifadesi (göreli, hafta günü ya da tarih) bulundu. */
+    val gunSoylendi: Boolean,
+    /** Bir saat ifadesi bulundu (geçersiz ya da geçmiş olsa bile). */
+    val saatSoylendi: Boolean,
+    /** Kesinliği engelleyen zaman belirsizlikleri. */
+    val zamanEngelleri: Set<Gerekce>,
+    internal val bayraklar: Set<ZamanBayragi>,
+    internal val isaretler: Set<Isaret>,
+    val etkinlik: Etkinlik?,
+    val yerTuru: YerTuru?,
+    val ifade: String,
+) {
+    internal val onay get() = Isaret.ONAY_GUCLU in isaretler || Isaret.ONAY_ZAYIF in isaretler
+    internal val ret get() = Isaret.RET in isaretler
+
+    /** İletinin konusu plan olamaz: gizli içerik, şaka, aktarma, geçmiş, çelişkili zaman. */
+    internal val engelli
+        get() = Isaret.GIZLI in isaretler || Isaret.SAKA in isaretler || Isaret.AKTARMA in isaretler ||
+            Isaret.GECMIS in isaretler || ZamanBayragi.GECMIS in bayraklar || ZamanBayragi.CELISKI in bayraklar
+
+    /** Ortak bir eyleme işaret: öneri, davet, zaman sorusu, buluşma fiili, etkinlik ya da buluşma onayı. */
+    internal val ortak
+        get() = Isaret.ONERI in isaretler || Isaret.DAVET_SORUSU in isaretler || Isaret.ZAMAN_SORUSU in isaretler ||
+            Isaret.BULUSMA in isaretler || Isaret.ONAY_GUCLU in isaretler || etkinlik != null
+
+    /** Teklif: soru ya da öneri; ya da fiilsiz etkinlik ("yarın 3te kahve"). */
+    internal val teklif
+        get() = Isaret.SORU in isaretler || Isaret.ONERI in isaretler ||
+            (etkinlik != null && !onay && Isaret.BASKA_EYLEM !in isaretler)
+
+    /** Teklif yalnız müsaitlik soruyor; etkinlik ya da öneri yok. */
+    internal val yalnizMusaitlik
+        get() = Isaret.MUSAITLIK in isaretler && etkinlik == null && Isaret.ONERI !in isaretler
+
+    val tekSecenek: LocalDateTime? get() = if (zamanEngelleri.isEmpty()) secenekler.singleOrNull() else null
+}
+
+/** Tek ileti kararı (bağlamsız). */
+internal class TekKarar(val sinif: PlanSinifi?, val gerekceler: Set<Gerekce>, val teklifMi: Boolean)
+
+/**
+ * Modelsiz Türkçe plan tanıyıcı (§4.2). Saf ve durumsuz; konuşma bağlamı [PlanTakipcisi]'ndedir.
+ * Referans an her zaman iletinin kendi anıdır; [saatDilimi] Türkiye için Europe/Istanbul (yaz saati yok).
+ */
+class PlanTaniyici(
+    val saatDilimi: ZoneId = ZoneId.of("Europe/Istanbul"),
+    /** Çözülen an referanstan en çok bu kadar gün ileride olabilir (§4.2 adım 3). */
+    val ufukGun: Long = 60,
+) {
+    fun coz(metin: String, an: Instant): IletiCozumu {
+        val m = Hazirlik.hazirla(metin)
+        val ref = an.atZone(saatDilimi)
+        val okuma = ZamanOkuyucu.oku(m, ref)
+        val isaretler = BaglilikOkuyucu.oku(m)
+        val bayrak = okuma.bayraklar.toMutableSet()
+        val engel = mutableSetOf<Gerekce>()
+
+        val saatKumeleri = okuma.saatler.mapNotNull { s ->
+            val sec = ZamanOkuyucu.saatSecenekleri(s.saat, s.dakika, ZamanOkuyucu.bolumBul(s, okuma.bolumler), s.yirmiDort)
+            if (sec == null) bayrak += ZamanBayragi.CELISKI
+            sec
+        }
+        if (saatKumeleri.any { it.size > 1 }) engel += Gerekce.BELIRSIZ_SAAT
+        if (saatKumeleri.map { it.toSet() }.distinct().size > 1) engel += Gerekce.COKLU_ZAMAN
+        val saatler = saatKumeleri.flatten().distinct()
+
+        val gunKumeleri = okuma.gunler.map { it.tarihler }
+        if (okuma.gunler.any { it.belirsiz }) engel += Gerekce.BELIRSIZ_GUN
+        if (gunKumeleri.map { it.toSet() }.distinct().size > 1) engel += Gerekce.COKLU_ZAMAN
+        if (ZamanBayragi.GECE_YARISI in bayrak) engel += Gerekce.GECE_YARISI
+        if (ZamanBayragi.ARALIK in bayrak) engel += Gerekce.ARALIK
+        if (ZamanBayragi.NOKTA_BELIRSIZ in bayrak) engel += Gerekce.BELIRSIZ_SAAT
+        if (ZamanBayragi.BELIRSIZ_GUN in bayrak) engel += Gerekce.BELIRSIZ_GUN
+        if (ZamanBayragi.BULANIK_GUN in bayrak && okuma.gunler.isNotEmpty()) engel += Gerekce.BELIRSIZ_GUN
+
+        val gunIfadesi = okuma.gunler.isNotEmpty() || bayrak.any {
+            it == ZamanBayragi.BULANIK_GUN || it == ZamanBayragi.BELIRSIZ_GUN || it == ZamanBayragi.GECMIS ||
+                it == ZamanBayragi.CELISKI
+        }
+        var gunler = gunKumeleri.flatten().distinct()
+        if (!gunIfadesi && saatler.isNotEmpty()) {
+            // Gün söylenmedi: bugün sayılır ama asla kesin olmaz.
+            gunler = listOf(ref.toLocalDate())
+            engel += Gerekce.GUN_SOYLENMEDI
+        }
+
+        val sinir = ref.plusDays(ufukGun)
+        val secenekler = gunler.flatMap { g -> saatler.map { LocalDateTime.of(g, it) } }
+            .filter { val z = it.atZone(saatDilimi); z.isAfter(ref) && !z.isAfter(sinir) }
+            .distinct().sorted()
+        val gecerliGunler = gunler
+            .filter { !it.isBefore(ref.toLocalDate()) && !it.isAfter(sinir.toLocalDate()) }
+            .distinct().sorted()
+
+        val araliklar = okuma.gunler.map { it.aralik } + okuma.saatler.map { it.aralik }
+        return IletiCozumu(
+            secenekler = secenekler,
+            gunler = gecerliGunler,
+            saatler = saatler,
+            gunBolumu = okuma.bolumler.map { it.bolum }.distinct().singleOrNull(),
+            gunSoylendi = okuma.gunler.isNotEmpty(),
+            saatSoylendi = okuma.saatler.isNotEmpty() || ZamanBayragi.CELISKI in bayrak,
+            zamanEngelleri = engel,
+            bayraklar = bayrak,
+            isaretler = isaretler,
+            etkinlik = Sozluk.etkinlik(m.duz),
+            yerTuru = Sozluk.yerTuru(m.duz),
+            ifade = ifadeKes(m.ham, araliklar),
+        )
+    }
+
+    /**
+     * Bağlamsız karar (§4.3 yol A ve fişler). Kesin: gün ve saat tek ve açık, buluşma onayı (ya da etkinlikli
+     * kabul), teklif, ret, koşul ve başka eylem yok, grup değil.
+     */
+    internal fun karar(c: IletiCozumu, grup: Boolean): TekKarar {
+        val i = c.isaretler
+        if (c.engelli || c.ret) return TekKarar(null, emptySet(), false)
+        val zamanli = c.secenekler.isNotEmpty()
+        val gunlu = !c.saatSoylendi && c.gunler.isNotEmpty()
+        val gerekce = c.zamanEngelleri.toMutableSet()
+
+        if (c.teklif) {
+            if (!c.ortak) return TekKarar(null, emptySet(), false)
+            // "derse sen gidiyor musun": soru karşı tarafın kendi eylemini soruyor, ortak plan önermiyor.
+            val davet = Isaret.ONERI in i || Isaret.DAVET_SORUSU in i || Isaret.ZAMAN_SORUSU in i
+            if (Isaret.BASKA_EYLEM in i && !davet) return TekKarar(null, emptySet(), false)
+            gerekce += Gerekce.TEKLIF_ONAYSIZ
+            if (Isaret.KOSUL in i) gerekce += Gerekce.KOSUL
+            return when {
+                zamanli -> TekKarar(PlanSinifi.FIS, gerekce, true)
+                gunlu -> TekKarar(PlanSinifi.GUN_FISI, gerekce, true)
+                else -> TekKarar(null, emptySet(), false)
+            }
+        }
+        if (c.onay) {
+            if (Isaret.BASKA_EYLEM in i) return TekKarar(null, emptySet(), false)
+            val guclu = Isaret.ONAY_GUCLU in i
+            if (zamanli) {
+                if (Isaret.KOSUL in i) gerekce += Gerekce.KOSUL
+                if (!guclu && c.etkinlik == null) gerekce += Gerekce.ZAYIF_ONAY
+                if (grup) gerekce += Gerekce.GRUP
+                val kesin = c.tekSecenek != null && gerekce.isEmpty()
+                return TekKarar(if (kesin) PlanSinifi.KESIN else PlanSinifi.FIS, gerekce, false)
+            }
+            if (gunlu && (guclu || c.etkinlik != null)) return TekKarar(PlanSinifi.GUN_FISI, gerekce, false)
+            return TekKarar(null, emptySet(), false)
+        }
+        if (Isaret.KOSUL in i && c.ortak && Isaret.BASKA_EYLEM !in i) {
+            gerekce += Gerekce.KOSUL
+            return when {
+                zamanli -> TekKarar(PlanSinifi.FIS, gerekce, false)
+                gunlu -> TekKarar(PlanSinifi.GUN_FISI, gerekce, false)
+                else -> TekKarar(null, emptySet(), false)
+            }
+        }
+        return TekKarar(null, emptySet(), false)
+    }
+
+    private fun ifadeKes(ham: String, araliklar: List<Aralik>): String {
+        if (araliklar.isEmpty()) return ""
+        val bas = araliklar.minOf { it.bas }
+        val son = araliklar.maxOf { it.son }
+        val butun = ham.substring(bas, son).trim()
+        if (butun.length <= IFADE_SINIRI) return butun
+        return araliklar.sortedBy { it.bas }.joinToString(" ") { ham.substring(it.bas, it.son).trim() }
+            .take(IFADE_SINIRI).trim()
+    }
+
+    companion object {
+        const val IFADE_SINIRI = 40
+    }
+}

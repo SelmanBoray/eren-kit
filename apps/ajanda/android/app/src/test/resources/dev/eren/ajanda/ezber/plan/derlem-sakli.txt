@@ -1,0 +1,442 @@
+# Plan tanıyıcı derlemi: SAKLI küme (ayar yapılmadan, tanıyıcı yazılmadan önce yazıldı; sonuçlarına bakıp kural değiştirilmez).
+# Tamamen sentetik: gerçek kişi, gerçek ileti, numara, adres yok.
+#
+# Biçim:
+#   == <kimlik> [grup] [ref=YYYY-MM-DDTHH:MM]     yeni örnek; varsayılan ref 2026-12-03T14:00 (perşembe), Europe/Istanbul
+#   <G> [+dk]: <ileti>                             G: K karşı taraf, K2 grupta ikinci kişi, B ben (kullanıcı), U bilinmiyor
+#                                                  +dk: önceki iletiden sonra geçen dakika (varsayılan 2)
+#   => KESIN YYYY-MM-DD HH:MM | FIS | GUN | YOK    gerçek durum (kuralların değil, okuyan insanın yargısı)
+#
+# Etiket anlamı: KESIN = yapılmış plan, kullanıcı taraf, tek ve açık gün+saat. FIS = gün+saatli ama kesin olmayan
+# (teklif, koşullu, belirsiz saat, grup). GUN = saatsiz plan. YOK = önerilecek plan yok.
+
+== h001
+K: tamam yarin 4te kahvecide gorusuruz
+=> KESIN 2026-12-04 16:00
+
+== h002
+K: Anlaştık, cumartesi 19:30'da sinemanın önündeyim
+=> KESIN 2026-12-05 19:30
+
+== h003
+K: ok cuma 13:00 gibi bulusuruz
+=> KESIN 2026-12-04 13:00
+
+== h004
+K: Süper, pazar 11:00'de kahvaltıda görüşürüz
+=> KESIN 2026-12-06 11:00
+
+== h005
+K: tmm yarın akşam 8de bekliyorum
+=> KESIN 2026-12-04 20:00
+
+== h006
+K: yarin 3te kahve icelim mi?
+B: olur
+=> KESIN 2026-12-04 15:00
+
+== h007
+B: cumartesi 17:00'de halı saha var gelir misin
+K +20: gelirim
+=> KESIN 2026-12-05 17:00
+
+== h008
+K: tamamdır öbür gün saat 14:00'te ofiste olurum
+=> KESIN 2026-12-05 14:00
+
+== h009
+K: Tamam o zaman bugün 18:30 da görüşürüz
+=> KESIN 2026-12-03 18:30
+
+== h010
+K: 👍 yarın 10:00'da toplantıda görüşürüz
+=> KESIN 2026-12-04 10:00
+
+== h011
+K: haftaya cumartesi aksam 9da yemek?
+B +5: tamamdır
+=> KESIN 2026-12-12 21:00
+
+== h012
+K: Tamam, 12 aralık 15.00'te konserde buluşuruz
+=> KESIN 2026-12-12 15:00
+
+== h013
+K: olur pazartesi oglen 1de yemekte gorusuruz
+=> KESIN 2026-12-07 13:00
+
+== h014
+K: salı 16:00 etüt olur mu
+B +3: olur görüşürüz
+=> KESIN 2026-12-08 16:00
+
+== h015
+K: tamam carsamba 20:00 macta gorusuruz
+=> KESIN 2026-12-09 20:00
+
+== h016
+K: Bugün 5 buçukta oradayım
+=> KESIN 2026-12-03 17:30
+
+== h017
+B: yarin saat 2de antrenman var, gelcen mi?
+K +10: gelcem
+=> KESIN 2026-12-04 14:00
+
+== h018
+K: ok see you yarın 3te
+=> KESIN 2026-12-04 15:00
+
+== h019
+K: Tamam, 8 Aralık 19:00 da tiyatroda görüşürüz
+=> KESIN 2026-12-08 19:00
+
+== h020
+K: Cuma 21:00 konser, bilet aldım geliyor musun?
+B +4: geliyorum
+=> KESIN 2026-12-04 21:00
+
+== h021
+K: tamamdir 16:00'da gorusuruz
+=> KESIN 2026-12-03 16:00
+
+== h022
+K: Anlaştık yarın 9:30'da kahvaltı
+=> KESIN 2026-12-04 09:30
+
+== h023
+K: pazar 15:00 sinema?
+B +1: 👍
+=> KESIN 2026-12-06 15:00
+
+== h024
+K: tamam yarın saat dörtte görüşürüz
+=> KESIN 2026-12-04 16:00
+
+== h025
+K: yarın 3te kahve?
+K +6: tamam görüşürüz
+=> FIS
+
+== h026
+K: yarin 3te kahve icelim mi
+=> FIS
+
+== h027
+K: cumartesi 8de yemek?
+=> FIS
+
+== h028
+K: tamam yarın 8de görüşürüz
+=> FIS
+
+== h029
+K: müsaitsen yarın 4te uğrarım
+=> FIS
+
+== h030
+K: belki pazar 14:00'te maça gideriz
+=> FIS
+
+== h031 grup
+K: tamam cumartesi 17:00 halı saha
+=> FIS
+
+== h032
+K: Haftaya salı 15:00'te toplantı yapalım mı?
+=> FIS
+
+== h033
+K: perşembe 3te etüt var gelir misin
+=> FIS
+
+== h034
+K: yarın 3 ile 5 arası uğrayabilir misin
+=> FIS
+
+== h035
+K: 3te kahve?
+=> FIS
+
+== h036
+K: Yarın 15:00 olur mu
+=> FIS
+
+== h037
+K: yarın 3te kahve?
+K +40: ?
+=> FIS
+
+== h038
+K: tamam yarın 3te görüşürüz inşallah
+=> KESIN 2026-12-04 15:00
+
+== h039
+K: cumartesi 3 gibi bize gelsene
+=> FIS
+
+== h040
+K: yarın akşam 7 buçukta sinemaya gidelim
+=> FIS
+
+== h041
+K: Ok, yarın 4te ama biraz geç kalabilirim
+=> KESIN 2026-12-04 16:00
+
+== h042
+K: pazar 9da kahvaltı yapalım mı
+=> FIS
+
+== h043 grup
+K: yarin 20:00 mac izleyelim mi
+B +3: olur
+=> FIS
+
+== h044
+K: cuma 18:00de dersten sonra gorusmek ister misin
+=> FIS
+
+== h045
+K: yarın 3te mi 4te mi
+=> FIS
+
+== h046
+K: yarın görüşürüz
+=> GUN
+
+== h047
+K: cumartesi kahve içelim mi
+=> GUN
+
+== h048
+K: tamam pazar akşam görüşürüz
+=> GUN
+
+== h049
+K: haftaya cuma bize gel
+=> GUN
+
+== h050
+K: öbür gün sinemaya gidelim mi
+=> GUN
+
+== h051
+K: tamam yarin bekliyorum
+=> GUN
+
+== h052
+K: yarın kahve?
+B +2: olur
+=> GUN
+
+== h053
+K: Pazartesi toplantıda görüşürüz
+=> GUN
+
+== h054
+K: 15 aralıkta konser var gelir misin
+=> GUN
+
+== h055
+K: yarın 3te dişçiye gidiyorum
+=> YOK
+
+== h056
+K: dün 3te kahve içtik çok güzeldi
+=> YOK
+
+== h057
+K: geçen cumartesi 8de buluşmuştuk ya
+=> YOK
+
+== h058
+K: yarın 3te toplantım var o yüzden gelemem
+=> YOK
+
+== h059
+K: tamam yarın 3te gelemem ama cumartesi bakarız
+=> YOK
+
+== h060
+K: iptal, yarın 3te olmuyor
+=> YOK
+
+== h061
+U: Kargonuz yarın 14:00-18:00 arası teslim edilecektir
+=> YOK
+
+== h062
+U: Doğrulama kodunuz 4821. Yarın 15:30'a kadar geçerlidir
+=> YOK
+
+== h063
+K: haha tabii canım yarın 3te görüşürüz 😂
+=> YOK
+
+== h064
+K: yarın 3te dünya bitiyormuş tamam mı
+=> YOK
+
+== h065
+K: annem yarın 3te gelecek
+=> YOK
+
+== h066
+K: Ali dedi ki yarın 3te görüşürüz
+=> YOK
+
+== h067
+K: tamam ben de 3te çıktım evden
+=> YOK
+
+== h068
+K: saat 3 oldu hala gelmedin
+=> YOK
+
+== h069
+K: yarın hava 15 derece olacakmış tamam mı
+=> YOK
+
+== h070
+K: maç 3-1 bitti süper
+=> YOK
+
+== h071
+K: toplantı 14:00'te başladı
+=> YOK
+
+== h072
+K: bir ara kahve içelim
+=> YOK
+
+== h073
+K: hafta sonu görüşürüz
+=> YOK
+
+== h074
+K: müsait olunca yazarım
+=> YOK
+
+== h075
+K: tamam 5 dk sonra oradayım
+=> YOK
+
+== h076
+K: fatura son ödeme 15.12
+=> YOK
+
+== h077
+K: Tamam 2 tane alırım
+=> YOK
+
+== h078
+K: yarın 3 kişi geliyoruz tamam mı
+=> GUN
+
+== h079
+K: Bu salı 3te görüşmüştük ya
+=> YOK
+
+== h080
+K: Bu salı 3te görüşürüz
+=> FIS
+
+== h081
+K: yarın 3te mi? hayır olmaz
+=> YOK
+
+== h082
+K: yarın 3te görüşürüz dersem yalan olur
+=> YOK
+
+== h083
+K: Tamam 1530 da hazır olur
+=> YOK
+
+== h084
+U: Siparişiniz yarın 10:00'da kargoya verilecek
+=> YOK
+
+== h085
+U: Randevunuz 05.12.2026 saat 14:30 için onaylanmıştır
+=> FIS
+
+== h086
+K: 2/3 tamam
+=> YOK
+
+== h087
+K: yarın sınav 3te başlıyor bol şans
+=> YOK
+
+== h088
+K: görüşürüz
+=> YOK
+
+== h089
+K: tamam
+=> YOK
+
+== h090
+K: yarin 3te gorusme olacak, hazir ol
+=> FIS
+
+== h091
+K: Yarın 3'te uçağım kalkıyor, görüşürüz
+=> YOK
+
+== h092
+K: yarın 9da sınavım var dua et
+=> YOK
+
+== h093
+K: cumartesi 20:00'de nişanım var gelemiyorum
+=> YOK
+
+== h094
+K: yarın 3te gelir misin diye sordu
+=> YOK
+
+== h095
+K: Eğer yarın 3te gelirsen görüşürüz
+=> FIS
+
+== h096
+K: yarın 3'te görüşürüz demiştin, unutma
+=> FIS
+
+== h097
+K: Tamam bugün 11de görüşürüz
+=> FIS
+
+== h098
+K: yarın 3te kahve?
+B +5: olmaz yarın işim var
+=> FIS
+
+== h099
+K: cumartesi 8de yemek?
+K +30: ya da 9da
+B +4: olur
+=> FIS
+
+== h100
+B: yarın 15:00 kahve olur mu
+K +900: olur
+=> KESIN 2026-12-04 15:00
+
+== h101 ref=2026-12-04T00:40
+K: tamam yarın 3te görüşürüz
+=> FIS
+
+== h102 ref=2026-12-31T20:00
+K: tamam yarın 13:00'te görüşürüz
+=> KESIN 2027-01-01 13:00
+
+== h103 ref=2026-12-31T20:00
+K: 2 ocak 14:00 toplantıda görüşürüz
+=> KESIN 2027-01-02 14:00
+
+== h104 ref=2027-02-27T18:00
+K: tamam pazartesi 14:00te gorusuruz
+=> KESIN 2027-03-01 14:00

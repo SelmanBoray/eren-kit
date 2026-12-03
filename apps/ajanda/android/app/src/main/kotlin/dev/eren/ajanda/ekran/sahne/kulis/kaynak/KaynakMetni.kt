@@ -90,6 +90,7 @@ object KaynakMetni {
         Kaynak.ADIM -> KulisMetin.ADIMLAR
         Kaynak.SARJ -> KulisMetin.SARJ
         Kaynak.MEDYA -> KulisMetin.CALAN_MEDYA
+        Kaynak.PC -> k.ad
     }
 
     fun aciklama(k: Kaynak): String = when (k) {
@@ -98,6 +99,7 @@ object KaynakMetni {
         Kaynak.ADIM -> ADIM_ACIKLAMASI
         Kaynak.SARJ -> SARJ_ACIKLAMASI
         Kaynak.MEDYA -> MEDYA_ACIKLAMASI
+        Kaynak.PC -> k.aciklama
     }
 
     fun cihazdaYok(k: Kaynak): String = when (k) {
@@ -106,6 +108,7 @@ object KaynakMetni {
         Kaynak.SARJ -> "Bu telefon şarj bilgisini vermiyor."
         Kaynak.AJANDA -> "Ajanda kayıtları şu an okunamıyor."
         Kaynak.MEDYA -> "Bu telefon çalan medyayı vermiyor."
+        Kaynak.PC -> "Eren servisiyle eşleşmedi."
     }
 
     /** "bugün 18:40'tan", "dün 18:40'tan", "9 Mart 18:40'tan" (o günün saatiyle). */
