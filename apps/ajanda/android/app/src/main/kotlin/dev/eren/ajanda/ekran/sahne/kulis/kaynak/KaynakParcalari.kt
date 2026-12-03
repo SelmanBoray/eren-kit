@@ -65,10 +65,11 @@ import dev.eren.ajanda.ekran.sahne.kulis.KulisDugmesi
 import dev.eren.ajanda.ekran.sahne.kulis.KulisGorselleri
 import dev.eren.ajanda.ekran.sahne.kulis.KulisKose
 import dev.eren.ajanda.ekran.sahne.kulis.KulisMetin
+import dev.eren.ajanda.ekran.sahne.tema.kagit
+import dev.eren.ajanda.ekran.sahne.tema.kagitHizli
+import dev.eren.ajanda.ekran.sahne.tema.kulisRenk
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
-import dev.eren.ajanda.ekran.sahne.tema.kagit
-import dev.eren.ajanda.ekran.sahne.tema.kulisRenk
 import dev.eren.ajanda.gozlem.Kaynak
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch

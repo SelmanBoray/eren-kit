@@ -52,13 +52,13 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.eren.ajanda.R
-import dev.eren.ajanda.ekran.sahne.bilesen.dosemeFircasi
-import dev.eren.ajanda.ekran.sahne.bilesen.kagitDokusu as ortakKagitDokusu
+import dev.eren.ajanda.ekran.sahne.kagit.dosemeFircasi
+import dev.eren.ajanda.ekran.sahne.kagit.kagitDokusu as ortakKagitDokusu
+import dev.eren.ajanda.ekran.sahne.tema.kulisRenk
 import dev.eren.ajanda.ekran.sahne.tema.KulisRenkleri
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
-import dev.eren.ajanda.ekran.sahne.tema.kulisRenk
+import dev.eren.ajanda.R
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.util.Locale
@@ -124,19 +124,19 @@ object KulisGorselleri {
 }
 
 /*
- * Ortak kâğıt malzemesi DEFTER.md §4 ile `bilesen/Kagit.kt`'ye taşındı. Aşağıdaki adlar Kulis kodu (ve Kulis'i içe
- * aktaran öteki dosyalar) değişmeden derlensin diye yalnız yönlendirir; D5 Kulis'i ortak adlara bağlayınca kalkar.
+ * Kâğıt malzemesi `ekran/sahne/kagit/Kagit.kt`'dedir (Kulis ve Ezber sayfası paylaşır; Sahne kullanmaz, KULIS.md
+ * §1.1). Aşağıdaki adlar Kulis kodunun eski adlarıdır ve oraya yönlendirir.
  */
 
-/** Kulis köşesi: 4 dp (= [dev.eren.ajanda.ekran.sahne.bilesen.KagitKose]). */
-val KulisKose = dev.eren.ajanda.ekran.sahne.bilesen.KagitKose
+/** Kulis köşesi: 4 dp (= [dev.eren.ajanda.ekran.sahne.kagit.KagitKose]). */
+val KulisKose = dev.eren.ajanda.ekran.sahne.kagit.KagitKose
 
-/** Bkz. [dev.eren.ajanda.ekran.sahne.bilesen.gravurSuzgeci]. */
+/** Bkz. [dev.eren.ajanda.ekran.sahne.kagit.gravurSuzgeci]. */
 fun gravurSuzgeci(parlaklik: Float, koyu: Color = KulisRenkleri.GravurKoyu, acik: Color = KulisRenkleri.GravurAcik): ColorFilter =
-    dev.eren.ajanda.ekran.sahne.bilesen.gravurSuzgeci(parlaklik, koyu, acik)
+    dev.eren.ajanda.ekran.sahne.kagit.gravurSuzgeci(parlaklik, koyu, acik)
 
-/** Bkz. [dev.eren.ajanda.ekran.sahne.bilesen.parlaklikSuzgeci]. */
-fun parlaklikSuzgeci(parlaklik: Float): ColorFilter? = dev.eren.ajanda.ekran.sahne.bilesen.parlaklikSuzgeci(parlaklik)
+/** Bkz. [dev.eren.ajanda.ekran.sahne.kagit.parlaklikSuzgeci]. */
+fun parlaklikSuzgeci(parlaklik: Float): ColorFilter? = dev.eren.ajanda.ekran.sahne.kagit.parlaklikSuzgeci(parlaklik)
 
 /** Görselin parlaklığını saydamlığa çevirir: beyaz saydam, siyah dolu (mürekkep maskesi, §3.2 damga). */
 private val PARLAKLIK_SAYDAMLIGA = ColorFilter.colorMatrix(
@@ -150,7 +150,7 @@ private val PARLAKLIK_SAYDAMLIGA = ColorFilter.colorMatrix(
     ),
 )
 
-/** Bkz. [dev.eren.ajanda.ekran.sahne.bilesen.kagitDokusu]. */
+/** Bkz. [dev.eren.ajanda.ekran.sahne.kagit.kagitDokusu]. */
 @Composable
 fun Modifier.kagitDokusu(zemin: Color = Sahne.kulisRenk.kagit, doku: Float = 1f, kayma: Offset = Offset.Zero): Modifier =
     ortakKagitDokusu(zemin, doku, kayma)
@@ -168,23 +168,23 @@ fun Modifier.kulisGreni(): Modifier {
     }
 }
 
-/** Bkz. [dev.eren.ajanda.ekran.sahne.bilesen.KagitKart] (varsayılanları Kulis'in kartıdır). */
+/** Bkz. [dev.eren.ajanda.ekran.sahne.kagit.KagitKart] (varsayılanları Kulis'in kartıdır). */
 @Composable
 fun KagitKart(
     modifier: Modifier = Modifier,
     egim: Float = 0f,
     icerik: @Composable BoxScope.() -> Unit,
-) = dev.eren.ajanda.ekran.sahne.bilesen.KagitKart(modifier = modifier, egim = egim, icerik = icerik)
+) = dev.eren.ajanda.ekran.sahne.kagit.KagitKart(modifier = modifier, egim = egim, icerik = icerik)
 
-/** Bkz. [dev.eren.ajanda.ekran.sahne.bilesen.YirtikKenar]. */
+/** Bkz. [dev.eren.ajanda.ekran.sahne.kagit.YirtikKenar]. */
 @Composable
 fun YirtikKenar(modifier: Modifier = Modifier, zemin: Color = Sahne.kulisRenk.kagit, doku: Float = 1f) =
-    dev.eren.ajanda.ekran.sahne.bilesen.YirtikKenar(modifier, zemin, doku)
+    dev.eren.ajanda.ekran.sahne.kagit.YirtikKenar(modifier, zemin, doku)
 
-/** Bkz. [dev.eren.ajanda.ekran.sahne.bilesen.KocanKenari]. */
+/** Bkz. [dev.eren.ajanda.ekran.sahne.kagit.KocanKenari]. */
 @Composable
 fun KocanKenari(modifier: Modifier = Modifier, zemin: Color = Sahne.kulisRenk.kagitKart) =
-    dev.eren.ajanda.ekran.sahne.bilesen.KocanKenari(modifier, zemin)
+    dev.eren.ajanda.ekran.sahne.kagit.KocanKenari(modifier, zemin)
 
 /**
  * Damga (§3.2, §5.9): K10 çerçeve + yazı, ikisi birlikte K10b mürekkep dokusuyla maskelenir; renk kırmızı kalem
@@ -246,7 +246,7 @@ fun Damga(
     }
 }
 
-/** Bkz. [dev.eren.ajanda.ekran.sahne.bilesen.Gravur]. */
+/** Bkz. [dev.eren.ajanda.ekran.sahne.kagit.Gravur]. */
 @Composable
 fun Gravur(
     @DrawableRes id: Int,
@@ -255,7 +255,7 @@ fun Gravur(
     contentScale: ContentScale = ContentScale.Crop,
     alignment: Alignment = Alignment.Center,
     parlaklik: Float = Sahne.kulisRenk.gravurParlakligi,
-) = dev.eren.ajanda.ekran.sahne.bilesen.Gravur(id, modifier, aciklama, contentScale, alignment, parlaklik)
+) = dev.eren.ajanda.ekran.sahne.kagit.Gravur(id, modifier, aciklama, contentScale, alignment, parlaklik)
 
 /**
  * Kapakların çözülmüş hâli, süreç boyu (en son kullanılan [EN_COK] kapak: açık gün ve iki komşusu). Kapaklar

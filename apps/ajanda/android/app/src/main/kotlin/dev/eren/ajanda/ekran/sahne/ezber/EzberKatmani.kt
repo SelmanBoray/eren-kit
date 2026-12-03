@@ -29,8 +29,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.core.view.WindowCompat
 import dev.eren.ajanda.ekran.sahne.kulis.KulisKaynaklari
 import dev.eren.ajanda.ekran.sahne.kulis.KulisUstBaglami
-import dev.eren.ajanda.ekran.sahne.tema.Sahne
+import dev.eren.ajanda.ekran.sahne.tema.defter
 import dev.eren.ajanda.ekran.sahne.tema.kagit
+import dev.eren.ajanda.ekran.sahne.tema.Sahne
 
 /** [KulisUstBaglami.acikKatman] anahtarı: Kulis kartı `katmanAc(EZBER_KATMANI)` der. */
 const val EZBER_KATMANI = "ezber"

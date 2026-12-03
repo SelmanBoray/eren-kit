@@ -41,24 +41,26 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import dev.eren.ajanda.ekran.sahne.bilesen.BosMetni
-import dev.eren.ajanda.ekran.sahne.bilesen.HataNotu
-import dev.eren.ajanda.ekran.sahne.bilesen.IkincilDugme
-import dev.eren.ajanda.ekran.sahne.bilesen.KagitKart
-import dev.eren.ajanda.ekran.sahne.bilesen.MetinBaglantisi
-import dev.eren.ajanda.ekran.sahne.bilesen.NotKagidi
-import dev.eren.ajanda.ekran.sahne.bilesen.TostAlani
 import dev.eren.ajanda.ekran.sahne.bilesen.TostDurumu
-import dev.eren.ajanda.ekran.sahne.bilesen.YirtikKenar
-import dev.eren.ajanda.ekran.sahne.bilesen.YukleniyorIskeleti
-import dev.eren.ajanda.ekran.sahne.bilesen.YuvarlakDugme
-import dev.eren.ajanda.ekran.sahne.bilesen.kagitDokusu
+import dev.eren.ajanda.ekran.sahne.kagit.BosMetni
+import dev.eren.ajanda.ekran.sahne.kagit.HataNotu
+import dev.eren.ajanda.ekran.sahne.kagit.IkincilDugme
+import dev.eren.ajanda.ekran.sahne.kagit.kagitDokusu
+import dev.eren.ajanda.ekran.sahne.kagit.KagitKart
+import dev.eren.ajanda.ekran.sahne.kagit.KagitKose
+import dev.eren.ajanda.ekran.sahne.kagit.MetinBaglantisi
+import dev.eren.ajanda.ekran.sahne.kagit.NotKagidi
+import dev.eren.ajanda.ekran.sahne.kagit.TostAlani
+import dev.eren.ajanda.ekran.sahne.kagit.YirtikKenar
+import dev.eren.ajanda.ekran.sahne.kagit.YukleniyorIskeleti
+import dev.eren.ajanda.ekran.sahne.kagit.YuvarlakDugme
 import dev.eren.ajanda.ekran.sahne.kulis.Cetele
 import dev.eren.ajanda.ekran.sahne.kulis.Gravur
 import dev.eren.ajanda.ekran.sahne.kulis.KaynakHali
 import dev.eren.ajanda.ekran.sahne.kulis.KulisBolumBasligi
 import dev.eren.ajanda.ekran.sahne.kulis.KulisGorselleri
 import dev.eren.ajanda.ekran.sahne.kulis.KulisKaynaklari
+import dev.eren.ajanda.ekran.sahne.tema.defter
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import dev.eren.ajanda.ekran.sahne.tema.Simgeler
@@ -328,7 +330,7 @@ private fun Eskiler(eskiler: List<Madde>, eylemler: EzberEylemleri) {
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = Sahne.olcu.dokunma)
-                .clip(Sahne.olcu.kose)
+                .clip(KagitKose)
                 .clickable(role = Role.Button, onClick = { acikMi = !acikMi })
                 .semantics { stateDescription = if (acikMi) "açık" else "kapalı" }
                 .testTag(ESKILER_ETIKETI),

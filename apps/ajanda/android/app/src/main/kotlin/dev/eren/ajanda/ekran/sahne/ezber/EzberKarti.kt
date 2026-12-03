@@ -22,16 +22,17 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import dev.eren.ajanda.ekran.sahne.bilesen.KagitKart
-import dev.eren.ajanda.ekran.sahne.bilesen.KagitKose
+import dev.eren.ajanda.ekran.sahne.kagit.KagitKart
+import dev.eren.ajanda.ekran.sahne.kagit.KagitKose
 import dev.eren.ajanda.ekran.sahne.kulis.Gravur
 import dev.eren.ajanda.ekran.sahne.kulis.KulisGorselleri
 import dev.eren.ajanda.ekran.sahne.kulis.KulisYuvaBaglami
+import dev.eren.ajanda.ekran.sahne.tema.defter
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import dev.eren.ajanda.ekran.sahne.tema.Simgeler
-import kotlinx.coroutines.withContext
 import java.time.LocalDate
+import kotlinx.coroutines.withContext
 
 const val EZBER_KARTI = "ezber_karti"
 const val KART_AC = "Aç"

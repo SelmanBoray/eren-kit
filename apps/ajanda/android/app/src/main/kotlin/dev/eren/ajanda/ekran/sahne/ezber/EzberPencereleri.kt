@@ -47,14 +47,15 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import dev.eren.ajanda.ekran.sahne.bilesen.KagitKart
-import dev.eren.ajanda.ekran.sahne.bilesen.KagitKose
-import dev.eren.ajanda.ekran.sahne.bilesen.MetinBaglantisi
-import dev.eren.ajanda.ekran.sahne.bilesen.kagitDokusu
+import dev.eren.ajanda.ekran.sahne.kagit.kagitDokusu
+import dev.eren.ajanda.ekran.sahne.kagit.KagitKart
+import dev.eren.ajanda.ekran.sahne.kagit.KagitKose
+import dev.eren.ajanda.ekran.sahne.kagit.MetinBaglantisi
 import dev.eren.ajanda.ekran.sahne.kulis.KulisDugmesi
+import dev.eren.ajanda.ekran.sahne.tema.defter
+import dev.eren.ajanda.ekran.sahne.tema.kagit
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
-import dev.eren.ajanda.ekran.sahne.tema.kagit
 import dev.eren.ajanda.ezber.Isaret
 import kotlinx.coroutines.launch
 

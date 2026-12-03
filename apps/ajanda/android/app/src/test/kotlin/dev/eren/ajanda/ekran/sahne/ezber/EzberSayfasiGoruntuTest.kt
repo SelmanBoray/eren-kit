@@ -22,14 +22,14 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
-import dev.eren.ajanda.ekran.sahne.SahneKosucusu
-import dev.eren.ajanda.ekran.sahne.TestEtkinligi
-import dev.eren.ajanda.ekran.sahne.bilesen.kagitDokusu
 import dev.eren.ajanda.ekran.sahne.ezber.EzberSayfaOrnekleri.KANAL
 import dev.eren.ajanda.ekran.sahne.ezber.EzberSayfaOrnekleri.SPOR
+import dev.eren.ajanda.ekran.sahne.kagit.kagitDokusu
 import dev.eren.ajanda.ekran.sahne.kulis.KulisKaynaklari
+import dev.eren.ajanda.ekran.sahne.SahneKosucusu
 import dev.eren.ajanda.ekran.sahne.tema.SahneHareket
 import dev.eren.ajanda.ekran.sahne.tema.SahneTema
+import dev.eren.ajanda.ekran.sahne.TestEtkinligi
 import dev.eren.ajanda.ezber.EzberDurumu
 import dev.eren.ajanda.ezber.EzberKurgusu
 import org.junit.Rule

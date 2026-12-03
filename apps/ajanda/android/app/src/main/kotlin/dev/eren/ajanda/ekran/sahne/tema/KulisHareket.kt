@@ -9,11 +9,14 @@ import androidx.compose.animation.core.tween
 /**
  * Kulis'in hareket belirteçleri (KULIS.md §8.1). Kâğıt hareketi: kayar, düşer, damgalanır; Sahne'nin yayından daha
  * ağır. [SahneHareket]'e uzantı olarak eklenir (Sahne'nin dosyası değişmez); hepsi "hareketi azalt"ta [snap] olur.
- * Kullanım: `Sahne.hareket.kagit<Float>()`.
+ * Kâğıt malzemesini kullanan Ezber sayfası da bunları kullanır; Sahne yüzleri kullanmaz (KULIS.md §1.1). Kullanım: `Sahne.hareket.kagit<Float>()`.
  */
 object KulisHareket {
     const val KAGIT_SONUMU = 0.82f
     const val KAGIT_SERTLIGI = 240f
+    const val KAGIT_HIZLI_SONUMU = 0.85f
+    const val KAGIT_HIZLI_SERTLIGI = 320f
+    const val KALEM_IZI_MS = 220
     const val NOT_SONUMU = 0.55f
     const val NOT_SERTLIGI = 260f
     const val HALKA_CIZ_MS = 900
@@ -49,3 +52,17 @@ fun <T> SahneHareket.sayac(): FiniteAnimationSpec<T> =
 /** Hikâye satırının açılması (satır başına [KulisHareket.YAZILIS_KADEME_MS] kademe çağıranın işi). */
 fun <T> SahneHareket.yazilis(gecikmeMs: Int = 0): FiniteAnimationSpec<T> =
     if (azalt) snap() else tween(KulisHareket.YAZILIS_MS, delayMillis = gecikmeMs, easing = SahneHareket.YUMUSAK)
+
+/**
+ * Kâğıdın kısa yayı (sönüm 0.85, sertlik 320): Kulis'in koçan basması, halka tutamağı ve rekor kartının geri
+ * yaylanması. Sahne'nin `yayHizli` yayından ayrıdır (malzeme ayrımı, KULIS.md §1.1).
+ */
+fun <T> SahneHareket.kagitHizli(): FiniteAnimationSpec<T> =
+    if (azalt) snap() else spring(dampingRatio = KulisHareket.KAGIT_HIZLI_SONUMU, stiffness = KulisHareket.KAGIT_HIZLI_SERTLIGI)
+
+/**
+ * Kalem izinin çizilişi (el çizimi daire, tik, alt ve üstü çizgi; Ezber sayfası): 220 ms `ACILIS`. Azaltılmış kipte
+ * iz anında tam çizilir ([snap]); rengin solması `solma` ile ayrıca verilir (bkz. `kagit/KalemIzleri.kt`).
+ */
+fun <T> SahneHareket.kalemIzi(gecikmeMs: Int = 0): FiniteAnimationSpec<T> =
+    if (azalt) snap() else tween(KulisHareket.KALEM_IZI_MS, delayMillis = gecikmeMs, easing = SahneHareket.ACILIS)

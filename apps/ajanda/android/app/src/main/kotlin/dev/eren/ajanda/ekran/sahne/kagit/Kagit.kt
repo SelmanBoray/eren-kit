@@ -1,4 +1,4 @@
-package dev.eren.ajanda.ekran.sahne.bilesen
+package dev.eren.ajanda.ekran.sahne.kagit
 
 import android.content.res.Resources
 import androidx.annotation.DrawableRes
@@ -40,16 +40,20 @@ import androidx.compose.ui.unit.dp
 import dev.eren.ajanda.R
 import dev.eren.ajanda.ekran.sahne.tema.DefterRenkleri
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
+import dev.eren.ajanda.ekran.sahne.tema.defter
 import kotlin.math.ceil
 import kotlin.math.floor
 
 /*
- * Kâğıt malzemesi (DEFTER.md §3.3, §4; KULIS.md §3.2'den taşındı): kâğıt dokusu, kâğıt kart, gölge, yırtık kenar,
- * koçan kenarı, gravür. Süs ve doku her zaman gömülü görseldir (`res/drawable-nodpi/kulis_*`); kodla yalnız boyama,
- * kırpma ve maskeleme yapılır. Kulis bunları `kulis/KulisMalzeme.kt` üzerinden eski adlarıyla kullanır.
+ * Kâğıt malzemesi (KULIS.md §3.2): kâğıt dokusu, kâğıt kart, gölge, yırtık kenar, koçan kenarı, gravür. Süs ve doku
+ * her zaman gömülü görseldir (`res/drawable-nodpi/kulis_*`); kodla yalnız boyama, kırpma ve maskeleme yapılır.
+ *
+ * Bu paket (`ekran/sahne/kagit`) yalnız Kulis ve Ezber sayfası içindir: kâğıt Kulis tarafının malzemesidir, Sahne
+ * yüzleri (Bugün, Takvim, Ayrıntı, Form, Perde...) renkli levha ve `bilesen/` parçalarıyla çizilir (KULIS.md §1.1).
+ * Kulis bunları `kulis/KulisMalzeme.kt` üzerinden de kullanır.
  */
 
-/** Defterin köşesi: 4 dp (DEFTER.md §3.3; `Sahne.olcu.kose` ile aynı). */
+/** Kâğıdın köşesi: 4 dp (KULIS.md §3.2; Sahne levhasının 26 dp'sinden bilerek uzak). */
 val KagitKose = RoundedCornerShape(4.dp)
 
 /**
@@ -77,7 +81,7 @@ fun parlaklikSuzgeci(parlaklik: Float): ColorFilter? =
 private val GRI = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
 
 /**
- * Döşeme dokularının süreç boyu belleği (DEFTER.md §14 "kâğıt dokusu bellek ve çizim maliyeti"): her doku bir kez
+ * Döşeme dokularının süreç boyu belleği: her doku bir kez
  * çözülür, bütün ekranlar ve kartlar aynı gölgelendiriciyi paylaşır; kart başına yeni bitmap yok. Dokular
  * `drawable-nodpi`'dedir (yoğunluk ve tema değiştirmez).
  */
@@ -101,7 +105,7 @@ internal fun dosemeFircasi(@DrawableRes id: Int): ShaderBrush {
  * Kâğıt zemin: [zemin] rengi ve K7 kâğıt dokusu döşenmiş. Açıkta doku [doku] saydamlığında üstte (dokunun ortalaması
  * kâğıt rengidir); koyuda gri tonlu doku `Screen` ile %6. Sayfa için varsayılan (`kagit`, doku 1); kart için
  * `zemin = kagitKart, doku = 0.5f`. [kayma]: dokunun başlangıcı (px). Yan yana kartlar [kagitKaymasi] ile ayrı yerden
- * başlar (DEFTER.md §3.3); yırtık kenar komşu yüzeyle dikişsiz eşlensin diye kullanır.
+ * başlar; yırtık kenar komşu yüzeyle dikişsiz eşlensin diye kullanır.
  */
 @Composable
 fun Modifier.kagitDokusu(zemin: Color = Sahne.defter.kagit, doku: Float = 1f, kayma: Offset = Offset.Zero): Modifier {
@@ -123,8 +127,7 @@ internal fun DrawScope.kagitCiz(zemin: Color, firca: ShaderBrush, koyu: Boolean,
 }
 
 /**
- * Kâğıt gölgesi (DEFTER.md §3.3): [yukseklik] `Sahne.olcu.golge1..4`, renk `Sahne.defter.golge`. Taslakta kullanılmaz.
- * 0 dp'de hiçbir şey yapmaz (geçişlerde gölge 2 → 0 dp inerken çağıran değeri verir).
+ * Kâğıt gölgesi: [yukseklik] [KagitOlcu] `golge1..4`, renk `Sahne.defter.golge`. 0 dp'de hiçbir şey yapmaz.
  */
 @Composable
 fun Modifier.kagitGolgesi(yukseklik: Dp, sekil: Shape = KagitKose): Modifier {
@@ -134,22 +137,12 @@ fun Modifier.kagitGolgesi(yukseklik: Dp, sekil: Shape = KagitKose): Modifier {
 }
 
 /**
- * Bir kimlikten (kayıt anahtarı, öğe adı) sabit doku kayması (DEFTER.md §3.3 "kart dokusu"): `0..511` px, her açılışta
+ * Bir kimlikten (kayıt anahtarı, öğe adı) sabit doku kayması: `0..511` px, her açılışta
  * aynı. Yan yana kartların deseni aynı görünmesin diye.
  */
 fun kagitKaymasi(anahtar: Any?): Offset {
     val h = karistir(anahtar.hashCode())
     return Offset((h and 511).toFloat(), ((h ushr 9) and 511).toFloat())
-}
-
-/**
- * Bir kimlikten sabit eğim (derece, [enAz]..[enCok]; DEFTER.md §3.3): büyük kart ±0.6°, Kalam notu −4…−2°, fotoğraf
- * baskısı ±1.3°. Her açılışta aynı.
- */
-fun sabitEgim(anahtar: Any?, enAz: Float, enCok: Float): Float {
-    val h = karistir(anahtar.hashCode() xor 0x5bd1e995)
-    val oran = (h ushr 8 and 0xFFFF) / 65535f
-    return enAz + (enCok - enAz) * oran
 }
 
 /** Küçük tamsayı karıştırıcı (murmur3 sonlandırıcısı): yakın anahtarlar uzak sonuç versin. */
@@ -164,8 +157,8 @@ internal fun karistir(x: Int): Int {
 }
 
 /**
- * Kâğıt kart (DEFTER.md §3.3, §4.3): 4 dp köşe, [zemin] (`kagitKart`) + doku [doku] (0.5), [golge] (`golge1`, 2 dp);
- * [egim] derece (kimlikten sabit tohumla, [sabitEgim]); [kayma] doku başlangıcı ([kagitKaymasi]). [kenar] verilirse
+ * Kâğıt kart (KULIS.md §3.2): 4 dp köşe, [zemin] (`kagitKart`) + doku [doku] (0.5), [golge] (`golge1`, 2 dp);
+ * [egim] derece; [kayma] doku başlangıcı ([kagitKaymasi]). [kenar] verilirse
  * 1 px çerçeve (iş kartının `cizgi` kenarı: kart/kâğıt karşıtlığı 1.12, sınırı kenar ve gölge birlikte çizer).
  * Varsayılanlar Kulis'in kartıdır (kenarsız).
  */

@@ -1,5 +1,6 @@
 package dev.eren.ajanda.ekran.sahne.ekranlar
 
+import android.view.HapticFeedbackConstants
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
@@ -35,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -81,10 +83,16 @@ internal fun FormHapi(
     val dolum by animateFloatAsState(if (secili) 1f else 0f, if (hareket.azalt) snap() else hareket.yayHizli(), label = "hap")
     val zemin = lerp(r.zemin, r.yazi, dolum.coerceIn(0f, 1f))
     val yaziRengi = lerp(r.yazi, r.zemin, dolum.coerceIn(0f, 1f))
+    val gorunum = LocalView.current
+    // Seçili değilken seçilince hafif dokunsal tık (CLOCK_TICK); sistemin dokunsal geri bildirim ayarına uyar.
+    val secerek = {
+        if (!secili) gorunum.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        onClick()
+    }
     val tiklama = when {
         !secimli -> Modifier.clickable(enabled = etkin, role = rol, onClick = onClick)
-        rol == Role.Checkbox -> Modifier.toggleable(value = secili, enabled = etkin, role = rol) { onClick() }
-        else -> Modifier.selectable(selected = secili, enabled = etkin, role = rol, onClick = onClick)
+        rol == Role.Checkbox -> Modifier.toggleable(value = secili, enabled = etkin, role = rol) { secerek() }
+        else -> Modifier.selectable(selected = secili, enabled = etkin, role = rol, onClick = secerek)
     }
     Box(
         modifier

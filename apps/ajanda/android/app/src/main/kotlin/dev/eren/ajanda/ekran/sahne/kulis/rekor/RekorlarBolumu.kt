@@ -33,11 +33,12 @@ import dev.eren.ajanda.ekran.sahne.kulis.KulisBolumu
 import dev.eren.ajanda.ekran.sahne.kulis.KulisMetin
 import dev.eren.ajanda.ekran.sahne.kulis.KulisOlcu
 import dev.eren.ajanda.ekran.sahne.kulis.KulisYuvaBaglami
+import dev.eren.ajanda.ekran.sahne.tema.damgaIn
+import dev.eren.ajanda.ekran.sahne.tema.kagitHizli
+import dev.eren.ajanda.ekran.sahne.tema.kulisRenk
 import dev.eren.ajanda.ekran.sahne.tema.KulisRenkleri
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import dev.eren.ajanda.ekran.sahne.tema.SahneHareket
-import dev.eren.ajanda.ekran.sahne.tema.damgaIn
-import dev.eren.ajanda.ekran.sahne.tema.kulisRenk
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch

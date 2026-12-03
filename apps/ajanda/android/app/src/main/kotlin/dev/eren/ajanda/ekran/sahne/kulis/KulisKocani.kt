@@ -53,22 +53,23 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.eren.ajanda.ekran.sahne.kulis.halka.HalkaEsleyici
 import dev.eren.ajanda.ekran.sahne.kulis.halka.HalkaGunu
 import dev.eren.ajanda.ekran.sahne.kulis.halka.HalkaMetni
+import dev.eren.ajanda.ekran.sahne.tema.halkaCiz
+import dev.eren.ajanda.ekran.sahne.tema.kagitHizli
+import dev.eren.ajanda.ekran.sahne.tema.kulisRenk
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
-import dev.eren.ajanda.ekran.sahne.tema.halkaCiz
-import dev.eren.ajanda.ekran.sahne.tema.kulisRenk
-import kotlinx.coroutines.Dispatchers
+import java.time.LocalDate
+import kotlin.coroutines.CoroutineContext
+import kotlin.math.cos
+import kotlin.math.PI
+import kotlin.math.sin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
-import java.time.LocalDate
-import kotlin.coroutines.CoroutineContext
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 
 /** Bugün başındaki kulis koçanının test etiketi (G2). */
 const val KULIS_KOCANI = "kulis_kocani"

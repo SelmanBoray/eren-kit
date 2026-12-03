@@ -24,11 +24,12 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
-import dev.eren.ajanda.ekran.sahne.bilesen.Centik
-import dev.eren.ajanda.ekran.sahne.bilesen.ElTiki
-import dev.eren.ajanda.ekran.sahne.bilesen.MetinBaglantisi
-import dev.eren.ajanda.ekran.sahne.bilesen.defterSatiri
-import dev.eren.ajanda.ekran.sahne.bilesen.rememberKalemIzi
+import dev.eren.ajanda.ekran.sahne.kagit.Centik
+import dev.eren.ajanda.ekran.sahne.kagit.defterSatiri
+import dev.eren.ajanda.ekran.sahne.kagit.ElTiki
+import dev.eren.ajanda.ekran.sahne.kagit.MetinBaglantisi
+import dev.eren.ajanda.ekran.sahne.kagit.rememberKalemIzi
+import dev.eren.ajanda.ekran.sahne.tema.defter
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import dev.eren.ajanda.ezber.Isaret
