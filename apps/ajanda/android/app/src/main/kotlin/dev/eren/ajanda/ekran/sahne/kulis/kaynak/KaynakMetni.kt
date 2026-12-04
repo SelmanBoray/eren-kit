@@ -67,13 +67,14 @@ object KaynakMetni {
 
     /**
      * "Mesajlardaki planlar" açıkken bildirim kaynağıyla silinen tablolar (`MesajPlanDefteri.VERI_TABLOLARI`): fişler,
-     * yanıt bekleyen teklifler, kararlar, ölçüm sayacı, işlenmiş iletilerin parmak izleri ve onların tuzu; Z7'den beri
-     * otomatik kipin hâli (kapının açılışı, kendini durdurma, bekleyen duyuru) ve kendiliğinden eklenenlerin defteri
-     * ("Son eklenenler"; ajandadaki kayıtların kendisi kalır). Ayar (anahtar, otomatik ekleme seçimi, dışlanan
-     * uygulamalar) kalır. Görünen cümle bu son iki tabloyu ayrıca saymaz ("Ekle ve Değil kararların" içinde kalır).
+     * yanıt bekleyen teklifler, kararlar, işlenmiş iletilerin parmak izleri ve onların tuzu; Z7'den beri otomatik kipin
+     * hâli (kendini durdurma) ve kendiliğinden eklenenlerin defteri ("Son eklenenler"; ajandadaki
+     * kayıtların kendisi kalır); eski kurulumda kalmışsa kalkan ölçüm kapısının sayacı. Ayar (anahtar, otomatik ekleme
+     * seçimi, dışlanan uygulamalar) kalır. Görünen cümle eklenenlerin listesini adıyla sayar (kullanıcı kararı
+     * 2026-12-04'ten beri otomatik ekleme baştan açık: liste her kurulumda dolabilir); kipin hâli kararların içinde kalır.
      */
     const val SILINECEKLER_PLAN_PARCASI =
-        "mesajlardan çıkan öneriler, yanıt bekleyen planlar, Ekle ve Değil kararların, ölçüm sayacı ve okunan iletilerin parmak izleri"
+        "mesajlardan çıkan öneriler, yanıt bekleyen planlar, Ekle ve Değil kararların, kendiliğinden eklenen planların listesi ve okunan iletilerin parmak izleri"
 
     fun silinecekler(medya: Boolean, pc: Boolean = false, bildirim: Boolean = false, plan: Boolean = false): String {
         val s = if (medya) SILINECEKLER_MEDYALI else SILINECEKLER

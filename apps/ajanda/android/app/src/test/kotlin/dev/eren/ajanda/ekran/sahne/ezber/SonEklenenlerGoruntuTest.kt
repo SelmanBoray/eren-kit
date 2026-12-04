@@ -41,7 +41,6 @@ import dev.eren.ajanda.gozlem.GeriAlmaSonucu
 import dev.eren.ajanda.gozlem.OtomatikDurumu
 import dev.eren.ajanda.gozlem.OtomatikHal
 import dev.eren.ajanda.gozlem.OtomatikMetni
-import dev.eren.ajanda.gozlem.PlanOlcumu
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -57,9 +56,10 @@ import java.time.ZoneId
 
 /**
  * Kendiliğinden eklemenin Ezber ekranı (EZBER.md §4.4, §4.6, §8.4, §8.2.7; Z7): "Son eklenenler" (açık ve geri alınmış
- * satırlar, iki ölçüm satırı, bir kezlik duyuru), "Otomatik ekleme" anahtarı dört kipte, geri almanın sorusu ve sayfanın
- * tamamı; açık ve koyu, büyük yazı ve 320 dp. Davranış sahte kapıyla: geri alma (sorulu ve sorusuz), anahtar, duyurunun
- * "gösterildi"si. Konuşma ve uygulama adları uydurmadır; an Perşembe 12 Mart 2026.
+ * satırlar, özet satırı), "Otomatik ekleme" anahtarı üç kipte ve eski serviste, geri almanın sorusu ve sayfanın
+ * tamamı; açık ve koyu, büyük yazı ve 320 dp. Davranış sahte kapıyla: geri alma (sorulu ve sorusuz), anahtar. Ölçüm
+ * kapısı ve onun "açıldı" duyurusu 2026-12-04'te kalktı (kip baştan açık). Konuşma ve uygulama adları uydurmadır;
+ * an Perşembe 12 Mart 2026.
  *
  * Kaydet:  gradlew recordRoborazziDebug --tests "dev.eren.ajanda.ekran.sahne.ezber.SonEklenenlerGoruntuTest"
  */
@@ -89,17 +89,13 @@ class SonEklenenlerGoruntuTest {
     )
     private val uclu = listOf(yemek, kahve, sinema)
 
-    private fun durum(hal: OtomatikHal, olcum: PlanOlcumu = PlanOlcumu(20, 12), duyuru: String? = null, eski: Boolean = false, n: Int = 7, k: Int = 1) =
-        OtomatikDurumu(
-            hal = hal, kapiAtlandi = false, kapiAcildiMs = null, durduMs = null, olcum = olcum, konusmaSayisi = 4,
-            duyuru = duyuru, servisGuncelDegil = eski, son30GunEklenen = n, son30GunGeriAlinan = k,
-        )
+    private fun durum(hal: OtomatikHal, eski: Boolean = false, n: Int = 7, k: Int = 1) =
+        OtomatikDurumu(hal = hal, durduMs = null, servisGuncelDegil = eski, son30GunEklenen = n, son30GunGeriAlinan = k)
 
     /** Kapı: çağrıları sayar; [degistirilmis]'teki kayıt zorlanmadan geri alınmaz. */
     private class SahteKapi(var d: OtomatikDurumu?, var l: List<SonEklenen>) : OtomatikKapisi {
         val secimler = mutableListOf<Boolean>()
         val geriAlmalar = mutableListOf<Pair<String, Boolean>>()
-        var gorulen = 0
         var degistirilmis = emptySet<String>()
         var durdur = false
 
@@ -110,16 +106,12 @@ class SonEklenenlerGoruntuTest {
             val b = l.first { it.plan.kayitId == kayitId }.plan.baslik
             if (!zorla && kayitId in degistirilmis) return GeriAlmaSonucu(GeriAlmaDurumu.DEGISTIRILMIS, baslik = b)
             l = l.map { if (it.plan.kayitId == kayitId) it.copy(plan = it.plan.copy(geriAlindiMs = 1L)) else it }
-            if (durdur) d = d?.copy(hal = OtomatikHal.DURDU, duyuru = OtomatikMetni.DURDU)
+            if (durdur) d = d?.copy(hal = OtomatikHal.DURDU)
             return GeriAlmaSonucu(GeriAlmaDurumu.GERI_ALINDI, kendiniDurdurdu = durdur, baslik = b)
         }
         override fun sec(acik: Boolean) {
             secimler += acik
-            d = d?.copy(hal = if (acik) OtomatikHal.ACIK else OtomatikHal.KAPATILDI, duyuru = null)
-        }
-        override fun duyuruyuGor() {
-            gorulen++
-            d = d?.copy(duyuru = null)
+            d = d?.copy(hal = if (acik) OtomatikHal.ACIK else OtomatikHal.KAPATILDI)
         }
     }
 
@@ -146,7 +138,7 @@ class SonEklenenlerGoruntuTest {
         kural.waitForIdle()
     }
 
-    /** Durumsuz çizim: anahtarın dört kipi alt alta. */
+    /** Durumsuz çizim: anahtarın üç kipi ve eski servis alt alta. */
     private fun anahtarlar(koyu: Boolean) {
         kural.setContent {
             SahneTema(koyu = koyu, hareket = SahneHareket.Azaltilmis) {
@@ -167,13 +159,13 @@ class SonEklenenlerGoruntuTest {
     private fun yakala(ad: String) = kural.onRoot().captureRoboImage("src/test/screenshots/ezber/$ad.png")
 
     @Test
-    fun listeAcikOlcumVeDuyuru() {
-        canli(SahteKapi(durum(OtomatikHal.ACIK, duyuru = OtomatikMetni.KAPI_ACILDI), uclu))
+    fun listeAcikVeOzet() {
+        canli(SahteKapi(durum(OtomatikHal.ACIK), uclu))
         kural.onNodeWithText(OtomatikEklemeMetni.BOLUM).assertExists()
         kural.onAllNodesWithTag(geriAlEtiketi("r3")).assertCountEquals(0)
         kural.onNodeWithTag(geriAlEtiketi("r1")).assertExists()
         kural.onNodeWithText("Otomatik ekleme açık · son 30 günde 7 plan, 1'i geri alındı").assertExists()
-        kural.onNodeWithText(OtomatikMetni.KAPI_ACILDI).assertExists()
+        kural.onAllNodesWithText("ölçül", substring = true).assertCountEquals(0)
         kural.onNodeWithText("Örnek Mesaj · Kurgu Arkadaş · 09:41").assertExists()
         kural.onNodeWithContentDescription("Deneme Ablası ile sinema, Sal 21:00, bildirimden: Deneme Ablası · 12:15, geri alındı").assertExists()
         kural.onNodeWithText("Cmt 20:00").assertExists()
@@ -183,7 +175,7 @@ class SonEklenenlerGoruntuTest {
     @Config(qualifiers = PlanFisleriGoruntuTest.ORTA_KOYU)
     @Test
     fun listeAcikKoyu() {
-        canli(SahteKapi(durum(OtomatikHal.ACIK, duyuru = OtomatikMetni.KAPI_ACILDI), uclu), koyu = true)
+        canli(SahteKapi(durum(OtomatikHal.ACIK), uclu), koyu = true)
         yakala("ezber_son_eklenenler_koyu")
     }
 
@@ -201,48 +193,36 @@ class SonEklenenlerGoruntuTest {
         yakala("ezber_son_eklenenler_dar_320")
     }
 
-    /** Ölçülüyor: satır yok, ölçüm satırı ve kapalı anahtar; anahtar kapıyı atlar. */
+    /** Kapatılmış: satır yok, özet satırı yok, anahtar kapalı; açmak açar, özet satırı döner; kapatmak kapatır. */
     @Test
-    fun olculuyorVeKapiyiAtla() {
-        val kapi = SahteKapi(durum(OtomatikHal.OLCULUYOR), emptyList())
+    fun kapatilmisVeYenidenAc() {
+        val kapi = SahteKapi(durum(OtomatikHal.KAPATILDI), emptyList())
         canli(kapi)
         kural.onAllNodesWithText(OtomatikEklemeMetni.BOLUM).assertCountEquals(0)
-        kural.onNodeWithText("Otomatik ekleme ölçülüyor: 20 plandan 12'si.").assertExists()
-        kural.onNodeWithText(OtomatikEklemeMetni.OLCULUYOR_CUMLESI).assertExists()
+        kural.onNodeWithTag(OTOMATIK_OZET_ETIKETI).assertDoesNotExist()
+        kural.onNodeWithText(OtomatikEklemeMetni.KAPATILDI_CUMLESI).assertExists()
         kural.onNodeWithTag(OTOMATIK_ANAHTARI).assertIsOff()
-        yakala("ezber_otomatik_olculuyor")
         kural.onNodeWithTag(OTOMATIK_ANAHTARI).performClick()
         kural.waitForIdle()
         assertEquals(listOf(true), kapi.secimler)
         kural.onNodeWithTag(OTOMATIK_ANAHTARI).assertIsOn()
         kural.onNodeWithText(OtomatikEklemeMetni.ACIK_CUMLESI).assertExists()
-        // Açıkken ölçüm satırı açık hâlinin cümlesine döner.
         kural.onNodeWithText("Otomatik ekleme açık · son 30 günde 7 plan, 1'i geri alındı").assertExists()
-        // Kapatmak kapatır.
         kural.onNodeWithTag(OTOMATIK_ANAHTARI).performClick()
         kural.waitForIdle()
         assertEquals(listOf(true, false), kapi.secimler)
         kural.onNodeWithText(OtomatikEklemeMetni.KAPATILDI_CUMLESI).assertExists()
-        kural.onNodeWithTag(OTOMATIK_OLCUM_ETIKETI).assertDoesNotExist()
+        kural.onNodeWithTag(OTOMATIK_OZET_ETIKETI).assertDoesNotExist()
     }
 
-    @Config(qualifiers = PlanFisleriGoruntuTest.ORTA_KOYU)
-    @Test
-    fun olculuyorKoyu() {
-        canli(SahteKapi(durum(OtomatikHal.OLCULUYOR), emptyList()), koyu = true)
-        yakala("ezber_otomatik_olculuyor_koyu")
-    }
-
-    /** Kendini durdurdu: cümle anahtarın altında (duyuru ayrıca not olmaz ama gösterildi sayılır); açmak yeniden açar. */
+    /** Kendini durdurdu: cümle anahtarın altında; açmak yeniden açar. */
     @Test
     fun durduVeYenidenAc() {
-        val kapi = SahteKapi(durum(OtomatikHal.DURDU, duyuru = OtomatikMetni.DURDU), listOf(sinema, kahve.copy(plan = kahve.plan.copy(geriAlindiMs = 5L))))
+        val kapi = SahteKapi(durum(OtomatikHal.DURDU), listOf(sinema, kahve.copy(plan = kahve.plan.copy(geriAlindiMs = 5L))))
         canli(kapi)
-        assertEquals(1, kapi.gorulen)
-        kural.onAllNodesWithTag(OTOMATIK_DUYURU).assertCountEquals(0)
         kural.onNodeWithText(OtomatikMetni.DURDU + " " + OtomatikEklemeMetni.YENIDEN_AC).assertExists()
         kural.onNodeWithTag(OTOMATIK_ANAHTARI).assertIsOff()
-        kural.onNodeWithTag(OTOMATIK_OLCUM_ETIKETI).assertDoesNotExist()
+        kural.onNodeWithTag(OTOMATIK_OZET_ETIKETI).assertDoesNotExist()
         yakala("ezber_otomatik_durdu")
         kural.onNodeWithTag(OTOMATIK_ANAHTARI).performClick()
         kural.waitForIdle()
@@ -258,35 +238,21 @@ class SonEklenenlerGoruntuTest {
     }
 
     @Test
-    fun anahtarDortKip() {
+    fun anahtarKipleri() {
         anahtarlar(koyu = false)
         kural.onNodeWithText(OtomatikEklemeMetni.KAPATILDI_CUMLESI).assertExists()
         kural.onNodeWithText(OtomatikMetni.SERVIS_ESKI + ".").assertExists()
+        kural.onNodeWithText(OtomatikMetni.DURDU + " " + OtomatikEklemeMetni.YENIDEN_AC).assertExists()
+        kural.onNodeWithText(OtomatikEklemeMetni.ACIK_CUMLESI).assertExists()
+        assertEquals(3, OtomatikHal.entries.size)
         yakala("ezber_otomatik_anahtar")
     }
 
     @Config(qualifiers = PlanFisleriGoruntuTest.ORTA_KOYU)
     @Test
-    fun anahtarDortKipKoyu() {
+    fun anahtarKipleriKoyu() {
         anahtarlar(koyu = true)
         yakala("ezber_otomatik_anahtar_koyu")
-    }
-
-    /** Duyuru bir kez: okununca motora "gösterildi" denir; "Tamam" notu kaldırır. */
-    @Test
-    fun duyuruBirKez() {
-        val kapi = SahteKapi(durum(OtomatikHal.ACIK, duyuru = OtomatikMetni.KAPI_ACILDI), uclu)
-        canli(kapi)
-        assertEquals(1, kapi.gorulen)
-        assertNull(kapi.d?.duyuru)
-        kural.onNodeWithTag(OTOMATIK_DUYURU).assertExists()
-        kural.onNodeWithText(OtomatikEklemeMetni.TAMAM).performClick()
-        kural.waitForIdle()
-        kural.onAllNodesWithTag(OTOMATIK_DUYURU).assertCountEquals(0)
-        od.tazele()
-        kural.waitForIdle()
-        kural.onAllNodesWithTag(OTOMATIK_DUYURU).assertCountEquals(0)
-        assertEquals(1, kapi.gorulen)
     }
 
     /** Değiştirilmemiş plan tek dokunuşla geri alınır: satır geri alınmış hâline döner, tost söyler. */
@@ -352,15 +318,17 @@ class SonEklenenlerGoruntuTest {
         canli(SahteKapi(null, emptyList()))
         kural.onAllNodesWithTag(OTOMATIK_ANAHTARI).assertCountEquals(0)
         kural.onAllNodesWithText(OtomatikEklemeMetni.BOLUM).assertCountEquals(0)
-        assertFalse(sonEklenenlerGorunur(emptyList(), null, null))
-        assertFalse(sonEklenenlerGorunur(emptyList(), durum(OtomatikHal.OLCULUYOR, olcum = PlanOlcumu(0, 0)), null))
-        assertTrue(sonEklenenlerGorunur(emptyList(), durum(OtomatikHal.ACIK), null))
+        assertFalse(sonEklenenlerGorunur(emptyList(), null))
+        assertFalse(sonEklenenlerGorunur(emptyList(), durum(OtomatikHal.KAPATILDI)))
+        assertFalse(sonEklenenlerGorunur(emptyList(), durum(OtomatikHal.DURDU)))
+        assertTrue(sonEklenenlerGorunur(listOf(sinema), durum(OtomatikHal.DURDU)))
+        assertTrue(sonEklenenlerGorunur(emptyList(), durum(OtomatikHal.ACIK)))
     }
 
     /** Sayfanın tamamında: fişlerden sonra bölüm, ayarlarda anahtar. */
     private fun sayfa(koyu: Boolean) {
         val (k, d) = EzberSayfaOrnekleri.bos()
-        val kapi = SahteKapi(durum(OtomatikHal.ACIK, duyuru = OtomatikMetni.KAPI_ACILDI), uclu)
+        val kapi = SahteKapi(durum(OtomatikHal.ACIK), uclu)
         kural.setContent {
             SahneTema(koyu = koyu, hareket = SahneHareket.Azaltilmis) {
                 val kapsam = rememberCoroutineScope()
@@ -394,16 +362,13 @@ class SonEklenenlerGoruntuTest {
     fun metinler() {
         assertEquals("Cmt 20:00", OtomatikEklemeMetni.zaman(yemek.plan))
         assertEquals("Deneme Ablası · 12:15", OtomatikEklemeMetni.koken(sinema))
-        assertNull(OtomatikEklemeMetni.olcumSatiri(durum(OtomatikHal.DURDU)))
-        assertNull(OtomatikEklemeMetni.olcumSatiri(durum(OtomatikHal.KAPATILDI)))
-        assertNull(OtomatikEklemeMetni.olcumSatiri(durum(OtomatikHal.OLCULUYOR, olcum = PlanOlcumu(0, 0))))
-        assertEquals("Otomatik ekleme açık · son 30 günde 0 plan, 0'ı geri alındı", OtomatikEklemeMetni.olcumSatiri(durum(OtomatikHal.ACIK, n = 0, k = 0)))
+        assertNull(OtomatikEklemeMetni.ozetSatiri(durum(OtomatikHal.DURDU)))
+        assertNull(OtomatikEklemeMetni.ozetSatiri(durum(OtomatikHal.KAPATILDI)))
+        assertEquals("Otomatik ekleme açık · son 30 günde 0 plan, 0'ı geri alındı", OtomatikEklemeMetni.ozetSatiri(durum(OtomatikHal.ACIK, n = 0, k = 0)))
         // On dört günden eskisi listede yok.
         val simdi = ms(12, 12)
         val eski = yemek.plan.copy(eklenmeMs = simdi - 15 * 86_400_000L)
         assertEquals(listOf(kahve.plan), OtomatikEklemeMetni.son(listOf(eski, kahve.plan), simdi))
-        assertEquals(OtomatikMetni.KAPI_ACILDI, OtomatikEklemeMetni.gorunurDuyuru(OtomatikMetni.KAPI_ACILDI, durum(OtomatikHal.ACIK)))
-        assertNull(OtomatikEklemeMetni.gorunurDuyuru(OtomatikMetni.DURDU, durum(OtomatikHal.DURDU)))
     }
 
     companion object {

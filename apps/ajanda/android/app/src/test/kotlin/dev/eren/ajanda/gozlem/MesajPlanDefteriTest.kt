@@ -50,13 +50,11 @@ class MesajPlanDefteriTest {
     fun degilDenenYenidenDogmazGeriAlinincaSayacDuzelir() {
         val o = oku("tamam yarın 15:00'te kahve, görüşürüz" to GonderenTuru.KARSI)
         val f = d.fisler(ms).single()
-        d.karar(f.id, kabul = false, degismeden = false, simdiMs = ms)
-        assertEquals(PlanOlcumu(1, 0), d.olcum())
+        d.karar(f.id, kabul = false, simdiMs = ms)
         d.kaydet(d.baglam(ms, dilim), o, ms)
         assertTrue(d.fisler(ms).isEmpty())
         d.degiliGeriAl(f)
         assertEquals(listOf(f.id), d.fisler(ms).map { it.id })
-        assertEquals(PlanOlcumu(0, 0), d.olcum())
     }
 
     /** Dışlamak ayardır: bağlama geçer, o uygulamanın bekleyen fişi kalkar; geri almak listeden çıkarır, kapatmak ayarı silmez. */
@@ -79,8 +77,7 @@ class MesajPlanDefteriTest {
     fun eklemeSayaciIlerletirZamaniGecenDuser() {
         oku("tamam yarın 15:00'te kahve, görüşürüz" to GonderenTuru.KARSI)
         val f = d.fisler(ms).single()
-        assertEquals(f, d.karar(f.id, kabul = true, degismeden = true, simdiMs = ms))
-        assertEquals(PlanOlcumu(1, 1), d.olcum())
+        assertEquals(f, d.karar(f.id, kabul = true, simdiMs = ms))
         oku("cumartesi 20:00'de sinema, tamam görüşürüz" to GonderenTuru.KARSI)
         assertEquals(1, d.fisler(ms).size)
         assertTrue(d.fisler(ms + 10 * 86_400_000L).isEmpty())

@@ -44,7 +44,6 @@ import dev.eren.ajanda.gozlem.CekirdekAjandaOkuyucu
 import dev.eren.ajanda.gozlem.Gozlem
 import dev.eren.ajanda.gozlem.MesajPlanDefteri
 import dev.eren.ajanda.gozlem.PlanFisi
-import dev.eren.ajanda.gozlem.PlanOlcumu
 import dev.eren.ajanda.gozlem.TurkceMetin
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -61,14 +60,13 @@ import kotlin.coroutines.CoroutineContext
  * Ezber sayfasının plan fişleri (EZBER.md §8.3; Z5 "Bildirimden fiş"). Fiş bir öneridir: "Ekle" kaydı kullanıcının
  * emriyle (`elle`) doğurur, "Değil" fişi kaldırır ve aynı planı 90 gün önermez. Kesin planın kendiliğinden eklenmesi
  * (Z7) motordadır (`gozlem/KendiligindenEkleme.kt`); ekranı "Son eklenenler" ve "Otomatik ekleme" anahtarıdır
- * ([SonEklenenlerBolumu], [OtomatikAnahtarSatiri]). Fiş "Ekle"si ölçüm kapısının sayacını ilerletir; ölçüm satırı
- * otomatik bölüm varken orada çizilir ([PlanFisleriBolumu]'nun `olcumuGoster`'i).
+ * ([SonEklenenlerBolumu], [OtomatikAnahtarSatiri]). Otomatik ekleme açıkken fişe yalnız emin olunmayan planlar (iki
+ * seçenekli saat, grup, teklif) ve geri düşen kesin planlar gelir; kapalıyken ya da durmuşken kesin planlar da.
  */
 
 /** Fişlerin motora açılan kapısı. Yöntemler eşzamanlıdır (dosya ve çekirdek): okuma bağlamında çağrılır. */
 interface PlanFisKapisi {
     fun fisler(): List<PlanFisi>
-    fun olcum(): PlanOlcumu
 
     /** Kaydı ekler, sonra fişi kaldırır. Ekleme atarsa fiş durur. */
     fun ekle(f: PlanFisi, secim: LocalDateTime?)
@@ -98,12 +96,12 @@ object PlanFisKaydi {
     /**
      * Ekler; döner: kaydın kimliği. Yalnız hâlâ bekleyen fiş eklenir ve saklanan hâliyle ([MesajPlanDefteri.bekleyen]):
      * zaten eklenmiş, "Değil" denmiş, silinmiş ya da anahtar kapandıktan sonra ekranda kalmış fiş kayıt doğurmaz
-     * ([IllegalStateException]). Fişin kararı (sayaç dahil) kayıt doğduktan sonra yazılır.
+     * ([IllegalStateException]). Fişin kararı kayıt doğduktan sonra yazılır.
      */
     fun ekle(f: PlanFisi, secim: LocalDateTime?, yuz: CekirdekYuzu, defter: MesajPlanDefteri, simdiMs: Long): String {
         val s = defter.bekleyen(f.id, simdiMs) ?: throw IllegalStateException("fiş artık beklemiyor")
         val id = yuz.ekle(govde(s, secim, yuz))
-        defter.karar(s.id, kabul = true, degismeden = true, simdiMs = simdiMs)
+        defter.karar(s.id, kabul = true, simdiMs = simdiMs)
         return id
     }
 }
@@ -122,12 +120,11 @@ class AndroidPlanFisKapisi(context: Context) : PlanFisKapisi {
         }
     }
 
-    override fun olcum(): PlanOlcumu = defter().olcum()
     override fun ekle(f: PlanFisi, secim: LocalDateTime?) {
         PlanFisKaydi.ekle(f, secim, yuz(), defter(), System.currentTimeMillis())
     }
     override fun degil(f: PlanFisi) {
-        defter().karar(f.id, kabul = false, degismeden = false, simdiMs = System.currentTimeMillis())
+        defter().karar(f.id, kabul = false, simdiMs = System.currentTimeMillis())
     }
     override fun degiliGeriAl(f: PlanFisi) = defter().degiliGeriAl(f)
 }
@@ -142,10 +139,6 @@ object PlanFisMetni {
     const val EKLENDI = "Ajandana eklendi."
     const val EKLENEMEDI = "Eklenemedi; öneri duruyor."
     fun tumu(n: Int) = "Tümü ($n)"
-
-    /** "Otomatik ekleme ölçülüyor: 20 plandan 12'si." Karar verilmiş kesin plan yoksa satır yok (`null`). */
-    fun olcum(o: PlanOlcumu): String? =
-        if (o.karar <= 0) null else "Otomatik ekleme ölçülüyor: ${o.karar} plandan ${TurkceMetin.iyelik(o.degismeden.toLong())}."
 
     private val GUNLER = listOf("Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz")
     private val AYLAR = listOf("Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara")
@@ -188,12 +181,10 @@ class PlanFisDenetleyici(
 ) {
     var fisler by mutableStateOf<List<PlanFisi>>(emptyList())
         private set
-    var olcum by mutableStateOf(PlanOlcumu(0, 0))
-        private set
     var hepsi by mutableStateOf(false)
     val secimler = mutableStateMapOf<String, LocalDateTime>()
 
-    /** Her eylemden ve okumadan sonra (ana iş parçacığında): "Ekle" ölçümü ilerletir, otomatik bölüm yeniden okur. */
+    /** Her eylemden ve okumadan sonra (ana iş parçacığında): otomatik bölüm yeniden okur. */
     var degisti: () -> Unit = {}
     private val sira = Mutex()
 
@@ -217,10 +208,7 @@ class PlanFisDenetleyici(
         kapsam.launch {
             sira.withLock {
                 val oldu = runCatching { withContext(baglam) { eylem() } }.isSuccess
-                runCatching { withContext(baglam) { kapi.fisler() to kapi.olcum() } }.getOrNull()?.let { (l, o) ->
-                    fisler = l
-                    olcum = o
-                }
+                runCatching { withContext(baglam) { kapi.fisler() } }.getOrNull()?.let { fisler = it }
                 if (oldu) sonra() else hata()
                 degisti()
             }
@@ -232,26 +220,18 @@ class PlanFisDenetleyici(
 const val FIS_EN_COK = 3
 const val PLAN_FISI_ETIKETI = "plan_fisi"
 
-/**
- * Bölümün çizecek bir şeyi var mı: fiş ya da ([olcumuGoster] ise) ölçüm satırı. Yoksa sayfa yuvayı hiç vermez (boş
- * bölümün yeri de yok).
- */
-fun planFisleriGorunur(fisler: List<PlanFisi>, olcum: PlanOlcumu, olcumuGoster: Boolean = true): Boolean =
-    fisler.isNotEmpty() || (olcumuGoster && PlanFisMetni.olcum(olcum) != null)
+/** Bölümün çizecek bir şeyi var mı (fiş). Yoksa sayfa yuvayı hiç vermez (boş bölümün yeri de yok). */
+fun planFisleriGorunur(fisler: List<PlanFisi>): Boolean = fisler.isNotEmpty()
 
-/**
- * Bölüm: başlık, fişler, "Tümü", ölçüm satırı. Fiş ve ölçüm yoksa hiçbir şey çizmez. [olcumuGoster] yanlışsa ölçüm
- * satırı burada değil "Son eklenenler"in altında çizilir (EZBER.md §8.4; Z7).
- */
+/** Bölüm: başlık, fişler, "Tümü". Fiş yoksa hiçbir şey çizmez. */
 @Composable
-fun PlanFisleriBolumu(d: PlanFisDenetleyici, olcumuGoster: Boolean = true) {
-    PlanFisleriCizimi(d.fisler, if (olcumuGoster) d.olcum else PlanOlcumu(0, 0), d.secimler, d.hepsi, { d.hepsi = true }, d::sec, d::ekle, d::degil)
+fun PlanFisleriBolumu(d: PlanFisDenetleyici) {
+    PlanFisleriCizimi(d.fisler, d.secimler, d.hepsi, { d.hepsi = true }, d::sec, d::ekle, d::degil)
 }
 
 @Composable
 fun PlanFisleriCizimi(
     fisler: List<PlanFisi>,
-    olcum: PlanOlcumu,
     secimler: Map<String, LocalDateTime>,
     hepsi: Boolean,
     onTumu: () -> Unit,
@@ -259,24 +239,15 @@ fun PlanFisleriCizimi(
     onEkle: (PlanFisi) -> Unit,
     onDegil: (PlanFisi) -> Unit,
 ) {
-    val olcumSatiri = PlanFisMetni.olcum(olcum)
-    if (fisler.isEmpty() && olcumSatiri == null) return
-    val r = Sahne.defter
-    val y = Sahne.kulisYazi
+    if (fisler.isEmpty()) return
     Column {
-        if (fisler.isNotEmpty()) {
-            KulisBolumBasligi(PlanFisMetni.BOLUM)
-            Spacer(Modifier.height(4.dp))
-            val gorunen = if (hepsi) fisler else fisler.take(FIS_EN_COK)
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                gorunen.forEach { f -> PlanFisKarti(f, secimler[f.id], onSec, onEkle, onDegil) }
-            }
-            if (!hepsi && fisler.size > FIS_EN_COK) MetinBaglantisi(PlanFisMetni.tumu(fisler.size), onClick = onTumu)
+        KulisBolumBasligi(PlanFisMetni.BOLUM)
+        Spacer(Modifier.height(4.dp))
+        val gorunen = if (hepsi) fisler else fisler.take(FIS_EN_COK)
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            gorunen.forEach { f -> PlanFisKarti(f, secimler[f.id], onSec, onEkle, onDegil) }
         }
-        if (olcumSatiri != null) {
-            Spacer(Modifier.height(10.dp))
-            Metin(olcumSatiri, stil = y.kucuk, renk = r.kursun)
-        }
+        if (!hepsi && fisler.size > FIS_EN_COK) MetinBaglantisi(PlanFisMetni.tumu(fisler.size), onClick = onTumu)
     }
 }
 

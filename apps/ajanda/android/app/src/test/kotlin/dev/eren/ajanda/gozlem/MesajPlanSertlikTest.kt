@@ -65,7 +65,6 @@ class MesajPlanSertlikTest {
             // beklenen
         }
         assertEquals(1, yuz.kayitlar.size)
-        assertEquals(PlanOlcumu(1, 1), d.olcum())
     }
 
     /** Ekran eski listeyi tutarken anahtar kapandı ya da geçmiş silindi: "Ekle" silinmiş fişten kayıt doğurmaz. */

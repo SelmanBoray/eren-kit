@@ -38,9 +38,10 @@ class OtomatikGercekCekirdekTest {
 
     private fun ac(ad: String): Cekirdek = Cekirdek.ac(gecici.newFile(ad).absolutePath, TestKimlik(), JavaZaman, TestAlarm())
 
-    private class Kurulum(c: Cekirdek, val depo: BellekGozlemDeposu = BellekGozlemDeposu()) {
+    /** [sec]: kullanıcının otomatik ekleme seçimi; `null` hiç seçmemiş (varsayılan kip). */
+    private class Kurulum(c: Cekirdek, val depo: BellekGozlemDeposu = BellekGozlemDeposu(), sec: Boolean? = true) {
         val d = MesajPlanDefteri(depo).also { it.ac(true) }
-        val oto = OtomatikDefteri(depo).also { it.sec(true, System.currentTimeMillis()) }
+        val oto = OtomatikDefteri(depo).also { o -> sec?.let { o.sec(it, System.currentTimeMillis()) } }
         val bil = SahteBildirici()
         val motor = KendiligindenEkleyici(d, oto, { CekirdekOtomatik(c) { ZoneId.systemDefault() } }, bil) { "Kurgu Mesaj" }
     }
@@ -98,6 +99,39 @@ class OtomatikGercekCekirdekTest {
             val yeni = Kurulum(c)
             assertTrue(yeni.oku(KESIN).isEmpty())
             assertTrue(yeni.d.fisler(simdi).isEmpty())
+        }
+    }
+
+    /**
+     * Kabul örneği gerçek çekirdekle (kullanıcı kararı 2026-12-04): kimse bir şey seçmeden, birebirde karşı tarafın
+     * "yarın 9da iş var"ı yarın 09:00'a onaylı `bildirim` kaydı olur, "Plana ekledim" satırı gelir, geri alınır;
+     * "yarın 9da görüşme var" kayıt doğurmaz, iki seçenekli fiş olur.
+     */
+    @Test
+    fun bildirilenOlayVarsayilanKipteEklenirGeriAlinir() {
+        ac("bildirim.sqlite3").use { c ->
+            val k = Kurulum(c, sec = null)
+            assertEquals(OtomatikHal.ACIK, k.oto.hal())
+            val ogle = java.time.LocalDate.now(dilim).atTime(14, 0)
+            val ms = ogle.atZone(dilim).toInstant().toEpochMilli()
+            fun oku(metin: String, kim: String): List<String> {
+                val b = k.d.baglam(ms, dilim)
+                val l = b.takipci.isle(Konusma("k_$kim", "Kurgu $kim", false), Ileti(metin, Instant.ofEpochMilli(ms), GonderenTuru.KARSI))
+                return k.motor.isle(b, PlanOkumasi(l.map { PlanAdayi("com.ornek.mesaj", it) }), ms)
+            }
+            val id = oku("yarın 9da iş var", "1").single()
+            val kayit = c.kayit(id)!!.kayit
+            assertEquals(KaynakYolu.BILDIRIM, kayit.kaynak.yol)
+            assertFalse("onaylı doğar", kayit.taslak)
+            val z = kayit.zaman as AjandaZamani.An
+            assertEquals(ogle.toLocalDate().plusDays(1).toString() to "09:00", z.tarih to z.saat)
+            assertTrue(k.bil.satirlar.getValue(id).endsWith("09:00 · ${kayit.baslik}"))
+            assertEquals(GeriAlmaDurumu.GERI_ALINDI, k.motor.geriAl(id, zorla = false, simdiMs = ms + 60_000).durum)
+            assertTrue("mezar taşı", c.kayit(id)?.kayit?.silindi != false)
+
+            assertTrue(oku("yarın 9da görüşme var", "2").isEmpty())
+            val f = k.d.fisler(ms).single()
+            assertTrue(f.bildirim && !f.kesin && f.secenekler.size == 2)
         }
     }
 

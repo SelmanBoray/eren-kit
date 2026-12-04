@@ -35,7 +35,6 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import dev.eren.ajanda.ekran.sahne.bilesen.TostDurumu
 import dev.eren.ajanda.ekran.sahne.kagit.MetinBaglantisi
-import dev.eren.ajanda.ekran.sahne.kagit.NotKagidi
 import dev.eren.ajanda.ekran.sahne.kagit.defterSatiri
 import dev.eren.ajanda.ekran.sahne.kulis.KulisBolumBasligi
 import dev.eren.ajanda.ekran.sahne.kulis.kaynak.KulisAnahtari
@@ -63,9 +62,10 @@ import kotlin.coroutines.CoroutineContext
 
 /*
  * Kendiliğinden eklemenin ekranı (EZBER.md §4.4, §4.6, §8.2.3, §8.2.7, §8.4; Z7): Ezber sayfasında "Son eklenenler"
- * (son 14 günün kendiliğinden eklenen planları, satır başına "Geri al", altında ölçüm satırı, kapı açılınca bir kezlik
- * duyuru) ve "Ezberin ayarları"nda "Otomatik ekleme" anahtarı (dört kip ve cümleleri). Geri alma kullanıcı kaydı
- * değiştirdiyse önce sorar. Motor `gozlem/KendiligindenEkleme.kt`; burada yalnız ekran.
+ * (son 14 günün kendiliğinden eklenen planları, satır başına "Geri al", altında açık kipin özet satırı) ve "Ezberin
+ * ayarları"nda "Otomatik ekleme" anahtarı (üç kip ve cümleleri; kullanıcı kararı 2026-12-04'ten beri kip baştan açık,
+ * ölçüm kapısı yok). Geri alma kullanıcı kaydı değiştirdiyse önce sorar. Motor `gozlem/KendiligindenEkleme.kt`; burada
+ * yalnız ekran.
  */
 
 /** "Son eklenenler"in bir satırı: plan ve uygulamanın görünen adı (bilinmiyorsa `null`). */
@@ -74,14 +74,13 @@ data class SonEklenen(val plan: EklenenPlan, val uygulama: String?)
 
 /** Otomatik eklemenin ekrana açılan kapısı. Yöntemler eşzamanlıdır (dosya ve çekirdek): okuma bağlamında çağrılır. */
 interface OtomatikKapisi {
-    /** Kip, ölçüm ve tek seferlik duyuru; "Mesajlardaki planlar" kapalıysa `null` (bölüm de anahtar da yok). */
+    /** Kip ve özet; "Mesajlardaki planlar" kapalıysa `null` (bölüm de anahtar da yok). */
     fun durum(): OtomatikDurumu?
 
     /** Son [OtomatikEklemeMetni.SON_GUN] günün kendiliğinden eklenenleri, en yeni önce. */
     fun eklenenler(): List<SonEklenen>
     fun geriAl(kayitId: String, zorla: Boolean): GeriAlmaSonucu
     fun sec(acik: Boolean)
-    fun duyuruyuGor()
 }
 
 /** Uygulamanın kapısı: [OtomatikEkleme] ve uygulama adları. */
@@ -107,7 +106,6 @@ class AndroidOtomatikKapisi(context: Context) : OtomatikKapisi {
 
     override fun geriAl(kayitId: String, zorla: Boolean) = OtomatikEkleme.geriAl(u, kayitId, zorla)
     override fun sec(acik: Boolean) = OtomatikEkleme.sec(u, acik)
-    override fun duyuruyuGor() = OtomatikEkleme.duyuruyuGor(u)
 }
 
 object OtomatikEklemeMetni {
@@ -115,15 +113,12 @@ object OtomatikEklemeMetni {
     const val ANAHTAR = "Otomatik ekleme"
     const val GERI_AL = "Geri al"
     const val GERI_ALINDI = "geri alındı"
-    const val TAMAM = "Tamam"
     const val ACIK = "açık"
     const val KAPALI = "kapalı"
 
     /** "Son eklenenler" bu kadar günü gösterir (EZBER.md §8.2.3). */
     const val SON_GUN = 14
 
-    const val OLCULUYOR_CUMLESI = "Kesin planları şimdilik önce sana soruyorum; önerdiklerimi neredeyse hep olduğu gibi " +
-        "onaylarsan kendim eklemeye başlarım. Açarsan beklemeden eklerim."
     const val ACIK_CUMLESI = "Kesin planları kendim ekliyorum; her seferinde haber veririm, tek dokunuşla geri alırsın."
     const val YENIDEN_AC = "Açarsan yeniden eklerim."
     const val KAPATILDI_CUMLESI = "Kapattın; kesin planları da önce sana soruyorum."
@@ -133,28 +128,21 @@ object OtomatikEklemeMetni {
     fun son(l: List<EklenenPlan>, simdiMs: Long): List<EklenenPlan> =
         l.filter { simdiMs - it.eklenmeMs < SON_GUN * 86_400_000L }
 
-    /** Anahtarın altındaki cümle: kip (dört hâl) ve açıkken eski servis (EZBER.md §4.4, §4.7). */
+    /** Anahtarın altındaki cümle: kip (üç hâl) ve açıkken eski servis (EZBER.md §4.4, §4.7). */
     fun durumCumlesi(d: OtomatikDurumu): String = when (d.hal) {
-        OtomatikHal.OLCULUYOR -> OLCULUYOR_CUMLESI
         OtomatikHal.ACIK -> if (d.servisGuncelDegil) OtomatikMetni.SERVIS_ESKI + "." else ACIK_CUMLESI
         OtomatikHal.DURDU -> OtomatikMetni.DURDU + " " + YENIDEN_AC
         OtomatikHal.KAPATILDI -> KAPATILDI_CUMLESI
     }
 
     /**
-     * Bölümün altındaki ölçüm satırı (EZBER.md §8.4): ölçülürken "Otomatik ekleme ölçülüyor: 20 plandan 12'si." (karar
-     * yoksa yok), açıkken "Otomatik ekleme açık · son 30 günde {n} plan, {k}'si geri alındı". Durmuş ya da kapalı kipte
-     * satır yok (anahtarın cümlesi söyler).
+     * Bölümün altındaki özet satırı (EZBER.md §8.4): açıkken "Otomatik ekleme açık · son 30 günde {n} plan, {k}'si geri
+     * alındı". Durmuş ya da kapalı kipte satır yok (anahtarın cümlesi söyler).
      */
-    fun olcumSatiri(d: OtomatikDurumu): String? = when (d.hal) {
-        OtomatikHal.OLCULUYOR -> PlanFisMetni.olcum(d.olcum)
+    fun ozetSatiri(d: OtomatikDurumu): String? = when (d.hal) {
         OtomatikHal.ACIK -> OtomatikMetni.acikSatiri(d.son30GunEklenen, d.son30GunGeriAlinan)
         OtomatikHal.DURDU, OtomatikHal.KAPATILDI -> null
     }
-
-    /** Duyuru anahtarın cümlesinde zaten söyleniyorsa (kendini durdurma) ayrıca not olmaz. */
-    fun gorunurDuyuru(duyuru: String?, d: OtomatikDurumu?): String? =
-        duyuru?.takeIf { d == null || !durumCumlesi(d).contains(it) }
 
     /** "Cmt 20:00". */
     fun zaman(p: EklenenPlan): String = "${GUNLER[p.an.dayOfWeek.value - 1]} ${TurkceMetin.saat(p.an.toLocalTime())}"
@@ -171,8 +159,9 @@ object OtomatikEklemeMetni {
 }
 
 /**
- * Bölümün ve anahtarın durumu ve eylemleri. Eylemler sırayla, [baglam]'da; sonuç ana iş parçacığında. Tek seferlik
- * duyuru okununca yerinde tutulur ve motora "gösterildi" denir: sayfa kapanıp açılınca bir daha çıkmaz.
+ * Bölümün ve anahtarın durumu ve eylemleri. Eylemler sırayla, [baglam]'da; sonuç ana iş parçacığında. Kendini durdurma
+ * geri almanın tostunda ve anahtarın cümlesinde söylenir; ayrı bir duyuru notu yok (ölçüm kapısının "açıldı" duyurusu
+ * 2026-12-04'te kapıyla birlikte kalktı).
  */
 @Stable
 class OtomatikDenetleyici(
@@ -185,9 +174,6 @@ class OtomatikDenetleyici(
         private set
     var eklenenler by mutableStateOf<List<SonEklenen>>(emptyList())
         private set
-    var duyuru by mutableStateOf<String?>(null)
-        private set
-
     /** "Bu planı değiştirmiştin" sorusu açık: hangi satır için. */
     var soru by mutableStateOf<SonEklenen?>(null)
         private set
@@ -200,7 +186,7 @@ class OtomatikDenetleyici(
     /** İlk okuma (sayfa açılınca); bitince döner (çağıran ardından fişleri okur: eski servis retleri fişe dönmüş olabilir). */
     suspend fun yukle() = sira.withLock { oku() }
 
-    /** Arkadan yeniden okur (fiş "Ekle"si ölçümü ilerletti). */
+    /** Arkadan yeniden okur (bir fiş eylemi oldu). */
     fun tazele() {
         kapsam.launch { sira.withLock { oku() } }
     }
@@ -211,8 +197,6 @@ class OtomatikDenetleyici(
             sira.withLock {
                 mesgul = true
                 runCatching { withContext(baglam) { kapi.sec(acik) } }
-                // Kullanıcı seçti: bekleyen duyuru motorda da düştü.
-                duyuru = null
                 oku()
                 mesgul = false
             }
@@ -247,73 +231,53 @@ class OtomatikDenetleyici(
         if (kaldir) geriAl(s, zorla = true)
     }
 
-    fun duyuruyuKapat() {
-        duyuru = null
-    }
-
     private suspend fun oku() {
         val o = runCatching { withContext(baglam) { kapi.durum() to kapi.eklenenler() } }.getOrNull() ?: return
         durum = o.first
         eklenenler = if (o.first == null) emptyList() else o.second
-        val yeni = o.first?.duyuru ?: return
-        duyuru = yeni
-        runCatching { withContext(baglam) { kapi.duyuruyuGor() } }
     }
 }
 
 const val SON_EKLENEN_ETIKETI = "son_eklenen"
-const val OTOMATIK_OLCUM_ETIKETI = "otomatik_olcum"
+const val OTOMATIK_OZET_ETIKETI = "otomatik_ozet"
 const val OTOMATIK_ANAHTARI = "otomatik_anahtari"
-const val OTOMATIK_DUYURU = "otomatik_duyuru"
 fun sonEklenenEtiketi(kayitId: String) = "son_eklenen:$kayitId"
 fun geriAlEtiketi(kayitId: String) = "son_eklenen_geri_al:$kayitId"
 
-/** Bölümün çizecek bir şeyi var mı (satır, ölçüm satırı ya da duyuru); yoksa sayfa yuvayı vermez. */
-fun sonEklenenlerGorunur(eklenenler: List<SonEklenen>, durum: OtomatikDurumu?, duyuru: String?): Boolean =
-    durum != null && (eklenenler.isNotEmpty() || OtomatikEklemeMetni.olcumSatiri(durum) != null ||
-        OtomatikEklemeMetni.gorunurDuyuru(duyuru, durum) != null)
+/** Bölümün çizecek bir şeyi var mı (satır ya da özet satırı); yoksa sayfa yuvayı vermez. */
+fun sonEklenenlerGorunur(eklenenler: List<SonEklenen>, durum: OtomatikDurumu?): Boolean =
+    durum != null && (eklenenler.isNotEmpty() || OtomatikEklemeMetni.ozetSatiri(durum) != null)
 
 @Composable
 fun SonEklenenlerBolumu(d: OtomatikDenetleyici) {
-    SonEklenenlerCizimi(d.eklenenler, d.durum, d.duyuru, d.mesgul, { d.geriAl(it) }, d::duyuruyuKapat)
+    SonEklenenlerCizimi(d.eklenenler, d.durum, d.mesgul) { d.geriAl(it) }
 }
 
 /**
- * "Son eklenenler" (EZBER.md §8.4): duyuru notu (varsa), başlık ve çizgili sayfa satırları (solda mavi kalem gün ve
+ * "Son eklenenler" (EZBER.md §8.4): başlık ve çizgili sayfa satırları (solda mavi kalem gün ve
  * saat, ortada başlık ve köken, sağda "Geri al"; geri alınmış satır kurşun, üstü kalemle çizili, sağda Kalam "geri
- * alındı"), altta ölçüm satırı. Çizecek bir şey yoksa hiçbir şey.
+ * alındı"), altta özet satırı. Çizecek bir şey yoksa hiçbir şey.
  */
 @Composable
 fun SonEklenenlerCizimi(
     eklenenler: List<SonEklenen>,
     durum: OtomatikDurumu?,
-    duyuru: String?,
     mesgul: Boolean,
     onGeriAl: (SonEklenen) -> Unit,
-    onDuyuruKapat: () -> Unit,
 ) {
     if (durum == null) return
-    val olcum = OtomatikEklemeMetni.olcumSatiri(durum)
-    val not = OtomatikEklemeMetni.gorunurDuyuru(duyuru, durum)
-    if (eklenenler.isEmpty() && olcum == null && not == null) return
+    val ozet = OtomatikEklemeMetni.ozetSatiri(durum)
+    if (eklenenler.isEmpty() && ozet == null) return
     val r = Sahne.defter
     val y = Sahne.kulisYazi
     Column(Modifier.fillMaxWidth()) {
-        if (not != null) {
-            NotKagidi(Modifier.testTag(OTOMATIK_DUYURU), egim = -1f) {
-                Metin(not, stil = y.elNotu, renk = r.murekkep)
-                Spacer(Modifier.height(8.dp))
-                MetinBaglantisi(OtomatikEklemeMetni.TAMAM, onClick = onDuyuruKapat)
-            }
-            Spacer(Modifier.height(20.dp))
-        }
         if (eklenenler.isNotEmpty()) {
             KulisBolumBasligi(OtomatikEklemeMetni.BOLUM)
             eklenenler.forEach { s -> SonEklenenSatiri(s, mesgul, onGeriAl) }
         }
-        if (olcum != null) {
+        if (ozet != null) {
             Spacer(Modifier.height(10.dp))
-            Metin(olcum, Modifier.testTag(OTOMATIK_OLCUM_ETIKETI), stil = y.kucuk, renk = r.kursun)
+            Metin(ozet, Modifier.testTag(OTOMATIK_OZET_ETIKETI), stil = y.kucuk, renk = r.kursun)
         }
     }
 }
@@ -406,7 +370,7 @@ fun OtomatikAnahtarSatiri(d: OtomatikDenetleyici) {
 
 /**
  * "Ezberin ayarları"nda "Otomatik ekleme" (EZBER.md §8.2.7): anahtarlı satır ve altında kipin cümlesi. Anahtar yalnız
- * kip açıkken açıktır; ölçülürken açmak kapıyı atlar, durmuşken açmak yeniden açar, açıkken kapatmak kapatır. Durum
+ * kip açıkken açıktır (baştan açık); durmuşken ya da kapalıyken açmak yeniden açar, açıkken kapatmak kapatır. Durum
  * yoksa ("Mesajlardaki planlar" kapalı) hiçbir şey.
  */
 @Composable

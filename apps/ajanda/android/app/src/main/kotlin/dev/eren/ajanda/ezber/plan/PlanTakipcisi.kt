@@ -73,9 +73,20 @@ class PlanTakipcisi(
 
         val k = taniyici.karar(c, konusma.grup && !grupKesinOlabilir)
         if (k.sinif == null) {
-            // Ortak plan yok; belki karşı taraf bir olay bildiriyor. Yalnız fiş: teklif olmaz, kayma da sayılmaz.
-            val b = taniyici.bildirimKarari(c, konusma.grup, ileti.gonderen)
-            if (b != null) cikti += bulgu(PlanSinifi.FIS, null, konusma, c.secenekler, c, ileti, null, b.gerekceler, c.bildirilen)
+            // Ortak plan yok; belki karşı taraf bir olay bildiriyor. Teklif olmaz (bekleyen teklife dokunmaz); birebirde
+            // açık anlı bildirim kesindir (onay yolu yok), aynı an yinelenirse ikinci kez çıkmaz.
+            val b = taniyici.bildirimKarari(c, konusma.grup, ileti.gonderen) ?: return cikti
+            val an = b.an
+            if (b.sinif == PlanSinifi.KESIN && an != null) {
+                val anlik = an.atZone(taniyici.saatDilimi).toInstant()
+                val liste = kesinler.getOrPut(konusma.kimlik) { mutableListOf() }
+                if (liste.none { it.an == anlik }) {
+                    liste += KesinPlan(anlik, an)
+                    cikti += bulgu(PlanSinifi.KESIN, null, konusma, listOf(an), c, ileti, null, b.gerekceler, c.bildirilen)
+                }
+            } else {
+                cikti += bulgu(PlanSinifi.FIS, null, konusma, c.secenekler, c, ileti, null, b.gerekceler, c.bildirilen)
+            }
             return cikti
         }
         when (k.sinif) {

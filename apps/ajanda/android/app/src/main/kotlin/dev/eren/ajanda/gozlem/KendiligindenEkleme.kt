@@ -73,7 +73,7 @@ class CekirdekOtomatik(private val c: Cekirdek, private val dilim: () -> ZoneId)
 
 /** Geri almanın sonucu. */
 enum class GeriAlmaDurumu {
-    /** Kayıt silindi (mezar taşı), ölçüme "geri alındı" düştü. */
+    /** Kayıt silindi (mezar taşı), özet satırına "geri alındı" düştü. */
     GERI_ALINDI,
 
     /** Kullanıcı kaydı değiştirmiş: hiçbir şey yapılmadı, önce sorulmalı ([OtomatikMetni.DEGISTIRMISTIN]). */
@@ -240,7 +240,7 @@ class KendiligindenEkleyici(
     /**
      * Kullanıcının "Geri al"ı (bildirimden, Köken satırından ya da "Son eklenenler"den). Yalnız bu özelliğin eklediği
      * kayıt (eklenenler defterinde ya da kökeni `bildirim`) silinir. Kullanıcı kaydı değiştirmişse (elle alan ya da durum)
-     * ve [zorla] yanlışsa hiçbir şey yapılmaz, [GeriAlmaDurumu.DEGISTIRILMIS] döner. Silinince ölçüme "geri alındı" düşer,
+     * ve [zorla] yanlışsa hiçbir şey yapılmaz, [GeriAlmaDurumu.DEGISTIRILMIS] döner. Silinince özete "geri alındı" düşer,
      * plan yeniden doğmaz; son 14 günün üçüncüsüyse kip kendini durdurur ([GeriAlmaSonucu.kendiniDurdurdu]).
      */
     fun geriAl(kayitId: String, zorla: Boolean, simdiMs: Long): GeriAlmaSonucu {
@@ -292,7 +292,7 @@ object OtomatikEkleme {
     }
 
     /**
-     * Durum ve ölçüm satırının girdisi. Önce ret listesindeki eski servis retleri fişe döner; kip açıksa çekirdeğe
+     * Durum ve özet satırının girdisi. Önce ret listesindeki eski servis retleri fişe döner; kip açıksa çekirdeğe
      * servisin güncel olup olmadığı sorulur ([OtomatikDurumu.servisGuncelDegil]).
      */
     fun durum(c: Context): OtomatikDurumu {
@@ -355,11 +355,8 @@ object OtomatikEkleme {
     }
 
     /**
-     * Kullanıcının anahtarı: [acik] doğru kapıyı atlar ya da kendini durdurmuş kipi yeniden açar; yanlış kipi kapatır
+     * Kullanıcının anahtarı: [acik] doğru kapatılmış ya da kendini durdurmuş kipi yeniden açar; yanlış kipi kapatır
      * (adaylar fiş olur). Kalıcı ayardır.
      */
     fun sec(c: Context, acik: Boolean) = OtomatikDefteri(depo(c)).sec(acik, System.currentTimeMillis())
-
-    /** Bekleyen tek seferlik cümle ([OtomatikDurumu.duyuru]) gösterildi. */
-    fun duyuruyuGor(c: Context) = OtomatikDefteri(depo(c)).duyuruGoruldu()
 }

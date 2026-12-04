@@ -8,7 +8,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Sentetik derlem üzerinde ölçüm (§4.4). Kesin sınıfta yanlış pozitif sıfır olmalı; duyarlılık yalnız raporlanır.
+ * Sentetik derlem üzerinde ölçüm (§4.4). Kesin sınıfta ve kendiliğinden eklenecek bulgularda ([OtomatikUygunluk])
+ * yanlış pozitif sıfır olmalı; duyarlılık yalnız raporlanır (bildirim kümesi hariç: orada her KESIN etiketli örnek bulunur).
  * Rapor: build/plan-derlem-<küme>.txt
  */
 class DerlemTest {
@@ -24,8 +25,10 @@ class DerlemTest {
         val an: LocalDateTime?,
     )
 
-    class Sonuc(val ornek: Ornek, val tahmin: Etiket, val tahminAn: LocalDateTime?) {
+    /** [otomatik]: kendiliğinden eklenecek bulguların anları ([OtomatikUygunluk.uygun]). */
+    class Sonuc(val ornek: Ornek, val tahmin: Etiket, val tahminAn: LocalDateTime?, val otomatik: List<LocalDateTime> = emptyList()) {
         val kesinYanlis get() = tahmin == Etiket.KESIN && (ornek.etiket != Etiket.KESIN || ornek.an != tahminAn)
+        val otomatikYanlis get() = otomatik.any { ornek.etiket != Etiket.KESIN || ornek.an != it }
     }
 
     private fun oku(ad: String): List<Ornek> {
@@ -84,7 +87,8 @@ class DerlemTest {
             bulgular.any { it.sinif == PlanSinifi.GUN_FISI } -> Etiket.GUN
             else -> Etiket.YOK
         }
-        return Sonuc(o, tahmin, kesin?.secenekler?.single())
+        val otomatik = bulgular.filter(OtomatikUygunluk::uygun).map { it.secenekler.single() }
+        return Sonuc(o, tahmin, kesin?.secenekler?.single(), otomatik)
     }
 
     private fun olc(ad: String, kume: String): List<Sonuc> {
@@ -103,12 +107,13 @@ class DerlemTest {
         }
         val yanlisKesin = sonuclar.filter { it.kesinYanlis }
         r.appendLine("Kesin sınıfta yanlış pozitif: ${yanlisKesin.size}")
+        r.appendLine("Kendiliğinden eklenecek: ${sonuclar.sumOf { it.otomatik.size }}, yanlış pozitif: ${sonuclar.count { it.otomatikYanlis }}")
         r.appendLine("Karışıklık (etiket -> tahmin):")
         for (e in Etiket.entries) {
             r.appendLine("  $e -> " + Etiket.entries.joinToString(" ") { t -> "$t=${sonuclar.count { it.ornek.etiket == e && it.tahmin == t }}" })
         }
         r.appendLine("Uyuşmayanlar:")
-        sonuclar.filter { it.tahmin != it.ornek.etiket || it.kesinYanlis }.forEach {
+        sonuclar.filter { it.tahmin != it.ornek.etiket || it.kesinYanlis || it.otomatikYanlis }.forEach {
             r.appendLine("  ${it.ornek.kimlik}: etiket ${it.ornek.etiket} ${it.ornek.an ?: ""} tahmin ${it.tahmin} ${it.tahminAn ?: ""}")
         }
         File("build").mkdirs()
@@ -121,20 +126,35 @@ class DerlemTest {
     fun ayarKumesi() {
         val s = olc("derlem-ayar.txt", "ayar")
         assertEquals("kesin sınıfta yanlış pozitif", 0, s.count { it.kesinYanlis })
+        assertEquals("kendiliğinden eklemede yanlış pozitif", 0, s.count { it.otomatikYanlis })
     }
 
     @Test
     fun sakliKume() {
         val s = olc("derlem-sakli.txt", "sakli")
         assertEquals("kesin sınıfta yanlış pozitif", 0, s.count { it.kesinYanlis })
+        assertEquals("kendiliğinden eklemede yanlış pozitif", 0, s.count { it.otomatikYanlis })
     }
 
-    /** Karşı tarafın bildirdiği olay ("yarın 9da iş var"): en çok fiş; kesin hiçbir zaman. */
+    /**
+     * Karşı tarafın bildirdiği olay ("yarın 9da iş var"; kullanıcı kararı 2026-12-04): birebirde anı açık olan kesin ve
+     * kendiliğinden eklenir, gerisi fiş ya da hiçbir şey. Yanlış pozitif sıfır; her KESIN etiketli örnek kendi anıyla
+     * eklenir; FIS etiketli her örnek fiş kalır (kuşkuda fiş); grupta hiçbir şey kendiliğinden eklenmez.
+     */
     @Test
     fun bildirimKumesi() {
         val s = olc("derlem-bildirim.txt", "bildirim")
         assertEquals("kesin sınıfta yanlış pozitif", 0, s.count { it.kesinYanlis })
-        assertEquals("bildirim kümesinde kesin tahmin", 0, s.count { it.tahmin == Etiket.KESIN })
+        assertEquals("kendiliğinden eklemede yanlış pozitif", 0, s.count { it.otomatikYanlis })
+        val kesinler = s.filter { it.ornek.etiket == Etiket.KESIN }
+        assertTrue("en az 40 kesin örnek: ${kesinler.size}", kesinler.size >= 40)
+        // Kaçırmak yanlış eklemeden ucuzdur; bilinen tek kaçak "haftaya salı" (kural bu gün ifadesinde bildirim bulmaz).
+        val kacan = kesinler.filter { it.otomatik != listOf(it.ornek.an) }.map { it.ornek.kimlik }
+        assertEquals("kesin etiketli ama kendiliğinden eklenmeyen", listOf("b022"), kacan)
+        // Birebirde kuşkulu bildirim fiş kalır (kural kaçırırsa da kesin olmaz); grupta kaçan gerçek duyurular raporda.
+        val fisKalmayan = s.filter { !it.ornek.grup && it.ornek.etiket == Etiket.FIS && it.tahmin != Etiket.FIS }.map { it.ornek.kimlik }
+        assertEquals("birebirde fiş etiketli ama fiş kalmayan", emptyList<String>(), fisKalmayan)
+        assertTrue("grupta kendiliğinden ekleme", s.filter { it.ornek.grup }.all { it.otomatik.isEmpty() && it.tahmin != Etiket.KESIN })
     }
 
     @Test

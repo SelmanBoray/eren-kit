@@ -377,9 +377,11 @@ K: görüşürüz
 K: tamam
 => YOK
 
+# 2026-12-04'te yeniden etiketlendi (FIS -> KESIN): birebirde bildirilen olay, anı açık (3 -> 15:00, görüşmenin olağan
+# saati); kullanıcı kararı "otomatik ekleme olsun" ile kendiliğinden eklenir (EZBER.md §4.3).
 == h090
 K: yarin 3te gorusme olacak, hazir ol
-=> FIS
+=> KESIN 2026-12-04 15:00
 
 == h091
 K: Yarın 3'te uçağım kalkıyor, görüşürüz

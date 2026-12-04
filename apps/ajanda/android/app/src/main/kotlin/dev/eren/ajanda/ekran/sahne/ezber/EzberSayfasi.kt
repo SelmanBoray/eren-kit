@@ -76,7 +76,7 @@ import java.time.ZonedDateTime
  * Sonraki dilimlerin bölüm yuvaları (EZBER.md §8.2). Her biri `null` iken o bölüm yoktur: boş başlık da yer de yok.
  * Bölüm kendi başlığını çizer; iskelet aralarına 40 dp koyar.
  * - [fisler] (§8.3, Z5/Z9): "Ekle / Değil" fişleri, başın hemen altında.
- * - [sonEklenenler] (§8.4, Z7): kendiliğinden eklenen planlar ve ölçüm satırı.
+ * - [sonEklenenler] (§8.4, Z7): kendiliğinden eklenen planlar ve özet satırı.
  * - [erenNotlari] (§8.6, Z12): Öğrendiklerim'den sonra, Eskiler'den önce.
  * - [ayarlar] (§8.2.7, Z7/Z12): "Otomatik ekleme" ve "Eren de okusun" satırları; "Kaynaklar" ile "Ezberi sil" arasında.
  */

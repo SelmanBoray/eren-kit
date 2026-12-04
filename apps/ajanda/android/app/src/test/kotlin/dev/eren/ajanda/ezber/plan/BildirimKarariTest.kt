@@ -4,15 +4,17 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Bildirilen olay (EZBER.md §4.2 "bildirim"): karşı taraf kullanıcıya gün ve saatli bir olay bildirir ("yarın 9da iş
- * var"). En çok fiş, başlık "{Olay} ({konuşma} yazdı)" (grupta "{Olay} ({grup} grubunda)"), saat belirsizse iki seçenek;
- * kesin hiçbir zaman. Uydurma iletiler;
- * referans perşembe 3 Aralık 2026 14:00.
+ * Bildirilen olay (EZBER.md §4.2 "bildirim", §4.3): karşı taraf kullanıcıya gün ve saatli bir olay bildirir ("yarın 9da
+ * iş var"). Başlık "{Olay} ({konuşma} yazdı)" (grupta "{Olay} ({grup} grubunda)"). Birebirde an tek ve açıksa kesin
+ * (kullanıcı kararı 2026-12-04: kendiliğinden eklenir; onay yolu yok, gerekçe yalnız BILDIRIM); parçasız saatin olağan
+ * okuması yoksa ([OlaganSaat]) fiş, 7-11'de iki seçenek. Grupta en çok fiş. Uydurma iletiler; referans perşembe
+ * 3 Aralık 2026 14:00.
  */
 class BildirimKarariTest {
     private val ist = ZoneId.of("Europe/Istanbul")
@@ -29,43 +31,105 @@ class BildirimKarariTest {
         assertEquals(metin, PlanSinifi.FIS, b.sinif)
         assertTrue(metin, Gerekce.BILDIRIM in b.gerekceler)
         assertNull(metin, b.yol)
+        assertFalse(metin, OtomatikUygunluk.uygun(b))
+        return b
+    }
+
+    /** Birebir kesin bildirim: tek an, gerekçe yalnız BILDIRIM, onay yolu yok, kendiliğinden eklemeye uygun. */
+    private fun kesin(metin: String, an: LocalDateTime): PlanBulgusu {
+        val b = isle(metin).single()
+        assertEquals(metin, PlanSinifi.KESIN, b.sinif)
+        assertEquals(metin, setOf(Gerekce.BILDIRIM), b.gerekceler)
+        assertNull(metin, b.yol)
+        assertEquals(metin, listOf(an), b.secenekler)
+        assertTrue(metin, OtomatikUygunluk.uygun(b))
         return b
     }
 
     @Test
     fun kullanicininIletisiVeYakinBicimleri() {
-        val iki = listOf(an(4, 9), an(4, 21))
         for (m in listOf("yarın 9da iş var", "yarın 9'da iş var", "yarin 9da is var", "YARIN 9DA İŞ VAR", "yarın saat 9da iş var",
             "Yarın saat 9'da iş var.", "yarın 9'da işin var", "yarın 9da iş var haberin olsun", "yarın 9da işin var, erken yat")) {
-            val b = fis(m)
-            assertEquals(m, iki, b.secenekler)
+            val b = kesin(m, an(4, 9))
             assertEquals(m, "İş (Deniz yazdı)", b.baslik)
             assertEquals(m, Etkinlik.IS, b.etkinlik)
-            assertEquals(m, setOf(Gerekce.BILDIRIM, Gerekce.BELIRSIZ_SAAT), b.gerekceler)
-            assertEquals(m, null, b.tekilAnahtari) // iki seçenek: tek an yok
         }
-        assertEquals("yarın 9da", fis("yarın 9da iş var").ifade)
-        assertEquals("yarın saat 9'da", fis("Yarın saat 9'da iş var.").ifade.lowercase())
-        assertEquals(listOf(an(4, 9)), fis("yarın sabah 9da iş var").secenekler)
-        assertEquals(listOf(an(4, 21)), fis("yarın akşam 9'da iş var").secenekler)
-        assertEquals(setOf(Gerekce.BILDIRIM), fis("yarın sabah 9da iş var").gerekceler)
+        assertEquals("yarın 9da", kesin("yarın 9da iş var", an(4, 9)).ifade)
+        assertEquals("yarın saat 9'da", kesin("Yarın saat 9'da iş var.", an(4, 9)).ifade.lowercase())
+        kesin("yarın sabah 9da iş var", an(4, 9))
+        // Gün parçası söylenmişse saat tektir: olağan olmasa da söylenen eklenir.
+        kesin("yarın akşam 9'da iş var", an(4, 21))
+        kesin("yarın 21:00'de iş var", an(4, 21))
     }
 
     @Test
     fun digerOlaylar() {
-        fun kontrol(m: String, baslik: String, secenekler: List<LocalDateTime>) {
+        fun kesinMi(m: String, baslik: String, an: LocalDateTime) = assertEquals(m, baslik, kesin(m, an).baslik)
+        fun fisMi(m: String, baslik: String, secenekler: List<LocalDateTime>) {
             val b = fis(m)
             assertEquals(m, baslik, b.baslik)
             assertEquals(m, secenekler, b.secenekler)
+            assertEquals(m, setOf(Gerekce.BILDIRIM, Gerekce.BELIRSIZ_SAAT), b.gerekceler)
         }
-        kontrol("yarın sabah 8'de nöbetin var", "Nöbet (Deniz yazdı)", listOf(an(4, 8)))
-        kontrol("salı 3'te doktor randevun var", "Randevu (Deniz yazdı)", listOf(an(8, 15)))
-        kontrol("pazartesi 14:00'te toplantı olacak", "Toplantı (Deniz yazdı)", listOf(an(7, 14)))
-        kontrol("cumartesi 10'da sınav var", "Sınav (Deniz yazdı)", listOf(an(5, 10), an(5, 22)))
-        kontrol("yarın 10'da iş görüşmen var", "Görüşme (Deniz yazdı)", listOf(an(4, 10), an(4, 22)))
-        kontrol("yarın 9da toplantınız var", "Toplantı (Deniz yazdı)", listOf(an(4, 9), an(4, 21)))
-        kontrol("çarşamba 16:00'da dişçi randevun var", "Randevu (Deniz yazdı)", listOf(an(9, 16)))
-        kontrol("bugün 6da antrenman var", "Antrenman (Deniz yazdı)", listOf(an(3, 18)))
+        kesinMi("yarın sabah 8'de nöbetin var", "Nöbet (Deniz yazdı)", an(4, 8))
+        kesinMi("salı 3'te doktor randevun var", "Randevu (Deniz yazdı)", an(8, 15))
+        kesinMi("pazartesi 14:00'te toplantı olacak", "Toplantı (Deniz yazdı)", an(7, 14))
+        kesinMi("cumartesi 10'da sınav var", "Sınav (Deniz yazdı)", an(5, 10))
+        kesinMi("çarşamba 16:00'da dişçi randevun var", "Randevu (Deniz yazdı)", an(9, 16))
+        // Olağan okuması olmayan parçasız saat: fiş (kabul örneği "9da görüşme var" iki seçenekli fiş).
+        fisMi("yarın 9da görüşme var", "Görüşme (Deniz yazdı)", listOf(an(4, 9), an(4, 21)))
+        fisMi("yarın 10'da iş görüşmen var", "Görüşme (Deniz yazdı)", listOf(an(4, 10), an(4, 22)))
+        fisMi("yarın 9da toplantınız var", "Toplantı (Deniz yazdı)", listOf(an(4, 9), an(4, 21)))
+        fisMi("bugün 6da antrenman var", "Antrenman (Deniz yazdı)", listOf(an(3, 18)))
+        fisMi("yarın 8de nöbetin var", "Nöbet (Deniz yazdı)", listOf(an(4, 8), an(4, 20)))
+    }
+
+    /**
+     * Olağan saat aralıklarının iki yanı tanıyıcının içinden ([OlaganSaat]; aralıkların kendisi `OlaganSaatTest`'te):
+     * aralığa tek okuması düşen parçasız saat kesin, düşmeyen fiş.
+     */
+    @Test
+    fun olaganSaatSinirlari() {
+        // iş, mesai 07-16
+        kesin("yarın 7de iş var", an(4, 7)); fis("yarın 6da iş var")
+        kesin("yarın 4te işin var", an(4, 16)); fis("yarın 5te iş var")
+        kesin("yarın 11de mesain var", an(4, 11)); kesin("yarın 1de mesai var", an(4, 13))
+        // sınav 08-17
+        kesin("yarın 8de sınav var", an(4, 8)); fis("yarın 7de sınav var")
+        kesin("yarın 5te sınavın var", an(4, 17)); fis("yarın 6da sınav var")
+        // ders, doktor, dişçi, randevu 09-17
+        kesin("yarın 9da ders var", an(4, 9)); fis("yarın 8de ders var")
+        kesin("yarın 5te ders var", an(4, 17)); fis("yarın 6da ders var")
+        kesin("yarın 9da doktorun var", an(4, 9)); fis("yarın 8de doktorun var")
+        kesin("yarın 5te dişçin var", an(4, 17)); fis("yarın 7de dişçin var")
+        kesin("yarın 9da randevun var", an(4, 9)); fis("yarın 8de randevun var")
+        // toplantı, görüşme, sunum, prova, kurs, antrenman, etüt 13-17 (yalnız öğleden sonra 1-5)
+        kesin("yarın 1de toplantı var", an(4, 13)); fis("yarın 11de toplantı var")
+        kesin("yarın 5te toplantı var", an(4, 17)); fis("yarın 6da toplantı var")
+        kesin("yarın 3te görüşmen var", an(4, 15)); kesin("yarın 2de sunumun var", an(4, 14))
+        kesin("yarın 4te provan var", an(4, 16)); kesin("yarın 3te kursun var", an(4, 15))
+        kesin("yarın 5te antrenman var", an(4, 17)); kesin("yarın 1de etüdün var", an(4, 13))
+        fis("yarın 10da kurs var"); fis("yarın 9da etüt var"); fis("yarın 11de sunum var")
+        // vardiya, nöbet: aralık yok, her parçasız saat fiş; açık saat kesin.
+        fis("yarın 7de vardiyan var"); fis("yarın 3te vardiya var"); fis("yarın 9da nöbetin var")
+        kesin("yarın 15:00'te vardiyan var", an(4, 15)); kesin("yarın gece 11de nöbetin var", an(4, 23))
+    }
+
+    /**
+     * Olağan okuma geçmişte kaldıysa olay geçmiştir: ne kesin ne fiş. Gece yarısından sonra (00-05) "yarın" hangi gün
+     * belli değil: açık saat de olsa kendiliğinden eklenmez (gece yarısı kuşkusu: en çok fiş).
+     */
+    @Test
+    fun gecmisOlaganOkumaVeGeceYarisi() {
+        assertEquals(emptyList<PlanBulgusu>(), isle("bugün 9da iş var"))
+        assertEquals(emptyList<PlanBulgusu>(), isle("bugün 11de ders var"))
+        kesin("bugün 4te iş var", an(3, 16))
+        val gece = LocalDateTime.of(2026, 12, 4, 0, 40).atZone(ist).toInstant()
+        for (m in listOf("yarın 15:00'te iş var", "yarın 9da iş var")) {
+            val l = PlanTakipcisi().isle(deniz, Ileti(m, gece, GonderenTuru.KARSI))
+            assertTrue("$m: $l", l.all { it.sinif == PlanSinifi.FIS && Gerekce.GECE_YARISI in it.gerekceler })
+            assertTrue(m, l.none(OtomatikUygunluk::uygun))
+        }
     }
 
     @Test
@@ -120,9 +184,12 @@ class BildirimKarariTest {
         for (m in yok) assertEquals(m, emptyList<PlanBulgusu>(), isle(m, konusma = ekip))
         assertEquals("kullanıcının kendi iletisi", emptyList<PlanBulgusu>(), isle("yarın 10'da toplantı var", GonderenTuru.BEN, ekip))
         assertEquals("gönderen bilinmiyor", emptyList<PlanBulgusu>(), isle("yarın 10'da toplantı var", GonderenTuru.BILINMIYOR, ekip))
-        // Birebirde tekil ikinci kişi ve sade olmayan ileti fiş olmayı sürdürür (birebir davranışı değişmez).
-        assertEquals("Nöbet (Deniz yazdı)", fis("yarın sabah 8'de nöbetin var").baslik)
-        assertEquals("İş (Deniz yazdı)", fis("yarın 9da işin var, erken yat").baslik)
+        // Birebirde tekil ikinci kişi ve sade olmayan ileti bildirim sayılmayı sürdürür (birebirde kesin).
+        assertEquals("Nöbet (Deniz yazdı)", kesin("yarın sabah 8'de nöbetin var", an(4, 8)).baslik)
+        assertEquals("İş (Deniz yazdı)", kesin("yarın 9da işin var, erken yat", an(4, 9)).baslik)
+        // Grupta olağan okuma da kesinleştirmez: "yarın 9da iş var" grupta iki seçenekli fiş.
+        assertEquals(listOf(an(4, 9), an(4, 21)), grupFisi("arkadaşlar yarın 9da iş var").secenekler)
+        assertFalse(OtomatikUygunluk.uygun(grupFisi("yarın sabah 10'da toplantı var")))
     }
 
     /** Grupta kesinlik açılsa bile (§11 soru 6) bildirim kesinleşmez; ardından gelen onaylar bir şey doğurmaz. */
@@ -145,14 +212,23 @@ class BildirimKarariTest {
         assertTrue(b.baslik.none { Character.getType(it) == Character.FORMAT.toInt() || Character.isISOControl(it) })
     }
 
-    /** Bildirim teklif değildir: ardından gelen "tamam" onu kesinleştiremez, bekleyen teklif kalmaz. */
+    /**
+     * Bildirim teklif değildir: birebirde kesin çıksa da bekleyen teklif doğmaz, ardından gelen "tamam" bir şey
+     * doğurmaz; aynı bildirim yinelenince ikinci kez çıkmaz. Fiş kalan bildirimi de "tamam" kesinleştiremez.
+     */
     @Test
-    fun kesinlesmez() {
+    fun teklifDegildir() {
         val t = PlanTakipcisi()
-        assertEquals(PlanSinifi.FIS, isle("yarın sabah 9da iş var", t = t).single().sinif)
+        assertEquals(PlanSinifi.KESIN, isle("yarın sabah 9da iş var", t = t).single().sinif)
         assertTrue(t.bekleyenTeklifler(t0).isEmpty())
         assertEquals(emptyList<PlanBulgusu>(), t.isle(deniz, Ileti("tamam", t0.plusSeconds(60), GonderenTuru.BEN)))
         assertEquals(emptyList<PlanBulgusu>(), t.isle(deniz, Ileti("tamam", t0.plusSeconds(120), GonderenTuru.KARSI)))
+        assertEquals(emptyList<PlanBulgusu>(), t.isle(deniz, Ileti("yarın 9da iş var", t0.plusSeconds(180), GonderenTuru.KARSI)))
+
+        val t2 = PlanTakipcisi()
+        assertEquals(PlanSinifi.FIS, isle("yarın 9da görüşme var", t = t2).single().sinif)
+        assertTrue(t2.bekleyenTeklifler(t0).isEmpty())
+        assertEquals(emptyList<PlanBulgusu>(), t2.isle(deniz, Ileti("tamam", t0.plusSeconds(60), GonderenTuru.BEN)))
     }
 
     /** Ortak plan yolu değişmez: bildirim biçimli ama davet, ya da sözlüğe yeni giren sözcük etkinlik sayılmaz. */

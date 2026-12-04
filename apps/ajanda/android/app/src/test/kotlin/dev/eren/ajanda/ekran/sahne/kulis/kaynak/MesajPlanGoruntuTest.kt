@@ -34,6 +34,7 @@ import dev.eren.ajanda.gozlem.IzinDurumu
 import dev.eren.ajanda.gozlem.Kaynak
 import dev.eren.ajanda.gozlem.KaynakDurumu
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -178,7 +179,7 @@ class MesajPlanGoruntuTest {
     }
 
     /** EZBER.md §4.7: otomatik ekleme açık ama PC servisi `bildirim` yolunu bilmiyor; satır bunu söyler. */
-    private val servisEski = acikDolu.copy(servisGuncelDegil = true)
+    private val servisEski = acikDolu.copy(servisGuncelDegil = true, kendiliginden = false)
 
     @Test
     fun servisGuncelDegil() {
@@ -224,6 +225,34 @@ class MesajPlanGoruntuTest {
         anahtar().performClick()
         kural.waitForIdle()
         captureScreenRoboImage(yol("mesaj_plan_bilgi_koyu"))
+    }
+
+    /**
+     * Otomatik ekleme kapalıyken (kullanıcı kapattı ya da kip kendini durdurdu) satır ve açma bilgisi "eklerim" demez:
+     * her plan önerilir (kullanıcı kararı 2026-12-04; cümle her kipte doğru olmalı).
+     */
+    @Test
+    fun otomatikEklemeKapalikenCumleOneriSoyler() {
+        val oneri = acikBos.copy(kendiliginden = false)
+        assertEquals(MesajPlanMetni.ACIKLAMA_ONERI, MesajPlanMetni.satir(oneri).aciklama)
+        assertEquals(MesajPlanMetni.ACIKLAMA, MesajPlanMetni.satir(acikBos).aciklama)
+        assertEquals(MesajPlanMetni.ACIKLAMA_ONERI, MesajPlanMetni.satir(kapali.copy(kendiliginden = false)).aciklama)
+        assertTrue("açıkken eklerim der", "eklerim" in MesajPlanMetni.ACIKLAMA && "eklerim" in MesajPlanMetni.BILGI)
+        assertFalse("kapalıyken eklerim demez", "eklerim" in MesajPlanMetni.ACIKLAMA_ONERI || "eklerim" in MesajPlanMetni.BILGI_ONERI)
+        kaynaklar(SahtePlanKapisi(oneri))
+        kural.onNodeWithText(MesajPlanMetni.ACIKLAMA_ONERI).assertExists()
+        kural.onAllNodesWithText(MesajPlanMetni.ACIKLAMA).assertCountEquals(0)
+    }
+
+    /** Kullanıcı otomatik eklemeyi kapatmışsa anahtarı açarken bilgi de öneri der (seçim anahtar kapanınca da kalır). */
+    @Test
+    fun bilgilendirmeOtomatikKapaliyken() {
+        val kapi = SahtePlanKapisi(kapali.copy(kendiliginden = false))
+        kaynaklar(kapi)
+        anahtar().performClick()
+        kural.waitForIdle()
+        kural.onNodeWithText(MesajPlanMetni.BILGI_ONERI).assertExists()
+        kural.onAllNodesWithText(MesajPlanMetni.BILGI).assertCountEquals(0)
     }
 
     /** "Şimdi değil" hiçbir şey açmaz. */
@@ -319,7 +348,7 @@ class MesajPlanGoruntuTest {
     fun dokumMetni() {
         assertEquals(
             "Silinecekler: telefon kullanımı, adım ve şarj kayıtları, bildirim sayıları ve konuşma adları, mesajlardan çıkan " +
-                "öneriler, yanıt bekleyen planlar, Ekle ve Değil kararların, ölçüm sayacı ve okunan iletilerin parmak izleri, " +
+                "öneriler, yanıt bekleyen planlar, Ekle ve Değil kararların, kendiliğinden eklenen planların listesi ve okunan iletilerin parmak izleri, " +
                 "işlerin bitiş izi, rekor damgaları ve gizlediğin not türleri.",
             KaynakMetni.silinecekler(medya = false, bildirim = true, plan = true),
         )

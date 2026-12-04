@@ -116,7 +116,11 @@ class MesajMetniTaramaTest {
         d.onNotificationPosted(bildirim(2, "yarın 15:00'te kahve içelim mi? $IZ" to false, "tamam $IZ" to true), null)
         d.onNotificationPosted(duzMetin("cumartesi 20:00'de sinema, tamam görüşürüz $IZ"), null)
         d.onNotificationPosted(duzMetin("doğrulama kodunuz 4821 $IZ yarın 10:30'da"), null)
+        // Otomatik ekleme baştan açık (kullanıcı kararı 2026-12-04): kesin planlar kendiliğinden eklenir, fiş olmaz;
+        // fiş yolu saati belirsiz bildirilen olayla sınanır. Eklenen kaydın gövdesi de taramaya girer (adım 4).
+        d.onNotificationPosted(bildirim(5, "yarın 9da görüşme var $IZ" to false), null)
         bekle()
+        assertTrue("kesin plan kendiliğinden eklendi", OtomatikEkleme.eklenenler(u).isNotEmpty())
         val fisler = defter().fisler(System.currentTimeMillis())
         assertTrue("fiş çıkmalı: $fisler", fisler.isNotEmpty())
         assertTrue(fisler.all { it.konusmaAdi == ad && IZ !in it.ifade && IZ !in it.baslik })

@@ -343,7 +343,8 @@ Bir iletiden aday çıkarma adımları:
    tarih olabilir, aday düşer), `{n} buçuk`, `çeyrek geçe/kala`, sözcükle saatler. Gün parçası (`sabah`, `öğle(n)`,
    `öğleden sonra`, `akşam`, `gece`) saati kesinleştirir. Parçasız 1–6 öğleden sonra okunur (13–18) **[Ö]**; parçasız
    7–11 **belirsizdir**: aday fiş olur, iki seçenekle (§8.3). Çözülen an referanstan sonra ve en çok 60 gün ileride
-   olmalı.
+   olmalı. Bildirilen olayda (§4.3 "Bildirilen olay") parçasız saat olayın olağan başlangıç aralığıyla okunur
+   (kullanıcı kararı 2026-12-04; tablo §4.3).
 4. **Bağlılık.** Her ileti üç sınıftan birine girer:
    - **teklif**: soru işareti, `mı/mi/mu/mü` eki, `olur mu`, `ister misin`, `müsait misin`, `buluşalım mı`;
    - **onay**: `tamam`, `olur`, `anlaştık`, `görüşürüz`, `bekliyorum`, `oradayım`/`orada olurum`, `geliyorum`,
@@ -372,6 +373,26 @@ Bir plan ancak şu üç yoldan biriyle **kesin** sayılır (kendiliğinden eklem
   görüşürüz") fiş olur (günlük kayıt önerisi), kendiliğinden eklenmez.
 - **Grup konuşmaları** varsayılan olarak yalnız fiş üretir **[?]** (§11 soru 6): grupta "tamam" demek herkesin
   geleceği anlamına gelmez.
+- **Bildirilen olay (dördüncü kesin tür; kullanıcı kararı 2026-12-04, sözü: "otomatik ekleme olsun").** Birebir
+  konuşmada karşı taraf kullanıcıya gün ve saatli bir olay bildirir ("yarın 9da iş var", "salı 3'te doktor randevun
+  var"): onay gerekmez, an tek ve açıksa plan **kesindir** ve kendiliğinden eklenir (gerekçe yalnız `BILDIRIM`, onay
+  yolu yok; teklif değildir, sonraki "tamam" bir şey değiştirmez). Korumalar aynen kalır: yalnız birebir, gönderen
+  karşı taraf (kullanıcının kendisi ya da bilinmeyen değil), gün **ve** saat söylenmiş; soru, koşul, ret, şaka,
+  aktarma, bulanık gün ("her pazartesi"), aralık, birden çok zaman ya da geçmiş an varsa hiçbir şey. Gece yarısından
+  sonraki "yarın" kuşkusu fiştir. Grupta bildirilen olay en çok fiştir (§11 soru 6).
+  An açıktır: gün parçası ("sabah 9"), 24 saat yazımı ("09:00", "15:00") ya da 12–23 saati söylenmişse; parçasız
+  saatte ("9da", "3'te") ancak iki okumadan (saat ve 12 saat sonrası) **yalnız biri** olayın olağan başlangıç
+  aralığına düşüyorsa (`ezber/plan/OlaganSaat.kt`). Okuma yoksa fiş kalır ("9da görüşme var": iki seçenekli fiş);
+  olağan okuma geçmişte kaldıysa ("bugün 9da iş var", öğleden sonra) hiçbir şey. Aralıklar (dar ve kapalı; ölçülmüş
+  değil, yazarın yargısı; kuşkuda fiş):
+
+  | Olay | Olağan başlangıç | Parçasız saat okuması |
+  |---|---|---|
+  | iş, mesai | 07–16 | 1–4 → 13–16; 5, 6 fiş; 7–11 sabah |
+  | sınav | 08–17 | 1–5 → 13–17; 6, 7 fiş; 8–11 sabah |
+  | ders, doktor, dişçi, randevu | 09–17 | 1–5 → 13–17; 6–8 fiş; 9–11 sabah |
+  | toplantı, görüşme, sunum, prova, kurs, antrenman, etüt | 13–17 | 1–5 → 13–17; 6–11 fiş (sabah da akşam da olur) |
+  | vardiya, nöbet | yok | hepsi fiş (gece vardiyası ve nöbeti olağandır) |
 - Aynı ileti, uygulama bildirimi güncelledikçe yeniden gelir. Tekrar işlememek için iletinin parmak izi (cihazda
   rastgele tuzla HMAC; metin değil) 48 saat tutulur.
 
@@ -381,19 +402,24 @@ Kaçırılan plan kullanıcıya bir şey kaybettirmez (bugün de elle ekliyor); 
 Bu yüzden **[K]**:
 
 - Belirsizlikte kendiliğinden ekleme yoktur; en çok fiş vardır.
-- **Ölçüm kapısı [Ö, §11 soru 1].** Kaynak ilk açıldığında kendiliğinden ekleme kapalı başlar ve aynı adaylar fiş
-  olarak gelir. Kesin sayılan en az 20 aday birikip bunların en az %90'ı **değiştirilmeden** onaylanınca otomatik
-  kip kendiliğinden açılır ve bunu bir kez söyler. Ezber sayfası ilerlemeyi gösterir: "Otomatik ekleme ölçülüyor:
-  20 plandan 12'si." Kullanıcı kapıyı atlayıp hemen açabilir.
+- **Ölçüm kapısı yok (kullanıcı kararı 2026-12-04, §11 soru 1).** "Mesajlardaki planlar" açıkken otomatik ekleme
+  baştan açıktır; kimse 20 planlık ölçümü beklemez. Eskiden kip kapalı başlar, kesin adaylar fiş olarak gelir, 20
+  adayın %90'ı değiştirilmeden onaylanınca açılırdı; kapı, sayacı, "ölçülüyor" satırı ve "açıldı" duyurusu kalktı.
+  Kendini durdurma, geri alma ve "Otomatik ekleme" anahtarı kalır. Eski kurulum: ölçülen (kapıyı bekleyen) kurulum
+  güncellenince kullanıcı bir şey yapmadan açık kipe geçer; açıkça kapatılmış kapalı, kendini durdurmuş durmuş
+  kalır; kapının sayacı açılışta silinir (veri göçü yok).
 - **Kendini durdurma.** Son 14 günde 3 kendiliğinden ekleme geri alınırsa otomatik kip kendini fiş kipine çevirir:
   "Son iki haftada üç planı geri aldın; bir süre önce sorayım." Kullanıcı yeniden açabilir.
-- **Teslim edilen (Z7).** Uygunluğun tek yeri `ezber/plan/OtomatikUygunluk.kt`: kesin sınıf, tek an, birebir konuşma;
-  bildirilen olay (`Gerekce.BILDIRIM`) ve grup bu teslimde hiçbir yoldan eklenmez (genişletmek kullanıcının kararı).
-  Kapı yalnız bu uygun adayları sayar; "5 ayrı konuşma" değiştirilmeden onaylananlar arasında sayılır (en çok 5
-  konuşma kimliği saklanır). Kendini durdurmada kullanıcının kipi son açtığı andan önceki geri almalar sayılmaz.
-  Kip dört hâllidir: ölçülüyor, açık, durdu, kullanıcı kapattı (`gozlem/OtomatikDefteri.kt`).
+- **Teslim edilen (Z7; 2026-12-04 kararıyla güncellendi).** Uygunluğun tek yeri `ezber/plan/OtomatikUygunluk.kt`:
+  kesin sınıf, tek an, birebir konuşma; onay yolu (A, B, C) ya da gerekçesi yalnız `BILDIRIM` olan bildirilen olay.
+  Grup hiçbir yoldan eklenmez (genişletmek kullanıcının kararı). Kendini durdurmada kullanıcının kipi son açtığı andan
+  önceki geri almalar sayılmaz. Kip üç hâllidir: açık (varsayılan), durdu, kullanıcı kapattı
+  (`gozlem/OtomatikDefteri.kt`).
 - Derlem: en az 300 sentetik ileti (gerçek konuşma yok), her kural için olumlu ve olumsuz örnek; kesin sınıfta
-  yanlış pozitif **sıfır** olmadan dilim bitmez.
+  yanlış pozitif **sıfır** olmadan dilim bitmez. Bildirilen olay için `derlem-bildirim.txt`: her olağan saat
+  aralığının iki kenarının iki yanı; kendiliğinden eklenecek bulgularda yanlış pozitif sıfır (üç derlemde de ayrıca
+  sayılır), grupta kendiliğinden ekleme yok. Saklı derlemde bir örnek (h090, "yarın 3te görüşme olacak") bu kararla
+  FIS'ten KESIN'e yeniden etiketlendi.
 
 ### 4.5 Tekilleştirme ve kullanıcının kayıtlarına dokunmama
 
@@ -467,7 +493,8 @@ kullanıcının "otomatik eklesin" isteğini karşılamaz (taslağa hatırlatma 
 | Bekleyen teklif | Yapılandırılmış hâliyle | 24 saat |
 
 Kaynak satırı ve açık bilgilendirme bunu tek cümleyle söyler (§8.7): "Mesajların telefonda okunur, plan aranır,
-metin saklanmaz; plan bulursam ajandana {konuşma} adıyla eklerim."
+metin saklanmaz; plan bulursam ajandana konuşmanın adıyla eklerim, emin olmadığımı Ezber'de öneri olarak gösteririm."
+Otomatik ekleme kapalıyken ya da durmuşken cümle "eklerim" demez, öneri der (§8.7).
 
 ### 4.9 "Eren de okusun" açıkken bildirimlere ne eklenir
 
@@ -712,7 +739,7 @@ Tam sayfa, `kagitDokusu`; Kulis'in geriye bakan sayfa dili (`DEFTER.md` §2.2). 
    madde, fazlası "Tümü".
 5. **Eren'in notları** (§8.6): yalnız anahtar açıksa ya da telefonda not varsa.
 6. **Eskiler**: katlanmış satır "Eskiler ({n})".
-7. **Ezberin ayarları**: "Kaynaklar" (Kulis kaynak bölümüne götürür), "Otomatik ekleme" anahtarı ve ölçüm satırı,
+7. **Ezberin ayarları**: "Kaynaklar" (Kulis kaynak bölümüne götürür), "Otomatik ekleme" anahtarı ve cümlesi,
    "Eren de okusun" anahtarı (yalnız eşleşmişse), en altta metin bağlantısı "Ezberi sil".
 
 Bölüm başlıkları `etiket` 600 `kursun` (`DEFTER.md` §4.3). Boş bölüm başlığı gösterilmez.
@@ -738,16 +765,16 @@ Bölüm başlıkları `etiket` 600 `kursun` (`DEFTER.md` §4.3). Boş bölüm ba
 
 `CizgiliSayfa` satırları: solda `maviKalem` gün ve saat ("Cmt 20:00"), ortada başlık `murekkep`, altında `kucuk`
 `kursun` köken; sağda metin bağlantısı "Geri al". Geri alınmış satır `kursun` + `ElUstuCizgisi`, sağda Kalam
-"geri alındı". Bölümün altında ölçüm satırı (§4.4): "Otomatik ekleme ölçülüyor: 20 plandan 12'si" ya da "Otomatik
-ekleme açık · son 30 günde {n} plan, {k}'si geri alındı".
+"geri alındı". Bölümün altında özet satırı (yalnız kip açıkken): "Otomatik ekleme açık · son 30 günde {n} plan, {k}'si
+geri alındı". Ölçüm satırı ("Otomatik ekleme ölçülüyor: 20 plandan 12'si") ölçüm kapısıyla kalktı (§4.4, 2026-12-04).
 
-Teslim edilen (Z7 ekran; `ekran/sahne/ezber/SonEklenenler.kt`): ölçüm satırı yalnız burada (fişlerin altından taşındı);
-durmuş ya da kapalı kipte satır yok. Bölüm "Mesajlardaki planlar" kapalıyken hiç yok; satırı, ölçüm satırı ve duyurusu
-yoksa da yok. Kapı açılınca bir kezlik cümle (§4.4) bölümün başında Kalam not kâğıdıdır ("Tamam"); okunur okunmaz
-gösterildi sayılır. Kendini durdurmanın cümlesi anahtarın altında kalıcıdır. Geri almada kullanıcı kaydı değiştirmişse
+Teslim edilen (Z7 ekran; `ekran/sahne/ezber/SonEklenenler.kt`): özet satırı yalnız burada; durmuş ya da kapalı kipte
+satır yok. Bölüm "Mesajlardaki planlar" kapalıyken hiç yok; satırı ve özet satırı yoksa da yok. Bir kezlik duyuru notu
+yok (kapının "açıldı" cümlesi kapıyla kalktı); kendini durdurmanın cümlesi geri almanın tostunda ve anahtarın altında
+kalıcıdır. Geri almada kullanıcı kaydı değiştirmişse
 onay penceresi: "Plan kaldırılsın mı?" / "Bu planı değiştirmiştin. Yine de kaldırayım mı?" / "Vazgeç" · "Kaldır".
-"Otomatik ekleme" anahtarı yalnız "Ezberin ayarları"ndadır (§8.2.7): yalnız kip açıkken açık; ölçülürken açmak kapıyı
-atlar, durmuşken açmak yeniden açar; altındaki cümle dört kipi söyler, açıkken eski serviste §4.7'nin cümlesini.
+"Otomatik ekleme" anahtarı yalnız "Ezberin ayarları"ndadır (§8.2.7): yalnız kip açıkken açık; durmuşken açmak yeniden
+açar; altındaki cümle üç kipi söyler, açıkken eski serviste §4.7'nin cümlesini.
 Yazı ölçeği ≥ 1.5'te satırın sütunları alt alta iner. Kart notu ve Köken satırı kayıttan karar verir (`bildirim` yolu,
 `elle_alanlar` boş, `olusturma_ms` 7 günden genç; eklenenler defteri okunmaz): "Kulis geçmişini sil"den sonra da kalır.
 Boyalı kartta not takımın yazı rengindedir (`kursun` boyalı zeminde 4.5:1'i tutmaz). Ayrıntı'da Köken satırı "Ekleyen"in
@@ -777,7 +804,7 @@ yerini alır ("Bir mesaj bildiriminden kendiliğinden ekledim.", "Geri al"); ger
 |---|---|---|---|
 | Bu telefondan | Yerler | "Nerelerde ne kadar zaman geçirdiğin. Konumun telefondan çıkmaz; harita ve adres kullanılmaz." | "İzin ver" ya da anahtar |
 | | Bildirimler | "Hangi uygulamadan ve hangi konuşmadan kaç bildirim geldiği. Bildirim metni okunmaz." | "Ayarlardan izin ver" ya da anahtar |
-| | Mesajlardaki planlar | "Mesajların telefonda okunur, plan aranır, metin saklanmaz; plan bulursam ajandana {konuşma} adıyla eklerim." | Anahtar (varsayılan kapalı); açılınca dışlanan uygulamalar listesi |
+| | Mesajlardaki planlar | Otomatik ekleme açıkken "Mesajların telefonda okunur, plan aranır, metin saklanmaz; plan bulursam ajandana konuşmanın adıyla eklerim, emin olmadığımı Ezber'de öneri olarak gösteririm."; kapalı ya da durmuşken "… plan bulursam konuşmanın adıyla Ezber'de öneri olarak gösteririm, sen eklersen ajandana girer." | Anahtar (varsayılan kapalı); açılınca dışlanan uygulamalar listesi |
 | PC'nden | PC kullanımı altında ikinci anahtar | "Siteler ve aramalar: tarayıcı geçmişinden site adları ve arama sorguları. Sayfa adresi ve başlığı saklanmaz." | Anahtar |
 | | Eren de okusun | "Her gün günün özeti PC'ne gider, Eren okuyup not yazar; özet {saglayici}'e de ulaşır." | Anahtar (varsayılan kapalı), altında "Bu ay {n} okuma" |
 
@@ -787,8 +814,12 @@ yerini alır ("Bir mesaj bildiriminden kendiliğinden ekledim.", "Geri al"); ger
   cümlesi / "Aç" · "Şimdi değil".
 - Teslim edilen (Z7 ekran): otomatik ekleme açıkken bağlı servis `bildirim` yolunu bilmiyorsa "Mesajlardaki planlar"
   satırının durumu "Açık; … PC servisi güncel değil; planlar şimdilik onayına sunuluyor. Kapatınca …" der (§4.7).
-  Satırın açıklaması ve bilgilendirmesi henüz "öneri olarak gösteririm" der (ölçülürken doğru; tablodaki "eklerim"
-  cümlesine geçiş açık iş).
+  Satırın açıklaması ve açma bilgisi otomatik eklemenin kipine göre söyler (2026-12-04): kip açık ve servis güncelse
+  "eklerim … tek dokunuşla geri alırsın", kullanıcı kapattıysa, kip kendini durdurduysa ya da servis eskiyse "öneri
+  olarak gösteririm, sen eklersen ajandana girer" (`MesajPlanDurumu.kendiliginden`). Kullanıcının seçimi anahtar
+  kapanınca da kalır, açma bilgisi açınca olacak olanı söyler. "Kapatınca bekleyen öneriler ve eklenen planların
+  listesi silinir; ajandadaki kayıtlar kalır." "Kulis geçmişini sil" dökümü "kendiliğinden eklenen planların listesi"ni
+  sayar (eski "ölçüm sayacı" yerine).
 - "Kulis geçmişini sil" onayına eklenen satırlar (hepsi işaretli gelir): "Konum geçmişi", "Bildirim sayıları",
   "Site ve arama geçmişi", "Eren'e giden özetler ve notlar (PC'de)".
 
@@ -822,9 +853,9 @@ ve yeni `ekran/sahne/ezber/`), **köprü** (`apps/phone/protocol`, telefondaki i
 | **Z2 Ezber sayfası** | ekran | Z1'in arayüzü (sahte veriyle başlayabilir) | §8.1–§8.8; Kulis kartı; ekran görüntü testleri açık ve koyu temada; Kulis'in mevcut görüntüleri değişmemiş | — |
 | **Z3 Bildirim dinleyicisi ve sayılar** | motor, ekran (kaynak satırı), manifest | Yok | `BildirimDinleyici`, `BILDIRIM` kaynağı, sayılar, konuşma tablosu, kapsam; `MedyaDinleyiciTest` değişmeden geçiyor; yeni bayt kodu testi: içerik alanları okunmuyor; `konusma` maddeleri | İki dinleyici bileşeni Ayarlar'da ayrı izin mi (§3.2 [D?]); hangi mesajlaşma uygulaması `MessagingStyle` ve gönderen adı veriyor |
 | **Z4 Plan tanıyıcı** | motor (saf) | Yok | §4.2–§4.3 kuralları; ≥ 300 iletilik sentetik derlem; kesin sınıfta yanlış pozitif sıfır; derlem sonucu bu belgeye yazılmış | — |
-| **Z5 Bildirimden fiş** | motor, ekran | Z2, Z3, Z4 | `MesajOkuyucu` ve bayt kodu testi (§3.3); tekilleştirme (§4.5); plan fişleri; ölçüm kapısının sayacı; uçtan uca metin tarama testi (§6.4 d) | Kullanıcının yanıtı bildirimde görünüyor mu (§4.3 yol C), grup ve birebirde; iş profili |
+| **Z5 Bildirimden fiş** | motor, ekran | Z2, Z3, Z4 | `MesajOkuyucu` ve bayt kodu testi (§3.3); tekilleştirme (§4.5); plan fişleri; uçtan uca metin tarama testi (§6.4 d) | Kullanıcının yanıtı bildirimde görünüyor mu (§4.3 yol C), grup ve birebirde; iş profili |
 | **Z6 Sözleşme: `bildirim` yolu** | sözleşme, PC servisi, Rust | D5 (müzakere) | §4.7'nin dört kuralı protokolde, serviste ve Rust'ta aynı vektörlerle; eski serviste yetenek kapalı; `AJANDA.md` güncel | — |
-| **Z7 Kendiliğinden ekleme** | motor, ekran, `alarm/Bildirimler.kt` | Z5, Z6 | §4.6 akışı; "Plana ekledim" bildirimi ve "Geri al"; Köken satırı; kendini durdurma; yerel kipte ve bağlı kipte sınanmış | Ölçüm kapısı gerçek kullanımda dolunca kabul oranı bu belgeye yazılır |
+| **Z7 Kendiliğinden ekleme** | motor, ekran, `alarm/Bildirimler.kt` | Z5, Z6 | §4.6 akışı; "Plana ekledim" bildirimi ve "Geri al"; Köken satırı; kendini durdurma; yerel kipte ve bağlı kipte sınanmış | Ölçüm kapısı kalktı (kullanıcı kararı 2026-12-04: "otomatik ekleme olsun", kip baştan açık; bildirilen olay da birebirde eklenir, §4.3). Gerçek kullanımın geri alma oranı (son 30 gün özet satırı) bu belgeye yazılır |
 | **Z8 Yerler** | motor, ekran, manifest, derleme | Z1; Play Hizmetleri bağımlılığı (bölgeyle ortak karar) | Konum örneği, durak, yer, adlandırma, `rutin.yer`, `yer.*` maddeleri, ad fişleri, "Bölge olarak kaydet"; kaynak satırı ve açık bilgilendirme | **Pil**: 3 gün varsayılan ayarla, 3 gün 20 dk aralıkla; `dumpsys batterystats` ve günlük teslim sayısı; tavan günde %2 **[Ö]**, aşarsa aralık büyür. Üretici pil kısıtında örneklerin sürüp sürmediği |
 | **Z9 Rutin fişleri** | motor, ekran | Z1, Z2 (yer rutinleri için Z8) | Rutin → fiş → `elle` yoluyla kayıt; tekrarlı kayıt ya da tek örnek | Çekirdeğin telefondan tekrarlı kayıt eklemeyi desteklemesi (§8.3 [D?]) |
 | **Z10 PC siteleri ve aramaları** | PC servisi, köprü, motor | K4 (telefon istemcisi), K5 | Geçmiş okuyucu, alan adı ve sorgu kayıtları, bellekte başlık eşleştirmesi; `/gozlem` yeni kayıt tipleri ve `siteler` anahtarı; telefonda `ilgi.site`, `ilgi.arama`; ham başlığın diske yazılmadığını sabitleyen test sürüyor | Tarayıcı açıkken geçmiş dosyası kopyalanıyor mu; tablo ve alan adları; başlık eşleşme oranı (%70 altındaysa süre yalnız "tarayıcı" kalır) |
@@ -868,7 +899,7 @@ her gün harcar; konuşma adları ajanda kayıtlarına girdiği için bağlı ki
 
 | # | Soru | Öneri (varsayılan) |
 |---|---|---|
-| 1 | **Otomatik ekleme hemen mi açılsın, kısa bir ölçümden sonra mı?** | Ölçümden sonra: ilk 20 kesin plan fiş olarak gelir; %90'ını değiştirmeden onaylarsan otomatik kip kendiliğinden açılır. İstersen hemen açarsın |
+| 1 | **Otomatik ekleme hemen mi açılsın, kısa bir ölçümden sonra mı?** | **Yanıtlandı (kullanıcı kararı 2026-12-04: "otomatik ekleme olsun"):** hemen açık; "Mesajlardaki planlar" açıkken ölçüm beklenmez, birebirde bildirilen olay da eklenir (§4.3, §4.4). Kendini durdurma, geri alma ve anahtar kalır. Eski öneri (20 planlık ölçüm) kalktı |
 | 2 | **Eren'e giden özette kişiler adıyla mı, takma adla mı?** Adlar başkalarına ait ve özet model sağlayıcısına gidiyor | Takma ad ("konuşma 4"); senin verdiğin ad ("annem" gibi) varsa o |
 | 3 | **Belirsiz mesajları Eren'e sormak (metni yollamak) ister misin?** | Hayır; mesaj metni hiçbir zaman telefondan çıkmasın |
 | 4 | **Arama sorguların Eren'e gitsin mi?** Telefonda Ezber yine görür | Hayır; özette yalnız site adları |

@@ -199,9 +199,12 @@ internal class AndroidKaynakKapisi(
         val acik = defter.acikMi()
         // Kip açıkken çekirdeğe servisin `bildirim` yolunu bilip bilmediği sorulur (EZBER.md §4.7); okunamazsa söylenmez.
         val eski = acik && runCatching { dev.eren.ajanda.gozlem.OtomatikEkleme.durum(u).servisGuncelDegil }.getOrDefault(false)
+        // Kipin hâli anahtar kapalıyken de okunur: açma bilgisi açınca olacak olanı söyler (kullanıcının seçimi kalır).
+        val hal = runCatching { dev.eren.ajanda.gozlem.OtomatikDefteri(Gozlem.motor(u).depo).hal() }.getOrNull()
         MesajPlanDurumu(
             izin, acik, if (acik) runCatching { defter.fisler(System.currentTimeMillis()).size }.getOrNull() else null, defter.dislanan().size,
             servisGuncelDegil = eski,
+            kendiliginden = hal == dev.eren.ajanda.gozlem.OtomatikHal.ACIK && !eski,
         )
     }
 

@@ -3,76 +3,80 @@
 # Biçim ve etiket anlamı derlem-sakli.txt başındakiyle aynı. Varsayılan ref 2026-12-03T14:00 (perşembe), Europe/Istanbul.
 # Tamamen sentetik: gerçek kişi, gerçek ileti, numara, adres yok.
 #
-# Bu kümede FIS = "öneri fişi doğmalı" (en çok fiş: bildirilen olay hiçbir zaman kesin sayılmaz), YOK = fiş doğmamalı.
+# Bu kümede KESIN = "kendiliğinden eklenmeli" (birebirde an tek ve açık; kullanıcı kararı 2026-12-04, "otomatik ekleme
+# olsun"), FIS = "öneri fişi doğmalı" (saat belirsiz, grup ya da kuşku), YOK = hiçbir şey doğmamalı. Birebirde parçasız
+# saat ("9da") ancak olayın olağan başlangıç aralığına tek okuması düşüyorsa KESIN (EZBER.md §4.3 tablosu: iş, mesai
+# 07-16; sınav 08-17; ders, doktor, dişçi, randevu 09-17; toplantı benzeri 13-17; vardiya, nöbet yok); öteki FIS.
+# 2026-12-04'ten önce bu kümenin bütün olumluları FIS etiketliydi (bildirilen olay hiçbir zaman kesin sayılmazdı).
 # Grup konuşması (kullanıcı kararı, 2026-12): bütün gruba söylenen olay ("yarın 10'da toplantı var") FIS etiketlidir;
 # bir üyeye adıyla ya da tekil "sen"le söylenen, alt topluluğa ya da başkasına ait olay YOK. Grup örnekleri g ile başlar
 # (dosyanın sonunda). Etiket gerçeği söyler: kuralın kaçırdığı gerçek duyuru da FIS etiketlidir.
 
-# --- Olumlu: kullanıcıya bildirilen, gün ve saatli olay ---
+# --- Olumlu: kullanıcıya bildirilen, gün ve saatli olay (birebir; anı açık olan KESIN, saati belirsiz olan FIS) ---
 
 == b001
 K: yarın 9da iş var
-=> FIS
+=> KESIN 2026-12-04 09:00
 
 == b002
 K: yarın 9'da iş var
-=> FIS
+=> KESIN 2026-12-04 09:00
 
 == b003
 K: yarin 9da is var
-=> FIS
+=> KESIN 2026-12-04 09:00
 
 == b004
 K: YARIN 9DA İŞ VAR
-=> FIS
+=> KESIN 2026-12-04 09:00
 
 == b005
 K: yarın saat 9da iş var
-=> FIS
+=> KESIN 2026-12-04 09:00
 
 == b006
 K: yarın sabah 9da iş var
-=> FIS
+=> KESIN 2026-12-04 09:00
 
 == b007
 K: yarın 9'da işin var
-=> FIS
+=> KESIN 2026-12-04 09:00
 
 == b008
 K: yarın 9da iş var haberin olsun
-=> FIS
+=> KESIN 2026-12-04 09:00
 
 == b009
 K: yarın 9da işin var, erken yat
-=> FIS
+=> KESIN 2026-12-04 09:00
 
 == b010
 K: cumartesi 10'da sınav var
-=> FIS
+=> KESIN 2026-12-05 10:00
 
 == b011
 K: pazartesi 14:00'te toplantı olacak
-=> FIS
+=> KESIN 2026-12-07 14:00
 
 == b012
 K: yarın sabah 8'de nöbetin var
-=> FIS
+=> KESIN 2026-12-04 08:00
 
 == b013
 K: salı 3'te doktor randevun var
-=> FIS
+=> KESIN 2026-12-08 15:00
 
 == b014
 K: cuma 11'de sınavın var unutma
-=> FIS
+=> KESIN 2026-12-04 11:00
 
 == b015
 K: yarın akşam 7de vardiyan var
-=> FIS
+=> KESIN 2026-12-04 19:00
 
 == b016
 K: pazartesi sabah 8:30'da mesai var
-=> FIS
+=> KESIN 2026-12-07 08:30
 
 == b017
 K: yarın 10'da iş görüşmen var
@@ -80,11 +84,11 @@ K: yarın 10'da iş görüşmen var
 
 == b018
 K: çarşamba 16:00'da dişçi randevun var
-=> FIS
+=> KESIN 2026-12-09 16:00
 
 == b019
 K: yarın 2'de ders var
-=> FIS
+=> KESIN 2026-12-04 14:00
 
 == b020
 K: cumartesi 9'da etüt var
@@ -96,15 +100,15 @@ K: yarın 11'de sunum var hazırlan
 
 == b022
 K: haftaya salı 10'da sınav var
-=> FIS
+=> KESIN 2026-12-08 10:00
 
 == b023
 K: 10 aralıkta saat 9'da sınav var
-=> FIS
+=> KESIN 2026-12-10 09:00
 
 == b024
 K: yarın öğleden sonra 3te prova var
-=> FIS
+=> KESIN 2026-12-04 15:00
 
 == b025
 K: yarın 9da toplantınız var
@@ -120,15 +124,196 @@ K: pazar 10da kurs var
 
 == b028
 K: tamam yarın 9da iş var o zaman
-=> FIS
+=> KESIN 2026-12-04 09:00
 
 == b029
 K: Yarın saat 08:00'de nöbet var.
-=> FIS
+=> KESIN 2026-12-04 08:00
 
 == b030
 K: yarın 13:30'da sınav olacak
+=> KESIN 2026-12-04 13:30
+
+# --- Olağan saat: iş, mesai 07-16 (aralığın iki kenarının iki yanı) ---
+
+== b065
+K: yarın 7de iş var
+=> KESIN 2026-12-04 07:00
+
+== b066
+K: yarın 6da iş var
 => FIS
+
+== b067
+K: yarın 4te işin var
+=> KESIN 2026-12-04 16:00
+
+== b068
+K: yarın 5te iş var
+=> FIS
+
+== b069
+K: pazartesi 11de mesain var
+=> KESIN 2026-12-07 11:00
+
+== b070
+K: cuma 1de mesai var
+=> KESIN 2026-12-04 13:00
+
+# --- Olağan saat: sınav 08-17 ---
+
+== b071
+K: yarın 8de sınav var
+=> KESIN 2026-12-04 08:00
+
+== b072
+K: yarın 7de sınav var
+=> FIS
+
+== b073
+K: salı 5te sınavın var
+=> KESIN 2026-12-08 17:00
+
+== b074
+K: salı 6da sınavın var
+=> FIS
+
+# --- Olağan saat: ders, doktor, dişçi, randevu 09-17 ---
+
+== b075
+K: yarın 9da ders var
+=> KESIN 2026-12-04 09:00
+
+== b076
+K: yarın 8de ders var
+=> FIS
+
+== b077
+K: yarın 5te ders var
+=> KESIN 2026-12-04 17:00
+
+== b078
+K: yarın 6da ders var
+=> FIS
+
+== b079
+K: pazartesi 9da randevun var
+=> KESIN 2026-12-07 09:00
+
+== b080
+K: pazartesi 8de randevun var
+=> FIS
+
+== b081
+K: çarşamba 4te doktorun var
+=> KESIN 2026-12-09 16:00
+
+== b082
+K: çarşamba 7de doktorun var
+=> FIS
+
+== b083
+K: cuma 11de dişçin var
+=> KESIN 2026-12-04 11:00
+
+== b084
+K: cuma 6da dişçin var
+=> FIS
+
+# --- Olağan saat: toplantı, görüşme, sunum, prova, kurs, antrenman, etüt 13-17 (yalnız öğleden sonra 1-5) ---
+
+== b085
+K: yarın 3te toplantı var
+=> KESIN 2026-12-04 15:00
+
+== b086
+K: yarın 9da görüşme var
+=> FIS
+
+== b087
+K: yarın 6da toplantı var
+=> FIS
+
+== b088
+K: yarın 1de toplantınız var
+=> KESIN 2026-12-04 13:00
+
+== b089
+K: yarın 11de toplantı var
+=> FIS
+
+== b090
+K: yarın 5te kursun var
+=> KESIN 2026-12-04 17:00
+
+== b091
+K: yarın 4te antrenman var
+=> KESIN 2026-12-04 16:00
+
+== b092
+K: yarın 2de sunumun var
+=> KESIN 2026-12-04 14:00
+
+== b093
+K: yarın 3te etüt var
+=> KESIN 2026-12-04 15:00
+
+== b094
+K: yarın 4te provan var
+=> KESIN 2026-12-04 16:00
+
+== b095
+K: yarın 10da görüşmen var
+=> FIS
+
+# --- Olağan saat yok: vardiya, nöbet (gece de olağan); açık saat yine KESIN ---
+
+== b096
+K: yarın 8de nöbet var
+=> FIS
+
+== b097
+K: yarın 3te vardiyan var
+=> FIS
+
+== b098
+K: yarın 15:00'te vardiya var
+=> KESIN 2026-12-04 15:00
+
+== b099
+K: Yarın saat 08:00'de vardiyan var
+=> KESIN 2026-12-04 08:00
+
+# --- Geçmiş olağan okuma (ref 14:00): olay geçti, hiçbir şey; geleceği tek okuma KESIN ---
+
+== b100
+K: bugün 9da iş var
+=> YOK
+
+== b101
+K: bugün 4te iş var
+=> KESIN 2026-12-03 16:00
+
+# --- Korumalar: gün yok ---
+
+== b102
+K: 9da iş var
+=> YOK
+
+== b103
+K: 3te toplantı var
+=> YOK
+
+# Bildirimden sonra "tamam" bir şey değiştirmez (b028: karşı tarafın "tamam"la başlayan bildirimi de kesindir); aynı bildirim yinelenince tek plan.
+== b104
+K: yarın 9da iş var
+B +1: tamam
+=> KESIN 2026-12-04 09:00
+
+== b105
+K: yarın 9da iş var
+K +3: yarın 9da iş var
+=> KESIN 2026-12-04 09:00
 
 # --- Olumsuz: bildirim değil ya da kullanıcıyı ilgilendirdiği belli değil ---
 
@@ -487,4 +672,13 @@ K: yarın 10'da toplantı var ya, ertelendi
 # Grupta ortak plan yolu değişmez: davet sorusu bildirim değildir, olağan fiş olur.
 == g052 grup
 K: yarın 10'da toplantı var, kim geliyor?
+=> FIS
+
+# Grupta olağan okuması olan bildirim de kesinleşmez (grup kendiliğinden eklenmez).
+== g053 grup
+K: yarın 9da iş var arkadaşlar
+=> FIS
+
+== g054 grup
+K: yarın 3te toplantı var
 => FIS

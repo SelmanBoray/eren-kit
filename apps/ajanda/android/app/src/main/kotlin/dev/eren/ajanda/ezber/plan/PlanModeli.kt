@@ -20,7 +20,10 @@ data class Ileti(val metin: String, val an: Instant, val gonderen: GonderenTuru)
 data class Konusma(val kimlik: String, val ad: String, val grup: Boolean)
 
 enum class PlanSinifi {
-    /** Kendiliğinden eklemeye aday (§4.3 yollarından biri, tek ve açık an). */
+    /**
+     * Kendiliğinden eklemeye aday, tek ve açık an: §4.3 onay yollarından biri ([PlanBulgusu.yol]) ya da birebirde
+     * karşı tarafın bildirdiği olay ([Gerekce.BILDIRIM], yol yok; kullanıcı kararı 2026-12-04).
+     */
     KESIN,
     /** Gün ve saatli öneri fişi; [PlanBulgusu.secenekler] birden çoksa kullanıcı seçer. */
     FIS,
@@ -55,8 +58,9 @@ enum class Gerekce {
     KOSULLU_TEKLIF,
     MUSAITLIK_SORUSU,
     /**
-     * Karşı taraf kullanıcıya bir olay bildiriyor ("yarın 9da iş var"); teklif ya da onay değil. Bu gerekçeyi taşıyan
-     * bulgu en çok [PlanSinifi.FIS]'tir, hiçbir yoldan kesinleşmez ve bekleyen teklif doğurmaz.
+     * Karşı taraf kullanıcıya bir olay bildiriyor ("yarın 9da iş var"); teklif ya da onay değil, bekleyen teklif
+     * doğurmaz, sonraki onay bir şey değiştirmez. Birebirde an tek ve açıksa bulgu [PlanSinifi.KESIN]'dir (yolsuz);
+     * grupta ya da saat belirsizken en çok [PlanSinifi.FIS] ([PlanTaniyici.bildirimKarari]).
      */
     BILDIRIM,
 }

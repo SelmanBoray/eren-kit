@@ -53,12 +53,23 @@ class KendiligindenEklemeTest {
 
     private fun ac() = oto.sec(true, ms - 1)
 
+    /** Kullanıcı kararı 2026-12-04: anahtar açıkken kip baştan açıktır; ölçüm beklenmez. */
     @Test
-    fun kipKapaliykenKesinPlanFisOlurCekirdegeDokunulmaz() {
-        assertEquals(OtomatikHal.OLCULUYOR, oto.hal())
+    fun yeniKurulumdaAnahtarAcikkenKipAcikKesinPlanHemenEklenir() {
+        assertEquals(OtomatikHal.ACIK, oto.hal())
+        assertEquals(0, oto.durum(ms, false).son30GunEklenen)
+        assertEquals(1, oku(KESIN).size)
+        assertTrue(d.fisler(ms).isEmpty())
+    }
+
+    @Test
+    fun kapatilmisKipteKesinPlanFisOlurCekirdegeDokunulmaz() {
+        oto.sec(false, ms - 1)
+        assertEquals(OtomatikHal.KAPATILDI, oto.hal())
         assertTrue(oku(KESIN).isEmpty())
-        assertTrue(d.fisler(ms).single().kesin)
-        assertEquals("ölçülürken çekirdek hiç istenmez", 0, cekirdekIstendi)
+        assertTrue(oku("yarın 9da iş var", konusma = Konusma("k_2", "Kurgu 2", false)).isEmpty())
+        assertTrue(d.fisler(ms).all { it.kesin } && d.fisler(ms).size == 2)
+        assertEquals("kapalıyken çekirdek hiç istenmez", 0, cekirdekIstendi)
         assertTrue(c.cagrilar.isEmpty())
     }
 
@@ -97,9 +108,9 @@ class KendiligindenEklemeTest {
     }
 
     @Test
-    fun kapiKapaliKapatilmisVeAjandaOkunamazkenFis() {
-        assertTrue(oku(KESIN).isEmpty())
+    fun kapatilmisVeAjandaOkunamazkenFis() {
         oto.sec(false, ms)
+        assertTrue(oku(KESIN).isEmpty())
         assertEquals(OtomatikHal.KAPATILDI, oto.hal())
         assertTrue(oku("tamam cumartesi 20:00'de yemek, görüşürüz").isEmpty())
         oto.sec(true, ms)
@@ -161,22 +172,72 @@ class KendiligindenEklemeTest {
         assertTrue(c.yazanlar().isEmpty())
     }
 
+    /**
+     * Kabul örneği (kullanıcı kararı 2026-12-04, "otomatik ekleme olsun"): birebirde karşı taraf "yarın 9da iş var"
+     * der; varsayılan kipte (kimse bir şey seçmeden) yarın 09:00'a kayıt doğar, "Plana ekledim" satırı gelir, geri alma
+     * kaydı siler ve plan yeniden doğmaz.
+     */
     @Test
-    fun bildirilenOlayVeGrupHicEklenmez() {
-        ac()
-        assertTrue(oku("yarın 9da iş var").isEmpty())
+    fun birebirBildirilenOlayKendiligindenEklenirGeriAlinir() {
+        val id = oku("yarın 9da iş var").single()
+        assertTrue("fiş yok", d.fisler(ms).isEmpty())
+        val g = c.govdeler.getValue(id)
+        val z = g.zaman as AjandaZamani.An
+        assertEquals("2026-03-13" to "09:00", z.tarih to z.saat)
+        assertTrue(g.baslik, g.baslik.isNotBlank() && "Kurgu Arkadaş" in g.baslik)
+        assertTrue(g.aciklama!!.startsWith("Bildirimden eklendi · Kurgu Mesaj · Kurgu Arkadaş · "))
+        assertEquals("Cuma 09:00 · ${g.baslik}", bil.satirlar.getValue(id))
+        assertEquals("Plana ekledim", dev.eren.ajanda.alarm.EklemeIcerigi.BASLIK)
+        assertEquals(id, oto.eklenenler(ms).single().kayitId)
+        // Sonraki "tamam" bir şey değiştirmez; aynı bildirim yinelenince ikinci kayıt yok.
+        assertTrue(oku("tamam", gonderen = GonderenTuru.BEN, anMs = ms + 30_000).isEmpty())
+        assertTrue(oku("yarın 9da iş var", anMs = ms + 60_000).isEmpty())
+        assertEquals(1, c.cagrilar.count { it == "ekle" })
+
+        val s = motor.geriAl(id, zorla = false, simdiMs = ms + 90_000)
+        assertEquals(GeriAlmaDurumu.GERI_ALINDI, s.durum)
+        assertEquals(listOf("sil:$id"), c.yazanlar())
+        assertTrue(oto.eklenenler(ms).single().geriAlindi)
+        assertTrue(oku("yarın 9da iş var", anMs = ms + 120_000).isEmpty())
+        assertTrue("geri alınan yeniden doğmaz", d.fisler(ms).isEmpty())
+        assertEquals(1, c.cagrilar.count { it == "ekle" })
+    }
+
+    /** Parçasız saatin olağan okuması yoksa ("9da görüşme var": 09:00 da 21:00 da olur) iki seçenekli fiş; kayıt yok. */
+    @Test
+    fun belirsizSaatliBildirimIkiSecenekliFisKayitYok() {
+        assertTrue(oku("yarın 9da görüşme var").isEmpty())
+        val f = d.fisler(ms).single()
+        assertTrue(f.bildirim)
+        assertFalse(f.kesin || f.otomatikUygun)
+        assertEquals(listOf("09:00", "21:00"), f.secenekler.map { it.toLocalTime().toString() })
+        assertEquals(0, c.cagrilar.count { it == "ekle" })
+    }
+
+    /** Grup kendiliğinden eklenmez (§11 soru 6): gruba söylenen olay da ortak kesin plan da fiştir. */
+    @Test
+    fun grupBildirimVeGrupKesinPlanFisKalir() {
         val g = Konusma("k_grup", "Kurgu Grup", grup = true)
+        assertTrue(oku("yarın 9da iş var", konusma = g).isEmpty())
         assertTrue(oku(KESIN, konusma = g).isEmpty())
         assertTrue(oku("yarın 15:00'te kahve içelim mi?", konusma = g) + oku("tamam", konusma = g, gonderen = GonderenTuru.BEN, anMs = ms + 60_000) == emptyList<String>())
         assertEquals(0, c.cagrilar.count { it == "ekle" })
         val fisler = d.fisler(ms)
-        assertTrue(fisler.any { it.bildirim })
-        assertTrue(fisler.any { it.grup })
+        assertTrue(fisler.any { it.bildirim && it.grup })
+        assertTrue(fisler.all { it.grup })
         assertTrue(fisler.none { it.otomatikUygun })
     }
 
+    /** Kullanıcının kendi iletisi bildirim değildir ("yarın 9da iş var" diyen kullanıcı): ne kayıt ne fiş. */
     @Test
-    fun geriAlmaSilerOlcumeDuserGeriAlinanYenidenDogmaz() {
+    fun kullanicininKendiBildirimiEklenmez() {
+        assertTrue(oku("yarın 9da iş var", gonderen = GonderenTuru.BEN).isEmpty())
+        assertTrue(d.fisler(ms).isEmpty())
+        assertEquals(0, c.cagrilar.count { it == "ekle" })
+    }
+
+    @Test
+    fun geriAlmaSilerGeriAlinanYenidenDogmaz() {
         ac()
         val id = oku(KESIN).single()
         val s = motor.geriAl(id, zorla = false, simdiMs = ms + 1000)
@@ -253,55 +314,60 @@ class KendiligindenEklemeTest {
     }
 
     @Test
-    fun kapiAritmetigi() {
-        assertFalse(OtomatikKapi.acilir(PlanOlcumu(19, 19), 5))
-        assertTrue(OtomatikKapi.acilir(PlanOlcumu(20, 18), 5))
-        assertFalse(OtomatikKapi.acilir(PlanOlcumu(20, 17), 5))
-        assertFalse(OtomatikKapi.acilir(PlanOlcumu(40, 40), 4))
+    fun kendiniDurdurmaAritmetigi() {
         val gun = 86_400_000L
-        assertFalse(OtomatikKapi.durur(listOf(ms - 15 * gun, ms - gun, ms), ms, 0))
-        assertTrue(OtomatikKapi.durur(listOf(ms - 13 * gun, ms - gun, ms), ms, 0))
-        assertFalse("yeniden açmadan öncekiler sayılmaz", OtomatikKapi.durur(listOf(ms - 13 * gun, ms - gun, ms), ms, ms - 2 * gun))
+        assertFalse(KendiniDurdurma.durur(listOf(ms - 15 * gun, ms - gun, ms), ms, 0))
+        assertTrue(KendiniDurdurma.durur(listOf(ms - 13 * gun, ms - gun, ms), ms, 0))
+        assertFalse("yeniden açmadan öncekiler sayılmaz", KendiniDurdurma.durur(listOf(ms - 13 * gun, ms - gun, ms), ms, ms - 2 * gun))
     }
 
-    private fun kesinFisler(konusmaSayisi: Int, toplam: Int) {
-        val saatler = listOf("14:00'te", "15:00'te", "16:00'da", "17:00'de", "18:00'de", "19:00'da")
-        var n = 0
-        loop@ for (s in saatler) for (i in 1..konusmaSayisi) {
-            if (n == toplam) break@loop
-            oku("tamam yarın $s kahve, görüşürüz", konusma = Konusma("k_$i", "Kurgu $i", false))
-            n++
-        }
-        assertEquals(toplam, d.fisler(ms).count { it.otomatikUygun })
-    }
-
+    /**
+     * Güncellenen eski kurulum (kalkan ölçüm kapısı; kullanıcı kararı 2026-12-04): kapıyı bekleyen ("ölçülüyor")
+     * kurulum kullanıcı hiçbir şey yapmadan açık kipe geçer; kapının sayacı açılışta silinir; kapıdan kalan "açıldı"
+     * izi ve duyurusu söylenmez.
+     */
     @Test
-    fun kapiYirmiKesinYuzdeDoksanBesKonusmadaAcilirBirKezSoyler() {
-        kesinFisler(5, 20)
-        val fisler = d.fisler(ms)
-        fisler.dropLast(1).forEachIndexed { i, f -> d.karar(f.id, kabul = i != 0, degismeden = i != 1, simdiMs = ms) }
-        assertEquals(OtomatikHal.OLCULUYOR, oto.hal())
-        assertEquals(PlanOlcumu(19, 17), d.olcum())
-        d.karar(fisler.last().id, kabul = true, degismeden = true, simdiMs = ms)
+    fun olculenEskiKurulumKendiligindenAcikKipeGecer() {
+        depo.tabloYaz(MesajPlanDefteri.ESKI_OLCUM, mapOf("f1" to "1", "f2" to "0"))
         assertEquals(OtomatikHal.ACIK, oto.hal())
-        val durum = oto.durum(ms, false)
-        assertEquals(OtomatikMetni.KAPI_ACILDI, durum.duyuru)
-        assertFalse(durum.kapiAtlandi)
-        assertEquals(5, durum.konusmaSayisi)
-        oto.duyuruGoruldu()
-        assertNull(oto.durum(ms, false).duyuru)
-        assertFalse("bir kez", oto.kapiyiTart(ms))
-        // Açıldı: sonraki kesin plan kendiliğinden eklenir.
+        d.yukle()
+        assertTrue(depo.tablo(MesajPlanDefteri.ESKI_OLCUM).isEmpty())
+        assertEquals(OtomatikHal.ACIK, oto.hal())
         assertEquals(1, oku(KESIN).size)
     }
 
     @Test
-    fun kapiDortKonusmayaAcilmaz() {
-        kesinFisler(4, 24)
-        for (f in d.fisler(ms)) d.karar(f.id, kabul = true, degismeden = true, simdiMs = ms)
-        assertEquals(PlanOlcumu(24, 24), d.olcum())
-        assertEquals(OtomatikHal.OLCULUYOR, oto.hal())
-        assertEquals(4, d.olcumKonusmaSayisi())
+    fun kapidanKalanAcildiIziVeDuyurusuOkunmaz() {
+        depo.tabloYaz(MesajPlanDefteri.OTOMATIK, mapOf("acildi" to (ms - 5000).toString(), "duyuru" to "acildi"))
+        assertEquals(OtomatikHal.ACIK, oto.hal())
+        assertEquals(OtomatikHal.ACIK, oto.durum(ms, false).hal)
+        // Kullanıcının ilk seçimi eski duyuruyu siler.
+        oto.sec(false, ms)
+        assertEquals(null, depo.tablo(MesajPlanDefteri.OTOMATIK)["duyuru"])
+        assertEquals(OtomatikHal.KAPATILDI, oto.hal())
+    }
+
+    /** Eski kurulumda kullanıcının açıkça kapattığı kip kapalı, kendini durdurmuş kip durmuş kalır. */
+    @Test
+    fun eskiKurulumdaKapatilanVeKendiniDurduranKalir() {
+        depo.tabloYaz(MesajPlanDefteri.AYAR, depo.tablo(MesajPlanDefteri.AYAR) + mapOf("oto" to "kapa", "oto_ms" to (ms - 9000).toString()))
+        depo.tabloYaz(MesajPlanDefteri.ESKI_OLCUM, mapOf("f1" to "1"))
+        d.yukle()
+        assertEquals(OtomatikHal.KAPATILDI, oto.hal())
+        assertTrue(oku(KESIN).isEmpty())
+        assertEquals(0, cekirdekIstendi)
+
+        val d2 = BellekGozlemDeposu()
+        MesajPlanDefteri(d2).ac(true)
+        d2.tabloYaz(MesajPlanDefteri.OTOMATIK, mapOf("durdu" to (ms - 9000).toString(), "duyuru" to "durdu"))
+        MesajPlanDefteri(d2).yukle()
+        val o2 = OtomatikDefteri(d2)
+        assertEquals(OtomatikHal.DURDU, o2.hal())
+        assertEquals(ms - 9000, o2.durum(ms, false).durduMs)
+        // Kullanıcı durmuş kipi yeniden açarsa açılır.
+        o2.sec(true, ms)
+        assertEquals(OtomatikHal.ACIK, o2.hal())
+        MesajPlanDefteri(d2).ac(false)
     }
 
     @Test
@@ -313,13 +379,11 @@ class KendiligindenEklemeTest {
         assertFalse(motor.geriAl(idler[1], false, ms + gun).kendiniDurdurdu)
         assertTrue(motor.geriAl(idler[2], false, ms + 2 * gun).kendiniDurdurdu)
         assertEquals(OtomatikHal.DURDU, oto.hal())
-        assertEquals(OtomatikMetni.DURDU, oto.durum(ms, false).duyuru)
         assertEquals("Son iki haftada üç planı geri aldın; bir süre önce sorayım.", OtomatikMetni.DURDU)
         assertTrue("durmuşken fiş", oku("tamam cumartesi 20:00'de yemek, görüşürüz").isEmpty())
         // Yeniden açılır; önceki geri almalar yeni durdurmaya sayılmaz.
         oto.sec(true, ms + 3 * gun)
         assertEquals(OtomatikHal.ACIK, oto.hal())
-        assertNull(oto.durum(ms, false).duyuru)
         val yeni = oku(KESIN).single()
         assertFalse(motor.geriAl(yeni, false, ms + 4 * gun).kendiniDurdurdu)
         assertEquals(OtomatikHal.ACIK, oto.hal())

@@ -33,6 +33,11 @@ class IletiCozumu internal constructor(
     val bildirilen: Etkinlik? = null,
     /** Zaman ifadeleri dışındaki her sözcük grup bildiriminin kapalı listesinde ([BaglilikOkuyucu.grupSade]). */
     internal val grupSade: Boolean = false,
+    /**
+     * Söylenen saat parçasız yazıldıysa ("9da", "3'te": gün parçası yok, 24 saat yazımı değil, saat 1-11) o saat ham
+     * hâliyle; başka biçimde ya da birden çok saat varsa `null`. Bildirilen olayın olağan okuması buna bakar ([OlaganSaat]).
+     */
+    internal val yalinSaat: LocalTime? = null,
 ) {
     internal val onay get() = Isaret.ONAY_GUCLU in isaretler || Isaret.ONAY_ZAYIF in isaretler
     internal val ret get() = Isaret.RET in isaretler
@@ -60,7 +65,13 @@ class IletiCozumu internal constructor(
 }
 
 /** Tek ileti kararı (bağlamsız). */
-internal class TekKarar(val sinif: PlanSinifi?, val gerekceler: Set<Gerekce>, val teklifMi: Boolean)
+internal class TekKarar(
+    val sinif: PlanSinifi?,
+    val gerekceler: Set<Gerekce>,
+    val teklifMi: Boolean,
+    /** Kararın seçtiği tek an (bildirilen olayın olağan okuması); `null`: iletinin seçenekleri olduğu gibi. */
+    val an: LocalDateTime? = null,
+)
 
 /**
  * Modelsiz Türkçe plan tanıyıcı (§4.2). Saf ve durumsuz; konuşma bağlamı [PlanTakipcisi]'ndedir.
@@ -132,24 +143,33 @@ class PlanTaniyici(
             ifade = ifadeKes(m.ham, araliklar),
             bildirilen = BaglilikOkuyucu.bildirilen(m),
             grupSade = BaglilikOkuyucu.grupSade(m, araliklar + okuma.bolumler.map { it.aralik }),
+            yalinSaat = okuma.saatler.map { s ->
+                val yalin = !s.yirmiDort && s.saat in 1..11 && ZamanOkuyucu.bolumBul(s, okuma.bolumler) == null
+                if (yalin) LocalTime.of(s.saat, s.dakika) else null
+            }.distinct().singleOrNull(),
         )
     }
 
     /**
      * Bildirilen olay (§4.2 "bildirim"): [karar] hiçbir şey bulmadığında bakılır. Karşı taraf kullanıcıya gün ve
-     * saatli bir olay bildiriyor ("yarın 9da iş var", "salı 3'te doktor randevun var"). Sonuç en çok
-     * [PlanSinifi.FIS]'tir ([Gerekce.BILDIRIM]); kesin hiçbir zaman, teklif de değildir (sonraki "tamam" onu
-     * kesinleştiremez). Saat belirsizse (parçasız 7-11) iki seçenek kalır.
+     * saatli bir olay bildiriyor ("yarın 9da iş var", "salı 3'te doktor randevun var"). Teklif değildir: sonraki
+     * "tamam" bir şey değiştirmez, bekleyen teklif doğmaz.
      *
-     * Grupta ("yarın 10'da toplantı var") ayrıca [Gerekce.GRUP] taşır ve ileti sade olmalıdır
+     * Birebirde (kullanıcı kararı 2026-12-04) an tek ve açıksa sonuç [PlanSinifi.KESIN]'dir (onay yolu yok, gerekçe
+     * yalnız [Gerekce.BILDIRIM]): kendiliğinden eklenir. Açık an: gün parçası, 24 saat yazımı ya da 12-23 saati; ya da
+     * parçasız saatin ([IletiCozumu.yalinSaat]) olaya göre tek olağan okuması ([OlaganSaat]: "9da iş" 09:00). Okuma
+     * yoksa ("9da görüşme", "6da vardiya") fiş kalır ([Gerekce.BELIRSIZ_SAAT]; 7-11'de iki seçenek). Olağan okuma
+     * geçmişte kaldıysa ("bugün 9da iş var", öğleden sonra) hiçbir şey: olay geçti. Gece yarısı kuşkusu fiştir.
+     *
+     * Grupta ("yarın 10'da toplantı var") en çok fiştir, ayrıca [Gerekce.GRUP] taşır ve ileti sade olmalıdır
      * ([BaglilikOkuyucu.grupSade]): bir üyeye adıyla ya da tekil "sen"le söylenen, bir alt topluluğa ya da başkasına
-     * ait olay fiş olmaz.
+     * ait olay fiş olmaz. Saat belirsizse (parçasız 7-11) iki seçenek kalır.
      *
      * Fiş yok: kullanıcının kendi iletisi ya da gönderen bilinmiyor; soru, ret, koşul, şaka, aktarma, geçmiş, gizli
      * içerik; gün ya da saat söylenmemiş; gün bulanık ("her pazartesi"), aralık ya da birden çok zaman.
      */
     internal fun bildirimKarari(c: IletiCozumu, grup: Boolean, gonderen: GonderenTuru): TekKarar? {
-        if (c.bildirilen == null) return null
+        val olay = c.bildirilen ?: return null
         val i = c.isaretler
         if (gonderen != GonderenTuru.KARSI) return null
         if (grup && !c.grupSade) return null
@@ -158,7 +178,30 @@ class PlanTaniyici(
         if (ZamanBayragi.BULANIK_GUN in c.bayraklar) return null
         if (c.zamanEngelleri.any { it != Gerekce.BELIRSIZ_SAAT && it != Gerekce.GECE_YARISI }) return null
         val gerekce = c.zamanEngelleri + Gerekce.BILDIRIM
-        return TekKarar(PlanSinifi.FIS, if (grup) gerekce + Gerekce.GRUP else gerekce, false)
+        if (grup) return TekKarar(PlanSinifi.FIS, gerekce + Gerekce.GRUP, false)
+        if (Gerekce.GECE_YARISI in c.zamanEngelleri || ZamanBayragi.NOKTA_BELIRSIZ in c.bayraklar) {
+            return TekKarar(PlanSinifi.FIS, gerekce, false)
+        }
+        val yalin = c.yalinSaat
+        if (yalin == null) {
+            // Saat kendi başına açık (gün parçası, 24 saat yazımı, 12-23): tek seçenekse kesin.
+            val tek = c.secenekler.singleOrNull()
+            return if (tek != null && c.zamanEngelleri.isEmpty()) {
+                TekKarar(PlanSinifi.KESIN, setOf(Gerekce.BILDIRIM), false, tek)
+            } else {
+                TekKarar(PlanSinifi.FIS, gerekce, false)
+            }
+        }
+        val saat = OlaganSaat.oku(olay, yalin)
+            ?: return TekKarar(PlanSinifi.FIS, gerekce + Gerekce.BELIRSIZ_SAAT, false)
+        val gun = c.secenekler.firstOrNull()?.toLocalDate() ?: return null
+        val okuma = LocalDateTime.of(gun, saat)
+        return when {
+            okuma in c.secenekler && c.secenekler.all { it.toLocalDate() == gun } ->
+                TekKarar(PlanSinifi.KESIN, setOf(Gerekce.BILDIRIM), false, okuma)
+            okuma < c.secenekler.min() -> null // olağan okuma geçti ("bugün 9da iş var", öğleden sonra)
+            else -> TekKarar(PlanSinifi.FIS, gerekce + Gerekce.BELIRSIZ_SAAT, false)
+        }
     }
 
     /**

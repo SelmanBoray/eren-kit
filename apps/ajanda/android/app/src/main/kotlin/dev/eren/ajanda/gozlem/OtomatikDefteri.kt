@@ -5,29 +5,21 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 
 /*
- * Kendiliğinden eklemenin (EZBER.md §4.4, §4.6; Z7) saklanan yarısı: ölçüm kapısı, kendini durdurma, kullanıcının
- * seçimi ve eklenenlerin defteri. Saf katman ([GozlemDeposu] tabloları); bütün yazımlar [MesajPlanDefteri.KILIT]'te.
+ * Kendiliğinden eklemenin (EZBER.md §4.4, §4.6; Z7) saklanan yarısı: kendini durdurma, kullanıcının seçimi ve
+ * eklenenlerin defteri. Saf katman ([GozlemDeposu] tabloları); bütün yazımlar [MesajPlanDefteri.KILIT]'te.
  * İleti metni hiçbir yerde yok (§4.8): eklenenler defteri yalnız kaydın kendisinde de duranları (şablon başlık, konuşmanın
  * adı, an) ve tekilleştirme anahtarlarını tutar.
+ *
+ * Kullanıcı kararı (2026-12-04, "otomatik ekleme olsun"): "Mesajlardaki planlar" açıkken otomatik ekleme baştan açıktır;
+ * eskiden kipi açan ölçüm kapısı (20 plan, %90, 5 konuşma) kalktı. Kapıdan kalan saklı izler (`acildi`, "açıldı"
+ * duyurusu, [MesajPlanDefteri.ESKI_OLCUM]) okunmaz; ölçülen kurulum güncellenince kendiliğinden açık kipe geçer.
  */
 
-/** Ölçüm kapısının ve kendini durdurmanın aritmetiği (EZBER.md §4.4). Saf. */
-object OtomatikKapi {
-    /** Kapı en az bu kadar karar verilmiş kesin aday birikince açılabilir. */
-    const val EN_AZ_ADAY = 20
-
-    /** ... bunların en az bu yüzdesi değiştirilmeden onaylandıysa ... */
-    const val EN_AZ_YUZDE = 90
-
-    /** ... ve değiştirilmeden onaylananlar en az bu kadar ayrı konuşmadan geldiyse. */
-    const val EN_AZ_KONUSMA = 5
-
+/** Kendini durdurmanın aritmetiği (EZBER.md §4.4). Saf. */
+object KendiniDurdurma {
     /** Bu pencerede bu kadar geri alma otomatik kipi fiş kipine çevirir. */
     const val DURDURMA_SAYISI = 3
     const val DURDURMA_PENCERESI_MS = 14 * 86_400_000L
-
-    fun acilir(o: PlanOlcumu, konusmaSayisi: Int): Boolean =
-        o.karar >= EN_AZ_ADAY && o.degismeden * 100 >= o.karar * EN_AZ_YUZDE && konusmaSayisi >= EN_AZ_KONUSMA
 
     /**
      * [geriAlmalar] (anlar) son [DURDURMA_PENCERESI_MS] içinde ve [baslangicMs]'den (kullanıcının kipi son açtığı an)
@@ -41,10 +33,7 @@ object OtomatikKapi {
 
 /** Otomatik kipin hâli. Yalnız [ACIK]'ta kendiliğinden eklenir; ötekilerde aynı aday fiş olur. */
 enum class OtomatikHal {
-    /** Kapı kapalı (varsayılan): adaylar fiş, ölçüm sürüyor. */
-    OLCULUYOR,
-
-    /** Kapı kendiliğinden açıldı ya da kullanıcı atladı / yeniden açtı. */
+    /** Varsayılan ("Mesajlardaki planlar" açıkken baştan) ya da kullanıcı yeniden açtı. */
     ACIK,
 
     /** Kendini durdurdu (§4.4); kullanıcı yeniden açabilir. */
@@ -56,21 +45,13 @@ enum class OtomatikHal {
 
 /**
  * Otomatik eklemenin ekrana açılan durumu (UI'dan bağımsız).
- * @property kapiAtlandi kullanıcı kapı kendiliğinden açılmadan açtı.
- * @property olcum kapının sayacı; [konusmaSayisi] değiştirilmeden onaylananların ayrı konuşma sayısı (en çok 5).
- * @property duyuru bir kez söylenecek cümle (kapı açıldı ya da kendini durdurdu); gösterilince [OtomatikEkleme.duyuruyuGor].
  * @property servisGuncelDegil bağlı kipte servis `bildirim_yolu`'nu bilmiyor: kip açık olsa da planlar fiş olur
  *   ([OtomatikMetni.SERVIS_ESKI]). Yalnız kip açıkken hesaplanır.
  * @property son30GunEklenen, son30GunGeriAlinan "Otomatik ekleme açık · son 30 günde {n} plan, {k}'si geri alındı".
  */
 data class OtomatikDurumu(
     val hal: OtomatikHal,
-    val kapiAtlandi: Boolean,
-    val kapiAcildiMs: Long?,
     val durduMs: Long?,
-    val olcum: PlanOlcumu,
-    val konusmaSayisi: Int,
-    val duyuru: String?,
     val servisGuncelDegil: Boolean,
     val son30GunEklenen: Int,
     val son30GunGeriAlinan: Int,
@@ -110,8 +91,6 @@ data class EklenenPlan(
 
 /** Kullanıcıya görünen cümleler (EZBER.md §4.4, §4.6, §4.7). */
 object OtomatikMetni {
-    const val KAPI_ACILDI = "Otomatik ekleme açıldı: önerdiğim kesin planları neredeyse hep olduğu gibi onayladın. " +
-        "Bundan sonra kesin planları kendim ekliyorum; her seferinde haber veririm, tek dokunuşla geri alırsın."
     const val DURDU = "Son iki haftada üç planı geri aldın; bir süre önce sorayım."
     const val SERVIS_ESKI = "PC servisi güncel değil; planlar şimdilik onayına sunuluyor"
     const val DEGISTIRMISTIN = "Bu planı değiştirmiştin. Yine de kaldırayım mı?"
@@ -129,11 +108,9 @@ class OtomatikDefteri(private val depo: GozlemDeposu) {
 
         private const val SECIM = "oto"
         private const val SECIM_MS = "oto_ms"
-        private const val ACILDI = "acildi"
         private const val DURDU = "durdu"
-        private const val DUYURU = "duyuru"
-        private const val DUYURU_ACILDI = "acildi"
-        private const val DUYURU_DURDU = "durdu"
+        /** Eski sürümlerin tek seferlik duyurusu ("açıldı", "durdu"); artık söylenmez, [sec] siler. */
+        private const val ESKI_DUYURU = "duyuru"
     }
 
     private val kilit get() = MesajPlanDefteri.KILIT
@@ -141,38 +118,29 @@ class OtomatikDefteri(private val depo: GozlemDeposu) {
     private fun ayar() = depo.tablo(MesajPlanDefteri.AYAR)
     private fun hal_() = depo.tablo(MesajPlanDefteri.OTOMATIK)
 
+    /**
+     * Kip: kullanıcı kapattıysa ([sec] `false`) kapalı; kullanıcının son seçiminden sonra kendini durdurduysa durmuş;
+     * öteki her durumda açık. Seçim yoksa da açıktır (kullanıcı kararı 2026-12-04): yeni kurulum ve ölçüm kapısını
+     * bekleyen eski kurulum güncellenince hiçbir şey yapmadan açık kipe geçer.
+     */
     fun hal(): OtomatikHal = synchronized(kilit) {
         val a = ayar()
-        val h = hal_()
-        val secim = a[SECIM]
         val secimMs = a[SECIM_MS]?.toLongOrNull() ?: 0L
-        val durdu = h[DURDU]?.toLongOrNull()
+        val durdu = hal_()[DURDU]?.toLongOrNull()
         when {
-            secim == "kapa" -> OtomatikHal.KAPATILDI
+            a[SECIM] == "kapa" -> OtomatikHal.KAPATILDI
             durdu != null && durdu >= secimMs -> OtomatikHal.DURDU
-            secim == "ac" || h[ACILDI] != null -> OtomatikHal.ACIK
-            else -> OtomatikHal.OLCULUYOR
+            else -> OtomatikHal.ACIK
         }
     }
 
     /** Durum; [servisGuncelDegil] çağıranın çekirdekten okuduğu (yalnız kip açıkken anlamlı). */
     fun durum(simdiMs: Long, servisGuncelDegil: Boolean): OtomatikDurumu = synchronized(kilit) {
-        val a = ayar()
         val h = hal_()
-        val defter = MesajPlanDefteri(depo)
         val son = eklenenler(simdiMs).filter { simdiMs - it.eklenmeMs < OTUZ_GUN_MS }
         OtomatikDurumu(
             hal = hal(),
-            kapiAtlandi = a[SECIM] == "ac" && h[ACILDI] == null,
-            kapiAcildiMs = h[ACILDI]?.toLongOrNull(),
             durduMs = h[DURDU]?.toLongOrNull(),
-            olcum = defter.olcum(),
-            konusmaSayisi = defter.olcumKonusmaSayisi(),
-            duyuru = when (h[DUYURU]) {
-                DUYURU_ACILDI -> OtomatikMetni.KAPI_ACILDI
-                DUYURU_DURDU -> OtomatikMetni.DURDU
-                else -> null
-            },
             servisGuncelDegil = servisGuncelDegil,
             son30GunEklenen = son.size,
             son30GunGeriAlinan = son.count { it.geriAlindi },
@@ -180,35 +148,13 @@ class OtomatikDefteri(private val depo: GozlemDeposu) {
     }
 
     /**
-     * Kullanıcının anahtarı (kalıcı ayar): [acik] doğruysa kapı atlanır ya da kendini durdurmuş kip yeniden açılır
+     * Kullanıcının anahtarı (kalıcı ayar): [acik] doğruysa kip açılır ya da kendini durdurmuş kip yeniden açılır
      * (önceki geri almalar yeni durdurmaya sayılmaz); yanlışsa kip kapanır, adaylar fiş olur.
      */
     fun sec(acik: Boolean, simdiMs: Long) = synchronized(kilit) {
         depo.tabloYaz(MesajPlanDefteri.AYAR, ayar() + mapOf(SECIM to if (acik) "ac" else "kapa", SECIM_MS to simdiMs.toString()))
         val h = hal_()
-        if (h[DUYURU] != null) depo.tabloYaz(MesajPlanDefteri.OTOMATIK, h - DUYURU)
-    }
-
-    /**
-     * Ölçüm kapısını tartar (her sayılan kararda): kapı daha açılmadıysa ve koşullar ([OtomatikKapi.acilir]) tutuyorsa
-     * açılır. Kip o an ölçülüyorduysa bunu bir kez söyler ([OtomatikDurumu.duyuru]). Döner: şimdi açıldı mı.
-     */
-    fun kapiyiTart(simdiMs: Long): Boolean = synchronized(kilit) {
-        if (!acik()) return false
-        val h = hal_()
-        if (h[ACILDI] != null) return false
-        val d = MesajPlanDefteri(depo)
-        if (!OtomatikKapi.acilir(d.olcum(), d.olcumKonusmaSayisi())) return false
-        val once = hal()
-        var yeni = h + (ACILDI to simdiMs.toString())
-        if (once == OtomatikHal.OLCULUYOR) yeni = yeni + (DUYURU to DUYURU_ACILDI)
-        depo.tabloYaz(MesajPlanDefteri.OTOMATIK, yeni)
-        true
-    }
-
-    fun duyuruGoruldu() = synchronized(kilit) {
-        val h = hal_()
-        if (h[DUYURU] != null) depo.tabloYaz(MesajPlanDefteri.OTOMATIK, h - DUYURU)
+        if (h[ESKI_DUYURU] != null) depo.tabloYaz(MesajPlanDefteri.OTOMATIK, h - ESKI_DUYURU)
     }
 
     // ---- eklenenler ----------------------------------------------------------------------------------------------
@@ -257,8 +203,8 @@ class OtomatikDefteri(private val depo: GozlemDeposu) {
         if (hal() != OtomatikHal.ACIK) return false
         val baslangic = ayar()[SECIM_MS]?.toLongOrNull()?.takeIf { ayar()[SECIM] == "ac" } ?: 0L
         val anlar = yeni.values.mapNotNull { coz(it)?.geriAlindiMs }
-        if (!OtomatikKapi.durur(anlar, simdiMs, baslangic)) return false
-        depo.tabloYaz(MesajPlanDefteri.OTOMATIK, hal_() + mapOf(DURDU to simdiMs.toString(), DUYURU to DUYURU_DURDU))
+        if (!KendiniDurdurma.durur(anlar, simdiMs, baslangic)) return false
+        depo.tabloYaz(MesajPlanDefteri.OTOMATIK, hal_() + mapOf(DURDU to simdiMs.toString()))
         true
     }
 

@@ -25,7 +25,6 @@ import dev.eren.ajanda.ekran.sahne.tema.SahneTema
 import dev.eren.ajanda.ezber.plan.Etkinlik
 import dev.eren.ajanda.ezber.plan.GunBolumu
 import dev.eren.ajanda.gozlem.PlanFisi
-import dev.eren.ajanda.gozlem.PlanOlcumu
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -40,9 +39,9 @@ import java.time.LocalTime
 import java.time.ZoneId
 
 /**
- * Plan fişlerinin görüntüleri (EZBER.md §8.3, §8.9): kesin fiş, saati seçilecek fiş, "aynı ad başka saatte" notu ve ölçüm
- * satırı bir arada (açık, koyu, yazı ölçeği 2, 320 dp); yalnız ölçüm satırı; fiş de ölçüm de yokken bölüm hiç yok
- * (sayfanın kendisi çekilir). Konuşmalar ve uygulama adı uydurmadır; saat Perşembe 12 Mart 2026.
+ * Plan fişlerinin görüntüleri (EZBER.md §8.3, §8.9): kesin fiş, saati seçilecek fiş ve "aynı ad başka saatte" notu bir
+ * arada (açık, koyu, yazı ölçeği 2, 320 dp); fiş yokken bölüm hiç yok (sayfanın kendisi çekilir). Ölçüm satırı
+ * 2026-12-04'te kalktı (ölçüm kapısı yok: otomatik ekleme baştan açık). Konuşmalar ve uygulama adı uydurmadır; saat Perşembe 12 Mart 2026.
  *
  * Kaydet:  gradlew recordRoborazziDebug --tests "dev.eren.ajanda.ekran.sahne.ezber.PlanFisleriGoruntuTest"
  */
@@ -78,14 +77,13 @@ class PlanFisleriGoruntuTest {
         cakisan = LocalTime.of(13, 0),
     )
     private val ucu = listOf(kesinFis, saatliFis, cakisanFis)
-    private val olcum = PlanOlcumu(20, 12)
 
-    private fun ciz(fisler: List<PlanFisi>, olcum: PlanOlcumu, koyu: Boolean = false, secimler: Map<String, LocalDateTime> = emptyMap()) {
+    private fun ciz(fisler: List<PlanFisi>, koyu: Boolean = false, secimler: Map<String, LocalDateTime> = emptyMap()) {
         kural.setContent {
             SahneTema(koyu = koyu, hareket = SahneHareket.Azaltilmis) {
                 Box(Modifier.fillMaxSize().kagitDokusu()) {
                     Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp)) {
-                        PlanFisleriCizimi(fisler, olcum, secimler, hepsi = false, {}, { _, _ -> }, {}, {})
+                        PlanFisleriCizimi(fisler, secimler, hepsi = false, {}, { _, _ -> }, {}, {})
                     }
                 }
             }
@@ -96,11 +94,11 @@ class PlanFisleriGoruntuTest {
     private fun yakala(ad: String) = kural.onRoot().captureRoboImage("src/test/screenshots/ezber/$ad.png")
 
     @Test
-    fun ucFisVeOlcum() {
-        ciz(ucu, olcum)
+    fun ucFis() {
+        ciz(ucu)
         kural.onNodeWithText(PlanFisMetni.BOLUM).assertExists()
         kural.onAllNodesWithTag(PLAN_FISI_ETIKETI).assertCountEquals(3)
-        kural.onNodeWithText("Otomatik ekleme ölçülüyor: 20 plandan 12'si.").assertExists()
+        kural.onAllNodesWithText("ölçülüyor", substring = true).assertCountEquals(0)
         kural.onNodeWithText("Ajandanda o gün 13:00 için bir Deneme Ablası kaydı var.").assertExists()
         kural.onNodeWithText("Örnek Mesaj · Kurgu Arkadaş · 14:05").assertExists()
         kural.onNodeWithText(PlanFisMetni.SAAT_SEC).assertExists()
@@ -112,51 +110,34 @@ class PlanFisleriGoruntuTest {
 
     @Config(qualifiers = ORTA_KOYU)
     @Test
-    fun ucFisVeOlcumKoyu() {
-        ciz(ucu, olcum, koyu = true)
+    fun ucFisKoyu() {
+        ciz(ucu, koyu = true)
         yakala("ezber_fisler_koyu")
     }
 
     @Config(fontScale = 2f)
     @Test
     fun buyukYazi() {
-        ciz(listOf(kesinFis, saatliFis), PlanOlcumu(0, 0))
+        ciz(listOf(kesinFis, saatliFis))
         yakala("ezber_fisler_buyuk_yazi")
     }
 
     @Config(qualifiers = DAR)
     @Test
     fun dar320() {
-        ciz(listOf(saatliFis), PlanOlcumu(0, 0), secimler = mapOf(saatliFis.id to saatliFis.secenekler[1]))
+        ciz(listOf(saatliFis), secimler = mapOf(saatliFis.id to saatliFis.secenekler[1]))
         yakala("ezber_fisler_dar_320")
     }
 
-    /** Fiş kalmadı, ölçüm sürüyor: başlıksız tek satır. */
-    @Test
-    fun yalnizOlcum() {
-        ciz(emptyList(), olcum)
-        kural.onAllNodesWithText(PlanFisMetni.BOLUM).assertCountEquals(0)
-        kural.onNodeWithText("Otomatik ekleme ölçülüyor: 20 plandan 12'si.").assertExists()
-        yakala("ezber_fisler_yalniz_olcum")
-    }
-
-    @Config(qualifiers = ORTA_KOYU)
-    @Test
-    fun yalnizOlcumKoyu() {
-        ciz(emptyList(), olcum, koyu = true)
-        yakala("ezber_fisler_yalniz_olcum_koyu")
-    }
-
-    /** Fiş de ölçüm de yok: bölüm yok, sayfa yuvayı almaz (boş bölümün yeri de çizilmez). */
+    /** Fiş yok: bölüm yok, sayfa yuvayı almaz (boş bölümün yeri de çizilmez). */
     @Test
     fun bosken() {
-        assertFalse(planFisleriGorunur(emptyList(), PlanOlcumu(0, 0)))
-        assertNull(PlanFisMetni.olcum(PlanOlcumu(0, 0)))
+        assertFalse(planFisleriGorunur(emptyList()))
         val (k, d) = EzberSayfaOrnekleri.bos()
         kural.setContent {
             SahneTema(hareket = SahneHareket.Azaltilmis) {
-                val yuva = if (planFisleriGorunur(emptyList(), PlanOlcumu(0, 0))) {
-                    EzberSayfaYuvalari(fisler = { PlanFisleriCizimi(emptyList(), PlanOlcumu(0, 0), emptyMap(), false, {}, { _, _ -> }, {}, {}) })
+                val yuva = if (planFisleriGorunur(emptyList())) {
+                    EzberSayfaYuvalari(fisler = { PlanFisleriCizimi(emptyList(), emptyMap(), false, {}, { _, _ -> }, {}, {}) })
                 } else {
                     EzberSayfaYuvalari()
                 }

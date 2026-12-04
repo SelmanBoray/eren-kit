@@ -30,7 +30,6 @@ import dev.eren.ajanda.gozlem.BellekGozlemDeposu
 import dev.eren.ajanda.gozlem.MesajOkuyucu
 import dev.eren.ajanda.gozlem.MesajPlanDefteri
 import dev.eren.ajanda.gozlem.PlanFisi
-import dev.eren.ajanda.gozlem.PlanOlcumu
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -100,7 +99,7 @@ class GrupBildirimFisiGoruntuTest {
             SahneTema(koyu = koyu, hareket = SahneHareket.Azaltilmis) {
                 Box(Modifier.fillMaxSize().kagitDokusu()) {
                     Column(Modifier.padding(horizontal = 20.dp, vertical = 24.dp)) {
-                        PlanFisleriCizimi(listOf(f), PlanOlcumu(0, 0), emptyMap(), hepsi = false, {}, { _, _ -> }, {}, {})
+                        PlanFisleriCizimi(listOf(f), emptyMap(), hepsi = false, {}, { _, _ -> }, {}, {})
                     }
                 }
             }
@@ -149,7 +148,6 @@ class GrupBildirimFisiGoruntuTest {
         val kayit = yuz.kayitlar.values.single().toString()
         assertTrue(kayit, kayit.contains(baslik) && kayit.contains("2026-03-13") && kayit.contains("10:00"))
         assertFalse(kayit, kayit.contains("yarın") || kayit.contains("10'da") || kayit.contains("toplantı var") || kayit.contains("Kurgu Üye"))
-        assertEquals("kesin olmayan fiş ölçüm kapısına girmez", PlanOlcumu(0, 0), defter.olcum())
         assertTrue(defter.fisler(iletiMs).isEmpty())
     }
 

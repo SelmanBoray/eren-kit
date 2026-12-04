@@ -31,15 +31,15 @@ import java.time.ZoneId
  * - `bildirim-plan-adaylar`: yanıt bekleyen teklifler, yapılandırılmış (an, etkinlik sözcüğü, zaman ifadesi), 24 saat.
  * - `bildirim-plan-fisler`: bekleyen fişler (konuşmanın adı, şablon başlık, zaman ifadesi, seçenekler); zamanı geçince.
  * - `bildirim-plan-kararlar`: "Ekle" ve "Değil" denen fişlerin anahtarı (konuşma kimliği ve an), [KARAR_SAKLAMA_MS].
- * - `bildirim-plan-olcum`: ölçüm kapısının sayacı (EZBER.md §4.4): karar verilen kesin aday, değiştirilmeden eklenen
- *   ve değiştirilmeden eklenenlerin konuşma kimlikleri (en çok [OtomatikKapi.EN_AZ_KONUSMA] tane; kapının çeşitlilik
- *   koşulu için).
- * - `bildirim-plan-otomatik`: otomatik kipin türetilmiş hâli (kapının açıldığı ve kendini durdurduğu an, bekleyen tek
- *   duyuru); [OtomatikDefteri].
+ * - `bildirim-plan-otomatik`: otomatik kipin türetilmiş hâli (kendini durdurduğu an);
+ *   [OtomatikDefteri].
  * - `bildirim-plan-eklenenler`: kendiliğinden eklenen planlar (kayıt kimliği, konuşma kimliği ve adı, paket, an,
  *   etkinlik, şablon başlık, iletinin anı, ekleme ve geri alma anı); [OtomatikDefteri]. İleti metni ve zaman ifadesi yok.
  * Kalıcı ayar (`mesaj-plan-ayar`): anahtar, dışlanan uygulamalar ve kullanıcının otomatik ekleme seçimi; geçmiş silinince
  * kalır, ayardır.
+ *
+ * Eski: `bildirim-plan-olcum` ölçüm kapısının sayacıydı (kapı kullanıcı kararıyla 2026-12-04'te kalktı). Yazılmaz,
+ * okunmaz; eski kurulumda kalan satırı süreç açılınca ([MesajPlanDefteri.yukle]) silinir.
  */
 
 /** [MesajOkuyucu]'nun bellekteki bağlamı: tuz, konuşma takipçisi, görülen parmak izleri (iz -> işlenme anı). */
@@ -56,13 +56,11 @@ data class PlanOkumasi(val adaylar: List<PlanAdayi>)
 /** Tanıyıcının bir bulgusu ve bildirimin paketi (uygulama). [bulgu] metin taşımaz (yalnız zaman ifadesi, §4.8). */
 data class PlanAdayi(val paket: String, val bulgu: PlanBulgusu)
 
-/** Ölçüm kapısının sayacı (EZBER.md §4.4): [karar] karar verilen kesin aday, [degismeden] değiştirilmeden eklenen. */
-data class PlanOlcumu(val karar: Int, val degismeden: Int)
-
 /**
  * Ezber sayfasındaki bir plan fişi (EZBER.md §8.3).
- * @property kesin tanıyıcı kesin saydı. Ölçüm kapısına ve kendiliğinden eklemeye yalnız [otomatikUygun] olan girer;
- *   otomatik kip açıkken öyle bir aday fiş olmadan eklenir (`KendiligindenEkleyici`), fiş olarak yalnız geri düşünce gelir.
+ * @property kesin tanıyıcı kesin saydı. Kendiliğinden eklemeye yalnız [otomatikUygun] olan girer; otomatik kip açıkken
+ *   öyle bir aday fiş olmadan eklenir (`KendiligindenEkleyici`), fiş olarak yalnız kip kapalıyken, durmuşken ya da geri
+ *   düşünce gelir.
  * @property secenekler saatli fişte bir ya da iki an (iki: saat belirsiz, kullanıcı seçer); günlü fişte boş.
  * @property cakisanSaat aynı gün aynı konuşmanın adını taşıyan, saati farklı kayıt (okurken hesaplanır).
  * @property uygulama uygulamanın görünen adı (okurken; bilinmiyorsa `null`).
@@ -91,10 +89,10 @@ data class PlanFisi(
 ) {
     val gunFisi: Boolean get() = secenekler.isEmpty()
 
-    /** Karşı tarafın bildirdiği olay ("yarın 9da iş var"): ortak plan değil, hiçbir yoldan kesinleşmez. */
+    /** Karşı tarafın bildirdiği olay ("yarın 9da iş var"): ortak plan değil; birebirde an açıksa kesindir. */
     val bildirim: Boolean get() = Gerekce.BILDIRIM in gerekceler
 
-    /** Kendiliğinden eklemeye uygun (tek kural: [OtomatikUygunluk]); ölçüm kapısı yalnız bunları sayar. */
+    /** Kendiliğinden eklemeye uygun (tek kural: [OtomatikUygunluk]). */
     val otomatikUygun: Boolean get() = OtomatikUygunluk.uygun(kesin, grup, gerekceler, secenekler.size)
 }
 
@@ -107,10 +105,11 @@ class MesajPlanDefteri(private val depo: GozlemDeposu) {
         const val ADAYLAR = "bildirim-plan-adaylar"
         const val FISLER = "bildirim-plan-fisler"
         const val KARARLAR = "bildirim-plan-kararlar"
-        const val OLCUM = "bildirim-plan-olcum"
+        /** Kalkan ölçüm kapısının sayacı (eski kurulumlarda kalmış olabilir): yalnız silinir. */
+        const val ESKI_OLCUM = "bildirim-plan-olcum"
         const val OTOMATIK = "bildirim-plan-otomatik"
         const val EKLENENLER = "bildirim-plan-eklenenler"
-        val VERI_TABLOLARI = listOf(TUZ, IZLER, ADAYLAR, FISLER, KARARLAR, OLCUM, OTOMATIK, EKLENENLER)
+        val VERI_TABLOLARI = listOf(TUZ, IZLER, ADAYLAR, FISLER, KARARLAR, OTOMATIK, EKLENENLER, ESKI_OLCUM)
 
         /**
          * [KARARLAR]'daki karar kodları: `e` "Ekle", `d` "Değil" (ve kendiliğinden eklenenin geri alınması: geri alınan
@@ -138,10 +137,16 @@ class MesajPlanDefteri(private val depo: GozlemDeposu) {
 
     fun dislanan(): Set<String> = depo.tablo(AYAR)["disla"]?.split(',')?.filter { it.isNotBlank() }?.toSet().orEmpty()
 
-    /** Kalıcı anahtarı kapıya yansıtır (süreç açılınca, dinleyici bağlanınca). */
-    fun yukle() = synchronized(KILIT) { MesajKapisi.ayarla(acikMi()) }
+    /**
+     * Kalıcı anahtarı kapıya yansıtır (süreç açılınca, dinleyici bağlanınca). Kalkan ölçüm kapısının eski sayacı
+     * ([ESKI_OLCUM]) kaldıysa silinir.
+     */
+    fun yukle() = synchronized(KILIT) {
+        if (depo.tablo(ESKI_OLCUM).isNotEmpty()) depo.tabloYaz(ESKI_OLCUM, emptyMap())
+        MesajKapisi.ayarla(acikMi())
+    }
 
-    /** Anahtar. Kapanınca saklanan her şey (tuz, izler, adaylar, fişler, kararlar, sayaç) silinir. */
+    /** Anahtar. Kapanınca saklanan her şey (tuz, izler, adaylar, fişler, kararlar, eklenenler) silinir. */
     fun ac(acik: Boolean) = synchronized(KILIT) {
         if (!acik) MesajKapisi.ayarla(false)
         depo.tabloYaz(AYAR, depo.tablo(AYAR) + ("acik" to if (acik) "1" else "0"))
@@ -311,21 +316,13 @@ class MesajPlanDefteri(private val depo: GozlemDeposu) {
 
     /**
      * Fişe karar: [kabul] doğruysa "Ekle" (kayıt çağıranın işi), değilse "Değil". Fiş kalkar, anahtarı
-     * [KARAR_SAKLAMA_MS] boyunca yeniden önerilmez; kendiliğinden eklemeye uygun fişse ([PlanFisi.otomatikUygun]) sayaç
-     * ilerler ([degismeden]: önerilen değerlerle eklendi) ve ölçüm kapısı yeniden tartılır ([OtomatikDefteri.kapiyiTart]:
-     * koşullar tutunca kip kendiliğinden açılır, bir kez duyurulur). Döner: kaldırılan fiş (yoksa `null`).
+     * [KARAR_SAKLAMA_MS] boyunca yeniden önerilmez. Döner: kaldırılan fiş (yoksa `null`).
      */
-    fun karar(id: String, kabul: Boolean, degismeden: Boolean, simdiMs: Long): PlanFisi? = synchronized(KILIT) {
+    fun karar(id: String, kabul: Boolean, simdiMs: Long): PlanFisi? = synchronized(KILIT) {
         val t = depo.tablo(FISLER)
         val f = t[id]?.let(::fisCoz) ?: return null
         depo.tabloYaz(FISLER, t - id)
         kararYaz(id, if (kabul) "e" else "d", simdiMs)
-        if (f.otomatikUygun) {
-            val o = olcum()
-            val ekle = kabul && degismeden
-            olcumYaz(PlanOlcumu(o.karar + 1, o.degismeden + if (ekle) 1 else 0), if (ekle) f.konusmaKimligi else null)
-            OtomatikDefteri(depo).kapiyiTart(simdiMs)
-        }
         f
     }
 
@@ -386,36 +383,13 @@ class MesajPlanDefteri(private val depo: GozlemDeposu) {
         depo.tablo(FISLER)[id]?.let(::fisCoz)?.takeIf { it.sonMs > simdiMs }
     }
 
-    /** "Değil"in geri alınması: fiş ve sayaç eski hâline döner. */
+    /** "Değil"in geri alınması: fiş eski hâline döner. */
     fun degiliGeriAl(f: PlanFisi) = synchronized(KILIT) {
         if (!acikMi()) return
         val k = depo.tablo(KARARLAR)
         if (k[f.id]?.startsWith("d") != true) return
         depo.tabloYaz(KARARLAR, k - f.id)
         depo.tabloYaz(FISLER, depo.tablo(FISLER) + (f.id to fisKodla(f.copy(cakisanSaat = null, uygulama = null))))
-        if (f.otomatikUygun) {
-            val o = olcum()
-            olcumYaz(PlanOlcumu(maxOf(0, o.karar - 1), o.degismeden), null)
-        }
-    }
-
-    fun olcum(): PlanOlcumu {
-        val t = depo.tablo(OLCUM)
-        return PlanOlcumu(t["n"]?.toIntOrNull() ?: 0, t["k"]?.toIntOrNull() ?: 0)
-    }
-
-    /** Değiştirilmeden eklenen kesin adayların kaç ayrı konuşmadan geldiği (en çok [OtomatikKapi.EN_AZ_KONUSMA]). */
-    fun olcumKonusmaSayisi(): Int = depo.tablo(OLCUM).keys.count { it.startsWith("s") }
-
-    /**
-     * Sayacı yazar; [konusma] verilirse ayrı konuşmalar kümesine girer. Küme kapının koşulu kadar ([OtomatikKapi.EN_AZ_KONUSMA])
-     * kimlik tutar, fazlasını tutmaz (gereğinden çok iz saklanmaz).
-     */
-    private fun olcumYaz(o: PlanOlcumu, konusma: String?) {
-        val eski = depo.tablo(OLCUM).filterKeys { it.startsWith("s") }
-        val kume = eski.values.toMutableSet()
-        if (konusma != null && kume.size < OtomatikKapi.EN_AZ_KONUSMA) kume += konusma
-        depo.tabloYaz(OLCUM, mapOf("n" to o.karar.toString(), "k" to o.degismeden.toString()) + kume.sorted().mapIndexed { i, k -> "s$i" to k })
     }
 
     // ---- kodlama (TSV; dizeler TsvKacis ile) ---------------------------------------------------------------------
