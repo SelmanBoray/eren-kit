@@ -63,8 +63,16 @@ describe("turne-kripto.json", () => {
     }
     assert.ok(hpke.some((v) => String(v.enc).startsWith("0400")), "enc'in X'i 0x00 ile başlayan örnek");
     assert.ok(hpke.some((v) => String(v.dh).startsWith("00")), "dh'si 0x00 ile başlayan örnek");
+    const HPKE_ALANLARI = ["skRm", "pkRm", "enc", "info", "aad", "ct"];
     for (const v of liste(k.hpke_acilmaz)) {
       const h = (a: string) => R.hexten(v[a] as string);
+      assert.deepEqual(R.acikNokta(h("skRm")), h("pkRm"), `${String(v.ad)}: pkRm skRm'nin açığı`);
+      // Kaynak olumlu örnek açılır ve bu örnek ondan yalnız `degisen` alanlarıyla ayrılır: açılmaması o değişikliktendir.
+      const kaynak = hpke.find((x) => x.ad === v.kaynak);
+      assert.ok(kaynak, String(v.ad));
+      const degisen = v.degisen as string[];
+      assert.ok(degisen.length > 0);
+      for (const a of HPKE_ALANLARI) assert.equal(v[a] !== kaynak[a], degisen.includes(a), `${String(v.ad)}: ${a}`);
       assert.equal(R.hpkeAc({ skR: h("skRm"), enc: h("enc"), info: h("info"), aad: h("aad"), ct: h("ct") }), undefined, String(v.ad));
     }
   });
@@ -146,7 +154,11 @@ describe("turne-zarf.json", () => {
 
   it("her örnek tam belirtilen sonucu verir", () => {
     for (const o of ornekler) {
-      const b = { ...baglamlar[o.baglam as string]!, ...(o.bekleyen_tanismalar ? { bekleyen_tanismalar: o.bekleyen_tanismalar } : {}) } as ZarfBaglami;
+      const b = {
+        ...baglamlar[o.baglam as string]!,
+        ...(o.bekleyen_tanismalar ? { bekleyen_tanismalar: o.bekleyen_tanismalar } : {}),
+        ...(o.guvenilenler ? { guvenilenler: o.guvenilenler } : {}),
+      } as ZarfBaglami;
       const s = zarfAc(o.ham as string, b, (o.gorulen ?? []) as never);
       if (o.sonuc === "acildi") {
         assert.equal(s.ok, true, `${String(o.ad)}: ${s.ok ? "" : s.kod}`);
@@ -251,6 +263,43 @@ describe("vestiyer-mesaj.json", () => {
     for (const x of i.metinler.bag!) assert.equal(S.vestiyerBagImzaMetni(x.girdi as never), x.metin);
     for (const x of i.ornekler) {
       assert.equal(R.dogrula(R.b64ten(x.acik_anahtar as string), R.bayt(x.metin as string), R.b64ten(x.imza as string)), true, String(x.ad));
+    }
+  });
+});
+
+describe("Turne JSON metni kuralları (turneJsonDenetle)", () => {
+  const D = S.TURNE_SINIRLARI.JSON_DERINLIK;
+  const ornekler: [string, S.TurneJsonHatasi | undefined][] = [
+    ['{"a":0,"b":-1,"c":9007199254740991,"d":-9007199254740991}', undefined],
+    [' \t\r\n{ "a" : [ 1 , 2 ] }\n', undefined],
+    ['{"a":"\\ud83d\\ude00\\u00e7\\n\\/"}', undefined],
+    ['{"a":1.0}', "sayi"],
+    ['{"a":1e0}', "sayi"],
+    ['{"a":1E+0}', "sayi"],
+    ['{"a":-0}', "sayi"],
+    ['{"a":9007199254740992}', "sayi"],
+    ['{"a":-9007199254740992}', "sayi"],
+    ['{"a":00000000000000001}', "json"],
+    ['{"a":01}', "json"],
+    ['{"a":"\\ud800"}', "vekil"],
+    ['{"\\udfff":1}', "vekil"],
+    ['{"a":"\\ud800x"}', "vekil"],
+    ['{"a":"\ud800"}', "vekil"],
+    ['{"a":1,"a":2}', "yinelenen_anahtar"],
+    ['{"a":1,"\\u0061":1}', "yinelenen_anahtar"],
+    ['{"a":{"a":1},"b":{"a":1}}', undefined],
+    [`${"[".repeat(D)}${"]".repeat(D)}`, undefined],
+    [`${"[".repeat(D + 1)}${"]".repeat(D + 1)}`, "derinlik"],
+    ["﻿{}", "json"],
+    ['{"a":1} {}', "json"],
+    ['{"a":"\u0001"}', "json"],
+    ['{"a":"\\x41"}', "json"],
+    ["{'a':1}", "json"],
+  ];
+  it("her örnek belirtilen sonucu verir; geçenler JSON.parse ile de çözülür", () => {
+    for (const [m, beklenen] of ornekler) {
+      assert.equal(S.turneJsonDenetle(m), beklenen, JSON.stringify(m));
+      if (beklenen === undefined) JSON.parse(m);
     }
   });
 });

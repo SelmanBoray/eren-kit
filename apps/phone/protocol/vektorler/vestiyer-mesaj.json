@@ -99,6 +99,30 @@
    "kod": "gecersiz_mesaj"
   },
   {
+   "ad": "koy: zarfın olusma_ms'i kesir yazımıyla",
+   "ham": "{\"v\":1,\"type\":\"koy\",\"istek_id\":\"k-5\",\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"zarf\":{\"v\":1,\"gonderen\":\"734f1be3b478b53f906aa2f9873c7eba\",\"alici\":\"24d20b564ef3255a1f97aab81ed1fd4e\",\"zarf_id\":\"d7471f0378c5917c6aa09f77cc2453fa\",\"olusma_ms\":1796284800000.0,\"enc\":\"BNTkani5NdQmEsdh5XP1lxHqD+x4KtM5Zr9uplYEvrHeBzthg717UOZR7Ijtt1XeX0N/BMWYsQfz7igdPSAb+5M=\",\"sifreli\":\"bhvVbFVxPv7pouCHmGwlye9q0+KINTADxKwQxa1pSWYOirOHC/pZDzyQhJNkjbxKp+5+qW9iqGKexuGqTWFh6J/7yOkA5fcPL+1K/QFhLffe0VOo0Jt7jjKRF9iMRugxSr7bzDeLnWSMNqU4t4WEg2YZ9dZC8iIFetqOraf8PGCTLNV283XIcCwyjmYuZVDOcV2O+A3CvStI7cWJM7+XFk9hNParWCKEurQJrKSlufqo6JKOLGnahHaah8jmssumZyL+25P/1c/iDsVuqDuY51SLQsSCirmDl51Yv/UpaNoCPgR5+4iKnjHFWDsdWg/MB4jWXyysANNmFXzskaT2eSj7ln8KIg09Nh1OHSnCu8Vbqrm5hIPJNVC0dLF/uWM7f4qRmNLU6kxYxtUtlQJ0XpNPK9boG36yDX+Hw0d0uAPHLHX9LlhWHvIMZI20GREG/x2VJRDsV13HBcU2C0S57z5Xv57AizHzC3YyoRmOcMu/MvYi8ZoHdnSyDlJAORQzvI3PepL6LAuwc4KkyJYTrn3scmTjq46xYMK3oO3n7r51HgeyROcyzTknmuHK84Y19QBD3IyFVw7qrY9Uc9dUGsXLsM5/sns45sTXnkyiFEzS04JhxkJbgqiUbywe93KeCPgYJkeZmSDtZhuUfrWp77h9vfYIripI0xcuvL69yEdxSp2EZWxu+GKN3WRJfysEOX9phsJ45+gOph9zaIqQT+Ursg1kaW7G0gZNb5nnTHLmlmKsopNCrlHjOOOiSQqBb5BCkLNASzp523PLugZiHtFHKVhqGIsf6qAD2ursHboM8Ih32Tr4vBSci7nJbTjahFub94g4iMYHmw9AAyZM/Ineu96j01p52EsAGu63hqs73h9XsaYTYKietPQtslVlMxrvvLCyKsQbV/tYCkNszYTY64qvQTTTphJRKphZQtt9aB8dvUpjDeU5/gV2RGc5uLnt7wlU5or5d5wqydBx7lz6jkSovg+Kp1YnUhy5YkpdrKhLNVsfBLgL8qgVL1G4DuV3U5a1c46bRAQyaipJCMukCd59rz3kFLejomF5qS6as3b47F/Zq6OrP+pvBc0QN5jM+9kG/Rw7qv8Zv613RIFvYVjHzQz4RacK/mWrVMReEYUniGpPZJDDO9TO++oPFcdhpuSd/3U5p2zqh9pgaMK9oc800gSegBL4yLDdEo9uP7VNLp32l/S4CIj1ju0smgon5YNHPLCone3R1U73uBA/T2HS6rFy1t5dhId2lRhvb8VYdPFmkJwBGTKOtukaIWeiF3G7ytG4utLMyAsW6ilNNzjCllOoa8yKTOb2l9rLmPC/3Q0h/OfcZ7i0EyE8VTRgZ9xH5S/AnIO9F1Qhyh/sgAL8uV4IuayunAX/ZTk=\",\"imza\":\"MEUCIQDbtRyIqPS4dGA1s3NwHnxQyOiFb1QMn3dOM976KJh44AIgWdnNA+kUmX0FJucMe2cus0+Q8rbSuN38dqT1uARO6Yw=\"}}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "al sonra_sira -0",
+   "ham": "{\"v\":1,\"type\":\"al\",\"kutu_id\":null,\"sonra_sira\":-0}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "al v 1.0",
+   "ham": "{\"v\":1.0,\"type\":\"al\",\"kutu_id\":null,\"sonra_sira\":0}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "hello yinelenen anahtar",
+   "ham": "{\"v\":1,\"type\":\"hello\",\"type\":\"hello\",\"device_id\":\"ipad-cihaz-01\",\"client_nonce\":\"UpcgzalnwD9vcy5Pq/9BGgV8R+JWIFIpLMuAyaRZEVc=\"}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
    "ad": "auth_response kart bozuk",
    "ham": "{\"v\":1,\"type\":\"auth_response\",\"signature\":\"MEUCIQDhHCAtb/9Ege1NXeJgxAvAirN1wA7ne1hGwiYXWi8BJgIgPfF3DGYjfwIdkRA0hTwmZyk5OMAnGzufDmAF94UO8Bs=\",\"kart\":{\"v\":1,\"bag_id\":\"734f1be3b478b53f906aa2f9873c7eba\",\"platform\":\"ios\",\"imza_acik\":\"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEOQ+9wtDDvS6DwC4D1UyfDln6Y4Ppmdw3IIH5GWhHQA5VB/s0/j9IcRZ7bGQ581KZpp5MCjVv1rwJ+AFyAjbzHA==\",\"kutu_acik\":\"BCBGByoTK+N+FweddL0UXgXeDcXuAglHthPWd4ov1JSeareB5MwWVetSV1McGHekX6BmNBpMiDiz3lOuhY/0jOc=\",\"olusma_ms\":1795683600000,\"etiket\":\"Çalışma iPad'i\",\"imza\":\"MEUCIBBj0o5fbb0C9Nyhg70qrB0b66FBKZ0x2ShHph8fSKmiAiEAs6j11ZDoxH1JNAE1PjHoLZe42C/wgy0oCSkiaLNFucc=\"},\"bag_imza\":\"MEYCIQCKO0LDIlLFZFrykySA+iqwEXjJmufPjs8JVcnrBgTlqAIhAKQTKxbOFG+OQfYt5wbW6uTLFcQrL4jZnlt+/cnHlpME\"}",
    "gecerli": false,
@@ -207,6 +231,30 @@
    "ham": "{\"v\":2,\"type\":\"haber\",\"son_sira\":6}",
    "gecerli": false,
    "kod": "protokol_uyumsuz"
+  },
+  {
+   "ad": "haber son_sira üs yazımıyla",
+   "ham": "{\"v\":1,\"type\":\"haber\",\"son_sira\":6e0}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "kutu: zarfın içiyle çerçeve derinliği 32 (sınır; zarfı alıcı ayrıca reddeder)",
+   "ham": "{\"v\":1,\"type\":\"kutu\",\"kutu_id\":\"8197c0ac02d29e32\",\"zarflar\":[{\"sira\":5,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{\"x\":[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]}}],\"son_sira\":5,\"devami\":false}",
+   "gecerli": true,
+   "tur": "kutu"
+  },
+  {
+   "ad": "kutu: çerçeve derinliği 33 (bütün çerçeve geçersiz)",
+   "ham": "{\"v\":1,\"type\":\"kutu\",\"kutu_id\":\"8197c0ac02d29e32\",\"zarflar\":[{\"sira\":5,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{\"x\":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}}],\"son_sira\":5,\"devami\":false}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
+  },
+  {
+   "ad": "kutu: zarfta eşsiz vekil (bütün çerçeve geçersiz)",
+   "ham": "{\"v\":1,\"type\":\"kutu\",\"kutu_id\":\"8197c0ac02d29e32\",\"zarflar\":[{\"sira\":5,\"yuva\":\"55a731f7069f8d68b872a88ac7dd2d0f\",\"konma_ms\":1796288400000,\"zarf\":{\"x\":\"\\ud800\"}}],\"son_sira\":5,\"devami\":false}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
   }
  ],
  "imza": {
