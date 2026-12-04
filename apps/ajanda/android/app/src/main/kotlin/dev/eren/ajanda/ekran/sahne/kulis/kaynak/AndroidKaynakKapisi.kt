@@ -209,6 +209,28 @@ internal class AndroidKaynakKapisi(
         }
     }
 
+    override suspend fun pcSiteGunu(tarih: java.time.LocalDate): PcSiteGunu? = try {
+        withContext(Dispatchers.IO) {
+            val d = PcKanali.durum(u)
+            val dilim = java.time.ZoneId.systemDefault()
+            val bas = tarih.atStartOfDay(dilim).toInstant().toEpochMilli()
+            val son = tarih.plusDays(1).atStartOfDay(dilim).toInstant().toEpochMilli()
+            val fark = d.etkinSaatFarkiMs
+            // Defter PC saatindedir: pencere saat farkıyla kayar, bir gün payla okunur, süzme telefon saatiyle.
+            val kayitlar = PcKanali.defter(u).kayitlar(bas + fark - GUN_PAYI_MS, son + fark + GUN_PAYI_MS)
+            PcSiteHesabi.gun(kayitlar, bas, son, fark, PcSiteHesabi.durum(d))
+        }
+    } catch (e: Exception) {
+        null
+    }
+
+    override suspend fun pcSitelerAyarla(acik: Boolean) {
+        withContext(Dispatchers.IO) {
+            val d = PcKanali.durum(u)
+            PcKanali.ayarIste(u, d.pcAcik == true, siteler = acik)
+        }
+    }
+
     /** Uygulamanın eşleştirme ekranı (Bugün'deki bağlantı penceresinin "Eşleştir"iyle aynı); dönüşte satır yeniden okunur. */
     override fun eslestirmeyiAc(): Boolean = try {
         dev.eren.ajanda.kimlik.EslestirmeEkrani.ac(context)
@@ -229,6 +251,9 @@ internal class AndroidKaynakKapisi(
     }
 
     companion object {
+        /** Site penceresinin iki yandaki payı (saat farkı ve gün sınırındaki kayıtlar için). */
+        private const val GUN_PAYI_MS = 86_400_000L
+
         /** Bu bölümün tek yerel kaydı: çalışma anı izninin bir kez sorulduğu (geçmiş değil; silmede kalır). */
         const val DOSYA = "kulis_kaynak"
 

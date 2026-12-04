@@ -1,8 +1,7 @@
 # Gözlem kanalı (`/gozlem`): sözleşme
 
 Eşleşmiş ajanda uygulaması (telefon) PC'nin Kulis gözlem günlüğünü (PC kullanımı: öndeki uygulama dilimleri, PC
-hâlleri; sürüm 2'den: tarayıcı geçmişinden site ziyaretleri ve aramalar, bugünkü telefon sürüm 1'de olduğu için
-henüz değil, aşağıda "Sürümler") bu yoldan çeker. Bu belge istemciyi servis kodunu okumadan yazmaya yeter. Tasarım ve gerekçe:
+hâlleri; sürüm 2'den: tarayıcı geçmişinden site ziyaretleri ve aramalar, aşağıda "Sürümler") bu yoldan çeker. Bu belge istemciyi servis kodunu okumadan yazmaya yeter. Tasarım ve gerekçe:
 `apps/ajanda/tasarim/KULIS-KAYNAKLAR.md` §5.2-§5.3. Şemalar: `apps/phone/protocol/src/gozlem.ts`. Vektörler:
 `apps/phone/protocol/vektorler/gozlem-mesaj.json` (biçim aşağıda "Vektörler").
 
@@ -21,8 +20,8 @@ henüz değil, aşağıda "Sürümler") bu yoldan çeker. Bu belge istemciyi ser
 ## Bağlantı ve kimlik
 
 1. Telefon bağlanır ve 10 saniye içinde kimliğini bitirir; bitmezse `error{zaman_asimi}` + kapanış.
-2. ↑ `hello{v, type:"hello", device_id, client_nonce}`. `v` bağlantının sürümünü sabitler (1 ya da 2; bugünkü Kotlin
-   istemcisi 1 yollar, aşağıda "Sürümler").
+2. ↑ `hello{v, type:"hello", device_id, client_nonce}`. `v` bağlantının sürümünü sabitler (1 ya da 2; Kotlin
+   istemcisi önce 2 yollar, yalnız gerekirse 1'e düşer, aşağıda "Sürümler").
 3. ↓ `auth_challenge{v, type:"auth_challenge", server_nonce, server_signature}`. Telefon `server_signature`'ı
    PC'nin açık anahtarıyla `rol = "pc"` metni üzerinde doğrular; tutmazsa bağlantıyı kapatır.
 4. ↑ `auth_response{v, type:"auth_response", signature}`: `rol = "telefon"` metninin imzası.
@@ -87,11 +86,27 @@ geçmez.
   Aynı bağlantının sonraki istekleri olağan onaydır. Olağan akışta oturum boş parçayı getiren `iste` ile bittiği için
   sonraki oturumun imleci teslim noktasındadır, yeniden yollanan olmaz; oturum ortada kesildiyse en çok yarım kalan
   parça yeniden gelir.
-- **Bugün iki taraf:** servis 1 ve 2'yi kabul eder (`GOZLEM_SURUMLERI`), en yenisi 2'dir. Kotlin istemcisi yalnız
-  sürüm **1**'i konuşur (`PcKanalProtokolu.kt`, `GozlemKanali.SURUM = 1`): `pc_ziyaret`, `pc_arama` ve `siteler`
-  yalnız servis tarafında yazılıdır, telefon onları ne çözer ne yollar. Bu yüzden bugünkü telefon yukarıdaki "eski
-  istemci" yolundadır; site ve arama kayıtları PC'de bekler, istemci sürüm 2'ye geçince baştan çekmeden gelir. Vektör
-  dosyası iki sürümü de içerir (aşağıda "Vektörler").
+- **Bugün iki taraf:** servis 1 ve 2'yi kabul eder (`GOZLEM_SURUMLERI`), en yenisi 2'dir. Kotlin istemcisi de 1 ve
+  2'yi konuşur (`PcKanalProtokolu.kt`, `GozlemKanali.SURUMLER`, en yenisi `SURUM = 2`); çözücüsü ve yukarı denetçisi
+  bağlantının sürümüne sabittir (`v:1` bağlantıda `pc_ziyaret`, `pc_arama` ve `siteler` şemaya uymaz). Vektör dosyası
+  iki sürümü de içerir (aşağıda "Vektörler").
+- **Yeni istemci, eski servis** (Kotlin istemcisi, `PcKanalIstemcisi.cekIc`): her çekme önce `hello{v:2}` ile
+  bağlanır. Servis bunu kimlikten **önce** reddederse (`error{protokol_uyumsuz}` hangi `v` ile gelirse gelsin ya da
+  `auth_challenge`'tan önce 1002 kapanışı) aynı çekmede yeni bir bağlantıyla `hello{v:1}` dener; o da reddedilirse
+  "PC servisi güncel değil". Sürüm 1 bağlantısı yukarıdaki "eski istemci" yoludur: `ayar`'ın `siteler` kısmı
+  yollanmaz ve kuyruktan düşer (kaynak anahtarı ve başlıklar gider), telefon siteleri "servis tanımıyor" sayar
+  (`servis_surumu` = 1). Sonraki her çekme yine önce 2'yi dener: servis güncellenince kendiliğinden geçer, sürüm 1'in
+  geçtiği kayıtlar yukarıdaki kuralla baştan çekmeden gelir. Eski servise karşı bir çekme iki bağlantıdır. Kimlikten
+  sonraki hiçbir hata (1002 dahil) sürüm düşürmez. Servis daha yeni bir sürümle reddederse (`v` istemcinin
+  bilmediği) sürüm düşürülmez: "uygulama güncel değil".
+- **Sürüm düşürme saldırısı.** Kimlikten önceki ret imzasızdır: yoldaki biri (ya da bozuk bir servis) `hello{v:2}`'ye
+  `protokol_uyumsuz` yollayıp telefonu sürüm 1'e indirebilir. Sürüm 1'e inmek kayıt kaybettirmez (taşınamayan kayıt
+  teslim alınmış sayılmaz; PC'de en çok 60 gün bekler) ama siteler gelmez, `siteler` isteği gidemez ve ekran "servis
+  tanımıyor" der. Bu yüzden Kotlin istemcisi kimlikli bir bağlantıda bir kez konuştuğu sürümü PC'nin açık anahtarına
+  bağlı olarak saklar (`servis_surumu`; başka PC'ye eşleşince silinir) ve **o PC'ye karşı ondan aşağı hiç inmez**:
+  ret "PC servisi güncel değil" olarak kalır, kuyruktaki `ayar` ve `sil` bekler, imleç ve kayıtlar yerinde durur.
+  Bedeli: aynı PC'de servis bilerek eski sürüme geri alınırsa telefon o PC'den servis güncellenene dek çekemez. Hiç
+  sürüm 2 konuşmamış telefon ilk temasta indirilebilir; indirme kalıcı değildir (her çekme önce 2'yi dener).
 
 ## Çerçeveler
 
@@ -182,7 +197,16 @@ Opera GX; Firefox ailesi: Firefox, Zen, LibreWolf, Waterfox). Pencere başlığ�
   sıralı olmayabilir ve bir `pc_ziyaret`'in anları önceki `parca`'daki `pc_dilim`'lerden eski olabilir (geçmiş 15
   dakikada bir okunur).
 - **Ömür**: PC'de öteki kayıtlarla aynı (teslimden 7 gün sonra, en çok 60 gün). Telefonda tasarımın kuralı: alan
-  adları 400 gün, sorgular 90 gün (`EZBER.md` §3.4).
+  adları 400 gün, sorgular 90 gün (`EZBER.md` §3.4). Telefonun budaması gün kovasını telefon saatiyle siler; anı
+  ileride olan satır sözü aşardı. Bu yüzden Kotlin istemcisi `an_ms`'i telefon saatinden bir günden çok ileride ya da
+  90 günden eski `pc_arama`'yı ve `son_ms`'i bir günden çok ileride `pc_ziyaret`'i yazmaz (`PcDefteri.saklanirMi`);
+  imleç yine geçer, kayıt teslim alınmış sayılır (bilerek atılmıştır; PC saati ileri kaymışsa o aradaki aramalar
+  telefona hiç girmez).
+- **Telefonda (Kotlin)**: sorgu yalnız `pc-ad` defterinin gün dosyalarında durur (`noBackupFilesDir`; Android yedeği ve
+  cihaz aktarımı dışında), 90 günlük budamayla, "PC verisini sil" ve "Kulis geçmişini sil" ile gider; kanal tablosuna,
+  günlüğe, hata metnine ve `toString`'e girmez; gözlem motorunun, Ezber'in ve yukarı çerçevelerin hiçbirine girmez
+  (`PcAramaSizintiTest`). Ekranda yalnız kullanıcı "Aramaları göster" deyince görünür; açıkken pencere
+  `FLAG_SECURE`'dur, uygulama arka plana geçince kapanır.
 - **Tekilleştirme**: kayıt kimliği öteki türlerdeki gibi `sira` dışındaki bütün alanlardır. PC okuma ile imleç yazımı
   arasında çökerse aynı kayıt yeni sırayla bir daha gelebilir: kimlik aynıdır, telefon tekilleştirir.
 
@@ -339,10 +363,11 @@ henüz desteklemiyor" diye gösterir ve PC kaynaklarını "PC ile eşleşmedi" y
   beklenen `type`, değilse `kod` beklenen hata (`gecersiz_mesaj`, `protokol_uyumsuz`, `mesaj_cok_buyuk`). `baglanti`
   verilmişse çözücü o sürüme sabitlenmiş bağlantıdaymış gibi çözer; verilmemişse ilk çerçeve gibi (1 ya da 2). Sürüm 1
   örnekleri değişmeden durur (eski istemcinin sözleşmesi); sürüm 2 örneklerinin adı `v2 ` ile başlar. Tek sürüm
-  konuşan istemci (bugünkü Kotlin istemcisi: sürüm 1) `baglanti`'sı kendi sürümü olmayan örnekleri atlar; `baglanti`
-  alanı olmayan ve `v`'si servisin kabul ettiği başka bir sürüm olan örnekleri (bugün `v:2` örnekleri) geçerli ya da
-  geçersiz fark etmeksizin `protokol_uyumsuz` sayar (bağlantısı kendi sürümüne sabittir); gerisini olduğu gibi sınar
-  (`PcKanalVektorTest.kt`). Biçim
+  konuşan istemci `baglanti`'sı kendi sürümü olmayan örnekleri atlar; `baglanti` alanı olmayan ve `v`'si servisin
+  kabul ettiği başka bir sürüm olan örnekleri geçerli ya da geçersiz fark etmeksizin `protokol_uyumsuz` sayar
+  (bağlantısı kendi sürümüne sabittir); gerisini olduğu gibi sınar. Kotlin istemcisi iki sürümü de konuştuğu için
+  hiçbir örneği atlamaz: `baglanti`'lı örneği o sürüme sabit, `baglanti`'sızı ilk çerçeve gibi çözer; atlanan örnek
+  sayısı sıfır olmalıdır, sürüm 2 örneklerinin hepsi koşmalıdır (`PcKanalVektorTest.kt`). Biçim
   `cihaz-mesaj.json` ile aynı. Her mesaj türü ve her kayıt tipi için geçerli örnek; yukarıda veri taşımaya çalışan
   çerçevelerin (kayıt, başlık, serbest metin, zaman aralığı, aşağı türleri) hepsi geçersiz örnekte.
 - `imza.metinler[]`: `{girdi, metin}` iki rol için; `imza.ornek`: `{acik_anahtar (SPKI DER base64), metin, imza}`
