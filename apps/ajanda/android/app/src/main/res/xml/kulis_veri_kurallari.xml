@@ -5,7 +5,9 @@
   olağan shared_prefs'te duran küçük kayıtlar: rekor damgaları, gizlenen not türleri, açılış sayacı, izin "soruldu"
   işareti. Bulut yedeği manifestte zaten kapalı (allowBackup="false"); Android 12+ bazı üreticilerde cihazdan cihaza
   aktarım buna bakmaz, o yüzden kural açıkça yazılır. Ezber'in deposu (işaretler, son hesap, unutma özetleri) da
-  noBackupFilesDir altındadır (ezber/); tercih dosyası değildir, burada satırı yoktur.
+  noBackupFilesDir altındadır (ezber/); tercih dosyası değildir, burada satırı yoktur. Bildirim sayıları ve konuşma
+  adları (EZBER.md §3.2) da gözlem deposundadır (gozlem/bildirim, gozlem/bildirim-gun, gozlem/tablolar/bildirim-*):
+  tercih dosyası eklemez, burada satırı yoktur.
 
   Yalnız dışarıda bırakma var (include yok): ajandanın öteki verisinin aktarımı eskisi gibidir.
   Kulis'e yeni bir tercih dosyası eklenince buraya da eklenir (KulisGizlilikTest bunu sınar).

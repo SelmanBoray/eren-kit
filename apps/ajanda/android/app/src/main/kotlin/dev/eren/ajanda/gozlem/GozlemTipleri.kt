@@ -17,6 +17,11 @@ enum class Kaynak(
     val ad: String,
     /** İzin kartının açıklaması: kaynak ne toplar. */
     val aciklama: String,
+    /**
+     * Ayarda hiç kayıt yokken açık mı. Kulis'in ilk kaynakları açık başlar (izin yoksa zaten toplanmaz); bildirim
+     * sayıları kullanıcı açıkça açana dek kapalıdır (EZBER.md §3.2).
+     */
+    val varsayilanAcik: Boolean = true,
 ) {
     EKRAN("ekran", "Telefon kullanımı", "Ekranın ne zaman açık olduğu, kilit açmalar ve öndeki uygulama."),
     ADIM("adim", "Adım", "Telefonun adım sayacı; saat saat kaç adım attığın."),
@@ -31,6 +36,17 @@ enum class Kaynak(
      * (`PcKanali.ayarIste`), verisi `PcKanali.sil` ile gider; motorun kaynak listesinde ([GozlemMotoru.kaynaklar])
      * yer almaz. Hesaba girmesi için anahtar açık ve defterde en az bir kayıt olmalı.
      */
+    /**
+     * Bildirim sayıları (`Bildirim.kt`, `AndroidBildirim.kt`; EZBER.md §3.2): hangi uygulamadan ve hangi konuşmadan kaç
+     * bildirim geldiği. Ayrı bir dinleyici ([BildirimDinleyici]) sayar; bildirim metni okunmaz. Varsayılan kapalı.
+     */
+    BILDIRIM(
+        "bildirim",
+        "Bildirimler",
+        "Hangi uygulamadan ve hangi konuşmadan kaç bildirim geldiği; konuşmanın adı da saklanır. Bildirim metni okunmaz.",
+        varsayilanAcik = false,
+    ),
+
     PC("pc", "PC kullanımı", "PC'de öndeki uygulama, projelerin ve commit'lerin. Medya sitelerinin ve oynatıcıların pencere başlığı dışında başlık saklanmaz."),
     ;
 
@@ -65,6 +81,8 @@ data class KaynakDurumu(
     val sonToplamaMs: Long?,
     /** Yalnız [Kaynak.MEDYA]'da ve kaynak çalışıyorken: dinleyicinin bağlantısı ve son günün dökümü. */
     val medya: MedyaDurumu? = null,
+    /** Yalnız [Kaynak.BILDIRIM]'de ve kaynak çalışıyorken: dinleyicinin bağlantısı ve son günün sayısı. */
+    val bildirim: BildirimDurumu? = null,
 ) {
     /** Bu kaynak şimdi toplanıyor ve hesaplara giriyor. */
     val calisiyor: Boolean get() = acik && izin == IzinDurumu.VAR

@@ -128,6 +128,18 @@ internal class AndroidKaynakKapisi(
                 },
                 Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS),
             )
+            // Bildirim sayıları ayrı dinleyicidir (EZBER.md §3.2): kendi anahtarına gider.
+            Kaynak.BILDIRIM -> listOfNotNull(
+                if (Build.VERSION.SDK_INT >= 30) {
+                    Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(
+                        Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+                        ComponentName(u, dev.eren.ajanda.gozlem.BildirimDinleyici::class.java).flattenToString(),
+                    )
+                } else {
+                    null
+                },
+                Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS),
+            )
             else -> listOf(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, paket))
         }
         return ac(adaylar)

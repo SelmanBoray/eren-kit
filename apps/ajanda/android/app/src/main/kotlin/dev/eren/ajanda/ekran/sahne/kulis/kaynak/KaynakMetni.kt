@@ -62,10 +62,52 @@ object KaynakMetni {
     const val SILINECEKLER_MEDYALI =
         "Silinecekler: telefon kullanımı, adım ve şarj kayıtları, çalan medya kayıtları ve adları, işlerin bitiş izi, rekor damgaları ve gizlediğin not türleri."
 
-    fun silinecekler(medya: Boolean, pc: Boolean = false): String {
+    /** Bildirim sayıları satırı olan kurulumda döküm onu da sayar (EZBER.md §8.7). */
+    const val SILINECEKLER_BILDIRIM_PARCASI = "bildirim sayıları ve konuşma adları"
+
+    fun silinecekler(medya: Boolean, pc: Boolean = false, bildirim: Boolean = false): String {
         val s = if (medya) SILINECEKLER_MEDYALI else SILINECEKLER
-        // Bilgisayardan gelenler "işlerin bitiş izi"nden önce sayılır (cihaz kayıtları bir arada).
-        return if (pc) s.replace(", işlerin bitiş izi", ", ${PcMetni.SILINECEKLER_PARCASI}, işlerin bitiş izi") else s
+        // Cihaz kayıtları bir arada, "işlerin bitiş izi"nden önce: önce telefonun bildirim sayıları, sonra bilgisayardan gelenler.
+        val ekler = listOfNotNull(
+            SILINECEKLER_BILDIRIM_PARCASI.takeIf { bildirim },
+            PcMetni.SILINECEKLER_PARCASI.takeIf { pc },
+        )
+        return if (ekler.isEmpty()) s else s.replace(", işlerin bitiş izi", ", ${ekler.joinToString(", ")}, işlerin bitiş izi")
+    }
+
+    // ---- bildirim sayıları (EZBER.md §3.2, §8.7) ---------------------------------------------------------------------
+
+    const val BILDIRIMLER = "Bildirimler"
+
+    /** Satırın sözü kodun yaptığıyla birebir: konuşmanın adı saklanır, bildirimin metni hiç okunmaz. */
+    const val BILDIRIM_ACIKLAMASI = "Hangi uygulamadan ve hangi konuşmadan kaç bildirim geldiği; konuşmanın adı da saklanır. Bildirim metni okunmaz."
+
+    const val BILDIRIM_IZIN_GEREKLI =
+        "Hangi uygulamadan kaç bildirim geldiğini görmem için bildirim erişimi gerekiyor. Bu izin geniştir; bu satır onu yalnız saymak için kullanır."
+
+    /** Bildirim erişimi listesinde bu dinleyicinin adı (manifestteki `android:label`). */
+    const val BILDIRIM_ADIM_1 = "1. “Ayarlardan izin ver”e dokun, açılan sayfada “Ajanda: bildirim sayıları”nı aç, sonra buraya dön."
+
+    /** Varsayılan kapalı: izin verilmiş, sayım kullanıcı açana dek başlamaz. */
+    const val BILDIRIM_ILK_KAPALI = "İzin verildi. Anahtarı açınca bundan sonra gelen bildirimler sayılır."
+    const val BILDIRIM_HENUZ_YOK = "Dinleyici bağlı; henüz bildirim sayılmadı."
+    const val BILDIRIM_DINLEYICI_BEKLENIYOR = "Dinleyici henüz bağlanmadı; bağlanana dek gelen bildirimler sayılmaz."
+    const val BILDIRIM_ADLAR = "Konuşma adları son görülmelerinden 90 gün sonra silinir; sayılar kalır."
+
+    /** EZBER.md §3.2 "Dinleyici bağlı değil". */
+    fun bildirimDinleyicisiKopuk(sonGorulmeMs: Long, bugun: LocalDate, dilim: java.time.ZoneId): String =
+        "Bildirim dinleyicisi ${andanBeri(sonGorulmeMs, bugun, dilim)} beri bağlı değil; o aradan sonrası bilinmiyor."
+
+    /** EZBER.md §3.2 "İzin geri alındı". */
+    fun bildirimSayimiKapandi(sonGorulmeMs: Long?, bugun: LocalDate, dilim: java.time.ZoneId): String =
+        if (sonGorulmeMs == null) "Bildirim erişimi kapandı; bildirimler sayılmıyor. Toplanmış olan, sen silene dek durur."
+        else "Bildirim erişimi kapandı; ${andanBeri(sonGorulmeMs, bugun, dilim)} beri sayılmıyor. Toplanmış olan, sen silene dek durur."
+
+    /** Son bir günün sayımı (cihazda konuşmaların gelip gelmediğini görmek için); hiç yoksa `null`. */
+    fun bildirimTeshisi(sayi: Int, konusma: Int): String? = when {
+        sayi <= 0 -> null
+        konusma > 0 -> "Son bir günde $sayi bildirim sayıldı, $konusma ayrı konuşmadan."
+        else -> "Son bir günde $sayi bildirim sayıldı; hiçbiri bir konuşmaya bağlanmadı."
     }
 
     /**
@@ -94,6 +136,7 @@ object KaynakMetni {
         Kaynak.ADIM -> KulisMetin.ADIMLAR
         Kaynak.SARJ -> KulisMetin.SARJ
         Kaynak.MEDYA -> KulisMetin.CALAN_MEDYA
+        Kaynak.BILDIRIM -> BILDIRIMLER
         Kaynak.PC -> PcMetni.AD
     }
 
@@ -103,6 +146,7 @@ object KaynakMetni {
         Kaynak.ADIM -> ADIM_ACIKLAMASI
         Kaynak.SARJ -> SARJ_ACIKLAMASI
         Kaynak.MEDYA -> MEDYA_ACIKLAMASI
+        Kaynak.BILDIRIM -> BILDIRIM_ACIKLAMASI
         Kaynak.PC -> PcMetni.ACIKLAMA
     }
 
@@ -112,6 +156,7 @@ object KaynakMetni {
         Kaynak.SARJ -> "Bu telefon şarj bilgisini vermiyor."
         Kaynak.AJANDA -> "Ajanda kayıtları şu an okunamıyor."
         Kaynak.MEDYA -> "Bu telefon çalan medyayı vermiyor."
+        Kaynak.BILDIRIM -> "Bu telefon bildirim sayılarını vermiyor."
         Kaynak.PC -> PcMetni.ESLESMEDI
     }
 

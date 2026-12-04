@@ -29,7 +29,10 @@ class GozlemKayitlari(val depo: GozlemDeposu) {
      * yazım) hiçbir kaynak açık sayılmaz: kullanıcının kapattığı kaynak kendiliğinden toplanmaya başlamasın;
      * kullanıcı kaynağı yeniden açınca dosya onarılır.
      */
-    fun acikMi(k: Kaynak): Boolean = depo.tabloSaglamMi(AYARLAR) && depo.tablo(AYARLAR)[k.anahtar] != "0"
+    fun acikMi(k: Kaynak): Boolean = depo.tabloSaglamMi(AYARLAR) && acikDegeri(k, depo.tablo(AYARLAR)[k.anahtar])
+
+    /** Ayar değerinin anlamı: "0" kapalı, "1" açık; değer yoksa kaynağın varsayılanı ([Kaynak.varsayilanAcik]). */
+    private fun acikDegeri(k: Kaynak, deger: String?): Boolean = if (k.varsayilanAcik) deger != "0" else deger == "1"
 
     /**
      * Ayarların yazılacak kopyası. Dosya bozuksa bütün kaynaklar açıkça "kapalı" yazılır: yoksa üstüne yazılan dosya
@@ -47,7 +50,7 @@ class GozlemKayitlari(val depo: GozlemDeposu) {
 
     fun acikYaz(k: Kaynak, acik: Boolean, simdiMs: Long) {
         val m = ayarlarYazmaIcin()
-        val onceki = m[k.anahtar] != "0"
+        val onceki = acikDegeri(k, m[k.anahtar])
         m[k.anahtar] = if (acik) "1" else "0"
         if (acik && !onceki) m["${k.anahtar}.acildi"] = simdiMs.toString()
         depo.tabloYaz(AYARLAR, m)
