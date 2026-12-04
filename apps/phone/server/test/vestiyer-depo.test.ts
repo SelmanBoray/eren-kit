@@ -7,8 +7,8 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { describe, it } from "node:test";
-import { VESTIYER_SINIRLARI } from "@eren/protocol";
-import { VESTIYER_GONDEREN_BAYT, VESTIYER_GONDEREN_ZARF, vestiyerDeposuKur } from "../src/vestiyer-depo.ts";
+import { VESTIYER_GONDEREN_SINIRLARI, VESTIYER_SINIRLARI } from "@eren/protocol";
+import { vestiyerDeposuKur } from "../src/vestiyer-depo.ts";
 import { sahteGunluk, sahteRastgele, sahteZaman } from "./sahte.ts";
 import type { SahteZaman } from "./sahte.ts";
 import { bellekDiski, hamZarf } from "./vestiyer-sahte.ts";
@@ -124,9 +124,9 @@ describe("vestiyer deposu: kotalar", () => {
     await depo.baglan("tel2", TEL2);
     await depo.baglan("tel3", TEL3);
     const ilkYuva = id();
-    for (let i = 0; i < VESTIYER_GONDEREN_ZARF; i++) assert.equal((await depo.koy(TEL, i === 0 ? ilkYuva : id(), hamZarf(TEL, IPAD))).ok, true);
+    for (let i = 0; i < VESTIYER_GONDEREN_SINIRLARI.ZARF; i++) assert.equal((await depo.koy(TEL, i === 0 ? ilkYuva : id(), hamZarf(TEL, IPAD))).ok, true);
     assert.deepEqual(await depo.koy(TEL, id(), hamZarf(TEL, IPAD)), { ok: false, code: "kota_asildi" });
-    for (let i = 0; i < VESTIYER_SINIRLARI.BEKLEYEN_ZARF - VESTIYER_GONDEREN_ZARF; i++) assert.equal((await depo.koy(TEL2, id(), hamZarf(TEL2, IPAD))).ok, true);
+    for (let i = 0; i < VESTIYER_SINIRLARI.BEKLEYEN_ZARF - VESTIYER_GONDEREN_SINIRLARI.ZARF; i++) assert.equal((await depo.koy(TEL2, id(), hamZarf(TEL2, IPAD))).ok, true);
     assert.deepEqual(await depo.koy(TEL3, id(), hamZarf(TEL3, IPAD)), { ok: false, code: "kota_asildi" }, "alıcı kutusu dolu");
     assert.equal((await depo.koy(TEL, ilkYuva, hamZarf(TEL, IPAD))).ok, true, "yerine geçen adet artırmaz");
     const h = await depo.baglan("ipad", IPAD);
@@ -139,7 +139,7 @@ describe("vestiyer deposu: kotalar", () => {
     await depo.baglan("tel3", TEL3);
     const ornek = hamZarf(TEL, IPAD, { blok: 256 });
     const bayt = Buffer.byteLength(JSON.stringify(ornek));
-    const gonderenAdet = Math.floor(VESTIYER_GONDEREN_BAYT / bayt);
+    const gonderenAdet = Math.floor(VESTIYER_GONDEREN_SINIRLARI.BAYT / bayt);
     for (let i = 0; i < gonderenAdet; i++) assert.equal((await depo.koy(TEL, id(), hamZarf(TEL, IPAD, { blok: 256 }))).ok, true, `tel ${i}`);
     assert.deepEqual(await depo.koy(TEL, id(), hamZarf(TEL, IPAD, { blok: 256 })), { ok: false, code: "kota_asildi" });
     for (let i = 0; i < gonderenAdet; i++) assert.equal((await depo.koy(TEL2, id(), hamZarf(TEL2, IPAD, { blok: 256 }))).ok, true, `tel2 ${i}`);

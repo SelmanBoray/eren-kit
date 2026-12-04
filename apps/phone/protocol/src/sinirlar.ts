@@ -254,6 +254,16 @@ export const AJANDA_SINIRLARI = {
   YETENEK_ADI: 32,
 } as const;
 
+/**
+ * `/vestiyer` (Turne, `docs/VESTIYER.md` §10): bir alıcının kutusunda aynı gönderenden teslim edilmemiş en çok zarf ve
+ * bayt (zarfın JSON baytı). Alıcı başına sınırın (`VESTIYER_SINIRLARI.BEKLEYEN_*`, 2 000 / 32 MiB) içindedir: tek bir
+ * eşleşmiş cihaz bir alıcının kutusunu tek başına dolduramaz. Servis uygular (`kota_asildi`).
+ */
+export const VESTIYER_GONDEREN_SINIRLARI = {
+  ZARF: 1000,
+  BAYT: 16 * 1024 * 1024,
+} as const;
+
 /** `/ajanda` çerçevesinin ve ajanda borusunun ayrıştırma öncesi üst sınırı (UTF-16 birimi). */
 export const AJANDA_AZAMI_CERCEVE = {
   KANAL: 2 * 1024 * 1024,

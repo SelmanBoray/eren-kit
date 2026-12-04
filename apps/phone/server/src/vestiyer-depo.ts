@@ -21,7 +21,7 @@
  * kimliği, sayı ve bayt; hata için yalnız türü yazılır. Bu modülü yalnız `ana.ts` içe aktarır
  * (`vestiyer-bagimlilik.test.ts`).
  */
-import { BAG_ID_DESENI, semaylaDenetle, sha256Hex, TURNE_SINIRLARI, TurneZarf, utf8Bayt, VESTIYER_SINIRLARI } from "@eren/protocol";
+import { BAG_ID_DESENI, semaylaDenetle, sha256Hex, TURNE_SINIRLARI, TurneZarf, utf8Bayt, VESTIYER_GONDEREN_SINIRLARI, VESTIYER_SINIRLARI } from "@eren/protocol";
 import type { TurneZarf as TurneZarfTipi } from "@eren/protocol";
 import type {
   Gunluk,
@@ -40,9 +40,6 @@ import type {
 
 /** `<veri kökü>` altındaki klasör adı. */
 export const VESTIYER_KLASORU = "vestiyer";
-/** Bir alıcının kutusunda aynı gönderenden en çok zarf ve bayt (VESTIYER.md §10 alt kota). */
-export const VESTIYER_GONDEREN_ZARF = 1000;
-export const VESTIYER_GONDEREN_BAYT = 16 * 1024 * 1024;
 /** Okuma hatası (dosya kilidi vb.) bu kadar art arda sürerse zarf atlanır: tek dosya kutuyu süresiz tıkamaz. */
 export const VESTIYER_OKUMA_DENEMESI = 3;
 /** Gerçek portun yarım yazım uzantısı. */
@@ -414,8 +411,8 @@ export const vestiyerDeposuKur = (b: VestiyerDeposuBagimliliklari): VestiyerDepo
       if (
         kalan.length + 1 > VESTIYER_SINIRLARI.BEKLEYEN_ZARF ||
         toplam(kalan) + bayt.length > VESTIYER_SINIRLARI.BEKLEYEN_BAYT ||
-        gonderenin.length + 1 > VESTIYER_GONDEREN_ZARF ||
-        toplam(gonderenin) + bayt.length > VESTIYER_GONDEREN_BAYT
+        gonderenin.length + 1 > VESTIYER_GONDEREN_SINIRLARI.ZARF ||
+        toplam(gonderenin) + bayt.length > VESTIYER_GONDEREN_SINIRLARI.BAYT
       ) {
         return { ok: false, code: "kota_asildi" };
       }
