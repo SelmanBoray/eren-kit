@@ -65,11 +65,22 @@ class OlaganSaatTest {
         assertEquals(List(11) { null }, tablo(Etkinlik.NOBET))
     }
 
-    /** Dakika korunur; parçasız sayılmayan saatler (0, 12 ve sonrası) okunmaz. */
+    /**
+     * Dakika korunur ve aralıkla birlikte okunur: aralık başlangıç saatleridir, son saatin ötesi (16:45, iş 07-16)
+     * dışarıdadır (önceki sürüm saatin yalnız kendisine bakıp 16:45'i alıyordu). Parçasız sayılmayan saatler (0, 12 ve
+     * sonrası) okunmaz.
+     */
     @Test
     fun dakikaVeSinirDisi() {
         assertEquals(t(8, 30), OlaganSaat.oku(Etkinlik.IS, t(8, 30)))
-        assertEquals(t(16, 45), OlaganSaat.oku(Etkinlik.IS, t(4, 45)))
+        assertEquals(t(15, 45), OlaganSaat.oku(Etkinlik.IS, t(3, 45)))
+        assertEquals(t(16), OlaganSaat.oku(Etkinlik.IS, t(4)))
+        assertNull(OlaganSaat.oku(Etkinlik.IS, t(4, 45)))
+        assertNull(OlaganSaat.oku(Etkinlik.IS, t(4, 1)))
+        assertNull(OlaganSaat.oku(Etkinlik.IS, t(6, 59)))
+        assertEquals(t(7), OlaganSaat.oku(Etkinlik.IS, t(7)))
+        assertEquals(t(16, 30), OlaganSaat.oku(Etkinlik.TOPLANTI, t(4, 30)))
+        assertNull(OlaganSaat.oku(Etkinlik.TOPLANTI, t(5, 30)))
         assertNull(OlaganSaat.oku(Etkinlik.IS, t(0)))
         assertNull(OlaganSaat.oku(Etkinlik.IS, t(12)))
         assertNull(OlaganSaat.oku(Etkinlik.IS, t(14)))

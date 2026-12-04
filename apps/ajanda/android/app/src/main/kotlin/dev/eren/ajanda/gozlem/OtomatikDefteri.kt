@@ -15,6 +15,22 @@ import java.time.ZoneId
  * duyurusu, [MesajPlanDefteri.ESKI_OLCUM]) okunmaz; ölçülen kurulum güncellenince kendiliğinden açık kipe geçer.
  */
 
+/**
+ * Otomatik kipin değiştiğini duyurur (kullanıcı seçti ya da kip kendini durdurdu): ekranda kalmış bir satır (Kulis'in
+ * "Mesajlardaki planlar" satırı) kendini yeniden okusun. Dinleyici çağıranın iş parçacığında çağrılır; kilit dışında.
+ */
+object OtomatikDegisimi {
+    private val dinleyiciler = java.util.concurrent.CopyOnWriteArraySet<() -> Unit>()
+
+    /** Döner: dinlemeyi bırakan işlev. */
+    fun dinle(d: () -> Unit): () -> Unit {
+        dinleyiciler += d
+        return { dinleyiciler -= d }
+    }
+
+    fun bildir() = dinleyiciler.forEach { runCatching { it() } }
+}
+
 /** Kendini durdurmanın aritmetiği (EZBER.md §4.4). Saf. */
 object KendiniDurdurma {
     /** Bu pencerede bu kadar geri alma otomatik kipi fiş kipine çevirir. */
@@ -46,7 +62,7 @@ enum class OtomatikHal {
 /**
  * Otomatik eklemenin ekrana açılan durumu (UI'dan bağımsız).
  * @property servisGuncelDegil bağlı kipte servis `bildirim_yolu`'nu bilmiyor: kip açık olsa da planlar fiş olur
- *   ([OtomatikMetni.SERVIS_ESKI]). Yalnız kip açıkken hesaplanır.
+ *   ([OtomatikMetni.SERVIS_ESKI]). Yalnız kip açıkken hesaplanır ("Mesajlardaki planlar" kapalıyken de).
  * @property son30GunEklenen, son30GunGeriAlinan "Otomatik ekleme açık · son 30 günde {n} plan, {k}'si geri alındı".
  */
 data class OtomatikDurumu(
@@ -96,8 +112,15 @@ object OtomatikMetni {
     const val DEGISTIRMISTIN = "Bu planı değiştirmiştin. Yine de kaldırayım mı?"
     const val KOKEN = "bildirimden"
 
-    /** "Otomatik ekleme açık · son 30 günde {n} plan, {k}'si geri alındı". */
-    fun acikSatiri(n: Int, k: Int) = "Otomatik ekleme açık · son 30 günde $n plan, ${TurkceMetin.iyelik(k.toLong())} geri alındı"
+    /**
+     * "Otomatik ekleme açık · son 30 günde {n} plan, {k}'si geri alındı"; sıfırlar doğal söylenir: plan yoksa "eklediğim
+     * plan yok", geri alınan yoksa "hiçbiri geri alınmadı".
+     */
+    fun acikSatiri(n: Int, k: Int) = "Otomatik ekleme açık · son 30 günde " + when {
+        n <= 0 -> "eklediğim plan yok"
+        k <= 0 -> "$n plan, hiçbiri geri alınmadı"
+        else -> "$n plan, ${TurkceMetin.iyelik(k.toLong())} geri alındı"
+    }
 }
 
 class OtomatikDefteri(private val depo: GozlemDeposu) {
@@ -108,6 +131,12 @@ class OtomatikDefteri(private val depo: GozlemDeposu) {
 
         private const val SECIM = "oto"
         private const val SECIM_MS = "oto_ms"
+        /**
+         * Kendini durdurmanın anı. Ayarda durur (anahtar kapatılıp açılınca ve "Kulis geçmişini sil"de silinmez): durmuş
+         * kip yalnız kullanıcının kendi seçimiyle ([sec]) açılır. Eski sürümler [MesajPlanDefteri.OTOMATIK]'e yazardı;
+         * oradaki de okunur.
+         */
+        private const val DURDU_MS = "oto_durdu"
         private const val DURDU = "durdu"
         /** Eski sürümlerin tek seferlik duyurusu ("açıldı", "durdu"); artık söylenmez, [sec] siler. */
         private const val ESKI_DUYURU = "duyuru"
@@ -126,7 +155,7 @@ class OtomatikDefteri(private val depo: GozlemDeposu) {
     fun hal(): OtomatikHal = synchronized(kilit) {
         val a = ayar()
         val secimMs = a[SECIM_MS]?.toLongOrNull() ?: 0L
-        val durdu = hal_()[DURDU]?.toLongOrNull()
+        val durdu = durduMs()
         when {
             a[SECIM] == "kapa" -> OtomatikHal.KAPATILDI
             durdu != null && durdu >= secimMs -> OtomatikHal.DURDU
@@ -136,11 +165,10 @@ class OtomatikDefteri(private val depo: GozlemDeposu) {
 
     /** Durum; [servisGuncelDegil] çağıranın çekirdekten okuduğu (yalnız kip açıkken anlamlı). */
     fun durum(simdiMs: Long, servisGuncelDegil: Boolean): OtomatikDurumu = synchronized(kilit) {
-        val h = hal_()
         val son = eklenenler(simdiMs).filter { simdiMs - it.eklenmeMs < OTUZ_GUN_MS }
         OtomatikDurumu(
             hal = hal(),
-            durduMs = h[DURDU]?.toLongOrNull(),
+            durduMs = durduMs(),
             servisGuncelDegil = servisGuncelDegil,
             son30GunEklenen = son.size,
             son30GunGeriAlinan = son.count { it.geriAlindi },
@@ -151,10 +179,13 @@ class OtomatikDefteri(private val depo: GozlemDeposu) {
      * Kullanıcının anahtarı (kalıcı ayar): [acik] doğruysa kip açılır ya da kendini durdurmuş kip yeniden açılır
      * (önceki geri almalar yeni durdurmaya sayılmaz); yanlışsa kip kapanır, adaylar fiş olur.
      */
-    fun sec(acik: Boolean, simdiMs: Long) = synchronized(kilit) {
-        depo.tabloYaz(MesajPlanDefteri.AYAR, ayar() + mapOf(SECIM to if (acik) "ac" else "kapa", SECIM_MS to simdiMs.toString()))
-        val h = hal_()
-        if (h[ESKI_DUYURU] != null) depo.tabloYaz(MesajPlanDefteri.OTOMATIK, h - ESKI_DUYURU)
+    fun sec(acik: Boolean, simdiMs: Long) {
+        synchronized(kilit) {
+            depo.tabloYaz(MesajPlanDefteri.AYAR, ayar() + mapOf(SECIM to if (acik) "ac" else "kapa", SECIM_MS to simdiMs.toString()))
+            val h = hal_()
+            if (h[ESKI_DUYURU] != null) depo.tabloYaz(MesajPlanDefteri.OTOMATIK, h - ESKI_DUYURU)
+        }
+        OtomatikDegisimi.bildir()
     }
 
     // ---- eklenenler ----------------------------------------------------------------------------------------------
@@ -194,7 +225,13 @@ class OtomatikDefteri(private val depo: GozlemDeposu) {
      * Kullanıcı geri aldı: satır işaretlenir; kip açıksa ve son 14 günde (kullanıcının kipi son açtığı andan beri) 3 geri
      * alma olduysa kip kendini durdurur ve bunu söyler. Döner: şimdi durdu mu.
      */
-    fun geriAlindi(kayitId: String, simdiMs: Long): Boolean = synchronized(kilit) {
+    fun geriAlindi(kayitId: String, simdiMs: Long): Boolean {
+        val durdu = geriAlindiIc(kayitId, simdiMs)
+        if (durdu) OtomatikDegisimi.bildir()
+        return durdu
+    }
+
+    private fun geriAlindiIc(kayitId: String, simdiMs: Long): Boolean = synchronized(kilit) {
         val t = depo.tablo(MesajPlanDefteri.EKLENENLER)
         val p = t[kayitId]?.let(::coz) ?: return false
         if (p.geriAlindi) return false
@@ -204,9 +241,13 @@ class OtomatikDefteri(private val depo: GozlemDeposu) {
         val baslangic = ayar()[SECIM_MS]?.toLongOrNull()?.takeIf { ayar()[SECIM] == "ac" } ?: 0L
         val anlar = yeni.values.mapNotNull { coz(it)?.geriAlindiMs }
         if (!KendiniDurdurma.durur(anlar, simdiMs, baslangic)) return false
-        depo.tabloYaz(MesajPlanDefteri.OTOMATIK, hal_() + mapOf(DURDU to simdiMs.toString()))
+        depo.tabloYaz(MesajPlanDefteri.AYAR, ayar() + (DURDU_MS to simdiMs.toString()))
         true
     }
+
+    /** Kendini son durdurma anı (ayardaki ya da eski sürümün tablosundaki, hangisi yeniyse). */
+    private fun durduMs(): Long? =
+        listOfNotNull(ayar()[DURDU_MS]?.toLongOrNull(), hal_()[DURDU]?.toLongOrNull()).maxOrNull()
 
     private fun yasar(p: EklenenPlan, simdiMs: Long): Boolean =
         simdiMs - p.eklenmeMs < SAKLAMA_MS || p.an.atZone(p.dilim).toInstant().toEpochMilli() > simdiMs

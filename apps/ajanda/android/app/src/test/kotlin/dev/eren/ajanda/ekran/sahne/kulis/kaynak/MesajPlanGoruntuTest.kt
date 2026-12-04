@@ -75,6 +75,11 @@ class MesajPlanGoruntuTest {
             durum = durum?.copy(acik = acik)
         }
         override suspend fun planUygulamalari() = uygulamalar
+        var dinleyici: (() -> Unit)? = null
+        override fun planDinle(dinle: () -> Unit): () -> Unit {
+            dinleyici = dinle
+            return { dinleyici = null }
+        }
         override suspend fun planDisla(paket: String, disla: Boolean) {
             dislamalar += paket to disla
             uygulamalar = uygulamalar.map { if (it.paket == paket) it.copy(dislandi = disla) else it }
@@ -253,6 +258,26 @@ class MesajPlanGoruntuTest {
         kural.waitForIdle()
         kural.onNodeWithText(MesajPlanMetni.BILGI_ONERI).assertExists()
         kural.onAllNodesWithText(MesajPlanMetni.BILGI).assertCountEquals(0)
+    }
+
+    /**
+     * Otomatik eklemenin kipi başka yerde değişince (Ezber katmanında anahtar kapandı ya da üçüncü geri almada kip
+     * kendini durdurdu; bölüm altta çizili kalır) satır hemen tazelenir; tersine açılınca da.
+     */
+    @Test
+    fun kipDegisinceSatirTazelenir() {
+        val kapi = SahtePlanKapisi(acikBos)
+        kaynaklar(kapi)
+        kural.onNodeWithText(MesajPlanMetni.ACIKLAMA).assertExists()
+        kapi.durum = acikBos.copy(kendiliginden = false)
+        kural.runOnIdle { kapi.dinleyici!!.invoke() }
+        kural.waitForIdle()
+        kural.onNodeWithText(MesajPlanMetni.ACIKLAMA_ONERI).assertExists()
+        kural.onAllNodesWithText(MesajPlanMetni.ACIKLAMA).assertCountEquals(0)
+        kapi.durum = acikBos
+        kural.runOnIdle { kapi.dinleyici!!.invoke() }
+        kural.waitForIdle()
+        kural.onNodeWithText(MesajPlanMetni.ACIKLAMA).assertExists()
     }
 
     /** "Şimdi değil" hiçbir şey açmaz. */

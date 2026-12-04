@@ -377,10 +377,21 @@ class KendiligindenEklemeTest {
         val idler = (1..3).map { i -> oku("tamam yarın 15:00'te kahve, görüşürüz", konusma = Konusma("k_$i", "Kurgu $i", false)).single() }
         assertFalse(motor.geriAl(idler[0], false, ms).kendiniDurdurdu)
         assertFalse(motor.geriAl(idler[1], false, ms + gun).kendiniDurdurdu)
+        var duyuru = 0
+        val birak = OtomatikDegisimi.dinle { duyuru++ }
         assertTrue(motor.geriAl(idler[2], false, ms + 2 * gun).kendiniDurdurdu)
+        birak()
+        assertEquals("kendini durdurma ekrandaki satırlara duyurulur", 1, duyuru)
         assertEquals(OtomatikHal.DURDU, oto.hal())
         assertEquals("Son iki haftada üç planı geri aldın; bir süre önce sorayım.", OtomatikMetni.DURDU)
         assertTrue("durmuşken fiş", oku("tamam cumartesi 20:00'de yemek, görüşürüz").isEmpty())
+        // Anahtarı kapatıp açmak ya da Kulis geçmişini silmek durmuş kipi açmaz; yalnız kullanıcının kendi seçimi açar.
+        d.ac(false); d.ac(true)
+        assertEquals("anahtar kapatılıp açıldı", OtomatikHal.DURDU, oto.hal())
+        assertEquals(ms + 2 * gun, oto.durum(ms + 2 * gun, false).durduMs)
+        depo.sil(Kaynak.BILDIRIM)
+        assertEquals("geçmiş silindi", OtomatikHal.DURDU, oto.hal())
+        assertTrue("durmuşken yine fiş", oku("tamam pazar 20:00'de yemek, görüşürüz").isEmpty())
         // Yeniden açılır; önceki geri almalar yeni durdurmaya sayılmaz.
         oto.sec(true, ms + 3 * gun)
         assertEquals(OtomatikHal.ACIK, oto.hal())

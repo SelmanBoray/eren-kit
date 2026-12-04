@@ -73,6 +73,12 @@ interface MesajPlanKapisi {
 
     /** [disla]: [paket]'in mesajları okunmaz (bekleyen önerileri kalkar); yanlışsa yeniden okunur. */
     suspend fun planDisla(paket: String, disla: Boolean) {}
+
+    /**
+     * Otomatik eklemenin kipi başka bir yerde değişti (Ezber'in anahtarı, üçüncü geri almada kendini durdurma): [dinle]
+     * ana iş parçacığında çağrılır, satır yeniden okunur. Döner: dinlemeyi bırakan işlev.
+     */
+    fun planDinle(dinle: () -> Unit): () -> Unit = {}
 }
 
 object MesajPlanMetni {

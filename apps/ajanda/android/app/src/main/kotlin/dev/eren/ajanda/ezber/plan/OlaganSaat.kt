@@ -33,12 +33,15 @@ internal object OlaganSaat {
 
     /**
      * Parçasız saatin ([yalin], saat 1-11) [olay] için olağan okuması: [yalin] ya da 12 saat sonrası; ikisinden yalnız
-     * biri olayın aralığındaysa o, değilse `null`.
+     * biri olayın aralığındaysa o, değilse `null`. Aralık başlangıç saatleridir ve dakikayla birlikte kapalıdır: 07-16
+     * 07:00 ile 16:00 arasıdır; 16:30 dışarıdadır (kuşkuda fiş).
      */
     fun oku(olay: Etkinlik, yalin: LocalTime): LocalTime? {
         if (yalin.hour !in 1..11) return null
         val a = aralik(olay) ?: return null
-        val okumalar = listOf(yalin, yalin.plusHours(12)).filter { it.hour in a }
+        val ilk = LocalTime.of(a.first, 0)
+        val son = LocalTime.of(a.last, 0)
+        val okumalar = listOf(yalin, yalin.plusHours(12)).filter { !it.isBefore(ilk) && !it.isAfter(son) }
         return okumalar.singleOrNull()
     }
 }

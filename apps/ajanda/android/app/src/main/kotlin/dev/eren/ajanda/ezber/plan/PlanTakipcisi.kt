@@ -74,9 +74,16 @@ class PlanTakipcisi(
         val k = taniyici.karar(c, konusma.grup && !grupKesinOlabilir)
         if (k.sinif == null) {
             // Ortak plan yok; belki karşı taraf bir olay bildiriyor. Teklif olmaz (bekleyen teklife dokunmaz); birebirde
-            // açık anlı bildirim kesindir (onay yolu yok), aynı an yinelenirse ikinci kez çıkmaz.
+            // açık anlı bildirim kesindir (onay yolu yok), aynı an yinelenirse ikinci kez çıkmaz. Konuşmada bekleyen bir
+            // teklif varken bildirilen olay o teklife cevap olabilir ("yarın 3te kahve?" / "yarın 3te iş var" bir özürdür):
+            // kesinleşmez, en çok fiş olur ([Gerekce.TEKLIFE_CEVAP]).
             val b = taniyici.bildirimKarari(c, konusma.grup, ileti.gonderen) ?: return cikti
             val an = b.an
+            if (bekleyen != null) {
+                val secenekler = if (b.sinif == PlanSinifi.KESIN && an != null) listOf(an) else c.secenekler
+                cikti += bulgu(PlanSinifi.FIS, null, konusma, secenekler, c, ileti, null, b.gerekceler + Gerekce.TEKLIFE_CEVAP, c.bildirilen)
+                return cikti
+            }
             if (b.sinif == PlanSinifi.KESIN && an != null) {
                 val anlik = an.atZone(taniyici.saatDilimi).toInstant()
                 val liste = kesinler.getOrPut(konusma.kimlik) { mutableListOf() }

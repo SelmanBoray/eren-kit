@@ -292,15 +292,16 @@ object OtomatikEkleme {
     }
 
     /**
-     * Durum ve özet satırının girdisi. Önce ret listesindeki eski servis retleri fişe döner; kip açıksa çekirdeğe
-     * servisin güncel olup olmadığı sorulur ([OtomatikDurumu.servisGuncelDegil]).
+     * Durum ve özet satırının girdisi. Önce ret listesindeki eski servis retleri fişe döner; kip açıksa ("Mesajlardaki
+     * planlar" kapalı olsa da) çekirdeğe servisin güncel olup olmadığı sorulur ([OtomatikDurumu.servisGuncelDegil]).
      */
     fun durum(c: Context): OtomatikDurumu {
         val simdi = System.currentTimeMillis()
         val o = OtomatikDefteri(depo(c))
         val m = motor(c)
         if (o.bekleyenVar()) runCatching { m.retleriFiseCevir(simdi) }
-        val eski = if (o.hal() == OtomatikHal.ACIK && MesajPlanDefteri(depo(c)).acikMi()) {
+        // Anahtar kapalıyken de sorulur: açma bilgisi "eklerim" demeden önce eski servisi bilmeli.
+        val eski = if (o.hal() == OtomatikHal.ACIK) {
             runCatching { cekirdekKur(c.applicationContext).let { !it.yerelMi() && it.bildirimKipi() != BildirimKipi.EKLE } }.getOrDefault(false)
         } else {
             false

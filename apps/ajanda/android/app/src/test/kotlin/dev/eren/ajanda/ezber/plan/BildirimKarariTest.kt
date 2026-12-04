@@ -231,6 +231,45 @@ class BildirimKarariTest {
         assertEquals(emptyList<PlanBulgusu>(), t2.isle(deniz, Ileti("tamam", t0.plusSeconds(60), GonderenTuru.BEN)))
     }
 
+    /**
+     * Bekleyen teklife cevap: kullanıcı "yarın 3te kahve içelim mi?" diye sordu, karşı taraf "yarın 3te iş var" dedi.
+     * Bağlamda bir özürdür: kesinleşmez, kendiliğinden eklenmez; en çok fiş (TEKLIFE_CEVAP). Teklif bekler durumda kalır.
+     * Teklif yokken aynı ileti yine kesindir.
+     */
+    @Test
+    fun bekleyenTeklifeCevapKesinlesmez() {
+        for ((teklif, cevap) in listOf(
+            "yarın 3te kahve içelim mi?" to "yarın 3te iş var",
+            "yarın akşam 7de buluşalım mı" to "yarın 18:00'de toplantı var",
+            "yarın 3te kahve içelim mi?" to "yarın 9da iş var",
+        )) {
+            val t = PlanTakipcisi()
+            assertEquals(teklif, PlanSinifi.FIS, t.isle(deniz, Ileti(teklif, t0, GonderenTuru.BEN)).single().sinif)
+            val l = t.isle(deniz, Ileti(cevap, t0.plusSeconds(120), GonderenTuru.KARSI))
+            assertTrue("$cevap: $l", l.isNotEmpty() && l.all { it.sinif == PlanSinifi.FIS && Gerekce.TEKLIFE_CEVAP in it.gerekceler })
+            assertTrue(cevap, l.none(OtomatikUygunluk::uygun))
+            assertEquals(teklif, 1, t.bekleyenTeklifler(t0.plusSeconds(120)).size)
+        }
+        // Teklif başka bir konuşmadaysa cevap sayılmaz.
+        val t = PlanTakipcisi()
+        t.isle(Konusma("k2", "Ece", grup = false), Ileti("yarın 3te kahve içelim mi?", t0, GonderenTuru.BEN))
+        assertEquals(PlanSinifi.KESIN, t.isle(deniz, Ileti("yarın 9da iş var", t0.plusSeconds(120), GonderenTuru.KARSI)).single().sinif)
+    }
+
+    /**
+     * Olağan aralık bir başlangıç saati aralığıdır (§4.3): son saatin ötesindeki dakikalı okuma dışarıdadır (16:30 iş
+     * aralığı 07-16'nın dışında), ilk saatin öncesi de. Kuşkuda fiş.
+     */
+    @Test
+    fun olaganSaatDakikalari() {
+        kesin("yarın 7.30da iş var", an(4, 7, 30)); kesin("yarın 3.45te iş var", an(4, 15, 45))
+        fis("yarın 4.30da iş var"); fis("yarın 6.30da iş var")
+        kesin("yarın 1.30da toplantı var", an(4, 13, 30)); kesin("yarın 4.30da toplantı var", an(4, 16, 30))
+        fis("yarın 5.30da toplantı var"); fis("yarın 11.30da toplantı var")
+        kesin("yarın 9.30da ders var", an(4, 9, 30)); fis("yarın 8.30da ders var"); fis("yarın 5.30da ders var")
+        kesin("yarın 8.15te sınav var", an(4, 8, 15)); fis("yarın 5.15te sınav var")
+    }
+
     /** Ortak plan yolu değişmez: bildirim biçimli ama davet, ya da sözlüğe yeni giren sözcük etkinlik sayılmaz. */
     @Test
     fun ortakPlanDegismez() {

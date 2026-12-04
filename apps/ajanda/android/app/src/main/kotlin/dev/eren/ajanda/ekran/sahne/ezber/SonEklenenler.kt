@@ -1,6 +1,7 @@
 package dev.eren.ajanda.ekran.sahne.ezber
 
 import android.content.Context
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,6 +18,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,6 +29,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -38,7 +42,9 @@ import dev.eren.ajanda.ekran.sahne.kagit.MetinBaglantisi
 import dev.eren.ajanda.ekran.sahne.kagit.defterSatiri
 import dev.eren.ajanda.ekran.sahne.kulis.KulisBolumBasligi
 import dev.eren.ajanda.ekran.sahne.kulis.kaynak.KulisAnahtari
+import dev.eren.ajanda.ekran.sahne.tema.LocalSahneMetinStili
 import dev.eren.ajanda.ekran.sahne.tema.Metin
+import dev.eren.ajanda.ekran.sahne.tema.rakamlariAyir
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import dev.eren.ajanda.ekran.sahne.tema.defter
 import dev.eren.ajanda.ekran.sahne.veri.KokenNotu
@@ -122,6 +128,9 @@ object OtomatikEklemeMetni {
     const val ACIK_CUMLESI = "Kesin planları kendim ekliyorum; her seferinde haber veririm, tek dokunuşla geri alırsın."
     const val YENIDEN_AC = "Açarsan yeniden eklerim."
     const val KAPATILDI_CUMLESI = "Kapattın; kesin planları da önce sana soruyorum."
+
+    /** Liste boş ama son 30 günde eklenen var (on dört günden eski): başlığın altında. */
+    const val BOS_LISTE = "Son iki haftada kendiliğinden eklediğim plan yok."
 
     private val GUNLER = listOf("Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz")
 
@@ -271,12 +280,15 @@ fun SonEklenenlerCizimi(
     val r = Sahne.defter
     val y = Sahne.kulisYazi
     Column(Modifier.fillMaxWidth()) {
+        // Başlık her zaman: liste boşken de bölüm neyin özeti olduğunu söyler.
+        KulisBolumBasligi(OtomatikEklemeMetni.BOLUM)
         if (eklenenler.isNotEmpty()) {
-            KulisBolumBasligi(OtomatikEklemeMetni.BOLUM)
             eklenenler.forEach { s -> SonEklenenSatiri(s, mesgul, onGeriAl) }
+        } else if (durum.son30GunEklenen > 0) {
+            Metin(OtomatikEklemeMetni.BOS_LISTE, Modifier.padding(top = 4.dp), stil = y.govde, renk = r.kursun)
         }
         if (ozet != null) {
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(if (eklenenler.isEmpty() && durum.son30GunEklenen <= 0) 4.dp else 10.dp))
             Metin(ozet, Modifier.testTag(OTOMATIK_OZET_ETIKETI), stil = y.kucuk, renk = r.kursun)
         }
     }
@@ -297,14 +309,12 @@ private fun SonEklenenSatiri(s: SonEklenen, mesgul: Boolean, onGeriAl: (SonEklen
     }
     val yazi = @Composable { m: Modifier ->
         Column(m) {
-            Metin(
-                s.plan.baslik,
-                if (geri) Modifier.elUstuCizgisi(r.murekkep.copy(alpha = 0.7f)) else Modifier,
-                stil = y.govde,
-                renk = if (geri) r.kursun else r.murekkep,
-                // Üstü çizili satır tek satır: çizgi metnin ortasından geçsin.
-                satirSiniri = if (geri) 1 else 3,
-            )
+            if (geri) {
+                // Geri alınan da okunur kalsın (dar ekranda kesilmez): çizgi her satırın ortasından geçer.
+                CiziliMetin(s.plan.baslik, stil = y.govde, renk = r.kursun, cizgi = r.murekkep.copy(alpha = 0.7f))
+            } else {
+                Metin(s.plan.baslik, stil = y.govde, renk = r.murekkep, satirSiniri = 3)
+            }
             Spacer(Modifier.height(2.dp))
             Metin(OtomatikEklemeMetni.koken(s), stil = y.kucuk, renk = r.kursun, satirSiniri = 3)
         }
@@ -355,12 +365,33 @@ private fun SonEklenenSatiri(s: SonEklenen, mesgul: Boolean, onGeriAl: (SonEklen
     }
 }
 
-/** Kalemle üstü çizgi: metnin ortasından, hafif eğik, yuvarlak uçlu (DEFTER.md "üstü çizgi"; `murekkep`). */
-private fun Modifier.elUstuCizgisi(renk: Color): Modifier = drawWithContent {
-    drawContent()
-    val k = 1.5.dp.toPx()
-    val orta = size.height * 0.54f
-    drawLine(renk, Offset(-2.dp.toPx(), orta + 0.8.dp.toPx()), Offset(size.width + 2.dp.toPx(), orta - 0.8.dp.toPx()), strokeWidth = k, cap = StrokeCap.Round)
+/**
+ * Kalemle üstü çizili metin: her satırın ortasından, hafif eğik, yuvarlak uçlu (DEFTER.md "üstü çizgi"; `murekkep`).
+ * Satır sınırı yok: metin bütünüyle okunur, çizgi satır satır yazının genişliğince geçer.
+ */
+@Composable
+private fun CiziliMetin(metin: String, stil: TextStyle, renk: Color, cizgi: Color) {
+    val son = LocalSahneMetinStili.current.merge(stil).copy(color = renk)
+    val metinA = remember(metin, son.fontFamily) { rakamlariAyir(metin, son) }
+    var yerlesim by remember { mutableStateOf<TextLayoutResult?>(null) }
+    BasicText(
+        text = metinA,
+        modifier = Modifier.drawWithContent {
+            drawContent()
+            val l = yerlesim ?: return@drawWithContent
+            val k = 1.5.dp.toPx()
+            for (i in 0 until l.lineCount) {
+                val sol = l.getLineLeft(i)
+                val sag = l.getLineRight(i)
+                if (sag <= sol) continue
+                val orta = l.getLineTop(i) + (l.getLineBottom(i) - l.getLineTop(i)) * 0.54f
+                drawLine(cizgi, Offset(sol - 2.dp.toPx(), orta + 0.8.dp.toPx()), Offset(sag + 2.dp.toPx(), orta - 0.8.dp.toPx()), strokeWidth = k, cap = StrokeCap.Round)
+            }
+        },
+        style = son,
+        softWrap = true,
+        onTextLayout = { yerlesim = it },
+    )
 }
 
 @Composable

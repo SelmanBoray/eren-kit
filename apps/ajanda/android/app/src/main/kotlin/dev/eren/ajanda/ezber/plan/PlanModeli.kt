@@ -63,6 +63,11 @@ enum class Gerekce {
      * grupta ya da saat belirsizken en çok [PlanSinifi.FIS] ([PlanTaniyici.bildirimKarari]).
      */
     BILDIRIM,
+    /**
+     * Bildirilen olay, aynı konuşmada bekleyen bir teklifin ardından geldi ("yarın 3te kahve içelim mi?" / "yarın 3te
+     * iş var"): bağlamda bir özür ya da ret gibi okunur, kendiliğinden eklenmez; en çok fiştir.
+     */
+    TEKLIFE_CEVAP,
 }
 
 /**

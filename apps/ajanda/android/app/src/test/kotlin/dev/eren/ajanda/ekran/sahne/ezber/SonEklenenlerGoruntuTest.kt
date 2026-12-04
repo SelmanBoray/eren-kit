@@ -48,6 +48,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -190,7 +192,34 @@ class SonEklenenlerGoruntuTest {
     @Test
     fun listeDar320() {
         canli(SahteKapi(durum(OtomatikHal.ACIK), uclu))
+        // Geri alınan satırın başlığı da kesilmez (üstü çizili ama okunur).
+        val n = kural.onNodeWithText("Deneme Ablası ile sinema", useUnmergedTree = true).fetchSemanticsNode()
+        val l = mutableListOf<TextLayoutResult>()
+        n.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(l)
+        assertFalse("geri alınan başlık kesildi", l.single().hasVisualOverflow)
         yakala("ezber_son_eklenenler_dar_320")
+    }
+
+    /**
+     * Kip açık, listede plan yok: bölüm başlıkla durur, özet satırı sıfırı doğal söyler. On dört günden eski eklenen
+     * varsa başlığın altında listenin neden boş olduğu söylenir.
+     */
+    @Test
+    fun bosListeBaslikli() {
+        canli(SahteKapi(durum(OtomatikHal.ACIK, n = 0, k = 0), emptyList()))
+        kural.onNodeWithText(OtomatikEklemeMetni.BOLUM).assertExists()
+        kural.onNodeWithText("Otomatik ekleme açık · son 30 günde eklediğim plan yok").assertExists()
+        kural.onAllNodesWithText(OtomatikEklemeMetni.BOS_LISTE).assertCountEquals(0)
+        yakala("ezber_son_eklenenler_bos")
+    }
+
+    @Test
+    fun bosListeEskiEklenenVar() {
+        canli(SahteKapi(durum(OtomatikHal.ACIK, n = 3, k = 0), emptyList()))
+        kural.onNodeWithText(OtomatikEklemeMetni.BOLUM).assertExists()
+        kural.onNodeWithText(OtomatikEklemeMetni.BOS_LISTE).assertExists()
+        kural.onNodeWithText("Otomatik ekleme açık · son 30 günde 3 plan, hiçbiri geri alınmadı").assertExists()
+        yakala("ezber_son_eklenenler_bos_eski")
     }
 
     /** Kapatılmış: satır yok, özet satırı yok, anahtar kapalı; açmak açar, özet satırı döner; kapatmak kapatır. */
@@ -364,7 +393,10 @@ class SonEklenenlerGoruntuTest {
         assertEquals("Deneme Ablası · 12:15", OtomatikEklemeMetni.koken(sinema))
         assertNull(OtomatikEklemeMetni.ozetSatiri(durum(OtomatikHal.DURDU)))
         assertNull(OtomatikEklemeMetni.ozetSatiri(durum(OtomatikHal.KAPATILDI)))
-        assertEquals("Otomatik ekleme açık · son 30 günde 0 plan, 0'ı geri alındı", OtomatikEklemeMetni.ozetSatiri(durum(OtomatikHal.ACIK, n = 0, k = 0)))
+        // Sıfırlar doğal söylenir ("0 plan, 0'ı geri alındı" değil).
+        assertEquals("Otomatik ekleme açık · son 30 günde eklediğim plan yok", OtomatikEklemeMetni.ozetSatiri(durum(OtomatikHal.ACIK, n = 0, k = 0)))
+        assertEquals("Otomatik ekleme açık · son 30 günde 3 plan, hiçbiri geri alınmadı", OtomatikEklemeMetni.ozetSatiri(durum(OtomatikHal.ACIK, n = 3, k = 0)))
+        assertEquals("Otomatik ekleme açık · son 30 günde 7 plan, 1'i geri alındı", OtomatikEklemeMetni.ozetSatiri(durum(OtomatikHal.ACIK)))
         // On dört günden eskisi listede yok.
         val simdi = ms(12, 12)
         val eski = yemek.plan.copy(eklenmeMs = simdi - 15 * 86_400_000L)

@@ -101,6 +101,80 @@ class PlanBildirimiTest {
         assertNull(ekranda(Bildirimler.EKLENEN_ID))
     }
 
+    /**
+     * `notify` eşzamansızdır: art arda iki eklemede sistemin etkin listesi ilkini henüz göstermeyebilir. Satırlar
+     * uygulamanın defterinden kurulur; ilk satır ve kimliği düşmez. (Robolectric'te `notify` eşzamanlı: gecikme, etkin
+     * listeden silmeyle taklit edilir.)
+     */
+    @Test
+    fun artArdaEklemedeIlkSatirDusmez() {
+        var t = 1_000_000L
+        val b = Bildirimler(u) { t }
+        b.planEklendi("k1", "Cuma 15:00 · Kurgu ile kahve")
+        nm.cancelAll() // ilk gönderim sisteme henüz ulaşmadı
+        t += 40
+        b.planEklendi("k2", "Cumartesi 20:00 · Kurgu ile yemek")
+        assertEquals(listOf("k1", "k2"), idler(ekranda(Bildirimler.EKLENEN_ID)!!, 0))
+    }
+
+    /** Geri alma ile yeni ekleme yarışı: sistem geri almadan önceki görünüşü gösterse de geri alınan satır dönmez. */
+    @Test
+    fun geriAlinanSatirYenidenDonmez() {
+        var t = 1_000_000L
+        val b = Bildirimler(u) { t }
+        b.planEklendi("k1", "Cuma 15:00 · Kurgu ile kahve")
+        b.planEklendi("k2", "Cumartesi 20:00 · Kurgu ile yemek")
+        val eski = ekranda(Bildirimler.EKLENEN_ID)!!
+        b.planSatirlariniKaldir(listOf("k1"), null)
+        nm.notify(Bildirimler.ETIKET_EKLENEN, Bildirimler.EKLENEN_ID, eski) // geri almanın gönderimi henüz ulaşmadı
+        t += 40
+        b.planEklendi("k3", "Pazar 10:00 · Kurgu ile kahvaltı")
+        assertEquals(listOf("k2", "k3"), idler(ekranda(Bildirimler.EKLENEN_ID)!!, 0))
+    }
+
+    /** Eski bir görünüşün "Geri al"ı yalnız o görünüşün planlarını taşır (sonradan eklenen planı geri almaz). */
+    @Test
+    fun eskiGorunusunGeriAliSonrakiPlaniTasimaz() {
+        val b = Bildirimler(u)
+        b.planEklendi("k1", "Cuma 15:00 · Kurgu ile kahve")
+        val n1 = ekranda(Bildirimler.EKLENEN_ID)!!
+        b.planEklendi("k2", "Cumartesi 20:00 · Kurgu ile yemek")
+        val n2 = ekranda(Bildirimler.EKLENEN_ID)!!
+        assertEquals(listOf("k1"), idler(n1, 0))
+        assertEquals(listOf("k1", "k2"), idler(n2, 0))
+        assertTrue(n1.actions[0].actionIntent != n2.actions[0].actionIntent)
+    }
+
+    /**
+     * Kullanıcının kapattığı bildirimin satırları sonraki eklemede dönmez: kaydırma silme niyetiyle, dokunup açma
+     * (otomatik kapanır, niyet yok) gönderimden [Bildirimler.YOLDA_MS] sonra ekranda olmamasıyla anlaşılır. Kapatılmış
+     * bildirim geri almayla yeniden açılmaz.
+     */
+    @Test
+    fun kapatilanBildirimSatirlariDonmez() {
+        var t = 1_000_000L
+        val b = Bildirimler(u) { t }
+        b.planEklendi("k1", "Cuma 15:00 · Kurgu ile kahve")
+        val sil = shadowOf(ekranda(Bildirimler.EKLENEN_ID)!!.deleteIntent).savedIntent
+        assertEquals(PlanEylemAlici.KAPATILDI, sil.action)
+        nm.cancelAll()
+        b.eklenenKapatildi(sil.getLongExtra(PlanEylemAlici.NESIL, -1L))
+        t += 40
+        b.planEklendi("k2", "Cumartesi 20:00 · Kurgu ile yemek")
+        assertEquals(listOf("k2"), idler(ekranda(Bildirimler.EKLENEN_ID)!!, 0))
+
+        nm.cancelAll() // dokunup açtı
+        t += Bildirimler.YOLDA_MS + 1
+        b.planEklendi("k3", "Pazar 10:00 · Kurgu ile kahvaltı")
+        assertEquals(listOf("k3"), idler(ekranda(Bildirimler.EKLENEN_ID)!!, 0))
+        t += 40
+        b.planEklendi("k4", "Pazar 19:00 · Kurgu ile sinema")
+        nm.cancelAll()
+        t += Bildirimler.YOLDA_MS + 1
+        b.planSatirlariniKaldir(listOf("k3"), null)
+        assertNull("kapatılmış bildirim geri almayla açılmaz", ekranda(Bildirimler.EKLENEN_ID))
+    }
+
     @Test
     fun bildirimdenGeriAlmaDegistirilmisteOnceSorarKaldirSonraSiler() {
         val c = SahteOtomatikCekirdek()

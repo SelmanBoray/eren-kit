@@ -165,6 +165,11 @@ internal fun KulisinKaynaklari(
         }
     }
     LaunchedEffect(kapi) { durum.planTazele(kapi) }
+    // Otomatik eklemenin kipi başka yerde değişti (Ezber katmanı açıkken bölüm altta çizili kalır): satır hemen tazelenir.
+    DisposableEffect(kapi) {
+        val birak = (kapi as? MesajPlanKapisi)?.planDinle { kapsam.launch { durum.planTazele(kapi) } }
+        onDispose { birak?.invoke() }
+    }
     // Bilgisayar satırı: açılışta bir kez, sonra her çekmenin sonunda (ulaşılamadı, yeni veri, saat farkı).
     LaunchedEffect(kapi) { durum.pcTazele(kapi) }
     DisposableEffect(kapi) {

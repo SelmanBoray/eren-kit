@@ -198,14 +198,22 @@ internal class AndroidKaynakKapisi(
         val defter = dev.eren.ajanda.gozlem.MesajPlanDefteri(Gozlem.motor(u).depo)
         val acik = defter.acikMi()
         // Kip açıkken çekirdeğe servisin `bildirim` yolunu bilip bilmediği sorulur (EZBER.md §4.7); okunamazsa söylenmez.
-        val eski = acik && runCatching { dev.eren.ajanda.gozlem.OtomatikEkleme.durum(u).servisGuncelDegil }.getOrDefault(false)
-        // Kipin hâli anahtar kapalıyken de okunur: açma bilgisi açınca olacak olanı söyler (kullanıcının seçimi kalır).
+        // Kip açıkken çekirdeğe servisin `bildirim` yolunu bilip bilmediği anahtar kapalıyken de sorulur: açma bilgisi ve
+        // satırın açıklaması "eklerim" demeden önce eski servisi bilmeli (açınca olacak olanı söyler).
+        val eski = runCatching { dev.eren.ajanda.gozlem.OtomatikEkleme.durum(u).servisGuncelDegil }.getOrDefault(false)
+        // Kipin hâli anahtar kapalıyken de okunur (kullanıcının seçimi ve kendini durdurma kalır).
         val hal = runCatching { dev.eren.ajanda.gozlem.OtomatikDefteri(Gozlem.motor(u).depo).hal() }.getOrNull()
         MesajPlanDurumu(
             izin, acik, if (acik) runCatching { defter.fisler(System.currentTimeMillis()).size }.getOrNull() else null, defter.dislanan().size,
             servisGuncelDegil = eski,
             kendiliginden = hal == dev.eren.ajanda.gozlem.OtomatikHal.ACIK && !eski,
         )
+    }
+
+    override fun planDinle(dinle: () -> Unit): () -> Unit {
+        val ana = Handler(Looper.getMainLooper())
+        val d: () -> Unit = { ana.post { dinle() } }
+        return dev.eren.ajanda.gozlem.OtomatikDegisimi.dinle(d)
     }
 
     override suspend fun planAc(acik: Boolean) {

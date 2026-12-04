@@ -456,6 +456,34 @@ K: yarın 9da maç var izleyelim mi
 K: yarın 3te toplantı var gelir misin
 => FIS
 
+# --- Bekleyen teklife cevap: bildirim biçimli ama bir özür ya da ret gibi okunur (kendiliğinden eklenmez, en çok fiş) ---
+# Önceki teklif zaten fiş doğurur; bildirilen olay kesinleşmemeli.
+
+== b065
+B: yarın 3te kahve içelim mi?
+K: yarın 3te iş var
+=> FIS
+
+== b066
+B: yarın 3te kahve içelim mi?
+K: yarın 3te iş var kusura bakma
+=> FIS
+
+== b067
+B: yarın akşam 7de buluşalım mı
+K: yarın 18:00'de toplantı var
+=> FIS
+
+== b068
+B: cuma 2de kahve içelim mi?
+K +30: cuma 10da ders var
+=> FIS
+
+== b069
+K: yarın 3te kahve içelim mi?
+B: yarın 3te iş var
+=> FIS
+
 # --- Grup: bütün gruba söylenen olay (FIS) ---
 # Grup adı ve üye adları uydurmadır. K ve K2 grubun iki ayrı üyesidir.
 

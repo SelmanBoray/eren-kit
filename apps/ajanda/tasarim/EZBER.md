@@ -384,7 +384,10 @@ Bir plan ancak şu üç yoldan biriyle **kesin** sayılır (kendiliğinden eklem
   saatte ("9da", "3'te") ancak iki okumadan (saat ve 12 saat sonrası) **yalnız biri** olayın olağan başlangıç
   aralığına düşüyorsa (`ezber/plan/OlaganSaat.kt`). Okuma yoksa fiş kalır ("9da görüşme var": iki seçenekli fiş);
   olağan okuma geçmişte kaldıysa ("bugün 9da iş var", öğleden sonra) hiçbir şey. Aralıklar (dar ve kapalı; ölçülmüş
-  değil, yazarın yargısı; kuşkuda fiş):
+  değil, yazarın yargısı; kuşkuda fiş) başlangıç saatleridir ve dakikayla birlikte okunur: 07–16, 07:00 ile 16:00
+  arasıdır; "4.30da iş" (16:30) aralığın dışındadır, fiş kalır.
+  Konuşmada bekleyen bir teklif varken gelen bildirim o teklife cevap olabilir ("yarın 3te kahve içelim mi?" /
+  "yarın 3te iş var" bir özürdür): kesinleşmez, en çok fiştir (gerekçe `TEKLIFE_CEVAP`).
 
   | Olay | Olağan başlangıç | Parçasız saat okuması |
   |---|---|---|
@@ -409,7 +412,9 @@ Bu yüzden **[K]**:
   güncellenince kullanıcı bir şey yapmadan açık kipe geçer; açıkça kapatılmış kapalı, kendini durdurmuş durmuş
   kalır; kapının sayacı açılışta silinir (veri göçü yok).
 - **Kendini durdurma.** Son 14 günde 3 kendiliğinden ekleme geri alınırsa otomatik kip kendini fiş kipine çevirir:
-  "Son iki haftada üç planı geri aldın; bir süre önce sorayım." Kullanıcı yeniden açabilir.
+  "Son iki haftada üç planı geri aldın; bir süre önce sorayım." Kullanıcı yeniden açabilir. Durmuş kip yalnız
+  kullanıcının "Otomatik ekleme" anahtarıyla açılır: "Mesajlardaki planlar"ı kapatıp açmak ya da "Kulis geçmişini sil"
+  onu açmaz (durmanın anı ayardadır, veri tablolarında değil).
 - **Teslim edilen (Z7; 2026-12-04 kararıyla güncellendi).** Uygunluğun tek yeri `ezber/plan/OtomatikUygunluk.kt`:
   kesin sınıf, tek an, birebir konuşma; onay yolu (A, B, C) ya da gerekçesi yalnız `BILDIRIM` olan bildirilen olay.
   Grup hiçbir yoldan eklenmez (genişletmek kullanıcının kararı). Kendini durdurmada kullanıcının kipi son açtığı andan
@@ -453,7 +458,10 @@ toplanınca düğme **"Tümünü geri al"** olur (tek tek geri almak "Aç" ile S
 kaydın `elle_alanlar`'ının dolu ya da durumunun açık olmaması demektir; bildirimden geri almada soru ayrı bir bildirimdir
 ("Kaldır" / "Vazgeç"), geri alınanlar için birkaç saniyelik "Geri aldım" kalır. Ajanda okunamazsa, tekilleştirme kuşkulu
 ise ya da ekleme başka bir nedenle reddedilirse aday fiş olur. Bildirim izni ya da kanalı kapalıysa ekleme yine olur
-(kayıt Bugün'de ve Son eklenenler'de görünür, oradan geri alınır).
+(kayıt Bugün'de ve Son eklenenler'de görünür, oradan geri alınır). Toplu bildirimin satırları uygulamanın kendi
+defterinden kurulur (sistemin o an gösterdiğinden değil: `notify` eşzamansızdır); ekleme ve geri alma tek kilitte
+sıralanır. Kullanıcı bildirimi kaydırıp kapatırsa defter boşalır; her gösterimin "Geri al"ı yalnız o gösterimin
+planlarını taşır (sonradan eklenen planı geri almaz).
 
 ### 4.7 Kaydın kökeni: sözleşme değişikliği
 
@@ -765,8 +773,11 @@ Bölüm başlıkları `etiket` 600 `kursun` (`DEFTER.md` §4.3). Boş bölüm ba
 
 `CizgiliSayfa` satırları: solda `maviKalem` gün ve saat ("Cmt 20:00"), ortada başlık `murekkep`, altında `kucuk`
 `kursun` köken; sağda metin bağlantısı "Geri al". Geri alınmış satır `kursun` + `ElUstuCizgisi`, sağda Kalam
-"geri alındı". Bölümün altında özet satırı (yalnız kip açıkken): "Otomatik ekleme açık · son 30 günde {n} plan, {k}'si
-geri alındı". Ölçüm satırı ("Otomatik ekleme ölçülüyor: 20 plandan 12'si") ölçüm kapısıyla kalktı (§4.4, 2026-12-04).
+"geri alındı"; başlık satır sınırsız okunur, çizgi her satırın ortasından geçer (dar ekranda kesilmez). Bölümün
+altında özet satırı (yalnız kip açıkken): "Otomatik ekleme açık · son 30 günde {n} plan, {k}'si geri alındı"; sıfırlar
+doğal söylenir ("son 30 günde eklediğim plan yok", "{n} plan, hiçbiri geri alınmadı"). Başlık "Son eklenenler" liste
+boşken de durur; liste boş ama son 30 günde eklenen varsa altında "Son iki haftada kendiliğinden eklediğim plan
+yok.". Ölçüm satırı ("Otomatik ekleme ölçülüyor: 20 plandan 12'si") ölçüm kapısıyla kalktı (§4.4, 2026-12-04).
 
 Teslim edilen (Z7 ekran; `ekran/sahne/ezber/SonEklenenler.kt`): özet satırı yalnız burada; durmuş ya da kapalı kipte
 satır yok. Bölüm "Mesajlardaki planlar" kapalıyken hiç yok; satırı ve özet satırı yoksa da yok. Bir kezlik duyuru notu
@@ -817,7 +828,9 @@ yerini alır ("Bir mesaj bildiriminden kendiliğinden ekledim.", "Geri al"); ger
   Satırın açıklaması ve açma bilgisi otomatik eklemenin kipine göre söyler (2026-12-04): kip açık ve servis güncelse
   "eklerim … tek dokunuşla geri alırsın", kullanıcı kapattıysa, kip kendini durdurduysa ya da servis eskiyse "öneri
   olarak gösteririm, sen eklersen ajandana girer" (`MesajPlanDurumu.kendiliginden`). Kullanıcının seçimi anahtar
-  kapanınca da kalır, açma bilgisi açınca olacak olanı söyler. "Kapatınca bekleyen öneriler ve eklenen planların
+  kapanınca da kalır, açma bilgisi açınca olacak olanı söyler: servisin güncelliği anahtar kapalıyken de sorulur, eski
+  serviste ilk açılışta da "eklerim" denmez. Kip başka yerde değişince (Ezber'in anahtarı, kendini durdurma) satır
+  ekranda kalmışsa hemen tazelenir. "Kapatınca bekleyen öneriler ve eklenen planların
   listesi silinir; ajandadaki kayıtlar kalır." "Kulis geçmişini sil" dökümü "kendiliğinden eklenen planların listesi"ni
   sayar (eski "ölçüm sayacı" yerine).
 - "Kulis geçmişini sil" onayına eklenen satırlar (hepsi işaretli gelir): "Konum geçmişi", "Bildirim sayıları",

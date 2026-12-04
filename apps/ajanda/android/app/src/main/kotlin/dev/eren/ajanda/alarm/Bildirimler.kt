@@ -30,23 +30,44 @@ interface Bildirici {
  * Ayrıca üçüncü, düşük önemli durum kanalı ([KANAL_DURUM]: duran eşitleme, alınamayan otomatik yedek;
  * [durumGoster]); hatırlatma kanallarından bağımsızdır.
  */
-class Bildirimler(private val context: Context) : Bildirici, PlanBildiricisi {
+class Bildirimler(
+    private val context: Context,
+    /** Duvar saati (ms); testte sahtesi ([YOLDA_MS] penceresi için). */
+    private val saat: () -> Long = System::currentTimeMillis,
+) : Bildirici, PlanBildiricisi {
     private val nm: NotificationManager by lazy { context.getSystemService(NotificationManager::class.java) }
 
     // --- Eklenen planlar (EZBER.md §4.6): kendi kanalı, tek toplu bildirim, "Geri al" ve "Aç" ----------------------
     // Bu yöntemler sınıfın kendisinde durur (yardımcı sınıfta değil): uygulamanın kendi etkin bildirimlerini okuyan tek
     // sınıf budur (MesajOkuyucuTest, BildirimDinleyiciTest). Eylem `Notification.Action` tipi kullanılmadan eklenir.
+    //
+    // Toplu bildirimin satırları sistemin o an gösterdiğinden değil, uygulamanın kendi defterinden ([EKLENEN_DOSYA])
+    // kurulur: `notify` eşzamansızdır, `activeNotifications` az önce gönderileni henüz göstermeyebilir (art arda iki
+    // eklemede ilk satır düşerdi; geri alma ile yeni ekleme yarışında geri alınan satır dönerdi). Defterin her okuma-yazma-
+    // gönderme sırası tek kilitte ([EKLENEN_KILIT]); gönderimler bu sırayla sisteme ulaşır. Kullanıcı bildirimi kaydırıp
+    // kapatınca silme niyeti ([PlanEylemAlici.KAPATILDI]) defteri boşaltır; dokunup açınca (otomatik kapanma, niyet yok)
+    // defter, son gönderimden [YOLDA_MS] sonra hâlâ ekranda olmayan bildirimi kapatılmış sayar. Her gösterimin "Geri al"
+    // niyeti kendi istek koduyla kendi kimliklerini taşır: eski bir görünüşe dokunmak sonradan eklenen planı geri almaz.
 
-    override fun planEklendi(kayitId: String, satir: String): Boolean {
-        if (!eklenenGosterilebilir()) return false
-        return eklenenGoster(EklemeIcerigi.birlestir(ekrandakiEklenenler(), EklemeIcerigi.Satir(kayitId, satir)), sessiz = false)
+    override fun planEklendi(kayitId: String, satir: String): Boolean = synchronized(EKLENEN_KILIT) {
+        if (!eklenenGosterilebilir()) return@synchronized false
+        val d = eklenenDefteri()
+        val simdi = saat()
+        val eski = if (kapatilmisSay(d, simdi)) emptyList() else d.satirlar
+        eklenenGoster(EklemeIcerigi.birlestir(eski, EklemeIcerigi.Satir(kayitId, satir)), sessiz = false, d, simdi)
     }
 
-    override fun planSatirlariniKaldir(kayitIdler: List<String>, bilgi: EklemeIcerigi.Bilgi?) {
-        val ekranda = ekrandakiEklenenler()
-        val kalan = ekranda.filter { it.kayitId !in kayitIdler }
-        if (kalan.size != ekranda.size) {
-            if (kalan.isEmpty()) nm.cancel(ETIKET_EKLENEN, EKLENEN_ID) else if (eklenenGosterilebilir()) eklenenGoster(kalan, sessiz = true)
+    override fun planSatirlariniKaldir(kayitIdler: List<String>, bilgi: EklemeIcerigi.Bilgi?): Unit = synchronized(EKLENEN_KILIT) {
+        val d = eklenenDefteri()
+        val simdi = saat()
+        val kalan = d.satirlar.filter { it.kayitId !in kayitIdler }
+        when {
+            kalan.size == d.satirlar.size -> Unit
+            kalan.isEmpty() -> eklenenKapat()
+            // Kullanıcı bildirimi kapatmışsa geri alma onu yeniden açmaz.
+            kapatilmisSay(d, simdi) -> eklenenDefteriniYaz(EklenenDefteri(emptyList(), d.nesil, d.sonMs))
+            eklenenGosterilebilir() -> eklenenGoster(kalan, sessiz = true, d, simdi)
+            else -> eklenenDefteriniYaz(d.copy(satirlar = kalan))
         }
         if (bilgi != null && eklenenGosterilebilir()) {
             val b = Notification.Builder(context, KANAL_EKLENEN)
@@ -63,6 +84,7 @@ class Bildirimler(private val context: Context) : Bildirici, PlanBildiricisi {
             if (bilgi.sureli) b.setTimeoutAfter(BILGI_SURESI_MS)
             guvenleGoster(ETIKET_EKLENEN, BILGI_ID, b.build())
         }
+        Unit
     }
 
     @Suppress("DEPRECATION") // Notification.Action tipi kullanılmasın diye eski addAction(int, CharSequence, PendingIntent).
@@ -89,6 +111,59 @@ class Bildirimler(private val context: Context) : Bildirici, PlanBildiricisi {
         nm.cancel(ETIKET_EKLENEN, SORU_ID)
     }
 
+    /**
+     * Kullanıcı "Plana ekledim" bildirimini kaydırıp kapattı ([PlanEylemAlici.KAPATILDI]). [nesil]: kapatılan gösterim;
+     * ardından yeni bir gösterim gönderildiyse (kapatılanın satırları onda da durur) defter kalır.
+     */
+    fun eklenenKapatildi(nesil: Long): Unit = synchronized(EKLENEN_KILIT) {
+        val d = eklenenDefteri()
+        if (d.nesil == nesil) eklenenDefteriniYaz(EklenenDefteri(emptyList(), d.nesil, d.sonMs))
+        Unit
+    }
+
+    /** Toplu bildirimin defteri: gösterilen satırlar, son gösterimin sırası ve anı. */
+    private data class EklenenDefteri(val satirlar: List<EklemeIcerigi.Satir>, val nesil: Long, val sonMs: Long)
+
+    private val eklenenTercih by lazy { context.getSharedPreferences(EKLENEN_DOSYA, Context.MODE_PRIVATE) }
+
+    private fun eklenenDefteri(): EklenenDefteri {
+        val t = eklenenTercih
+        val satirlar = try {
+            val a = org.json.JSONArray(t.getString("satirlar", "[]"))
+            (0 until a.length()).map { val o = a.getJSONArray(it); EklemeIcerigi.Satir(o.getString(0), o.getString(1)) }
+        } catch (e: Exception) {
+            emptyList()
+        }
+        return EklenenDefteri(satirlar, t.getLong("nesil", 0L), t.getLong("son_ms", 0L))
+    }
+
+    private fun eklenenDefteriniYaz(d: EklenenDefteri) {
+        val a = org.json.JSONArray()
+        d.satirlar.forEach { a.put(org.json.JSONArray().put(it.kayitId).put(it.metin)) }
+        eklenenTercih.edit().putString("satirlar", a.toString()).putLong("nesil", d.nesil).putLong("son_ms", d.sonMs).commit()
+    }
+
+    private fun eklenenKapat() {
+        val d = eklenenDefteri()
+        eklenenDefteriniYaz(EklenenDefteri(emptyList(), d.nesil, d.sonMs))
+        nm.cancel(ETIKET_EKLENEN, EKLENEN_ID)
+    }
+
+    /**
+     * Defterde satır var ama bildirim ekranda değil ve son gösterimden bu yana [YOLDA_MS] geçti: kullanıcı kapattı
+     * (dokunup açtı). Pencere içindeyken gönderim henüz sisteme ulaşmamış olabilir: defter esastır.
+     */
+    private fun kapatilmisSay(d: EklenenDefteri, simdi: Long): Boolean {
+        if (d.satirlar.isEmpty()) return false
+        if (simdi - d.sonMs in 0..YOLDA_MS) return false
+        val ekranda = try {
+            nm.activeNotifications.any { it.tag == ETIKET_EKLENEN && it.id == EKLENEN_ID }
+        } catch (e: Exception) {
+            true
+        }
+        return !ekranda
+    }
+
     private fun eklenenGosterilebilir(): Boolean {
         if (!nm.areNotificationsEnabled()) return false
         eklenenKanaliniKur(context)
@@ -103,7 +178,8 @@ class Bildirimler(private val context: Context) : Bildirici, PlanBildiricisi {
         .build()
 
     @Suppress("DEPRECATION") // Notification.Action tipi kullanılmasın diye eski addAction(int, CharSequence, PendingIntent).
-    private fun eklenenGoster(satirlar: List<EklemeIcerigi.Satir>, sessiz: Boolean): Boolean {
+    private fun eklenenGoster(satirlar: List<EklemeIcerigi.Satir>, sessiz: Boolean, d: EklenenDefteri, simdi: Long): Boolean {
+        val nesil = d.nesil + 1
         val g = EklemeIcerigi.gorunum(satirlar)
         val stil = if (satirlar.size > 1) {
             Notification.InboxStyle().also { s ->
@@ -126,15 +202,18 @@ class Bildirimler(private val context: Context) : Bildirici, PlanBildiricisi {
             .setOnlyAlertOnce(sessiz)
             .setAutoCancel(true)
             .setContentIntent(uygulamayiAcNiyeti(context, g.acilacakKayit, istekKodu = EKLENEN_ISTEK_TABANI))
-            .addAction(R.drawable.alarm_bildirim_simgesi, g.geriAlEtiketi, planEylemi(PlanEylemAlici.GERI_AL, idler, EKLENEN_ISTEK_TABANI - 1))
+            .setDeleteIntent(planEylemi(PlanEylemAlici.KAPATILDI, emptyList(), istekKodu(KAPATMA_ISTEK_TABANI, nesil), nesil))
+            .addAction(R.drawable.alarm_bildirim_simgesi, g.geriAlEtiketi, planEylemi(PlanEylemAlici.GERI_AL, idler, istekKodu(GERI_AL_ISTEK_TABANI, nesil), nesil))
             .addAction(R.drawable.alarm_bildirim_simgesi, EklemeIcerigi.AC, uygulamayiAcNiyeti(context, g.acilacakKayit, istekKodu = EKLENEN_ISTEK_TABANI - 2))
-            .addExtras(android.os.Bundle().apply {
-                putStringArray(EK_EKLENEN_KAYITLAR, idler.toTypedArray())
-                putStringArray(EK_EKLENEN_SATIRLAR, satirlar.map { it.metin }.toTypedArray())
-            })
             .build()
-        return guvenleGoster(ETIKET_EKLENEN, EKLENEN_ID, n)
+        val oldu = guvenleGoster(ETIKET_EKLENEN, EKLENEN_ID, n)
+        // Gösterilemediyse (izin geri alındı) defter boşalır: sonraki gösterim kullanıcının görmediği satırı taşımasın.
+        eklenenDefteriniYaz(if (oldu) EklenenDefteri(satirlar, nesil, simdi) else EklenenDefteri(emptyList(), nesil, simdi))
+        return oldu
     }
+
+    /** Gösterim başına ayrı istek kodu (FLAG_UPDATE_CURRENT eski gösterimin niyetini ezmesin); bin gösterimde bir döner. */
+    private fun istekKodu(taban: Int, nesil: Long): Int = taban - (nesil % NIYET_DONGUSU).toInt()
 
     private fun guvenleGoster(etiket: String, no: Int, n: Notification): Boolean = try {
         nm.notify(etiket, no, n)
@@ -143,23 +222,11 @@ class Bildirimler(private val context: Context) : Bildirici, PlanBildiricisi {
         false
     }
 
-    private fun planEylemi(eylem: String, kayitIdler: List<String>, istekKodu: Int): PendingIntent {
+    private fun planEylemi(eylem: String, kayitIdler: List<String>, istekKodu: Int, nesil: Long = 0L): PendingIntent {
         val i = Intent(context, PlanEylemAlici::class.java).setAction(eylem)
             .putExtra(PlanEylemAlici.KAYITLAR, kayitIdler.toTypedArray())
+            .putExtra(PlanEylemAlici.NESIL, nesil)
         return PendingIntent.getBroadcast(context, istekKodu, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-    }
-
-    /** Ekranda duran "Plana ekledim" bildiriminin satırları (kullanıcı kapattıysa boş). */
-    private fun ekrandakiEklenenler(): List<EklemeIcerigi.Satir> = try {
-        val ek = nm.activeNotifications
-            .firstOrNull { it.tag == ETIKET_EKLENEN && it.id == EKLENEN_ID }
-            ?.notification?.extras
-        val idler = ek?.getStringArray(EK_EKLENEN_KAYITLAR)
-        val metinler = ek?.getStringArray(EK_EKLENEN_SATIRLAR)
-        if (idler == null || metinler == null || idler.size != metinler.size) emptyList()
-        else idler.indices.map { EklemeIcerigi.Satir(idler[it], metinler[it]) }
-    } catch (e: Exception) {
-        emptyList()
     }
 
     override fun hatirlatmaGoster(b: HatirlatmaBildirimi): Boolean {
@@ -354,8 +421,22 @@ class Bildirimler(private val context: Context) : Bildirici, PlanBildiricisi {
         const val BILGI_ID = 3
         const val BILGI_SURESI_MS = 8_000L
         private const val EKLENEN_ISTEK_TABANI = -200
-        private const val EK_EKLENEN_KAYITLAR = "dev.eren.ajanda.eklenen.kayitlar"
-        private const val EK_EKLENEN_SATIRLAR = "dev.eren.ajanda.eklenen.satirlar"
+        /** "Geri al" ve silme niyetlerinin istek kodu aralıkları (gösterim başına; [NIYET_DONGUSU] genişliğinde). */
+        private const val GERI_AL_ISTEK_TABANI = -10_000
+        private const val KAPATMA_ISTEK_TABANI = -20_000
+        private const val NIYET_DONGUSU = 1000L
+
+        /** Toplu bildirimin defteri (kayıt kimliği ve satır: şablon başlık ve konuşmanın adı; ileti metni yok). */
+        const val EKLENEN_DOSYA = "eklenen_bildirimi"
+
+        /**
+         * Gönderilen bildirimin sistemin etkin listesinde görünmesi için tanınan süre; içinde ekranda görünmeyen bildirim
+         * kapatılmış sayılmaz. Gönderim milisaniyeler sürer; pencere bolca geniş.
+         */
+        const val YOLDA_MS = 5_000L
+
+        /** Toplu bildirimin defterini ve gönderimini sıralar (dinleyici iş parçacığı ve eylem alıcısı yarışmasın). */
+        private val EKLENEN_KILIT = Any()
 
         /** Kanalı ilk eklemede kurar (tekrar çağrı zararsız; kullanıcının değiştirdiği önem korunur). */
         fun eklenenKanaliniKur(context: Context) {
