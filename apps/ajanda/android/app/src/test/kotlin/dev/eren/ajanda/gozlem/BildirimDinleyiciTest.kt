@@ -195,11 +195,20 @@ class BildirimDinleyiciTest {
             "dev/eren/ajanda/gozlem/Gozlem.getYurutucu()Ljava/util/concurrent/ExecutorService;",
             "dev/eren/ajanda/gozlem/Gozlem.motor\$default(Ldev/eren/ajanda/gozlem/Gozlem;Landroid/content/Context;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Ldev/eren/ajanda/gozlem/GozlemMotoru;",
             "dev/eren/ajanda/gozlem/GozlemMotoru.bildirimler(Ljava/util/List;J)V",
+            // "Mesajlardaki planlar" (EZBER.md §3.3): bildirim nesnesini alan tek çağrı MesajOkuyucu.oku'dur; o da kendi
+            // kapısını ilk komut olarak yeniden sınar ve kendi izin listesiyle sabitlenir (MesajOkuyucuTest).
+            "dev/eren/ajanda/gozlem/MesajKapisi.acikMi()Z",
+            "dev/eren/ajanda/gozlem/MesajOkuyucu.oku(Landroid/app/Notification;Ljava/lang/String;JLjava/lang/String;Ljava/lang/String;Ldev/eren/ajanda/gozlem/PlanBaglami;)Ldev/eren/ajanda/gozlem/PlanOkumasi;",
+            "dev/eren/ajanda/gozlem/MesajPlanlari.baglam(Landroid/content/Context;)Ldev/eren/ajanda/gozlem/PlanBaglami;",
+            "dev/eren/ajanda/gozlem/MesajPlanlari.isle(Landroid/content/Context;Ldev/eren/ajanda/gozlem/PlanOkumasi;)V",
+            "dev/eren/ajanda/gozlem/MesajPlanlari.yukle(Landroid/content/Context;)V",
         )
 
         /** Lambda (motora gönderim: bağlam, anlar, bağlantı anı) ve yalnız dize alan dize birleştirme. */
         val DINAMIK_IZINLI: Set<Pair<String, String>> = setOf(
             "run" to "(Landroid/content/Context;Ljava/util/List;J)Ljava/lang/Runnable;",
+            "run" to "(Landroid/content/Context;Landroid/app/Notification;Ljava/lang/String;JLjava/lang/String;Ljava/lang/String;)Ljava/lang/Runnable;",
+            "run" to "(Landroid/content/Context;)Ljava/lang/Runnable;",
             "makeConcatWithConstants" to "(Ljava/lang/String;)Ljava/lang/String;",
         )
     }
@@ -305,7 +314,9 @@ class BildirimDinleyiciTest {
                 Uye("android/app/NotificationManager", "getActiveNotifications", "()[L$sbn;") in h.tamUyeler &&
                 h.utf8.none { ranking in it || rankingMap in it || "NotificationListenerService" in it }
             if (!bizim && !kendiBildirimi) for (t in tipler) if (h.utf8.any { t in it }) ihlal += "${h.ad}: $t"
-            for (s in h.dizeler) if (ekAnahtarlari.containsMatchIn(s)) ihlal += "${h.ad}: \"$s\""
+            // Metne erişen tek sınıf (EZBER.md §3.3): anahtarları yalnız orada geçer; MesajOkuyucuTest ayrıca sabitler.
+            val okuyucu = h.ad == "dev/eren/ajanda/gozlem/MesajOkuyucu"
+            if (!okuyucu) for (s in h.dizeler) if (ekAnahtarlari.containsMatchIn(s)) ihlal += "${h.ad}: \"$s\""
         }
         assertEquals(setOf("dev/eren/ajanda/gozlem/BildirimDinleyici", "dev/eren/ajanda/gozlem/MedyaDinleyici"), dinleyiciler)
         assertTrue("bildirime ulaşan başka sınıf:\n" + ihlal.joinToString("\n"), ihlal.isEmpty())

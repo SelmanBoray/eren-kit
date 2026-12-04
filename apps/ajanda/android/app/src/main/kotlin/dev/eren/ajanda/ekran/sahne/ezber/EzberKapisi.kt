@@ -36,6 +36,8 @@ class EzberKapisi(
     val okumaBaglami: CoroutineContext,
     val hesapBaglami: CoroutineContext,
     val saat: () -> ZonedDateTime = { ZonedDateTime.now() },
+    /** Plan fişleri (EZBER.md §8.3, Z5); `null`: fiş bölümü yok (testler, önizleme). */
+    val fisler: PlanFisKapisi? = null,
 ) {
     private val kilit = Any()
     private var okumaNo = 0L
@@ -48,11 +50,15 @@ class EzberKapisi(
      * Motorun son hesabını (hesaplamadan) sıra numarasıyla okur: aynı anda biten iki okumadan sonra başlayanın sırası
      * büyüktür, sayfa eskisini yenisinin üstüne yazmaz. Okuma bağlamında çağır.
      */
-    fun oku(): Okunan = synchronized(kilit) {
-        val d = motor.durum()
-        val o = Okunan(d, ++okumaNo)
-        kartOzeti = EzberKartOzeti.kur(d, sonBakis())
-        o
+    fun oku(): Okunan {
+        // Bekleyen fiş sayısı (kartın "{n} öneri bekliyor"u): çekirdeğe ve dosyaya gider, kilidin dışında; okunamazsa 0.
+        val fis = fisler?.let { runCatching { it.fisler().size }.getOrNull() } ?: 0
+        return synchronized(kilit) {
+            val d = motor.durum()
+            val o = Okunan(d, ++okumaNo)
+            kartOzeti = EzberKartOzeti.kur(d, sonBakis(), fis)
+            o
+        }
     }
 
     /** Son bakış günü (yerel); hiç bakılmadıysa `null`. */
@@ -80,7 +86,7 @@ class EzberKapisi(
 
         /** Uygulamanın kapısı: süreç başına tek motor ([Ezber.motor]), okuma `Dispatchers.IO`, hesap `Ezber.yurutucu`. */
         fun android(context: Context): EzberKapisi =
-            EzberKapisi(Ezber.motor(context), Dispatchers.IO, Ezber.yurutucu.asCoroutineDispatcher())
+            EzberKapisi(Ezber.motor(context), Dispatchers.IO, Ezber.yurutucu.asCoroutineDispatcher(), fisler = AndroidPlanFisKapisi(context))
     }
 }
 
@@ -90,6 +96,7 @@ class EzberKapisi(
  *   bakış gününden sonra); hiç bakılmadıysa bütün taze maddeler. Son bakışla aynı gün doğan madde sayılmaz (o gün
  *   görülmüş olabilir): sayı eksik kalabilir, fazla olmaz.
  * @property ogrenilenGun öğreniyorsa eldeki gözlenen gün.
+ * @property fis Ezber sayfasında bekleyen plan fişi (Z5); fiş kapısı yoksa ya da okunamadıysa 0.
  */
 @Immutable
 data class EzberKartOzeti(
@@ -98,14 +105,16 @@ data class EzberKartOzeti(
     val sonBakis: LocalDate?,
     val ogrenilenGun: Int?,
     val hesaplandi: Boolean,
+    val fis: Int = 0,
 ) {
     companion object {
-        fun kur(d: EzberDurumu, sonBakis: LocalDate?): EzberKartOzeti = EzberKartOzeti(
+        fun kur(d: EzberDurumu, sonBakis: LocalDate?, fis: Int = 0): EzberKartOzeti = EzberKartOzeti(
             yeni = d.maddeler.count { it.hal == MaddeHali.TAZE && (sonBakis == null || it.ilkGun.isAfter(sonBakis)) },
             toplam = d.maddeler.size,
             sonBakis = sonBakis,
             ogrenilenGun = d.ogreniyor?.eldekiGun,
             hesaplandi = d.hesapMs != null,
+            fis = fis,
         )
     }
 }

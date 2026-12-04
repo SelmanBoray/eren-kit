@@ -22,7 +22,9 @@ import android.util.Log
  * - sıralamadan: önem, "konuşma mı" ve sistemin konuşma kısayolu; kısayoldan yalnız kimliği ve kısa adı (konuşmanın
  *   sistemdeki görünen adı: birebirde karşıdakinin, grupta grubun adı).
  *
- * Başlık, metin, ek alanlar (`extras`), ileti listesi, gönderen kişiler, simge, eylemler, görünümler hiç okunmaz.
+ * Başlık, metin, ek alanlar (`extras`), ileti listesi, gönderen kişiler, simge, eylemler, görünümler bu sınıfta hiç
+ * okunmaz. "Mesajlardaki planlar" açıkken ([MesajKapisi]) bildirim nesnesi olduğu gibi [MesajOkuyucu]'ya verilir;
+ * metne yalnız o sınıf, kendi kapısını yeniden sınayarak dokunur (EZBER.md §3.3; `MesajOkuyucuTest`).
  * Etkin, ertelenmiş bildirimler sorulmaz; hiçbir bildirim kapatılmaz. `BildirimDinleyiciTest` bunu derlenmiş koddan
  * izin listesiyle sabitler: bu sınıfa yeni bir okuma eklemek o listeyi değiştirmeyi, yani sözü değiştirmeyi gerektirir.
  *
@@ -48,6 +50,7 @@ class BildirimDinleyici : NotificationListenerService() {
         bagli = true
         BildirimBaglantisi.baglandi(simdi)
         gonder(emptyList())
+        kapiyiYukle()
     }
 
     override fun onListenerDisconnected() {
@@ -61,12 +64,11 @@ class BildirimDinleyici : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification?, rankingMap: RankingMap?) {
         if (!bagli || sbn == null) return
-        val a = try {
-            ani(sbn, rankingMap)
+        try {
+            isle(sbn, rankingMap)
         } catch (e: Exception) {
-            null
-        } ?: return
-        gonder(listOf(a))
+            // okunamayan bildirim sayılmaz
+        }
     }
 
     private fun kop() {
@@ -77,15 +79,18 @@ class BildirimDinleyici : NotificationListenerService() {
         BildirimBaglantisi.koptu()
     }
 
-    /** Sayılacaksa bildirimin [BildirimAni]'si; sayılmayacaksa `null`. */
-    private fun ani(sbn: StatusBarNotification, rankingMap: RankingMap?): BildirimAni? {
-        val n = sbn.notification ?: return null
-        val paket = sbn.packageName ?: return null
+    /**
+     * Sayılacaksa bildirimi sayar ([BildirimAni]; güncelleme sayılmaz). "Mesajlardaki planlar" açıksa ([MesajKapisi])
+     * aynı süzgeçten geçen bildirim [MesajOkuyucu]'ya da gider; güncellemeler dahil (yeni ileti çoğu zaman aynı
+     * bildirimin güncellemesidir; görülen ileti parmak iziyle ayıklanır). Dinleyici metne dokunmaz.
+     */
+    private fun isle(sbn: StatusBarNotification, rankingMap: RankingMap?) {
+        val n = sbn.notification ?: return
+        val paket = sbn.packageName ?: return
         val r = Ranking()
         val sirali = rankingMap?.getRanking(sbn.key, r) == true
         val onem = if (sirali) r.importance else null
-        if (!BildirimSuzgeci.sayilir(paket, packageName, sbn.user == Process.myUserHandle(), n.flags, onem)) return null
-        if (!tekil.yeniMi(sbn.key, sbn.postTime)) return null
+        if (!BildirimSuzgeci.sayilir(paket, packageName, sbn.user == Process.myUserHandle(), n.flags, onem)) return
         var kisayol: String? = null
         var ad: String? = null
         if (Build.VERSION.SDK_INT >= 30 && sirali && r.isConversation) {
@@ -96,7 +101,35 @@ class BildirimDinleyici : NotificationListenerService() {
                 ad = k.shortLabel?.let { StringBuilder(it).toString() }
             }
         }
-        return BildirimAni(sbn.postTime, paket, BildirimSuzgeci.kategori(n.category), kisayol, ad)
+        if (tekil.yeniMi(sbn.key, sbn.postTime)) gonder(listOf(BildirimAni(sbn.postTime, paket, BildirimSuzgeci.kategori(n.category), kisayol, ad)))
+        if (MesajKapisi.acikMi()) mesaj(n, paket, sbn.postTime, kisayol, ad)
+    }
+
+    /**
+     * Bildirimi gözlemin iş parçacığında [MesajOkuyucu]'ya verir; onun metinsiz çıktısını [MesajPlanlari] yazar. Okuyucu
+     * kapıyı ([MesajKapisi]) kendisi yeniden sınar: anahtar arada kapandıysa hiçbir şey okunmaz.
+     */
+    private fun mesaj(n: android.app.Notification, paket: String, anMs: Long, kisayol: String?, ad: String?) {
+        val u = applicationContext
+        Gozlem.yurutucu.execute {
+            try {
+                MesajPlanlari.isle(u, MesajOkuyucu.oku(n, paket, anMs, kisayol, ad, MesajPlanlari.baglam(u)))
+            } catch (e: Exception) {
+                Log.w(ETIKET, "mesaj planı işlenemedi (${e.javaClass.simpleName})")
+            }
+        }
+    }
+
+    /** Kalıcı "Mesajlardaki planlar" anahtarını kapıya yansıtır (bağlanınca). */
+    private fun kapiyiYukle() {
+        val u = applicationContext
+        Gozlem.yurutucu.execute {
+            try {
+                MesajPlanlari.yukle(u)
+            } catch (e: Exception) {
+                Log.w(ETIKET, "plan anahtarı okunamadı (${e.javaClass.simpleName})")
+            }
+        }
     }
 
     private fun gonder(anlar: List<BildirimAni>) {
