@@ -683,6 +683,27 @@ class VestiyerUctanUcaTest {
         assertNull(t.sayaclar()["dusen_alici_bilinmiyor"])
     }
 
+    /** Disk dolu (zarf yazılamadı): yarım kalan işlem bellekte kalıp sonraki yazmayla diske geçmez (`ayrilma`sız kaldırma). */
+    @Test
+    fun yazilamayanIslemGeriAlinir() {
+        var silah = false
+        val t = telefon({ if (silah && it == "muhurlendi") { silah = false; throw IOException("test: disk dolu") } })
+        val tb = tablet()
+        bagla(t, tb)
+        silah = true
+        try {
+            t.bagiKaldir(tb.bagId)
+            fail("atmalıydı")
+        } catch (_: IOException) {
+        }
+        assertEquals(BagDurumu.ONAYLI, t.baglar().single().durum)
+        assertEquals(1, t.sayfaKoy(gorunum()))
+        assertTrue(t.bagiKaldir(tb.bagId))
+        tamam(t.esitle())
+        tb.oku()
+        assertTrue(tb.alinanlar.last() is Icerik.Ayrilma)
+    }
+
     /** Aynı depoyu açmış iki örnek: eskisi kaldırılmış bağa sayfa kapatamaz ve bağı diskte diriltemez. */
     @Test
     fun ikiOrnekKaldirilanBagiDiriltemez() {

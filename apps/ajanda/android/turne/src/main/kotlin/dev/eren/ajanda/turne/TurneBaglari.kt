@@ -551,7 +551,16 @@ class TurneBaglari internal constructor(
     private inline fun <T> islem(blok: () -> T): T {
         val (sonuc, giden) = synchronized(kilit) {
             depo.denetle()
-            val s = blok()
+            val s = try {
+                blok()
+            } catch (e: Throwable) {
+                // Yarım işlem (disk dolu, G/Ç): bellekteki hâl diskteki son hâle döner; yoksa sonraki başarılı yazma
+                // yarımı kalıcı yapardı (ör. `ayrilma`'sı kuyruğa giremeden silinmiş bağ).
+                silinecek.clear()
+                olaylar.clear()
+                depo.sonYazilan()?.let { hal = it }
+                throw e
+            }
             s to ArrayList(olaylar).also { olaylar.clear() }
         }
         if (giden.isNotEmpty()) {

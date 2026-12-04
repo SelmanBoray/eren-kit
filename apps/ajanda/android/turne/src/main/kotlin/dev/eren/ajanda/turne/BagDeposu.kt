@@ -112,6 +112,21 @@ internal class BagDeposu(private val dizin: File) {
         }
     }
 
+    /**
+     * Bu örneğin son okuduğu ya da yazdığı (diskteki) hâl, diske dokunmadan: yarıda atan bir işlemin bellekte bıraktığı
+     * yarım değişiklikleri geri almak için. Yoksa `null`.
+     */
+    fun sonYazilan(): DepoHali? {
+        val metin = bilinen?.let(Kodlama::utf8Coz) ?: return null
+        return try {
+            hal(TurneJson.oku(metin) as? JNesne ?: return null)
+        } catch (_: Bozuk) {
+            null
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+    }
+
     /** Okur; yoksa, bozuksa ya da başka kimliğinse her şeyi silip boş hâl döndürür. */
     fun ac(kimlik: String): DepoHali {
         catisti = false
