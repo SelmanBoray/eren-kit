@@ -30,6 +30,7 @@ import type {
   OzetGovdesi,
   OzetNotGirdisi,
   OzetNotu,
+  TurneZarf,
   KayitDurumu,
   KayitTuru,
   TurKokeni,
@@ -314,7 +315,7 @@ export interface SistemPortu {
  * Ajanda dalgası: `/ajanda` eklendi (`docs/AJANDA.md`). Gerçekleme (`dis-dunya.ts` `WS_YOLLARI`) yolu
  * yalnız `WsSunucuIstegi.azamiCerceve["/ajanda"]` verilmişse dinler; verilmemişse yükseltme reddedilir.
  */
-export type WsYolu = "/sohbet" | "/cihaz" | "/ajanda" | "/gozlem" | "/ozet";
+export type WsYolu = "/sohbet" | "/cihaz" | "/ajanda" | "/gozlem" | "/ozet" | "/vestiyer";
 
 export interface WsBaglantisi {
   readonly yol: WsYolu;
@@ -342,7 +343,7 @@ export interface WsSunucuIstegi {
    * de isteğe bağlıdır; gateway yalnız özet yüzü verilmişse `OZET_AZAMI_CERCEVE.YUKARI` verir.
    */
   azamiCerceve: Readonly<Record<"/sohbet" | "/cihaz", number>> &
-    Readonly<Partial<Record<"/ajanda" | "/gozlem" | "/ozet", number>>>;
+    Readonly<Partial<Record<"/ajanda" | "/gozlem" | "/ozet" | "/vestiyer", number>>>;
   /**
    * Kimlik doğrulanana dek (`kimlikDogrulandi`) karşı uçtan okunacak en çok bayt (yükseltme isteği
    * hariç, WebSocket çerçeve başlıkları dahil). Aşılınca bağlantı çerçevenin tamamı beklenmeden
@@ -2337,6 +2338,11 @@ export interface GatewayBagimliliklari {
    * dinlenmez (`azamiCerceve["/ozet"]` verilmez), davranış bugünküyle aynı.
    */
   ozet?: OzetKanalYuzu;
+  /**
+   * Turne T2: `/vestiyer` kanalının tek yüzü (kör posta kutusu; gerçeği `vestiyer-depo.ts`, `ana` bağlar). Yoksa
+   * `/vestiyer` dinlenmez (`azamiCerceve["/vestiyer"]` verilmez; eski istemci HTTP 404 alır).
+   */
+  vestiyer?: VestiyerKanalYuzu;
   cihaz: Pick<CihazYoneticisi, "baglandi">;
   kilit: Pick<LimitKilidi, "durum">;
   sistem: Pick<SistemPortu, "tailscaleAdresi">;
@@ -2501,6 +2507,75 @@ export interface OzetDeposu extends OzetKanalYuzu {
   /** İlk bakımı başlatır, sonra saatlik. */
   baslat(): Promise<void>;
   /** Periyodu durdurur, süren işi bekler. */
+  kapat(): Promise<void>;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Turne T2: `/vestiyer` kör posta kutusu (`docs/VESTIYER.md` §10)
+// ---------------------------------------------------------------------------------------------
+
+/** Vestiyer deposunun disk portu: `<veri kökü>\vestiyer\` altında, `OzetDiski` ile aynı kurallar (gerçeği `ozetDiskiKur`). */
+export type VestiyerDiski = OzetDiski;
+
+export interface VestiyerKota {
+  readonly azami_bayt: number;
+  readonly kullanilan_bayt: number;
+  readonly azami_zarf: number;
+}
+
+/** Kimlik sonrası `welcome`'ın gövdesi (`server_time_ms` hariç). */
+export interface VestiyerKutuHali {
+  readonly kutu_id: string;
+  readonly son_sira: number;
+  readonly kota: VestiyerKota;
+}
+
+export type VestiyerKoySonucu =
+  | { readonly ok: true; readonly sira: number; readonly alici: string; readonly yeni: boolean }
+  | { readonly ok: false; readonly code: "alici_bilinmiyor" | "kota_asildi" | "zarf_gecersiz" };
+
+export interface VestiyerKutuOgesi {
+  readonly sira: number;
+  readonly yuva: string;
+  readonly konma_ms: number;
+  readonly zarf: Readonly<Record<string, unknown>>;
+}
+
+/** `al` yanıtı: `son_sira` istemcinin yeni imlecidir (devamı varsa son verilen ya da atlanan zarfın sırası). */
+export interface VestiyerKutuOkumasi {
+  readonly kutu_id: string;
+  readonly zarflar: readonly VestiyerKutuOgesi[];
+  readonly son_sira: number;
+  readonly devami: boolean;
+}
+
+/**
+ * `/vestiyer` kanalına açılan yüz. Zarf yalnız opak bir nesnedir: depo onu açmaz, yorumlamaz; yalnız gönderen,
+ * alıcı, `zarf_id`, yuva, boy ve zamanı bilir. Hepsi depo iş sırasındadır; hata atabilir (kanal yalnız türünü yazar).
+ */
+export interface VestiyerKanalYuzu {
+  /** Kimlik sonrası: `device_id` ↔ `bag_id` eşlemesini yazar (ikisi de tekil), kutuyu gerekirse kurar. */
+  baglan(device_id: string, bag_id: string): Promise<VestiyerKutuHali>;
+  /** Bu eşleme hâlâ geçerli mi (bellekten, eşzamanlı). Bağ başka cihaza taşınınca ya da eşleşme kalkınca `false`. */
+  eslemeGecerliMi(device_id: string, bag_id: string): boolean;
+  /** Kutunun son sırası (`haber`); kutu yoksa `null`. */
+  sonSira(bag_id: string): number | null;
+  /** Zarfı alıcının (`zarf.alici`) kutusuna koyar; aynı (gönderen, yuva) için teslim edilmemişin yerine geçer. */
+  koy(gonderen: string, yuva: string, zarf: TurneZarf): Promise<VestiyerKoySonucu>;
+  /** `kutu_id` tutar ve `sonra_sira` sayacı aşmazsa `sonra_sira`'ya kadarını siler; değilse hiçbir şeyi onaylamadan baştan verir. */
+  al(bag_id: string, kutu_id: string | null, sonra_sira: number, azami: number): Promise<VestiyerKutuOkumasi>;
+  /** Gönderenin teslim edilmemiş zarflarını siler (alıcı ve yuvayla daraltılır); silinen sayı. */
+  geriAl(gonderen: string, alici?: string, yuva?: string): Promise<number>;
+  /** Eşleşmesi kalkan (`eslestir --kaldir`) cihazların eşlemesini ve kutusunu silmeyi sıraya koyar. Hiç atmaz. */
+  eslesmeYokla(): void;
+}
+
+/** Vestiyer deposunun tamamı (`vestiyer-depo.ts`). Kanal yalnız `VestiyerKanalYuzu`'nu görür. */
+export interface VestiyerDeposu extends VestiyerKanalYuzu {
+  /** 30 günü geçen zarfları, eşleşmesi kalkmış cihazların kutusunu, sahipsiz kutuları ve yarım yazımları siler. Hiç atmaz. */
+  bakim(): Promise<void>;
+  /** Diskten yükler ve ilk bakımı yapar, sonra saatlik. */
+  baslat(): Promise<void>;
   kapat(): Promise<void>;
 }
 

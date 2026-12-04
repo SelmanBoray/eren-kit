@@ -805,7 +805,7 @@ const sistemKur = (): SistemPortu => ({
  * verilmemişse o yola yükseltme yol dışı gibi `404` alır (eski çağıranın davranışı birebir aynı).
  * Kulis K4: `/gozlem` aynı kuralla (`azamiCerceve["/gozlem"]`). Ezber Z11: `/ozet` de (`azamiCerceve["/ozet"]`).
  */
-const WS_YOLLARI: readonly WsYolu[] = ["/sohbet", "/cihaz", "/ajanda", "/gozlem", "/ozet"];
+const WS_YOLLARI: readonly WsYolu[] = ["/sohbet", "/cihaz", "/ajanda", "/gozlem", "/ozet", "/vestiyer"];
 
 const wsMetni = (veri: RawData): string => {
   if (Buffer.isBuffer(veri)) return veri.toString("utf8");

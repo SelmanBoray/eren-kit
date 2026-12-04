@@ -218,6 +218,37 @@ PC gözlemi (`eren kulis`, varsayılan kapalı) kaydettiğini `<veri kökü>\kul
 
 Uygulamada "Eren de okusun" anahtarı (varsayılan kapalı) açıkken telefon önceki günün türetilmiş özetini `/ozet` yolundan PC'ye yollar; PC onu `<veri kökü>\ozet\` altında, eşleşmiş cihaz başına ayrı klasörde tutar (sözleşme: `OZET.md`; tasarım: `apps/ajanda/tasarim/EZBER.md` §5). Yol aynı porttadır ve yalnız ajanda kapsamlı cihaza açıktır; yeni eşleştirme ve yeni ayar yoktur, servis güncellenip yeniden başlayınca açılır. Rıza PC'de cihaz başına `durum.json`'da durur ve yalnız uygulamanın bu yoldan yolladığı anahtarla açılır; kapalıyken PC özeti diske hiç yazmadan reddeder. Uygulamadan "PC'deki özetleri sil" özetleri ve notları siler; eşleşmeyi kaldırmak (`eren cihaz kaldir`) o cihazın klasörünü tümüyle siler (açılışta ve saatte bir); özetler 30 gün sonra kendiliğinden silinir. Özet `eren.db`'ye, `kulis\`'e ve `servis.log`'a girmez; günlükte yalnız `ozet_alindi` (gün, bayt), `ozet_ret` (gün, bayt, kod), `ozet_ayar`, `ozet_sil`, `ozet_notlar` (sayı) ve bakım olayları görünür. Bu dilimde (Z11) özeti henüz hiçbir asistan okumaz: okuma işi Z12'dir. Eski servise geri alınırsa yol 404 döner, `ozet\` klasörü olduğu gibi kalır.
 
+## Turne: kör vestiyer ve `/vestiyer`
+
+Eşleşmiş ajanda cihazları (telefon, tablet) birbirine görünüm ve tanışma zarflarını `/vestiyer` yolundan, PC'nin kör
+posta kutusu üzerinden yollar (sözleşme: `VESTIYER.md` §10-§13; tasarım: `apps/ajanda/tasarim/TURNE.md` §4.2, §9.9).
+Zarf telefonda alıcının anahtarına şifrelenir ve gönderenin bağ anahtarıyla imzalanır; **PC zarfı açamaz**: alıcının
+anahtarı PC'de yoktur ve vestiyer kodu açma aracı taşımaz (`server/test/vestiyer-bagimlilik.test.ts`). PC yalnız
+gönderen ve alıcı bağ kimliklerini, opak yuva kimliğini, boyu ve zamanı görür. Yol aynı porttadır ve yalnız ajanda
+kapsamlı cihaza açıktır; yeni eşleştirme ve ayar yoktur, cihaz `/ajanda` eşleşmesinin anahtarıyla ve bağ kartıyla gelir.
+
+- **Depo:** `<veri kökü>\vestiyer\` (`eren.db`'nin dışında): `eslesme.json` (cihaz ↔ bağ kimliği; bir bağ aynı anda
+  tek cihaza bağlıdır), her alıcı bağ için `k<bag_id>\kutu.json` (kutu kimliği, son sıra) ve teslim edilmemiş zarf
+  başına bir `z<sıra>.json`. Zarf teslim alınınca (`al` onayı) silinir.
+- **Sınırlar:** alıcı başına teslim edilmemiş en çok 2 000 zarf ve 32 MiB, bunun içinde aynı gönderenden en çok 1 000
+  zarf ve 16 MiB (`kota_asildi`); `koy` cihaz başına dakikada 60 (`cok_sik`); yukarı çerçeve 512 KiB, bağlantı başına
+  sırada en çok 4 istek. Eşleşmesi olmayan alıcıya zarf konmaz (`alici_bilinmiyor`), bu yüzden disk eşleşmiş cihaz
+  sayısıyla sınırlıdır.
+- **Temizlik:** teslim edilmeyen zarf 30 gün sonra silinir (açılışta ve saatte bir). Eşleşmeyi kaldırmak (`--kaldir`)
+  o cihazın eşlemesini ve kutusunu siler (servis çalışıyorsa birkaç saniye içinde, değilse açılışta); cihaz bağ
+  kimliğini sıfırlarsa eski kimliğin kutusu ve eski kimlikle öteki kutulara bıraktığı teslim edilmemiş zarflar silinir
+  (gönderen payı bağ başına değil cihaz başınadır).
+- **Bozuk veri:** bozuk zarf dosyası atlanır ve silinir (imleci tıkamaz); bozuk `kutu.json` yeni kutu kimliğiyle kurulur
+  (istemci baştan alır, zarf kaybolmaz). Okunamayan (kilitli) dosya yalnız kendini bekletir: açılışta okunamayan zarf
+  dosyası silinmez ve sırası yeniden verilmez; `kutu.json`'u okunamayan kutuya yazılmaz, ilk erişimde ve saatlik
+  bakımda yeniden yüklenir (o sırada ona `koy` iç hata alır); silinemeyen artık açılışı durdurmaz.
+- **Saat:** `koy` penceresi ve `haber` aralığı duvar saati geri alınınca tıkanmaz.
+- **Günlük:** `servis.log`'a yalnız `kimlik_tamam`, ret kodları (`vestiyer_koy_ret`, `baglanti_ret`), `vestiyer_geri_al`
+  (sayı), eşleme ve bakım olayları (sayı, cihaz kimliği) düşer; zarfın hiçbir alanı yazılmaz.
+
+Eski servise geri alınırsa yol 404 döner ("PC'deki servis bu özelliği henüz tanımıyor"), `vestiyer\` klasörü olduğu
+gibi kalır.
+
 ## Medya (fotoğraf ve video)
 
 Telefon sohbete fotoğraf ve video ekler (`/sohbet?yetenek=medya1`; akış `MIMARI.md` "Medya", güvenlik `GUVENLIK.md` "Medya ekleri"). Servis tarafında iki şey gerekir: ffmpeg/ffprobe (yoksa medya kapalıdır) ve isteğe bağlı whisper modeli (yoksa video dökümsüz, yalnız karelerle gider).

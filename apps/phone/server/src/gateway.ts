@@ -22,6 +22,8 @@ import {
   GOZLEM_AZAMI_CERCEVE,
   KAPSAM_ESLESTIRME_KANALI,
   OZET_AZAMI_CERCEVE,
+  VESTIYER_AZAMI_CERCEVE,
+  VESTIYER_SINIRLARI,
   kanalKapsamdaMi,
   kimlikImzaMetni,
   olayiYetenegeGoreYansit,
@@ -51,6 +53,8 @@ import { gozlemKanaliKur } from "./gateway-gozlem.ts";
 import type { GozlemKanali } from "./gateway-gozlem.ts";
 import { ozetKanaliKur } from "./gateway-ozet.ts";
 import type { OzetKanali } from "./gateway-ozet.ts";
+import { vestiyerKanaliKur } from "./gateway-vestiyer.ts";
+import type { VestiyerKanali } from "./gateway-vestiyer.ts";
 import { gatewayMedyaKur, medyaIsterMi, welcomeYetenekleri } from "./gateway-medya.ts";
 import type { GatewayMedya } from "./gateway-medya.ts";
 import type {
@@ -259,6 +263,7 @@ export const gatewayKur: GatewayFabrikasi = ({
   medya,
   gozlem,
   ozet,
+  vestiyer,
   cihaz,
   kilit,
   sistem,
@@ -353,6 +358,7 @@ export const gatewayKur: GatewayFabrikasi = ({
     ajandaKanali?.yetkiYokla();
     gozlemKanali?.yetkiYokla();
     ozetKanali?.yetkiYokla();
+    vestiyerKanali?.yetkiYokla();
   };
 
   // ------------------------------------------------------------------------------------------
@@ -692,6 +698,12 @@ export const gatewayKur: GatewayFabrikasi = ({
       ? null
       : ozetKanaliKur({ depo, ozet, anahtar, rastgele, saat, zamanlayici, gunluk, elSikismaMs: EL_SIKISMA_MS, uzakIzinli });
 
+  // Turne T2: `/vestiyer` kanalı. Bağımlılık yoksa hiç kurulmaz; yol dinlenmez (eski istemci HTTP 404 alır).
+  const vestiyerKanali: VestiyerKanali | null =
+    vestiyer === undefined
+      ? null
+      : vestiyerKanaliKur({ depo, vestiyer, anahtar, rastgele, saat, zamanlayici, gunluk, elSikismaMs: VESTIYER_SINIRLARI.KIMLIK_MS, uzakIzinli });
+
   // Medya dalgası: `medya` yoksa hiç kurulmaz; o zaman `media_*` `yetkisiz`, `ekler` `gecersiz_mesaj` olur.
   const medyaYolu: GatewayMedya | null =
     medya === undefined ? null : gatewayMedyaKur({ medya, gunluk, baglantilar: sohbetBaglantilari });
@@ -952,6 +964,12 @@ export const gatewayKur: GatewayFabrikasi = ({
       else ozetKanali.baglantiAl(b);
       return;
     }
+    if (b.yol === "/vestiyer") {
+      // Savunma: `vestiyer` yokken yol dinlenmez; yine de gelirse çerçeve işlenmez.
+      if (vestiyerKanali === null) b.kapat(1008, "kanal_desteklenmiyor");
+      else vestiyerKanali.baglantiAl(b);
+      return;
+    }
     const g: Baglanti = {
       b,
       kanal: b.yol === "/sohbet" ? "sohbet" : "cihaz",
@@ -993,6 +1011,7 @@ export const gatewayKur: GatewayFabrikasi = ({
           ...(ajandaKanali !== null && { "/ajanda": AJANDA_AZAMI_CERCEVE.KANAL }),
           ...(gozlemKanali !== null && { "/gozlem": GOZLEM_AZAMI_CERCEVE.YUKARI }),
           ...(ozetKanali !== null && { "/ozet": OZET_AZAMI_CERCEVE.YUKARI }),
+          ...(vestiyerKanali !== null && { "/vestiyer": VESTIYER_AZAMI_CERCEVE.YUKARI }),
         },
         kimlikOncesiAzamiBayt: KIMLIK_ONCESI_AZAMI_BAYT,
         ipBasinaAzamiBaglanti: IP_BASINA_AZAMI_BAGLANTI,
@@ -1058,6 +1077,7 @@ export const gatewayKur: GatewayFabrikasi = ({
       ajandaKanali?.kapat();
       gozlemKanali?.kapat();
       ozetKanali?.kapat();
+      vestiyerKanali?.kapat();
       const eski = sunucu;
       sunucu = null;
       dinlenenAdres = null;
