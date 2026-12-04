@@ -70,7 +70,8 @@ object MesajOkuyucu {
     private const val BUYUK_METIN = "android.bigText"
     private const val KATEGORI_MESAJ = "msg"
 
-    private val KOD = Regex("(^|[^\\p{L}])(kod|şifre|sifre|parola|otp|doğrulama|dogrulama)")
+    // Locale.ROOT ile küçültülür: "İ" -> "i" + U+0307 (birleşik nokta), "I" -> "i"; ikisi de burada karşılanır.
+    private val KOD = Regex("(^|[^\\p{L}])(kod|[şs][iı]̇?fre|parola|otp|do[ğg]rulama)")
     private val NUMARA = Regex("^[+0-9()\\-. ]{5,}$")
 
     @JvmStatic

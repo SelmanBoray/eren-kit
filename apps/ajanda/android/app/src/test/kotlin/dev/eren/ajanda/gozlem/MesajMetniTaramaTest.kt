@@ -155,8 +155,42 @@ class MesajMetniTaramaTest {
         assertEquals(emptyList<String>(), bulunanlar(IZ))
     }
 
+    /**
+     * Grupta gönderenlerin adı ve kişi anahtarı saklanmaz (§4.8 "Gruptaki gönderenlerin adları: Hayır"); kod iletisinin
+     * metni de izi de yazılmaz. Grubun adı (izinli) yazılır: tarama dosyayı görüyor.
+     */
+    @Test
+    fun grupGonderenininAdiVeKodIletisiHicbirYerdeKalmaz() {
+        val d = Robolectric.buildService(BildirimDinleyici::class.java).create().get()
+        d.onListenerConnected()
+        bekle()
+        MesajPlanlari.ac(u, true)
+        val simdi = System.currentTimeMillis()
+        val ben = Person.Builder().setName("Ben").setKey("ben").build()
+        val uye = Person.Builder().setName("$GONDEREN Kurgu").setKey("anahtar-$GONDEREN").build()
+        val stil = Notification.MessagingStyle(ben).setGroupConversation(true).setConversationTitle("Kurgu Grup")
+            .addMessage(Notification.MessagingStyle.Message("cumartesi 20:00'de sinema? $IZ", simdi - 120_000L, uye))
+            .addMessage(Notification.MessagingStyle.Message("ŞİFRENİZ 482913 $IZ yarın 10:30'a kadar", simdi - 60_000L, uye))
+        val n = Notification.Builder(u, "kanal").setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("Kurgu Grup")
+            .setCategory(Notification.CATEGORY_MESSAGE).setStyle(stil).build()
+        @Suppress("DEPRECATION")
+        d.onNotificationPosted(StatusBarNotification("com.ornek.mesaj", "com.ornek.mesaj", 7, null, Process.myUid(), 0, 0, n, Process.myUserHandle(), simdi), null)
+        bekle()
+        val fisler = defter().fisler(System.currentTimeMillis())
+        assertTrue("grup fişi çıkmalı: $fisler", fisler.any { it.konusmaAdi == "Kurgu Grup" && it.grup })
+        assertTrue("kod iletisi tanıyıcıya verilmez", fisler.none { "10:30" in it.ifade })
+        assertTrue("tarama grubun adını buluyor", bulunanlar("Kurgu Grup").isNotEmpty())
+        assertEquals(emptyList<String>(), bulunanlar(GONDEREN))
+        assertEquals(emptyList<String>(), bulunanlar(IZ))
+        assertEquals(emptyList<Any>(), gunlukte(GONDEREN))
+        assertEquals("izler yalnız kod olmayan ileti için", 1, Gozlem.motor(u).depo.tablo(MesajPlanDefteri.IZLER).size)
+    }
+
     private companion object {
         /** İletilere konan ayırt edici sözcük (uydurma). */
         const val IZ = "ZIRVELIMON"
+
+        /** Gruptaki gönderenin adına konan ayırt edici sözcük (uydurma). */
+        const val GONDEREN = "KAYISIPESTIL"
     }
 }
