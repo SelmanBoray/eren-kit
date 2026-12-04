@@ -1,6 +1,6 @@
 //! Dil bağımsız vektör düzeneği (`harness = false`): `apps/phone/protocol/vektorler/` altındaki
 //! `ajanda-mesaj.json`, `ajanda-mesaj-v3.json`, `ajanda-kurallar.json`, `ajanda-surum.json`, `ajanda-v3.json`,
-//! `ajanda-liste-birlesimi.json` ve `ajanda-ret-kurali.json`'ın HER bölümünü Rust uygulamasına karşı çalıştırır
+//! `ajanda-liste-birlesimi.json`, `ajanda-ret-kurali.json` ve `ajanda-bildirim.json`'ın HER bölümünü Rust uygulamasına karşı çalıştırır
 //! (servisin işi olan bölümler, `liste.taban` ve `liste.konum_kapisi`, tanınır ve devredilmiş sayılır). Dosyalar kopyalanmaz; yol
 //! `AJANDA_VEKTOR_DIZINI` ile değiştirilebilir.
 //!
@@ -941,6 +941,130 @@ fn esitleme(v: &Value) -> Bolum {
     b
 }
 
+// Bölümler: bildirim yolu (`ajanda-bildirim.json`)
+
+fn bildirim_sabitleri(v: &Value) -> Vec<Bolum> {
+    use model::bildirim as bl;
+    let mut y = Bolum::yeni("bildirim.yetenek", "Z6 (model)");
+    y.dene("ad", || esit("yetenek", json!(bl::AJANDA_BILDIRIM_YETENEGI), v["yetenek"].clone()));
+    y.dene("bilinen adlarda", || esit("AJANDA_YETENEKLERI", model::alan::AJANDA_YETENEKLERI.contains(&bl::AJANDA_BILDIRIM_YETENEGI), true));
+    let mut s = Bolum::yeni("bildirim.sabitler", "Z6 (model)");
+    let girdi_yollari: Vec<&str> = model::GirdiYolu::HEPSI.iter().map(|g| g.ad()).collect();
+    let tablo = json!({
+        "aciklama_oneki": bl::AJANDA_BILDIRIM_ACIKLAMA_ONEKI,
+        "tekil_kapsami": bl::AJANDA_BILDIRIM_TEKIL_KAPSAMI,
+        "es_kurali": bl::AJANDA_BILDIRIM_ES_KURALI,
+        "eski_oturum": bl::AJANDA_BILDIRIM_ESKI_OTURUMU,
+        "girdi_yollari": girdi_yollari,
+    });
+    for (k, d) in tablo.as_object().expect("tablo").clone() {
+        s.dene(&k, || esit(&k, Some(&d), v["sabitler"].get(&k)));
+    }
+    s.dene("anahtarlar", || esit("anahtar sayısı", v["sabitler"].as_object().map(|o| o.len()), Some(5)));
+    let mut n = Bolum::yeni("bildirim.sinirlar", "Z6 (model)");
+    let sinir = json!({
+        "BASLIK": bl::sinirlar::BASLIK, "ACIKLAMA": bl::sinirlar::ACIKLAMA, "IFADE": bl::sinirlar::IFADE,
+        "HATIRLATMA_ADET": bl::sinirlar::HATIRLATMA_ADET,
+    });
+    n.dene("sinirlar", || esit("sinirlar", sinir, v["sinirlar"].clone()));
+    vec![y, s, n]
+}
+
+fn bildirim_kaynagi(v: &Value) -> Bolum {
+    let mut b = Bolum::yeni("bildirim.kaynak", "Z6 (model)");
+    for o in dizi(v, "kaynak") {
+        b.dene(&ad(&o), || match (model::AjandaKaynagi::oku(&o["kaynak"], ""), mantik(&o, "gecerli")) {
+            (Ok(_), true) => Ok(()),
+            (Ok(_), false) => Err("kabul edildi".into()),
+            (Err(h), true) => Err(format!("reddedildi: {} {}", h.yol, h.neden)),
+            (Err(h), false) => esit("yol", Some(h.yol.as_str()), o["yol"].as_str()),
+        });
+    }
+    b
+}
+
+/// `ekle`/`ekle_v2`: telefonun `ekle` işlemi o sürümün şemasıyla. Geçersizse ve vektör yol veriyorsa ilk ihlalin
+/// yolu (yolsuz: katı şemanın fazla alanı; Rust kendi yolunu verir).
+fn bildirim_eklemesi(v: &Value, anahtar: &str, surum: Surum) -> Bolum {
+    let mut b = Bolum::yeni(&format!("bildirim.{anahtar}"), "Z6 (model)");
+    for o in dizi(v, anahtar) {
+        b.dene(&ad(&o), || match (model::AjandaIslem::oku_surum(&o["islem"], "", surum), mantik(&o, "gecerli")) {
+            (Ok(_), true) => Ok(()),
+            (Ok(_), false) => Err("kabul edildi".into()),
+            (Err(h), true) => Err(format!("reddedildi: {} {}", h.yol, h.neden)),
+            (Err(h), false) => match o["yol"].as_str() {
+                Some(yol) => esit("yol", h.yol.as_str(), yol),
+                None => Ok(()),
+            },
+        });
+    }
+    b
+}
+
+fn bildirim_kipi(v: &Value) -> Bolum {
+    let mut b = Bolum::yeni("bildirim.kip", "Z6 (model)");
+    for o in dizi(v, "kip") {
+        b.dene(&ad(&o), || {
+            let g = &o["baglam"];
+            let yetenekler: Option<Vec<String>> =
+                g["yetenekler"].as_array().map(|a| a.iter().map(|s| s.as_str().expect("ad").to_string()).collect());
+            let k = model::ajanda_bildirim_kipi(metin(g, "kip") == "yerel", yetenekler.as_deref());
+            esit("kip", k.ad(), metin(&o, "kip_sonucu"))
+        });
+    }
+    b
+}
+
+/// `ajandaAsagiYetenege(girdi, yetenekler)` sonra `ajandaAsagiSurume(_, surum)`.
+fn bildirim_asagi_uyarlama(v: &Value) -> Bolum {
+    let mut b = Bolum::yeni("bildirim.asagi_uyarlama", "Z6 (servis kuralı)");
+    for o in dizi(v, "asagi_uyarlama") {
+        b.dene(&ad(&o), || {
+            let girdi = &o["girdi"];
+            let kaynak = girdi["v"].as_i64().and_then(Surum::coz).ok_or("girdinin sürümü desteklenmiyor")?;
+            let hedef = o["surum"].as_i64().and_then(Surum::coz).ok_or("hedef sürüm desteklenmiyor")?;
+            let m = AjandaAsagi::oku(girdi, kaynak).map_err(|h| format!("girdi şemadan geçmedi: {} {}", h.yol, h.neden))?;
+            let yetenekler: Vec<String> = dizi(&o, "yetenekler").iter().map(|s| s.as_str().expect("ad").to_string()).collect();
+            let c = model::ajanda_asagi_surume(&model::ajanda_asagi_yetenege(&m, &yetenekler), hedef)
+                .map_err(|h| format!("reddedildi: {} {:?}", h.kod.ad(), h.yollar))?;
+            esit("çıktı", &c, &o["cikti"])
+        });
+    }
+    b
+}
+
+fn bildirim_kullanici_emri(v: &Value) -> Bolum {
+    let mut b = Bolum::yeni("bildirim.kullanici_emri", "Z6 (model)");
+    for o in dizi(v, "kullanici_emri") {
+        b.dene(&ad(&o), || {
+            let y = yazar_oku(&o["yazar"]);
+            esit("emir", model::kullanici_emri_mi(y.yol, y.tur_kokeni), mantik(&o, "emir"))?;
+            esit("otomasyon", model::otomasyon_mu(y.yol), mantik(&o, "otomasyon"))
+        });
+    }
+    b
+}
+
+fn bildirim_bolumleri(v: &Value) -> Vec<Bolum> {
+    let mut l = bildirim_sabitleri(v);
+    let mut kesisim = yetenek_kesisimi(v);
+    kesisim.ad = "bildirim.yetenek_kesisimi".into();
+    let mut tekil = tekil_karar(v);
+    tekil.ad = "bildirim.tekil_karar".into();
+    l.extend([
+        bildirim_kaynagi(v),
+        bildirim_eklemesi(v, "ekle", Surum::V3),
+        bildirim_eklemesi(v, "ekle_v2", Surum::V2),
+        bildirim_kipi(v),
+        kesisim,
+        bildirim_asagi_uyarlama(v),
+        bildirim_kullanici_emri(v),
+        tekil,
+        birlestirme_bolumu(v, "birlestirme", "bildirim.birlestirme", "Z6 (R2)"),
+    ]);
+    l
+}
+
 fn main() {
     // `Yazilmadi` paniklerini sessiz geç (BEKLİYOR sayılır); ötekiler her zamanki gibi yazılsın.
     let onceki = std::panic::take_hook();
@@ -958,6 +1082,7 @@ fn main() {
     let v3 = dosya_oku("ajanda-v3.json");
     let liste = dosya_oku("ajanda-liste-birlesimi.json");
     let ret = dosya_oku("ajanda-ret-kurali.json");
+    let bildirim = dosya_oku("ajanda-bildirim.json");
 
     let mut bolumler = vec![
         mesaj_bolumu(&mesaj, "mesaj", "asagi"),
@@ -991,6 +1116,7 @@ fn main() {
     bolumler.extend([hp, hk, ornek_durumu(&kurallar), kuyruk_karari(&kurallar), esitleme(&kurallar)]);
     bolumler.extend([gun_hatirlatmasi(&kurallar), gece_teyidi(&kurallar)]);
     bolumler.extend([liste_sabitleri(&liste), liste_birlesimi(&liste), liste_tabani(&liste), konum_kapisi(&liste), liste_korunan_alanlar(&liste), ret_kurali(&ret)]);
+    bolumler.extend(bildirim_bolumleri(&bildirim));
 
     // Dosyada düzeneğin tanımadığı bölüm kalmasın (sözleşmeye eklenen bölüm sessizce atlanmasın).
     let bilinen_mesaj = ["aciklama", "surum", "asagi", "yukari"];
@@ -1011,6 +1137,10 @@ fn main() {
         "konum_kapisi",
     ];
     let bilinen_ret = ["aciklama", "surum", "desen", "kurallar", "asagi", "uyarlama"];
+    let bilinen_bildirim = [
+        "aciklama", "surum", "yetenek", "sabitler", "sinirlar", "kaynak", "ekle", "ekle_v2", "kip", "yetenek_kesisimi",
+        "asagi_uyarlama", "kullanici_emri", "tekil_karar", "birlestirme",
+    ];
     let mut tanimsiz: Vec<String> = Vec::new();
     for (dosya, bilinen, ad) in [
         (&mesaj, &bilinen_mesaj[..], "ajanda-mesaj.json"),
@@ -1020,6 +1150,7 @@ fn main() {
         (&v3, &bilinen_v3[..], "ajanda-v3.json"),
         (&liste, &bilinen_liste[..], "ajanda-liste-birlesimi.json"),
         (&ret, &bilinen_ret[..], "ajanda-ret-kurali.json"),
+        (&bildirim, &bilinen_bildirim[..], "ajanda-bildirim.json"),
     ] {
         for k in dosya.as_object().expect("vektör dosyası nesne").keys() {
             if !bilinen.contains(&k.as_str()) {
@@ -1036,6 +1167,7 @@ fn main() {
         ("ajanda-v3.json", &v3, Some(Surum::V3)),
         ("ajanda-liste-birlesimi.json", &liste, Some(Surum::V3)),
         ("ajanda-ret-kurali.json", &ret, Some(Surum::V3)),
+        ("ajanda-bildirim.json", &bildirim, Some(Surum::V3)),
     ] {
         match dosya_surumu(dosya) {
             Some(s) if beklenen.is_none_or(|b| b == s) => {}

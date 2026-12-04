@@ -54,7 +54,7 @@ use crate::kopru::tipler::{CalismaKipi, GecisNedeni, GecisOzeti, GecmisSayfasi, 
 use crate::model::sinirlar::ajanda::{GECMIS_SAYFA, KAYIT_ADET};
 use crate::model::{
     AjandaGecmisGirdisi, AjandaIslem, AjandaKaydi, AjandaParca, AjandaRetNedeni, AjandaYazar, AjandaZamani, Alan,
-    GirdiYolu, Hatirlatma, KayitDurumu, KaynakYolu, KuyrukRetNedeni, OrnekDurumu, TurKokeni, V3Alanlari, V3Degisikligi,
+    GirdiYolu, Hatirlatma, KayitDurumu, KaynakYolu, KuyrukRetNedeni, OrnekDurumu, V3Alanlari, V3Degisikligi,
     ajanda_bolge_yeri_degisir_mi,
 };
 
@@ -277,7 +277,7 @@ impl Motor {
         let yazan = yazar(&islem);
         let yazar = AjandaYazar {
             yol: yazan.yol,
-            tur_kokeni: TurKokeni::Insan,
+            tur_kokeni: yazan.tur_kokeni,
             device_id: Some(b.device_id.clone()),
             sohbet_id: None,
             oturum_id: None,
@@ -1345,7 +1345,7 @@ fn sayi(n: i64) -> i32 {
 #[cfg(test)]
 mod testler {
     use super::*;
-    use crate::model::AjandaOrnegi;
+    use crate::model::{AjandaOrnegi, TurKokeni};
     use serde_json::json;
 
     fn kayit(degistir: impl FnOnce(&mut serde_json::Value)) -> AjandaKaydi {

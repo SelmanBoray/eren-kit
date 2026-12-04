@@ -25,13 +25,17 @@ sabit_liste! {
 }
 
 sabit_liste! {
-    /// Kaydın doğduğu ya da değişikliğin geldiği yol.
-    KaynakYolu { SohbetAraci = "sohbet_araci", PcAraci = "pc_araci", ArkaPlan = "arka_plan", SesliNot = "sesli_not", Elle = "elle" }
+    /// Kaydın doğduğu ya da değişikliğin geldiği yol. `Bildirim`: telefonun bir mesaj bildiriminde tanıdığı
+    /// planı kendiliğinden eklemesi (`docs/AJANDA.md` "Bildirim yolu"; `model::bildirim`). Otomasyondur.
+    KaynakYolu {
+        SohbetAraci = "sohbet_araci", PcAraci = "pc_araci", ArkaPlan = "arka_plan", SesliNot = "sesli_not", Elle = "elle",
+        Bildirim = "bildirim",
+    }
 }
 
 sabit_liste! {
-    /// `INSAN_YOLLARI`: uygulamanın `ekle` işleminin `girdi_yolu`.
-    GirdiYolu { Elle = "elle", SesliNot = "sesli_not" }
+    /// `CIHAZ_YOLLARI`: uygulamanın `ekle` işleminin `girdi_yolu` (insan yolları ve, yalnız v3'te, `bildirim`).
+    GirdiYolu { Elle = "elle", SesliNot = "sesli_not", Bildirim = "bildirim" }
 }
 
 sabit_liste! { TurKokeni { Insan = "insan", Sentetik = "sentetik" } }
@@ -58,6 +62,15 @@ impl GirdiYolu {
         match self {
             GirdiYolu::Elle => KaynakYolu::Elle,
             GirdiYolu::SesliNot => KaynakYolu::SesliNot,
+            GirdiYolu::Bildirim => KaynakYolu::Bildirim,
+        }
+    }
+
+    /// Girdi yolunun yazarı (`tur_kokeni`): insan yolları `insan`, `bildirim` `sentetik` (servis `islemCalistir`).
+    pub fn tur_kokeni(self) -> TurKokeni {
+        match self {
+            GirdiYolu::Elle | GirdiYolu::SesliNot => TurKokeni::Insan,
+            GirdiYolu::Bildirim => TurKokeni::Sentetik,
         }
     }
 }
@@ -173,8 +186,21 @@ impl AjandaKaynagi {
             if self.sohbet_id.is_some() || self.oturum_id.is_some() || self.kaynak_msg_id.is_some() {
                 return Err(("yol", "insan yolunda sohbet ve oturum alanı yok"));
             }
+        } else if self.yol == KaynakYolu::Bildirim {
+            if self.device_id.is_none() {
+                return Err(("device_id", "bildirim yolunda device_id zorunlu"));
+            }
+            if self.tur_kokeni != TurKokeni::Sentetik {
+                return Err(("tur_kokeni", "bildirim yolu sentetiktir"));
+            }
+            if self.sohbet_id.is_some() || self.oturum_id.is_some() || self.kaynak_msg_id.is_some() {
+                return Err(("yol", "bildirim yolunda sohbet ve oturum alanı yok"));
+            }
+            if self.alinti.is_some() {
+                return Err(("alinti", "bildirim yolunda alıntı yok"));
+            }
         } else if self.device_id.is_some() {
-            return Err(("device_id", "device_id yalnız insan yolunda"));
+            return Err(("device_id", "device_id yalnız telefon yollarında"));
         }
         match self.yol {
             KaynakYolu::SohbetAraci if self.sohbet_id.is_none() => return Err(("sohbet_id", "sohbet_araci sohbet_id ister")),

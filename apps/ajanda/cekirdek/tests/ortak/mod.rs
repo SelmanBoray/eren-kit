@@ -679,6 +679,14 @@ impl SahtePc {
                 guncelleme_ms: simdi,
                 v3: v3.clone(),
             };
+            // Bildirim yolu (servis `ajandaKur` `ekle`): sentetik köken, alan izi yok, tekil anahtar.
+            let k = if matches!(girdi_yolu, ajanda_cekirdek::model::GirdiYolu::Bildirim) {
+                let anahtar = ajanda_cekirdek::kural::tekil::ajanda_bildirim_tekil_anahtari(g.tur, &g.baslik, g.zaman.as_ref());
+                let kaynak = AjandaKaynagi { tur_kokeni: TurKokeni::Sentetik, tekil_anahtar: Some(anahtar), ..k.kaynak };
+                AjandaKaydi { elle_alanlar: vec![], kaynak, ..k }
+            } else {
+                k
+            };
             let k = self.yaz(k, simdi, T::Ekle, yazar);
             return (Sonuc::ok(&kayit_id, Some(k.revizyon)), Some(k));
         }

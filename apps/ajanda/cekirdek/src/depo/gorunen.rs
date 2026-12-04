@@ -163,6 +163,18 @@ impl Depo {
         satirlar.map(|s| s.and_then(|(json, bekleyen)| satir_oku(&json, bekleyen))).collect()
     }
 
+    /// Kaynağının tekil anahtarı `anahtar` olan görünen kayıtlar, her halde (açık, bitmiş, iptal, taslak,
+    /// mezar taşı), oluşturma sırasıyla (servis `ajandaTekilEsler`; bildirim yolunun eş kuralı). Dizinsiz tarama:
+    /// yalnız bildirim eklemesinde çağrılır, kayıt adedi `KAYIT_ADET` ile sınırlıdır.
+    pub fn gorunen_tekil_esler(&self, anahtar: &str) -> rusqlite::Result<Vec<AjandaKaydi>> {
+        let mut sorgu = self.baglanti.prepare_cached(
+            "SELECT json, bekleyen FROM gorunen WHERE json_extract(json, '$.kaynak.tekil_anahtar') = ?1
+             ORDER BY olusturma_ms, kayit_id",
+        )?;
+        let satirlar = sorgu.query_map(params![anahtar], |r| Ok((r.get::<_, String>(0)?, r.get::<_, bool>(1)?)))?;
+        satirlar.map(|s| s.and_then(|(json, bekleyen)| satir_oku(&json, bekleyen).map(|g| g.kayit))).collect()
+    }
+
     /// Hatırlatması kurulabilecek kayıtlar (`hatirlatma_etkin_mi` doğru): alarm planı (R3) bunları okur.
     pub fn etkin_kayitlar(&self) -> rusqlite::Result<Vec<AjandaKaydi>> {
         let mut sorgu = self.baglanti.prepare("SELECT json, bekleyen FROM gorunen WHERE etkin = 1 ORDER BY kayit_id")?;

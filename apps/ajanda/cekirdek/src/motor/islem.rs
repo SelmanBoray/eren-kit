@@ -249,6 +249,9 @@ impl Motor {
     /// `ekle`, v3 alanlarıyla (`ret_duzelt`; `v3` kurallardan geçmiş olmalı).
     fn ekle_v3(&mut self, o: &Ortam, e: &mut Etkiler, govde: KayitGovdesi, v3: V3Alanlari, girdi_yolu: GirdiYolu) -> Result<String, CekirdekHatasi> {
         let govde = govdeyi_hazirla(govde)?;
+        if girdi_yolu == GirdiYolu::Bildirim {
+            self.bildirim_eklemesini_denetle(&govde, &v3)?;
+        }
         // Güvenli rastgelede çakışma beklenmez; yine de var olan kimlik asla yeniden verilmez.
         let mut kayit_id = Motor::yeni_kimlik(o, "k_")?;
         while self.depo.gorunen_ham(&kayit_id)?.is_some()

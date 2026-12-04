@@ -516,7 +516,8 @@ fn liste_birlesimi_sunulmazsa_liste_degisikligi_kapali() {
     let mut h = Hat::yeni("liste-kapi");
     h.pc.sunulan_yetenekler = vec![];
     let a = atilip_v3e_gecilen(&mut h, ekler(vec![ek(1)]));
-    assert_eq!(h.pc.hello_yetenekleri.last(), Some(&Some(vec!["liste_birlesimi".to_string()])), "istemci ister");
+    let istenen = vec!["bildirim_yolu".to_string(), "liste_birlesimi".to_string()];
+    assert_eq!(h.pc.hello_yetenekleri.last(), Some(&Some(istenen)), "istemci ister");
     assert!(h.c.baglanti_yetenekleri().unwrap().yetenekler.is_empty());
     for s in [
         h.c.ertelenen_geri_al("i_v3".into()).map(|_| ()),

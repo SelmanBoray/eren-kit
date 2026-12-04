@@ -19,6 +19,7 @@
 
 pub(crate) mod alarm;
 mod aktarma;
+mod bildirim;
 pub(crate) mod birlestirme;
 mod eslesme;
 mod islem;

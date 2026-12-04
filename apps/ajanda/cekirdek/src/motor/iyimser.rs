@@ -70,7 +70,19 @@ pub(crate) fn yazar(islem: &AjandaIslem) -> YazarKimligi {
         AjandaIslem::Ekle { girdi_yolu, .. } => girdi_yolu.yol(),
         _ => KaynakYolu::Elle,
     };
-    YazarKimligi { yol, tur_kokeni: TurKokeni::Insan }
+    // `bildirim` sentetiktir (servis: `tur_kokeni: yol === "bildirim" ? "sentetik" : "insan"`).
+    let tur_kokeni = if yol == KaynakYolu::Bildirim { TurKokeni::Sentetik } else { TurKokeni::Insan };
+    YazarKimligi { yol, tur_kokeni }
+}
+
+/// Bildirim eklemesinin doğumu (servis `ajandaKur` `ekle`, `docs/AJANDA.md` "Bildirim yolu"): emir değildir, alan
+/// izi bırakmaz (`elle_alanlar` boş), kaynak `{yol: bildirim, tur_kokeni: sentetik, device_id, tekil_anahtar}`;
+/// tek istisna taslak doğmamasıdır (`eklenen_kayit` zaten `taslak: false` kurar).
+fn bildirim_dogumu(mut k: AjandaKaydi) -> AjandaKaydi {
+    k.elle_alanlar.clear();
+    k.kaynak.tur_kokeni = TurKokeni::Sentetik;
+    k.kaynak.tekil_anahtar = Some(crate::kural::tekil::ajanda_bildirim_tekil_anahtari(k.tur, &k.baslik, k.zaman.as_ref()));
+    k
 }
 
 /// Servisin elle eklemede kurduğu kayıt (revizyon 1; `elle_alanlar` verilen alanlar, `durum` hariç, kanonik
@@ -145,7 +157,10 @@ pub(crate) fn islem_uygula(onceki: Option<&AjandaKaydi>, islem: &AjandaIslem, ts
             // Servis zaten uyguladı (kayıt sonuçtan önce geldi) ya da kimlik çakışıyor: gerçek olan kalır.
             Some(_) => Uygulama::Ret(AjandaRetNedeni::KimlikCakisiyor),
             None => {
-                let k = eklenen_kayit(kayit_id, govde, v3, girdi_yolu.yol(), ts, b);
+                let mut k = eklenen_kayit(kayit_id, govde, v3, girdi_yolu.yol(), ts, b);
+                if k.kaynak.yol == KaynakYolu::Bildirim {
+                    k = bildirim_dogumu(k);
+                }
                 if k.gecerli_mi().is_ok() { Uygulama::Yeni(Box::new(k)) } else { Uygulama::Ret(AjandaRetNedeni::TutarsizKayit) }
             }
         };

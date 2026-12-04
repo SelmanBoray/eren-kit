@@ -14,6 +14,7 @@
 pub mod json;
 
 pub mod alan;
+pub mod bildirim;
 pub mod cerceve;
 pub mod eslesme;
 pub mod islem;
@@ -31,6 +32,7 @@ pub use alan::{
     V3Degisikligi, ajanda_bolge_anahtari, ajanda_bolge_yeri_degisir_mi, ajanda_url_alan_adi, ajanda_url_gecerli_mi,
     ajanda_yetenek_kesisimi,
 };
+pub use bildirim::{BildirimKipi, ajanda_asagi_yetenege, ajanda_bildirim_ihlalleri, ajanda_bildirim_kipi};
 pub use cerceve::{
     AjandaAsagi, AjandaRevIzi, AjandaYukari, CozumHatasi, CozumKodu, ajanda_asagi_coz_surum, ajanda_asagi_surume,
     ajanda_yukari_coz_surum,

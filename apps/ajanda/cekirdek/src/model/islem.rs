@@ -322,8 +322,17 @@ impl AjandaIslem {
                 let govde = KayitGovdesi::alanlari_oku(&mut n)?;
                 let v3 = V3Alanlari::alanlari_oku(&mut n, s)?;
                 let girdi_yolu = n.zorunlu("girdi_yolu", GirdiYolu::oku)?;
+                // `bildirim` yalnız v3'ün `girdi_yolu`'dur (`CIHAZ_YOLLARI`; v2 `INSAN_YOLLARI`).
+                if girdi_yolu == GirdiYolu::Bildirim && !s.v3_mu() {
+                    return hata(&n.alan_yolu("girdi_yolu"), "kapalı listede yok");
+                }
                 let kural = zaman_kurallari(govde.zaman.as_ref(), govde.tekrar.as_ref()).and_then(|()| v3.kurallar());
                 if let Err((alan, neden)) = kural {
+                    return hata(&n.alan_yolu(alan), neden);
+                }
+                if girdi_yolu == GirdiYolu::Bildirim
+                    && let Some((alan, neden)) = super::bildirim::ajanda_bildirim_ihlalleri(&govde, &v3).into_iter().next()
+                {
                     return hata(&n.alan_yolu(alan), neden);
                 }
                 AjandaIslem::Ekle { kayit_id, govde, v3, girdi_yolu }
