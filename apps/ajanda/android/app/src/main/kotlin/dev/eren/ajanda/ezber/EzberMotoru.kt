@@ -52,6 +52,11 @@ fun interface EzberHamVerisi {
  * - "Kulis geçmişini sil" ve bir kaynağın silinmesi: gözlem motoru `GozlemMotoru.kaynagiSil`'de [kaynakSilindi]'yi
  *   çağırır (Android'de `Gozlem.motor` kurulurken bağlanır; ekranın ayrıca bir şey çağırması gerekmez).
  * - Medya adlarının saklama süresi dolunca: madde sonraki hesapta çıkmaz; "Doğru" işareti maddesiyle düşer.
+ * - Hassas tür ([MaddeTuru.hassas]: `ilgi.arama`, sözcük taşır): sorguların 90 günü dolunca madde [durum]'da
+ *   gösterilmez ve sonraki hesapta çıkmaz; "Yanlış" maddeyi diskten de siler ([yanlis]); bilgisayar verisinin
+ *   silinmesi ("Kulis geçmişini sil" dahil) "Yanlış" işaretini de götürür; "Unut" sözcüğü taşıyan bütün sorguları
+ *   siler (`EzberGozlem.HamVeri`). Hassas madde telefondan çıkmaz: günlük özete, bildirime, pencere öğesine, gün
+ *   anlatısına girmez; sayfa sözcüğü yalnız kullanıcı isteyince açar.
  * - "Unut" ve "Ezberi sil": aşağıda.
  *
  * ## Yeni sinyal nasıl eklenir (Z3, Z8, Z10 …)
@@ -114,6 +119,8 @@ class EzberMotoru(
             if (h.tutan.tur in gizli) continue
             val kb = basi[h.tutan.kaynak]
             if (kb == null || kb.isAfter(h.tutan.dayanak.basGun)) continue
+            // Hassas madde (arama sözcüğü) sorgularının ömrünü aşmaz: dayanağı süresi dolan güne uzanıyorsa gösterilmez.
+            if (h.tutan.tur.hassas && h.tutan.dayanak.basGun.isBefore(EzberHesabi.hassasBasi(simdi.toLocalDate()))) continue
             val i = isaretler[ozet(a)]
             if (i != null && i.isaret == Isaret.YANLIS && simdiMs - i.ms < YANLIS_GUN * GUN_MS) continue
             val dogru = i != null && i.isaret == Isaret.DOGRU && dogruGecerli(i, h, simdi.zone)
@@ -153,6 +160,7 @@ class EzberMotoru(
             anahtar = t.anahtar, tur = t.tur, cumle = cumle, dayanakMetni = dayanak, altSatir = alt, dayanak = t.dayanak,
             hal = h.hal, isaret = if (ad != null && isaret == Isaret.YOK) Isaret.DUZELTILDI else isaret,
             ilkGun = h.ilkGun, sonGecisGun = h.sonGecisGun, cetele = t.cetele, nesneAdi = t.nesneAdi, kaynak = t.kaynak,
+            ortuluCumle = u?.ortuluCumle(t, gecmis, bugun),
         )
     }
 
@@ -179,8 +187,12 @@ class EzberMotoru(
         synchronized(this) {
             val hesapGunu = simdi.toLocalDate()
             val eskiIlk = depo.tablo(ILK)
+            val isr = isaretler()
+            // "Yanlış" denen hassas madde diske de yazılmaz (sözcük yalnız ham sorguda kalır; `yanlis`).
+            fun yanlisHassas(h: EzberHesabi.Hesaplanan): Boolean = h.tutan.tur.hassas &&
+                isr[ozet(h.anahtar)]?.let { it.isaret == Isaret.YANLIS && basMs - it.ms < YANLIS_GUN * GUN_MS } == true
             val maddeler = sonuc.maddeler
-                .filter { h -> h.anahtar !in araUnutlar && h.tutan.kaynak !in araSilinenler }
+                .filter { h -> h.anahtar !in araUnutlar && h.tutan.kaynak !in araSilinenler && !yanlisHassas(h) }
                 .map { h -> ilkGunuUzat(h, eskiIlk[h.anahtar], g.kaynakBasi) }
             depo.tabloYaz(ILK, maddeler.associate { it.anahtar to "${it.ilkGun}\t$hesapGunu" })
             val son = LinkedHashMap<String, String>()
@@ -254,9 +266,25 @@ class EzberMotoru(
     @Synchronized
     fun dogru(anahtar: String) = isaretYaz(anahtar, Isaret.DOGRU)
 
-    /** "Yanlış": madde [YANLIS_GUN] gün gösterilmez; ham veri silinmez. */
+    /**
+     * "Yanlış": madde [YANLIS_GUN] gün gösterilmez; ham veri silinmez. Hassas türde ([MaddeTuru.hassas], arama sözcüğü)
+     * ayrıca madde son hesaptan, ilk günlerden ve adlardan hemen silinir ve hesap onu yazmaz: sözcük diskte yalnız ham
+     * sorguda kalır. İşaretin süresi orada dayanağın son gününden sayılır: sorgular silindiğinde (90 gün) işaret de düşer.
+     * "Geri al" için satır yalnız bellekte tutulur.
+     */
     @Synchronized
-    fun yanlis(anahtar: String) = isaretYaz(anahtar, Isaret.YANLIS)
+    fun yanlis(anahtar: String) {
+        if (turu(anahtar)?.hassas != true) return isaretYaz(anahtar, Isaret.YANLIS)
+        val satir = depo.tablo(SON)[anahtar]
+        val simdi = saat()
+        val ms = satir?.let { coz(anahtar, it) }?.let { minOf(simdi.toInstant().toEpochMilli(), it.tutan.dayanak.sonGun.atStartOfDay(simdi.zone).toInstant().toEpochMilli()) }
+        isaretYaz(anahtar, Isaret.YANLIS, ms ?: simdi.toInstant().toEpochMilli())
+        if (satir != null) geriAlinacak[anahtar] = satir
+        for (tablo in listOf(SON, AD, ILK)) {
+            val t = depo.tablo(tablo)
+            if (anahtar in t) depo.tabloYaz(tablo, t - anahtar)
+        }
+    }
 
     /** İşareti kaldırır ("Yanlış"ın "Geri al"ı; "Doğru"yu geri çekmek). Düzeltilen ad kalır. */
     @Synchronized
@@ -264,7 +292,15 @@ class EzberMotoru(
         val t = depo.tablo(ISARET)
         val o = ozet(anahtar)
         if (o in t) depo.tabloYaz(ISARET, t - o)
+        // Hassas maddenin "Yanlış"ı geri alındı: bellekteki satır yerine döner (süreç öldüyse sonraki hesap yazar).
+        geriAlinacak.remove(anahtar)?.let { satir ->
+            val son = depo.tablo(SON)
+            if (anahtar !in son) depo.tabloYaz(SON, son + (anahtar to satir))
+        }
     }
+
+    /** Hassas maddenin "Yanlış"la silinen satırı, "Geri al" için; yalnız bellekte. Kilit: `this`. */
+    private val geriAlinacak = HashMap<String, String>()
 
     /**
      * "Düzelt": adlı nesnenin adını kullanıcının adıyla değiştirir; [ad] `null` ya da boşsa eski ad döner. Yalnız
@@ -300,6 +336,7 @@ class EzberMotoru(
         val sayi = n.tur?.let { hamVeri.nesneVerisi(it, n.ad, sil = true) } ?: 0
         val simdi = simdiMs()
         araUnutlar.add(anahtar)
+        geriAlinacak.remove(anahtar)
         val o = ozet(anahtar)
         val unut = depo.tablo(UNUT)
         val yeni = if (n.tur != null && hamVeri.kanitiSiler(n.tur)) unut - o else unut + (o to "$simdi\t${n.kaynak?.anahtar.orEmpty()}")
@@ -350,7 +387,11 @@ class EzberMotoru(
             if (kalan.size != t.size) depo.tabloYaz(ad, kalan)
         }
         val i = depo.tablo(ISARET)
-        val kalanIsaret = i.filterValues { v -> isaretCoz(v)?.let { !(it.isaret == Isaret.DOGRU && it.kaynak == k) } ?: false }
+        // Hassas türün (arama sözcüğü) "Yanlış"ı da gider: özet sözcükten türer, sorgularla birlikte silinir.
+        val kalanIsaret = i.filterValues { v ->
+            isaretCoz(v)?.let { !(it.isaret == Isaret.DOGRU && it.kaynak == k) && !(k == Kaynak.PC && it.tur?.hassas == true) } ?: false
+        }
+        if (k == Kaynak.PC) geriAlinacak.keys.removeAll { turu(it)?.hassas == true }
         if (kalanIsaret.size != i.size) depo.tabloYaz(ISARET, kalanIsaret)
         unutlar(saat(), kaynakBasi())
     }
@@ -364,6 +405,7 @@ class EzberMotoru(
     @Synchronized
     fun ezberiSil() {
         for (t in listOf(SON, ISARET, AD, ILK)) depo.tabloYaz(t, emptyMap())
+        geriAlinacak.clear()
     }
 
     // ---- iç ------------------------------------------------------------------------------------------------------
@@ -385,7 +427,9 @@ class EzberMotoru(
         val h = depo.tablo(SON)[anahtar]?.let { coz(anahtar, it) }
         val tur = h?.tutan?.tur ?: turu(anahtar)
         // Konuşmada nesne kimliktir (`konusma:k_…`; ad ham veride ayrı tabloda durur).
-        val ad = if (tur == MaddeTuru.ILGI_MEDYA || tur == MaddeTuru.KONUSMA) anahtar.substringAfter(':') else h?.tutan?.nesneAdi
+        // Sitede alan adı, aramada sözcük: ikisi de anahtarın kendisidir.
+        val anahtarNesne = tur == MaddeTuru.ILGI_MEDYA || tur == MaddeTuru.KONUSMA || tur == MaddeTuru.ILGI_SITE || tur == MaddeTuru.ILGI_ARAMA
+        val ad = if (anahtarNesne) anahtar.substringAfter(':') else h?.tutan?.nesneAdi
         return Nesne(tur, ad, h?.tutan?.kaynak, h != null)
     }
 
@@ -394,9 +438,9 @@ class EzberMotoru(
     /** "Doğru" bu koşuya verildi mi: koşu işaretin gününde zaten sürüyordu. */
     private fun dogruGecerli(i: IsaretKaydi, h: EzberHesabi.Hesaplanan, dilim: ZoneId): Boolean = !h.ilkGun.isAfter(gun(i.ms, dilim))
 
-    private fun isaretYaz(anahtar: String, i: Isaret) {
+    private fun isaretYaz(anahtar: String, i: Isaret, ms: Long = simdiMs()) {
         val n = nesne(anahtar)
-        val deger = listOf(i.kod, simdiMs().toString(), n.kaynak?.anahtar.orEmpty(), n.tur?.kod.orEmpty()).joinToString("\t")
+        val deger = listOf(i.kod, ms.toString(), n.kaynak?.anahtar.orEmpty(), n.tur?.kod.orEmpty()).joinToString("\t")
         depo.tabloYaz(ISARET, depo.tablo(ISARET) + (ozet(anahtar) to deger))
     }
 

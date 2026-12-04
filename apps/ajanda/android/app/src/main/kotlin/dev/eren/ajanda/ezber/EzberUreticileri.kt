@@ -60,6 +60,9 @@ interface EzberUretici {
     /** [cumle], hesabın günüyle ([bugun]): tarih söyleyen şablon başka yıldaki tarihe yılı ekler. Motor bunu çağırır. */
     fun cumle(t: Tutan, gecmis: Boolean, bugun: LocalDate): String = cumle(t, gecmis)
 
+    /** [MaddeTuru.hassas] türde cümlenin hassas sözü taşımayan hâli ([Madde.ortuluCumle]); öteki türlerde `null`. */
+    fun ortuluCumle(t: Tutan, gecmis: Boolean, bugun: LocalDate): String? = null
+
     /**
      * Aynı anahtarın daha eski bir değerlendirme günündeki sonucu ([eski]) bugünkü cümlenin ([yeni]) olgusunu mu
      * söylüyordu. Değilse "… beri" o güne uzanmaz ve o cümleye verilmiş "Doğru" bugünkünde görünmez. Varsayılan: evet
@@ -69,8 +72,9 @@ interface EzberUretici {
 }
 
 object EzberUreticileri {
-    /** Z1'in üreticileri: var olan kaynaklardan. */
-    val VARSAYILAN: List<EzberUretici> = listOf(RutinIsUretici, IlgiMedyaUretici, RitimUretici, DegisimUretici, KonusmaUretici)
+    /** Var olan kaynaklardan; bilgisayarın siteleri ve aramaları `PcIlgiUreticileri.kt`'de. */
+    val VARSAYILAN: List<EzberUretici> =
+        listOf(RutinIsUretici, IlgiMedyaUretici, IlgiSiteUretici, IlgiAramaUretici, RitimUretici, DegisimUretici, KonusmaUretici)
 }
 
 private val TR = Locale.forLanguageTag("tr")
