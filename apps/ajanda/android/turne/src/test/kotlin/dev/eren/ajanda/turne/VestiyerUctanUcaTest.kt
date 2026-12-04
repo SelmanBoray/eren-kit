@@ -704,6 +704,28 @@ class VestiyerUctanUcaTest {
         assertTrue(tb.alinanlar.last() is Icerik.Ayrilma)
     }
 
+    /** "Unut": silinen yuvanın henüz yollanmamış görünümü kuyrukta kalıp silmeden sonra tablete gitmez. */
+    @Test
+    fun silinenYuvaninBekleyenGorunumuGitmez() {
+        val t = telefon()
+        val tb = tablet()
+        bagla(t, tb)
+        eslesme.portYerine = kapaliPort()
+        t.sayfaKoy(gorunum("ezber/sayfa"))
+        t.sayfaKoy(gorunum("kulis/genel"))
+        t.sayfaKoy(SayfaIcerigi.GorunumSil(listOf("ezber/sayfa")))
+        assertEquals(2, t.baglar().single().bekleyenZarf)
+        eslesme.portYerine = null
+        tamam(t.esitle())
+        tb.oku()
+        assertEquals(listOf("kulis/genel"), tb.alinanlar.filterIsInstance<Icerik.Gorunum>().map { it.yuvaAdi })
+        t.sayfaKoy(gorunum("ezber/sayfa"))
+        t.sayfaKoy(SayfaIcerigi.GorunumSil(null))
+        tamam(t.esitle())
+        tb.oku()
+        assertEquals(listOf("kulis/genel"), tb.alinanlar.filterIsInstance<Icerik.Gorunum>().map { it.yuvaAdi })
+    }
+
     /** Aynı depoyu açmış iki örnek: eskisi kaldırılmış bağa sayfa kapatamaz ve bağı diskte diriltemez. */
     @Test
     fun ikiOrnekKaldirilanBagiDiriltemez() {

@@ -300,6 +300,13 @@ class TurneBaglari internal constructor(
                 say("kuyruk_dolu")
                 continue
             }
+            if (icerik is SayfaIcerigi.GorunumSil) {
+                // "Unut": silinen yuvaların henüz PC'ye gitmemiş görünümleri de gitmez (sira kuralı tablette onları
+                // zaten yok sayardı, ama silinmesi istenen içerik silmeden sonra tablete varıp açılırdı).
+                val y = icerik.yuvalar?.map { yuvaKimligi(kimlik.yuvaTuzu, b.kart.bagId, it) }?.toSet()
+                hal.kuyruk.filter { it.tur == KuyrukOgesi.Tur.KOY && it.alici == b.kart.bagId && it.icerikTur == "gorunum" && (y == null || it.yuva in y) }
+                    .forEach(::kuyruktanCikar)
+            }
             val z = gonderici.sayfa(alici, icerik)
             kuyrugaKoy(z, if (icerik is SayfaIcerigi.GorunumSil) ONCELIK_ONDE else ONCELIK_SAYFA, null)
             when (icerik) {
