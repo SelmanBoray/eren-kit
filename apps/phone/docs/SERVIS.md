@@ -236,9 +236,13 @@ kapsamlı cihaza açıktır; yeni eşleştirme ve ayar yoktur, cihaz `/ajanda` e
   sayısıyla sınırlıdır.
 - **Temizlik:** teslim edilmeyen zarf 30 gün sonra silinir (açılışta ve saatte bir). Eşleşmeyi kaldırmak (`--kaldir`)
   o cihazın eşlemesini ve kutusunu siler (servis çalışıyorsa birkaç saniye içinde, değilse açılışta); cihaz bağ
-  kimliğini sıfırlarsa eski kimliğin kutusu silinir.
-- **Bozuk veri:** okunamayan zarf dosyası atlanır ve silinir (imleci tıkamaz); okunamayan `kutu.json` yeni kutu
-  kimliğiyle kurulur (istemci baştan alır, zarf kaybolmaz).
+  kimliğini sıfırlarsa eski kimliğin kutusu ve eski kimlikle öteki kutulara bıraktığı teslim edilmemiş zarflar silinir
+  (gönderen payı bağ başına değil cihaz başınadır).
+- **Bozuk veri:** bozuk zarf dosyası atlanır ve silinir (imleci tıkamaz); bozuk `kutu.json` yeni kutu kimliğiyle kurulur
+  (istemci baştan alır, zarf kaybolmaz). Okunamayan (kilitli) dosya yalnız kendini bekletir: açılışta okunamayan zarf
+  dosyası silinmez ve sırası yeniden verilmez; `kutu.json`'u okunamayan kutuya yazılmaz, ilk erişimde ve saatlik
+  bakımda yeniden yüklenir (o sırada ona `koy` iç hata alır); silinemeyen artık açılışı durdurmaz.
+- **Saat:** `koy` penceresi ve `haber` aralığı duvar saati geri alınınca tıkanmaz.
 - **Günlük:** `servis.log`'a yalnız `kimlik_tamam`, ret kodları (`vestiyer_koy_ret`, `baglanti_ret`), `vestiyer_geri_al`
   (sayı), eşleme ve bakım olayları (sayı, cihaz kimliği) düşer; zarfın hiçbir alanı yazılmaz.
 
