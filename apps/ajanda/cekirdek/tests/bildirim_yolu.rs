@@ -146,3 +146,136 @@ fn bagli_kipte_yeteneksiz_servise_bildirim_eklemesi_yollanmaz() {
     let k = h.c.kayit(id).unwrap().expect("kayıt").kayit;
     assert_eq!((k.kaynak.yol, k.taslak), (KaynakYolu::Bildirim, false));
 }
+
+/// Ret listesindeki bildirim eklemesini kullanıcı formdan kaydederse bu onun emridir (`elle`): yeteneksiz servise
+/// de gider, dar kalıba bağlı değildir. Bildirim yoluyla yeniden yollansaydı aynı kapıdan ret listesine geri
+/// düşerdi (kullanıcı planı hiç kaydedemezdi) ve kullanıcının seçtiği alanlar alan izi olmazdı.
+#[test]
+fn ret_listesinden_duzeltme_kullanicinin_emridir_elle_gider() {
+    let mut h = Hat::yeni("bildirim-ret-duzelt");
+    h.eslestir();
+    h.baglan();
+    h.pompala();
+    assert_eq!(h.c.bildirim_kipi().unwrap(), BildirimKipi::Fis, "sahte servis yeteneği sunmuyor");
+    h.c.ekle(plan("Deniz ile yemek", "20:00"), GirdiYolu::Bildirim).unwrap();
+    h.pompala();
+    let ret = h.c.ret_listesi().unwrap();
+    assert_eq!(ret.len(), 1);
+    assert_eq!(ret[0].kural.as_deref(), Some("bildirim_yolu"));
+    // Kullanıcı planı görevi olarak, kalıbın dışında kaydeder.
+    let mut g = plan("Deniz ile yemek", "20:00");
+    g.tur = KayitTuru::Gorev;
+    let id = h.c.ret_duzelt(ret[0].islem_id.clone(), g).unwrap();
+    h.pompala();
+    assert!(h.c.ret_listesi().unwrap().is_empty(), "düzeltme ret listesine geri düşmez: {:?}", h.c.ret_listesi());
+    let k = h.c.kayit(id.clone()).unwrap().expect("kayıt").kayit;
+    assert_eq!((k.kaynak.yol, k.kaynak.tur_kokeni), (KaynakYolu::Elle, TurKokeni::Insan), "kullanıcının emri");
+    assert!(k.elle_alanlar.contains(&AjandaAlani::Baslik), "{:?}", k.elle_alanlar);
+    assert_eq!(h.pc.d.kayitlar.get(&id).map(|k| k.kaynak.yol), Some(KaynakYolu::Elle), "servise gitti");
+}
+
+/// Servisin kuralsız kalıcı reddi (ör. `kayit_siniri`) de aynı: ret girdisi düz `ekle`'dir; kullanıcının düzeltmesi
+/// bildirim yoluyla yeniden yollanırsa dar kalıba bağlanır ve kendi seçtiği tür reddedilir.
+#[test]
+fn kuralsiz_retten_duzeltme_de_elle_gider() {
+    let mut h = Hat::yeni("bildirim-ret-kuralsiz");
+    h.pc.sunulan_yetenekler = vec!["bildirim_yolu".into(), "liste_birlesimi".into()];
+    h.eslestir();
+    h.baglan();
+    h.pompala();
+    assert_eq!(h.c.bildirim_kipi().unwrap(), BildirimKipi::Ekle);
+    h.pc.ekle_reddi = Some(ajanda_cekirdek::model::AjandaRetNedeni::KayitSiniri);
+    h.c.ekle(plan("Deniz ile yemek", "20:00"), GirdiYolu::Bildirim).unwrap();
+    h.pompala();
+    let ret = h.c.ret_listesi().unwrap();
+    assert_eq!(ret.len(), 1, "{ret:?}");
+    h.pc.ekle_reddi = None;
+    let mut g = plan("Deniz ile yemek", "20:00");
+    g.tur = KayitTuru::Gorev;
+    let id = h.c.ret_duzelt(ret[0].islem_id.clone(), g).expect("kullanıcının düzeltmesi dar kalıba bağlı değil");
+    h.pompala();
+    assert!(h.c.ret_listesi().unwrap().is_empty());
+    let k = h.c.kayit(id).unwrap().expect("kayıt").kayit;
+    assert_eq!((k.kaynak.yol, k.kaynak.tur_kokeni, k.tur), (KaynakYolu::Elle, TurKokeni::Insan, KayitTuru::Gorev));
+}
+
+/// Yerel kipte doğmuş bildirim kaydı bağlanınca kökenini korur: yetenekli servise `bildirim` yoluyla gider (servis
+/// onu kendi eş kuralına ve tekil anahtarına alır); `elle` olarak gitseydi kullanıcı yazmış gibi görünür, eş
+/// kuralının dışında kalırdı.
+#[test]
+fn yerelden_baglanista_koken_korunur_yetenekli_serviste_bildirim_gider() {
+    let mut h = Hat::yeni("bildirim-gecis");
+    let id = h.c.ekle(plan("Deniz ile yemek", "20:00"), GirdiYolu::Bildirim).unwrap();
+    h.pc.sunulan_yetenekler = vec!["bildirim_yolu".into(), "liste_birlesimi".into()];
+    h.eslestir();
+    h.baglan();
+    h.pompala();
+    assert!(h.c.ret_listesi().unwrap().is_empty(), "{:?}", h.c.ret_listesi());
+    let s = h.pc.d.kayitlar.get(&id).expect("servise gitti").clone();
+    assert_eq!((s.kaynak.yol, s.kaynak.tur_kokeni, s.taslak), (KaynakYolu::Bildirim, TurKokeni::Sentetik, false));
+    assert!(s.elle_alanlar.is_empty() && s.kaynak.tekil_anahtar.is_some());
+    assert!(h.c.bildirim_esi_var(plan("Deniz ile yemek", "20:00")).unwrap(), "eş kuralı bağlı kipte sürer");
+}
+
+/// Yeteneksiz servis kökeni taşıyamaz: kayıt kullanıcı yazmış gibi (`elle`) gitmez, ret listesine `kural:
+/// bildirim_yolu` ile düşer (gövdesi orada; kullanıcı düzeltip kaydederse kendi emriyle gider).
+#[test]
+fn yerelden_baglanista_yeteneksiz_serviste_elle_gitmez() {
+    let mut h = Hat::yeni("bildirim-gecis-eski");
+    let id = h.c.ekle(plan("Deniz ile yemek", "20:00"), GirdiYolu::Bildirim).unwrap();
+    h.eslestir();
+    h.baglan();
+    h.pompala();
+    assert!(h.pc.d.kayitlar.get(&id).is_none(), "kullanıcı yazmış gibi gitmedi");
+    let ret = h.c.ret_listesi().unwrap();
+    assert_eq!(ret.len(), 1, "{ret:?}");
+    assert_eq!((ret[0].kayit_id.as_str(), ret[0].kural.as_deref()), (id.as_str(), Some("bildirim_yolu")));
+    let id2 = h.c.ret_duzelt(ret[0].islem_id.clone(), plan("Deniz ile yemek", "20:00")).unwrap();
+    h.pompala();
+    assert_eq!(h.pc.d.kayitlar.get(&id2).map(|k| k.kaynak.yol), Some(KaynakYolu::Elle), "kullanıcının onayıyla");
+}
+
+/// Kullanıcı yerel kipte kaydı dar kalıbın dışına çıkardıysa (yalnız kullanıcı çıkarabilir: tür, tekrar, v3) kayıt
+/// artık onundur: `elle` gider.
+#[test]
+fn yerelde_kalip_disina_cikarilan_kayit_elle_gider() {
+    let mut h = Hat::yeni("bildirim-gecis-elle");
+    let id = h.c.ekle(plan("Deniz ile yemek", "20:00"), GirdiYolu::Bildirim).unwrap();
+    let mut g = plan("Deniz ile yemek", "20:00");
+    g.tur = KayitTuru::Gorev;
+    h.c.duzenle(id.clone(), None, g).unwrap();
+    h.pc.sunulan_yetenekler = vec!["bildirim_yolu".into(), "liste_birlesimi".into()];
+    h.eslestir();
+    h.baglan();
+    h.pompala();
+    assert!(h.c.ret_listesi().unwrap().is_empty(), "{:?}", h.c.ret_listesi());
+    assert_eq!(h.pc.d.kayitlar.get(&id).map(|k| (k.kaynak.yol, k.tur)), Some((KaynakYolu::Elle, KayitTuru::Gorev)));
+}
+
+/// Servisin eş reddi (telefonun görmediği eş, ör. öteki cihazın eklediği): `tutarsiz_kayit` + `kural: bildirim_esi`;
+/// iyimser kayıt geri alınır, girdi kuralıyla ret listesine düşer (arayüz onu sessizce atabilir).
+#[test]
+fn servisin_es_reddi_kuraliyla_ret_listesine_duser() {
+    let mut h = Hat::yeni("bildirim-servis-esi");
+    h.pc.sunulan_yetenekler = vec!["bildirim_yolu".into(), "liste_birlesimi".into()];
+    h.eslestir();
+    h.baglan();
+    h.pompala();
+    h.pc.disaridan_ekle("k_baska", &plan("Deniz ile yemek", "20:00"), false);
+    h.pompala();
+    // Telefonun kopyasında anahtar yok (öteki cihazın kaydı gibi); servisinkinde var.
+    let anahtar = ajanda_cekirdek::kural::tekil::ajanda_bildirim_tekil_anahtari(
+        KayitTuru::Randevu,
+        "Deniz ile yemek",
+        plan("Deniz ile yemek", "20:00").zaman.as_ref(),
+    );
+    h.pc.d.kayitlar.get_mut("k_baska").unwrap().kaynak.tekil_anahtar = Some(anahtar);
+    assert!(!h.c.bildirim_esi_var(plan("Deniz ile yemek", "20:00")).unwrap());
+    let id = h.c.ekle(plan("Deniz ile yemek", "20:00"), GirdiYolu::Bildirim).unwrap();
+    h.pompala();
+    assert!(h.pc.d.kayitlar.get(&id).is_none(), "servis yazmadı");
+    assert!(h.c.kayit(id.clone()).unwrap().is_none(), "iyimser kayıt geri alındı");
+    let ret = h.c.ret_listesi().unwrap();
+    assert_eq!(ret.len(), 1, "{ret:?}");
+    assert_eq!((ret[0].kayit_id.as_str(), ret[0].kural.as_deref()), (id.as_str(), Some("bildirim_esi")));
+}

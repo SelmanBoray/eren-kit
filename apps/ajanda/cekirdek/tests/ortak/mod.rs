@@ -618,15 +618,32 @@ impl SahtePc {
             AjandaIslem::Ekle { girdi_yolu, .. } => girdi_yolu.yol(),
             _ => KaynakYolu::Elle,
         };
-        let yazar = AjandaYazar { yol: yazar_yolu, tur_kokeni: TurKokeni::Insan, device_id: Some(CIHAZ.into()), sohbet_id: None, oturum_id: None };
-        let kimlik = YazarKimligi { yol: yazar_yolu, tur_kokeni: TurKokeni::Insan };
+        // `bildirim` sentetiktir (servis: `tur_kokeni: yol === "bildirim" ? "sentetik" : "insan"`).
+        let tur_kokeni = if yazar_yolu == KaynakYolu::Bildirim { TurKokeni::Sentetik } else { TurKokeni::Insan };
+        let yazar = AjandaYazar { yol: yazar_yolu, tur_kokeni, device_id: Some(CIHAZ.into()), sohbet_id: None, oturum_id: None };
+        let kimlik = YazarKimligi { yol: yazar_yolu, tur_kokeni };
         let kayit_id = islem.kayit_id().to_string();
         if let AjandaIslem::Ekle { govde: g, girdi_yolu, v3, .. } = islem {
+            if matches!(girdi_yolu, ajanda_cekirdek::model::GirdiYolu::Bildirim) {
+                // Servis kapısı (`gateway-ajanda.ts` `islemAl`): yeteneği sunmayan servis kalıcı `gecersiz_islem`.
+                if !self.sunulan_yetenekler.iter().any(|y| y == "bildirim_yolu") {
+                    return (Sonuc::ret(Some(&kayit_id), AjandaRetNedeni::GecersizIslem), None);
+                }
+            }
             if self.d.kayitlar.contains_key(&kayit_id) {
                 return (Sonuc::ret(Some(&kayit_id), AjandaRetNedeni::KimlikCakisiyor), None);
             }
             if let Some(n) = self.ekle_reddi {
                 return (Sonuc::ret(Some(&kayit_id), n), None);
+            }
+            if matches!(girdi_yolu, ajanda_cekirdek::model::GirdiYolu::Bildirim) {
+                // Eş kuralı (servis `ajandaKur` `ekle`): aynı tekil anahtarlı her kayıt, her halde, engeller.
+                let anahtar = ajanda_cekirdek::kural::tekil::ajanda_bildirim_tekil_anahtari(g.tur, &g.baslik, g.zaman.as_ref());
+                if self.d.kayitlar.values().any(|k| k.kaynak.tekil_anahtar.as_deref() == Some(anahtar.as_str())) {
+                    let mut s = Sonuc::ret(Some(&kayit_id), AjandaRetNedeni::TutarsizKayit);
+                    s.kural = Some("bildirim_esi".into());
+                    return (s, None);
+                }
             }
             let mut elle = vec![AjandaAlani::Tur, AjandaAlani::Baslik];
             if g.aciklama.is_some() {

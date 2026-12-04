@@ -417,6 +417,10 @@ impl Motor {
             None => {
                 let taban = mevcut.map(|k| k.v3).unwrap_or_default();
                 let (v3, girdi_yolu) = match (islem, kayit_hali) {
+                    // Düzeltme kullanıcının formudur: reddedilen bildirim eklemesini kaydetmek onun emridir (`elle`;
+                    // `docs/AJANDA.md` "Bildirim yolu"). Bildirim yoluyla yeniden gitseydi dar kalıba bağlanır,
+                    // yeteneksiz serviste aynı kapıdan ret listesine geri düşerdi.
+                    (Some(AjandaIslem::Ekle { v3, girdi_yolu: GirdiYolu::Bildirim, .. }), _) => (v3, GirdiYolu::Elle),
                     (Some(AjandaIslem::Ekle { v3, girdi_yolu, .. }), _) => (v3, girdi_yolu),
                     (Some(AjandaIslem::Guncelle { degisiklik, .. }), _) => (v3_uygula(&taban, &degisiklik.v3), GirdiYolu::Elle),
                     (_, Some(h)) => (h.v3, GirdiYolu::Elle),

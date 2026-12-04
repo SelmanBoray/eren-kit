@@ -347,8 +347,16 @@ pub(super) fn kuyruga_islemler(temel: Option<&AjandaKaydi>, k: &AjandaKaydi, ger
     let t = match temel {
         None if k.silindi => return l,
         None => {
-            let girdi_yolu = if k.kaynak.yol == KaynakYolu::SesliNot { GirdiYolu::SesliNot } else { GirdiYolu::Elle };
-            l.push((AjandaIslem::Ekle { kayit_id: kayit_id(), govde: kayittan_govde(k), v3: k.v3.clone(), girdi_yolu }, k.olusturma_ms));
+            let govde = kayittan_govde(k);
+            // Bildirim kaydı kökeniyle gider (kullanıcı yazmış gibi değil; servisin eş kuralına girer). Yeteneksiz
+            // serviste kuyruk kapısı onu ret listesine koyar (`kural: bildirim_yolu`). Dar kalıbın dışına yalnız
+            // kullanıcının düzenlemesi çıkarabilir: öyle kayıt artık onundur, `elle` gider (`docs/AJANDA.md`).
+            let girdi_yolu = match k.kaynak.yol {
+                KaynakYolu::SesliNot => GirdiYolu::SesliNot,
+                KaynakYolu::Bildirim if crate::model::ajanda_bildirim_ihlalleri(&govde, &k.v3).is_empty() => GirdiYolu::Bildirim,
+                _ => GirdiYolu::Elle,
+            };
+            l.push((AjandaIslem::Ekle { kayit_id: kayit_id(), govde, v3: k.v3.clone(), girdi_yolu }, k.olusturma_ms));
             &bos
         }
         Some(t) if t.silindi && k.silindi => return l,
