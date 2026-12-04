@@ -144,7 +144,7 @@ class EzberMotoru(
         // Gizli sözcükler anahtar (alfabe) sırasıyla dizilmez: sıra sözcük hakkında bilgi verirdi. Yerlerinde kalırlar,
         // kendi aralarında sayıya göre (eşitlikte özetle) dizilir.
         val yerler = gorunen.indices.filter { gorunen[it].tur.hassas }
-        val dizili = yerler.map { gorunen[it] }.sortedWith(compareBy({ -(hassasSayi[it.anahtar] ?: 0) }, { ozet(it.anahtar) }))
+        val dizili = yerler.map { gorunen[it] }.sortedWith(compareBy({ -(hassasSayi[it.anahtar] ?: 0) }, { -it.dayanak.tutan }, { ozet(it.anahtar) }))
         for ((i, y) in yerler.withIndex()) gorunen[y] = dizili[i]
         val ogren = son["#ogren"]?.split(' ')?.mapNotNull { it.toIntOrNull() }?.takeIf { it.size == 2 }?.let { EzberOgrenme(it[0], it[1]) }
         return EzberDurumu(

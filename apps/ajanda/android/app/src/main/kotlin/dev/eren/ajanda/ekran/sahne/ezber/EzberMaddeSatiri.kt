@@ -126,7 +126,8 @@ internal fun MaddeSatiri(
                 .padding(vertical = 12.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            ElTiki(r.murekkep, Modifier.padding(top = 3.dp), boyut = 16.dp, kalinlik = 2.2.dp, iz = iz, tohum = m.anahtar)
+            // Tikin el çizimi tohumdan türer: hassas maddede tohum sözcük olsaydı gizli satırın görüntüsü sözcüğe bağlı olurdu.
+            ElTiki(r.murekkep, Modifier.padding(top = 3.dp), boyut = 16.dp, kalinlik = 2.2.dp, iz = iz, tohum = if (m.tur.hassas) m.tur.kod else m.anahtar)
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
                 Metin(if (ortulu != null && !sozcukAcik) ortulu else m.cumle, stil = y.govde, renk = if (soluk) r.kursun else r.murekkep)
