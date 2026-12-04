@@ -547,19 +547,19 @@ private fun KulisGunSayfasi(
             KenarNotuYazisi(it)
         }
         val afis = sayfalar.afis
-        if (afis?.ustte == true) yuvalar.afisKarti?.let { y -> BolumYeri { y(baglam) } }
+        if (afis?.ustte == true) yuvalar.afisKarti?.let { y -> BolumYeri(KulisYuvaAdi.AFIS) { y(baglam) } }
         with(izleyici) {
-            BolumYeri(Modifier.yer(SayfaIzleyici.HALKA)) {
+            BolumYeri(KulisYuvaAdi.HALKA, Modifier.yer(SayfaIzleyici.HALKA)) {
                 // İzin yokken not halkanın alt yarısına biner (§6): halka bunu kendisi yapar (izin gelince notu
                 // düşürebilsin diye, §8.3). Halka yuvası yoksa yerinde yalnız not.
                 val halka = yuvalar.halka
                 if (halka != null) halka(baglam) else if (izinYok) IzinNotu(onIzinVer = baglam.kaynaklaraGit)
             }
         }
-        yuvalar.kocanlar?.let { y -> BolumYeri { y(baglam) } }
-        yuvalar.planVeGercek?.let { y -> BolumYeri { y(baglam) } }
+        yuvalar.kocanlar?.let { y -> BolumYeri(KulisYuvaAdi.KOCANLAR) { y(baglam) } }
+        yuvalar.planVeGercek?.let { y -> BolumYeri(KulisYuvaAdi.PLAN_VE_GERCEK) { y(baglam) } }
         yuvalar.kadro?.let { y ->
-            BolumYeri {
+            BolumYeri(KulisYuvaAdi.KADRO) {
                 if (izinYok) {
                     KulisBolumu(KulisMetin.KADRO) { IzinNotu(onIzinVer = baglam.kaynaklaraGit, metin = KulisMetin.KADRO_IZIN_NOTU) }
                 } else {
@@ -568,17 +568,19 @@ private fun KulisGunSayfasi(
             }
         }
         // Repertuvar: çalan medya yokken hiçbir şey çizmez (yer de kaplamaz).
-        yuvalar.repertuvar?.let { y -> BolumYeri { y(baglam) } }
+        yuvalar.repertuvar?.let { y -> BolumYeri(KulisYuvaAdi.REPERTUVAR) { y(baglam) } }
+        // Bilgisayarda siteler ve aramalar: kendi yuvası, Repertuvar'ın altında (o yuvayı paylaşmaz).
+        yuvalar.pcSiteleri?.let { y -> BolumYeri(KulisYuvaAdi.PC_SITELERI) { y(baglam) } }
         val ogrenme = sayfalar.ogrenme
         if (ogrenme != null) {
-            BolumYeri { OgreniyorKarti(ogrenme) }
+            BolumYeri(KulisYuvaAdi.OGRENIYOR) { OgreniyorKarti(ogrenme) }
         } else {
-            yuvalar.suflorunNotlari?.let { y -> BolumYeri { y(baglam) } }
+            yuvalar.suflorunNotlari?.let { y -> BolumYeri(KulisYuvaAdi.SUFLORUN_NOTLARI) { y(baglam) } }
         }
-        yuvalar.ezber?.let { y -> BolumYeri { y(baglam) } }
-        yuvalar.rekorlar?.let { y -> BolumYeri { y(baglam) } }
-        if (afis != null && !afis.ustte) yuvalar.afisKarti?.let { y -> BolumYeri { y(baglam) } }
-        yuvalar.kaynaklar?.let { y -> with(izleyici) { BolumYeri(Modifier.yer(SayfaIzleyici.KAYNAKLAR)) { y(baglam) } } }
+        yuvalar.ezber?.let { y -> BolumYeri(KulisYuvaAdi.EZBER) { y(baglam) } }
+        yuvalar.rekorlar?.let { y -> BolumYeri(KulisYuvaAdi.REKORLAR) { y(baglam) } }
+        if (afis != null && !afis.ustte) yuvalar.afisKarti?.let { y -> BolumYeri(KulisYuvaAdi.AFIS) { y(baglam) } }
+        yuvalar.kaynaklar?.let { y -> with(izleyici) { BolumYeri(KulisYuvaAdi.KAYNAKLAR, Modifier.yer(SayfaIzleyici.KAYNAKLAR)) { y(baglam) } } }
     }
 }
 
@@ -623,20 +625,45 @@ internal fun TarihSatiri(tarih: LocalDate) {
     )
 }
 
+/** Sayfadaki bölüm yuvalarının adları ([kulisYuvaEtiketi]; testler yuvaların sınırlarını bununla bulur). */
+object KulisYuvaAdi {
+    const val AFIS = "afis"
+    const val HALKA = "halka"
+    const val KOCANLAR = "kocanlar"
+    const val PLAN_VE_GERCEK = "plan"
+    const val KADRO = "kadro"
+    const val REPERTUVAR = "repertuvar"
+    const val PC_SITELERI = "pc_siteleri"
+    const val OGRENIYOR = "ogreniyor"
+    const val SUFLORUN_NOTLARI = "notlar"
+    const val EZBER = "ezber"
+    const val REKORLAR = "rekorlar"
+    const val KAYNAKLAR = "kaynaklar"
+}
+
+/** Bir bölüm yuvasının test etiketi. */
+fun kulisYuvaEtiketi(ad: String): String = "kulis_yuva_$ad"
+
 /**
  * Bölümün yeri: bölüm bir şey çizdiyse önüne 40 dp koyar (§5.1); çizmediyse yer kaplamaz (boş bölüm başlığı yok).
+ * Yuva birden çok kök çizerse (ör. iki bölüm art arda) üst üste değil alt alta dizilir, aralarında yine 40 dp: hiçbir
+ * yuvanın içi başka bir parçanın üstüne binmez.
  */
 @Composable
-private fun BolumYeri(modifier: Modifier = Modifier, icerik: @Composable () -> Unit) {
-    Layout(icerik, modifier) { olculer, k ->
+private fun BolumYeri(ad: String, modifier: Modifier = Modifier, icerik: @Composable () -> Unit) {
+    Layout(icerik, modifier.testTag(kulisYuvaEtiketi(ad))) { olculer, k ->
         val bosluk = KulisOlcu.BOLUM_ARASI.roundToPx()
         val parcalar = olculer.map { it.measure(k.copy(minHeight = 0)) }
-        val h = parcalar.maxOfOrNull { it.height } ?: 0
         val w = maxOf(k.minWidth, parcalar.maxOfOrNull { it.width } ?: 0)
-        if (h == 0) {
-            layout(w, 0) {}
-        } else {
-            layout(w, h + bosluk) { parcalar.forEach { it.place(0, bosluk) } }
+        // Yüksekliği sıfır olan parça boşluk almaz (yer kaplamaz) ama yine yerleştirilir.
+        val h = parcalar.sumOf { if (it.height > 0) it.height + bosluk else 0 }
+        layout(w, h) {
+            var y = 0
+            for (p in parcalar) {
+                if (p.height > 0) y += bosluk
+                p.place(0, y)
+                y += p.height
+            }
         }
     }
 }

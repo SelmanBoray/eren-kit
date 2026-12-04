@@ -114,6 +114,11 @@ data class KulisYuvalari(
     val repertuvar: KulisYuvasi? = null,
     /** Ezber kartı (EZBER.md §8.1): Suflörün notlarından (ya da öğreniyor kartından) sonra, Rekorlar'dan önce. */
     val ezber: KulisYuvasi? = null,
+    /**
+     * Bilgisayarda siteler ve aramalar (EZBER.md §3.4): Repertuvar'dan sonra, kendi yuvasında (bir yuvaya iki bölüm
+     * konmaz). Gösterecek bir şey yoksa hiçbir şey çizmez.
+     */
+    val pcSiteleri: KulisYuvasi? = null,
 )
 
 /** Bölüm başlığı (`kulisBolum`, mürekkep, TalkBack başlığı) ve altında 12 dp (§5.1). Bölümler bununla başlar. */

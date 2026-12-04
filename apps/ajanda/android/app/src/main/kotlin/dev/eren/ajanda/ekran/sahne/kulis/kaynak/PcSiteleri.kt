@@ -48,8 +48,8 @@ import java.time.ZoneId
 
 /*
  * Bilgisayarda açılan siteler ve yapılan aramalar, bir gün için (EZBER.md §3.4, §8.7; GOZLEM.md "Siteler ve
- * aramalar"). Kulis'te Repertuvar'dan sonra, aynı yuvada durur (`KulisVarsayilanYuvalari`); veri telefondaki PC
- * defterindendir.
+ * aramalar"). Kulis'te Repertuvar'dan sonra, kendi yuvasında durur (`KulisYuvalari.pcSiteleri`); veri telefondaki
+ * PC defterindendir.
  *
  * Söz: liste yalnız söylenir (alan adı ve ziyaret sayısı), nitelenmez; sitede geçen süre ölçülmediği için süre
  * yazılmaz. Bilinmeyen bilinmiyor kalır: anahtar kapalıyken "site yok" denmez, servis siteleri tanımıyorsa o söylenir.
@@ -233,15 +233,13 @@ fun PcSiteleriBolumu(baglam: KulisYuvaBaglami) {
     val gun by produceState<PcSiteGunu?>(null, kapi, tarih, yenile) { value = kapi.pcSiteGunu(tarih) }
     val g = gun ?: return
     val scope = rememberCoroutineScope()
-    Column(Modifier.fillMaxWidth()) {
-        Spacer(Modifier.height(40.dp))
-        PcSiteleriIcerik(g, baglam.gun.bugunMu, ZoneId.systemDefault(), anahtar = { acik ->
-            scope.launch {
-                kapi.pcSitelerAyarla(acik)
-                yenile++
-            }
-        })
-    }
+    // Önündeki 40 dp'yi iskeletin yuvası koyar.
+    PcSiteleriIcerik(g, baglam.gun.bugunMu, ZoneId.systemDefault(), anahtar = { acik ->
+        scope.launch {
+            kapi.pcSitelerAyarla(acik)
+            yenile++
+        }
+    })
 }
 
 /**
