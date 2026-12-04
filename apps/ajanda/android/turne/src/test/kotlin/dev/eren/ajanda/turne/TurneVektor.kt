@@ -1,8 +1,5 @@
 package dev.eren.ajanda.turne
 
-import dev.eren.ajanda.kimlik.Json
-import dev.eren.ajanda.kimlik.Vektorler
-
 /**
  * `apps/phone/protocol/vektorler/turne-*.json` (tek kaynak, kopya yok). Vektör dosyaları testin küçük JSON
  * okuyucusuyla okunur; sınanan kodun kendi okuyucusu ([TurneJson]) yalnız `ham` metinlerde ve yeniden yazılmış
