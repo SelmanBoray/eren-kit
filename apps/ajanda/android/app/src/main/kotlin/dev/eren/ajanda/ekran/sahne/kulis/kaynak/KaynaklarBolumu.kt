@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import dev.eren.ajanda.ekran.sahne.kagit.MetinBaglantisi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -87,6 +88,10 @@ internal class KaynakDurumu(ilk: KulisKaynaklari, reddedildi: Boolean) {
     /** "Mesajlardaki planlar" satırı (kapı [MesajPlanKapisi] ise); `null`: okunmadı, satır çizilmez. */
     var plan by mutableStateOf<MesajPlanDurumu?>(null)
     var planBilgiAcik by mutableStateOf(false)
+    var planUygulamaAcik by mutableStateOf(false)
+
+    /** Dışlama penceresinin listesi; `null`: okunamadı. */
+    var planUygulamalari by mutableStateOf<List<PlanUygulamasi>?>(emptyList())
 
     suspend fun planTazele(kapi: KaynakKapisi) {
         val k = kapi as? MesajPlanKapisi ?: return
@@ -282,6 +287,42 @@ internal fun KulisinKaynaklari(
         }
     }
 
+    /** Dışlanan uygulamalar penceresi: liste açılırken bir kez okunur. */
+    fun planUygulamalariAc() {
+        val k = kapi as? MesajPlanKapisi ?: return
+        durum.planUygulamalari = emptyList()
+        durum.planUygulamaAcik = true
+        kapsam.launch {
+            durum.planUygulamalari = try {
+                k.planUygulamalari()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+        }
+    }
+
+    /** Bir uygulamayı dışlar ya da geri alır: satır hemen değişir, kapı yazamazsa eski hâline döner. */
+    fun planDisla(a: PlanUygulamasi, disla: Boolean) {
+        val k = kapi as? MesajPlanKapisi ?: return
+        if (durum.mesgul) return
+        val onceki = durum.planUygulamalari ?: return
+        durum.planUygulamalari = onceki.map { if (it.paket == a.paket) it.copy(dislandi = disla) else it }
+        durum.mesgul = true
+        kapsam.launch {
+            try {
+                k.planDisla(a.paket, disla)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                durum.planUygulamalari = onceki
+            }
+            durum.planTazele(kapi)
+            durum.mesgul = false
+        }
+    }
+
     fun adlariSakla(sakla: Boolean) {
         if (durum.mesgul) return
         val onceki = durum.kaynaklar
@@ -336,7 +377,7 @@ internal fun KulisinKaynaklari(
                 Kart(s, i)
                 val p = durum.plan
                 if (s.kaynak == Kaynak.BILDIRIM && p != null) {
-                    Box(Modifier.testTag(MESAJ_PLAN_SATIRI)) {
+                    Column(Modifier.testTag(MESAJ_PLAN_SATIRI)) {
                         KaynakKarti(
                             satir = MesajPlanMetni.satir(p),
                             sira = i,
@@ -348,6 +389,15 @@ internal fun KulisinKaynaklari(
                             onGeriAl = {},
                             girisOynasin = false,
                         )
+                        // Açıkken dışlanan uygulamalar listesi (EZBER.md §8.7).
+                        if (p.izin && p.acik) {
+                            MetinBaglantisi(
+                                MesajPlanMetni.uygulamaBaglantisi(p.dislanan),
+                                onClick = { planUygulamalariAc() },
+                                modifier = Modifier.padding(start = 6.dp).testTag(MESAJ_PLAN_UYGULAMA_BAGLANTISI),
+                                etkin = !durum.mesgul,
+                            )
+                        }
                     }
                 }
             }
@@ -408,6 +458,9 @@ internal fun KulisinKaynaklari(
             medya = KaynakHesap.medyaVar(durum.kaynaklar),
             pc = pc?.eslesti == true,
             bildirim = KaynakHesap.bildirimVar(durum.kaynaklar),
+            // Mesajlardaki planlar açıksa bildirim kaynağının silinmesi onların tablolarını da götürür; kapalıyken
+            // saklanan bir şey yoktur (kapatmak siler), döküm onu saymaz.
+            plan = durum.plan?.acik == true,
         )
     }
 
@@ -418,6 +471,15 @@ internal fun KulisinKaynaklari(
                 planAyarla(true)
             },
             onVazgec = { durum.planBilgiAcik = false },
+        )
+    }
+
+    if (durum.planUygulamaAcik) {
+        MesajPlanUygulamalari(
+            uygulamalar = durum.planUygulamalari,
+            mesgul = durum.mesgul,
+            onDisla = ::planDisla,
+            onKapat = { durum.planUygulamaAcik = false },
         )
     }
 

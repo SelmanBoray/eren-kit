@@ -65,11 +65,20 @@ object KaynakMetni {
     /** Bildirim sayıları satırı olan kurulumda döküm onu da sayar (EZBER.md §8.7). */
     const val SILINECEKLER_BILDIRIM_PARCASI = "bildirim sayıları ve konuşma adları"
 
-    fun silinecekler(medya: Boolean, pc: Boolean = false, bildirim: Boolean = false): String {
+    /**
+     * "Mesajlardaki planlar" açıkken bildirim kaynağıyla silinen tablolar (`MesajPlanDefteri.VERI_TABLOLARI`): fişler,
+     * yanıt bekleyen teklifler, kararlar, ölçüm sayacı, işlenmiş iletilerin parmak izleri ve onların tuzu. Ayar
+     * (anahtar, dışlanan uygulamalar) kalır.
+     */
+    const val SILINECEKLER_PLAN_PARCASI =
+        "mesajlardan çıkan öneriler, yanıt bekleyen planlar, Ekle ve Değil kararların, ölçüm sayacı ve okunan iletilerin parmak izleri"
+
+    fun silinecekler(medya: Boolean, pc: Boolean = false, bildirim: Boolean = false, plan: Boolean = false): String {
         val s = if (medya) SILINECEKLER_MEDYALI else SILINECEKLER
         // Cihaz kayıtları bir arada, "işlerin bitiş izi"nden önce: önce telefonun bildirim sayıları, sonra bilgisayardan gelenler.
         val ekler = listOfNotNull(
             SILINECEKLER_BILDIRIM_PARCASI.takeIf { bildirim },
+            SILINECEKLER_PLAN_PARCASI.takeIf { plan },
             PcMetni.SILINECEKLER_PARCASI.takeIf { pc },
         )
         return if (ekler.isEmpty()) s else s.replace(", işlerin bitiş izi", ", ${ekler.joinToString(", ")}, işlerin bitiş izi")

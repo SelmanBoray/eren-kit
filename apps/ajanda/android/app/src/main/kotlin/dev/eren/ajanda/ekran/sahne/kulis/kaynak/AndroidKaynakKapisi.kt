@@ -197,11 +197,39 @@ internal class AndroidKaynakKapisi(
         val izin = Gozlem.motor(u).kaynaklar().firstOrNull { it.kaynak == Kaynak.BILDIRIM }?.izin == dev.eren.ajanda.gozlem.IzinDurumu.VAR
         val defter = dev.eren.ajanda.gozlem.MesajPlanDefteri(Gozlem.motor(u).depo)
         val acik = defter.acikMi()
-        MesajPlanDurumu(izin, acik, if (acik) runCatching { defter.fisler(System.currentTimeMillis()).size }.getOrNull() else null)
+        MesajPlanDurumu(izin, acik, if (acik) runCatching { defter.fisler(System.currentTimeMillis()).size }.getOrNull() else null, defter.dislanan().size)
     }
 
     override suspend fun planAc(acik: Boolean) {
         withContext(motorIsi) { dev.eren.ajanda.gozlem.MesajPlanlari.ac(u, acik) }
+    }
+
+    /**
+     * Dışlama listesi: son 30 günde mesaj kategorisinde sayılan, konuşma adı saklanan ya da öneri doğuran uygulamalar ve
+     * zaten dışlananlar (bildirim sayıları kapalıysa yalnız son ikisi). Metin okunmaz; yalnız paket adları.
+     */
+    override suspend fun planUygulamalari(): List<PlanUygulamasi> = withContext(motorIsi) {
+        val depo = Gozlem.motor(u).depo
+        val simdi = System.currentTimeMillis()
+        val bd = dev.eren.ajanda.gozlem.BildirimDefteri(depo)
+        val pd = dev.eren.ajanda.gozlem.MesajPlanDefteri(depo)
+        val dislanan = pd.dislanan()
+        val paketler = buildSet {
+            bd.ham(simdi - 30 * 86_400_000L, simdi).filter { it.kategori == "msg" }.forEach { add(it.paket) }
+            bd.adlar().values.forEach { add(it.paket) }
+            runCatching { pd.fisler(simdi) }.getOrNull()?.forEach { add(it.paket) }
+            addAll(dislanan)
+            remove(u.packageName)
+        }
+        val pm = u.packageManager
+        paketler.map { p ->
+            val ad = runCatching { StringBuilder(pm.getApplicationLabel(pm.getApplicationInfo(p, 0))).toString() }.getOrNull()
+            PlanUygulamasi(p, ad, p in dislanan)
+        }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.ad ?: it.paket })
+    }
+
+    override suspend fun planDisla(paket: String, disla: Boolean) {
+        withContext(motorIsi) { dev.eren.ajanda.gozlem.MesajPlanlari.disla(u, paket, disla) }
     }
 
     // Kanalın durumu ve isteği dosya okur/yazar, kısa sürer; çekme iş parçacığında değil (süren bir çekmenin ağını

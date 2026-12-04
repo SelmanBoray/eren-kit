@@ -59,6 +59,22 @@ class MesajPlanDefteriTest {
         assertEquals(PlanOlcumu(0, 0), d.olcum())
     }
 
+    /** Dışlamak ayardır: bağlama geçer, o uygulamanın bekleyen fişi kalkar; geri almak listeden çıkarır, kapatmak ayarı silmez. */
+    @Test
+    fun dislananUygulamaBaglamaGecerFisiKalkar() {
+        oku("tamam yarın 15:00'te kahve, görüşürüz" to GonderenTuru.KARSI)
+        assertEquals(1, d.fisler(ms).size)
+        d.disla("com.ornek.mesaj", true)
+        d.disla("com.ornek.baska", true)
+        assertEquals(setOf("com.ornek.mesaj", "com.ornek.baska"), d.dislanan())
+        assertEquals(setOf("com.ornek.mesaj", "com.ornek.baska"), d.baglam(ms, dilim).dislanan)
+        assertTrue(d.fisler(ms).isEmpty())
+        d.disla("com.ornek.mesaj", false)
+        assertEquals(setOf("com.ornek.baska"), d.dislanan())
+        d.ac(false)
+        assertEquals(setOf("com.ornek.baska"), d.dislanan())
+    }
+
     @Test
     fun eklemeSayaciIlerletirZamaniGecenDuser() {
         oku("tamam yarın 15:00'te kahve, görüşürüz" to GonderenTuru.KARSI)

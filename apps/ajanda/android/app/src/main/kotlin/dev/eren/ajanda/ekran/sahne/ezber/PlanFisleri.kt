@@ -3,7 +3,8 @@ package dev.eren.ajanda.ekran.sahne.ezber
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -15,7 +16,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
@@ -217,6 +218,9 @@ class PlanFisDenetleyici(
 const val FIS_EN_COK = 3
 const val PLAN_FISI_ETIKETI = "plan_fisi"
 
+/** Bölümün çizecek bir şeyi var mı: fiş ya da ölçüm satırı. Yoksa sayfa yuvayı hiç vermez (boş bölümün yeri de yok). */
+fun planFisleriGorunur(fisler: List<PlanFisi>, olcum: PlanOlcumu): Boolean = fisler.isNotEmpty() || PlanFisMetni.olcum(olcum) != null
+
 /** Bölüm: başlık, fişler, "Tümü", ölçüm satırı. Fiş ve ölçüm yoksa hiçbir şey çizmez. */
 @Composable
 fun PlanFisleriBolumu(d: PlanFisDenetleyici) {
@@ -256,6 +260,7 @@ fun PlanFisleriCizimi(
 }
 
 /** Aydınger fiş: kesikli kurşun kenar, gölgesiz; Kalam köken notu, başlık kurşun, dayanak küçük. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PlanFisKarti(
     f: PlanFisi,
@@ -272,7 +277,9 @@ private fun PlanFisKarti(
         Modifier
             .fillMaxWidth()
             .testTag(PLAN_FISI_ETIKETI)
-            .drawBehind {
+            // Kenar kartın zemininin üstüne çizilir (arkasına çizilse zemin örterdi).
+            .drawWithContent {
+                drawContent()
                 val k = 1.5.dp.toPx()
                 drawRoundRect(
                     kenar,
@@ -297,7 +304,7 @@ private fun PlanFisKarti(
             if (f.secenekler.size > 1) {
                 Spacer(Modifier.height(6.dp))
                 Metin(PlanFisMetni.SAAT_SEC, stil = y.kucuk, renk = r.kursun)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     f.secenekler.forEach { an ->
                         val secili = an == secim
                         IkincilDugme(
@@ -314,7 +321,8 @@ private fun PlanFisKarti(
             Metin(PlanFisMetni.dayanak(f), stil = y.kucuk, renk = r.kursun)
             PlanFisMetni.cakisan(f)?.let { Metin(it, stil = y.kucuk, renk = r.kursun) }
             Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Dar ekranda ya da büyük yazıda düğmeler alt alta iner (EZBER.md §8.9).
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 IkincilDugme(PlanFisMetni.EKLE, onClick = { onEkle(f) }, renk = r.maviKalem, etkin = f.secenekler.size <= 1 || secim != null)
                 IkincilDugme(PlanFisMetni.DEGIL, onClick = { onDegil(f) }, renk = r.kursun)
             }

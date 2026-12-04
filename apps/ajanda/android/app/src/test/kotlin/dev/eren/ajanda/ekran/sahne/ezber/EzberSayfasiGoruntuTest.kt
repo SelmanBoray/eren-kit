@@ -228,6 +228,32 @@ class EzberSayfasiGoruntuTest {
     @Config(fontScale = 2f)
     @Test fun kartBuyukYazi() = kartlar("ezber_kart_buyuk_yazi", koyu = false)
 
+    /** Kartın bekleyen öneri sayısı (EZBER.md §8.1, Z5): öneri ve yeni madde, yalnız öneri. */
+    private fun fisliKartlar(ad: String, koyu: Boolean) {
+        val bugun = EzberSayfaOrnekleri.kurgu(sonGun = 0).bugun
+        kural.mainClock.autoAdvance = false
+        kural.setContent {
+            SahneTema(koyu = koyu) {
+                Box(Modifier.fillMaxSize().kagitDokusu()) {
+                    Column(Modifier.padding(20.dp)) {
+                        EzberKartCizimi(EzberKartOzeti(2, 6, bugun.minusDays(3), null, true, fis = 3), bugun, onAc = {})
+                        Spacer(Modifier.height(24.dp))
+                        EzberKartCizimi(EzberKartOzeti(0, 6, bugun.minusDays(1), null, true, fis = 1), bugun, onAc = {})
+                    }
+                }
+            }
+        }
+        ilerle(500)
+        kural.onNodeWithText("3 öneri bekliyor · 2 yeni madde").assertExists()
+        kural.onNodeWithText("1 öneri bekliyor").assertExists()
+        yakala(ad)
+    }
+
+    @Test fun kartFisli() = fisliKartlar("ezber_kart_fisli", koyu = false)
+
+    @Config(qualifiers = KISA_KOYU)
+    @Test fun kartFisliKoyu() = fisliKartlar("ezber_kart_fisli_koyu", koyu = true)
+
     companion object {
         const val UZUN = "w390dp-h1400dp-port-xhdpi"
         const val UZUN_KOYU = "w390dp-h1400dp-port-night-xhdpi"

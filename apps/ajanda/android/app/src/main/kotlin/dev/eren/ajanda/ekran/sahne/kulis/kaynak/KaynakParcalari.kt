@@ -385,6 +385,7 @@ internal fun SilmeOnayi(
     medya: Boolean = false,
     pc: Boolean = false,
     bildirim: Boolean = false,
+    plan: Boolean = false,
 ) {
     val r = Sahne.kulisRenk
     val y = Sahne.kulisYazi
@@ -419,7 +420,7 @@ internal fun SilmeOnayi(
                     Metin(KulisMetin.SIL_ONAYI.substringAfter("? ").trim(), stil = y.govde, renk = r.murekkep)
                     Metin(KaynakMetni.GERI_ALINMAZ, stil = y.govde, renk = r.murekkep)
                     Spacer(Modifier.size(8.dp))
-                    Metin(KaynakMetni.silinecekler(medya, pc = pc, bildirim = bildirim), stil = y.kucuk, renk = r.kursun)
+                    Metin(KaynakMetni.silinecekler(medya, pc = pc, bildirim = bildirim, plan = plan), stil = y.kucuk, renk = r.kursun)
                     // Bilgisayar eşleşmişse silme iki cihaza gider; kullanıcı bunu onaylamadan bilsin.
                     if (pc) {
                         Spacer(Modifier.size(8.dp))

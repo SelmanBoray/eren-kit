@@ -92,7 +92,12 @@ fun EzberKatmanCizimi(
     // Plan fişleri (Z5): kapı fiş veriyorsa ve çağıran kendi fiş yuvasını vermediyse.
     val fd = kapi.fisler?.let { fk -> remember(kapi) { PlanFisDenetleyici(fk, kapi.okumaBaglami, kapsam, d.tost) } }
     if (fd != null) LaunchedEffect(fd) { fd.oku() }
-    val yuva = if (fd != null && yuvalar.fisler == null) yuvalar.copy(fisler = { PlanFisleriBolumu(fd) }) else yuvalar
+    // Fiş de ölçüm satırı da yoksa yuva boş kalır: boş bölümün yeri (40 dp) de çizilmez (EZBER.md §8.2).
+    val yuva = if (fd != null && yuvalar.fisler == null && planFisleriGorunur(fd.fisler, fd.olcum)) {
+        yuvalar.copy(fisler = { PlanFisleriBolumu(fd) })
+    } else {
+        yuvalar
+    }
     DurumCubugu(acik)
 
     Box(

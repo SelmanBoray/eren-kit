@@ -121,6 +121,20 @@ class MesajPlanDefteri(private val depo: GozlemDeposu) {
     /** Veri tabloları (ayar kalır). */
     fun sil() = synchronized(KILIT) { for (t in VERI_TABLOLARI) depo.tabloYaz(t, emptyMap()) }
 
+    /**
+     * Dışlanan uygulamalar (kalıcı ayar): [disla] doğruysa [paket]'in bildirimleri okunmaz ve o uygulamadan bekleyen
+     * fişler hemen kalkar; yanlışsa yeniden okunur. Bellekteki bağlam çağıranca bırakılmalı ([MesajPlanlari.disla]).
+     */
+    fun disla(paket: String, disla: Boolean) = synchronized(KILIT) {
+        val yeni = if (disla) dislanan() + paket else dislanan() - paket
+        depo.tabloYaz(AYAR, depo.tablo(AYAR) + ("disla" to yeni.sorted().joinToString(",")))
+        if (disla) {
+            val t = depo.tablo(FISLER)
+            val kalan = t.filterValues { v -> fisCoz(v)?.paket != paket }
+            if (kalan.size != t.size) depo.tabloYaz(FISLER, kalan)
+        }
+    }
+
     /** Bellekteki bağlam (tuz yoksa üretilir; süresi dolan izler ve teklifler atılır). */
     fun baglam(simdiMs: Long, dilim: ZoneId): PlanBaglami = synchronized(KILIT) {
         val tuz = depo.tablo(TUZ)["t"]?.takeIf { it.length == 64 }?.let(::bayt)
@@ -329,6 +343,12 @@ object MesajPlanlari {
     fun ac(c: Context, acik: Boolean) {
         bellek = null
         defter(c).ac(acik)
+    }
+
+    /** Uygulamayı dışlar ya da geri alır; bağlam bir sonraki bildirimde yeni listeyle kurulur. */
+    fun disla(c: Context, paket: String, disla: Boolean) {
+        defter(c).disla(paket, disla)
+        bellek = null
     }
 
     fun bellegiBirak() {
