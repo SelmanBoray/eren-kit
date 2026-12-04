@@ -74,10 +74,13 @@ interface PlanFisKapisi {
     fun degiliGeriAl(f: PlanFisi)
 }
 
-/** Fişten kayıt gövdesi: randevu, şablon başlık, açıklama yok, zaman ifadesi `ifade`'de (en çok 40 karakter, §4.8). */
+/**
+ * Fişten kayıt gövdesi: randevu, şablon başlık, açıklama yok, fişte görünen gün ve saat. Kayıt fişte görünenden
+ * fazlasını taşımaz: iletinin zaman ifadesi (başkasının sözü, fişte gösterilmez, "yarın" gibi göreli) kayda girmez.
+ */
 object PlanFisKaydi {
     fun govde(f: PlanFisi, secim: LocalDateTime?, yuz: CekirdekYuzu): KayitGovdesi {
-        val ifade = f.ifade.takeIf { it.isNotBlank() }?.take(40)
+        val ifade: String? = null
         val zaman = if (f.gunFisi) {
             AjandaZamani.Gun(f.gun!!.toString(), f.gunBolumu?.let(::bolum), f.dilim.id, ifade)
         } else {
@@ -90,10 +93,15 @@ object PlanFisKaydi {
 
     private fun bolum(b: GunBolumu) = dev.eren.ajanda.cekirdek.GunBolumu.valueOf(b.name)
 
-    /** Ekler; döner: kaydın kimliği. Fişin kararı (sayaç dahil) kayıt doğduktan sonra yazılır. */
+    /**
+     * Ekler; döner: kaydın kimliği. Yalnız hâlâ bekleyen fiş eklenir ve saklanan hâliyle ([MesajPlanDefteri.bekleyen]):
+     * zaten eklenmiş, "Değil" denmiş, silinmiş ya da anahtar kapandıktan sonra ekranda kalmış fiş kayıt doğurmaz
+     * ([IllegalStateException]). Fişin kararı (sayaç dahil) kayıt doğduktan sonra yazılır.
+     */
     fun ekle(f: PlanFisi, secim: LocalDateTime?, yuz: CekirdekYuzu, defter: MesajPlanDefteri, simdiMs: Long): String {
-        val id = yuz.ekle(govde(f, secim, yuz))
-        defter.karar(f.id, kabul = true, degismeden = true, simdiMs = simdiMs)
+        val s = defter.bekleyen(f.id, simdiMs) ?: throw IllegalStateException("fiş artık beklemiyor")
+        val id = yuz.ekle(govde(s, secim, yuz))
+        defter.karar(s.id, kabul = true, degismeden = true, simdiMs = simdiMs)
         return id
     }
 }

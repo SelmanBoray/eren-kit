@@ -135,8 +135,15 @@ class MesajPlanDefteri(private val depo: GozlemDeposu) {
         }
     }
 
-    /** Bellekteki bağlam (tuz yoksa üretilir; süresi dolan izler ve teklifler atılır). */
+    /**
+     * Bellekteki bağlam (tuz yoksa üretilir; süresi dolan izler ve teklifler atılır). Anahtar kapalıyken (kapandıktan
+     * sonra kuyrukta kalan bir bildirim dahil) diske hiçbir şey yazılmaz: boş, yalnız bellekte bir bağlam döner;
+     * [kaydet] de kapalıyken yazmaz.
+     */
     fun baglam(simdiMs: Long, dilim: ZoneId): PlanBaglami = synchronized(KILIT) {
+        if (!acikMi()) {
+            return PlanBaglami(ByteArray(32).also { SecureRandom().nextBytes(it) }, PlanTakipcisi(PlanTaniyici(dilim)), LinkedHashMap(), dislanan())
+        }
         val tuz = depo.tablo(TUZ)["t"]?.takeIf { it.length == 64 }?.let(::bayt)
             ?: ByteArray(32).also { SecureRandom().nextBytes(it); depo.tabloYaz(TUZ, mapOf("t" to hex(it))) }
         val izler = depo.tablo(IZLER).mapNotNull { (k, v) -> v.toLongOrNull()?.takeIf { simdiMs - it < IZ_SAKLAMA_MS }?.let { k to it } }.toMap()
@@ -254,6 +261,15 @@ class MesajPlanDefteri(private val depo: GozlemDeposu) {
             olcumYaz(PlanOlcumu(o.karar + 1, o.degismeden + if (kabul && degismeden) 1 else 0))
         }
         f
+    }
+
+    /**
+     * Bekleyen fişin saklanan hâli: anahtar açık, fiş tabloda ve zamanı geçmemişse; değilse `null`. "Ekle" bununla
+     * başlar: ekranın elindeki eski kopya (silinmiş, kapatılmış, zaten eklenmiş fiş) kayıt doğuramaz.
+     */
+    fun bekleyen(id: String, simdiMs: Long): PlanFisi? = synchronized(KILIT) {
+        if (!acikMi()) return null
+        depo.tablo(FISLER)[id]?.let(::fisCoz)?.takeIf { it.sonMs > simdiMs }
     }
 
     /** "Değil"in geri alınması: fiş ve sayaç eski hâline döner. */
