@@ -16,11 +16,15 @@
         <exclude domain="sharedpref" path="kulis_damgalar.xml" />
         <exclude domain="sharedpref" path="ajanda_kulis.xml" />
         <exclude domain="sharedpref" path="kulis_kaynak.xml" />
+        <!-- Turne bağ kimliği (anahtar adları, kutu kaydı, sayaç, yuva tuzu) ve ileride bağ durumu ve giden kuyruk:
+             noBackupFilesDir/turne/ zaten yedek dışıdır; VESTIYER.md §2 "Yedek" gereği açıkça da yazılır. -->
+        <exclude domain="root" path="no_backup/turne/" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="kulis_notlar.xml" />
         <exclude domain="sharedpref" path="kulis_damgalar.xml" />
         <exclude domain="sharedpref" path="ajanda_kulis.xml" />
         <exclude domain="sharedpref" path="kulis_kaynak.xml" />
+        <exclude domain="root" path="no_backup/turne/" />
     </device-transfer>
 </data-extraction-rules>
