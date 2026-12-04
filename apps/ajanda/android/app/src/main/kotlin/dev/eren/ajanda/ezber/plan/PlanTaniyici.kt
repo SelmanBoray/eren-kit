@@ -188,8 +188,17 @@ class PlanTaniyici(
             val son = birlesik.lastOrNull()
             if (son != null && a.bas <= son[1]) son[1] = maxOf(son[1], a.son) else birlesik.add(intArrayOf(a.bas, a.son))
         }
-        return birlesik.joinToString(" ") { ham.substring(it[0], it[1]).trim() }
-            .replace(Regex("\\s+"), " ").take(IFADE_SINIRI).trim()
+        val ham2 = birlesik.joinToString(" ") { ham.substring(it[0], it[1]) }
+        // Aralığın içinde boşluk sayılan her şey (satır ayırıcı, geniş boşluk, emoji, birleştirici) tek boşluk olur;
+        // denetim ve biçim karakterleri atılır: ifade tek satır, görünür karakterlerle fişe ve kayda gider.
+        val temiz = buildString(ham2.length) {
+            for (c in ham2) when {
+                Character.isSurrogate(c) || Character.isWhitespace(c) || Character.isSpaceChar(c) -> append(' ')
+                Character.getType(c).let { t -> t == Character.CONTROL.toInt() || t == Character.FORMAT.toInt() } -> append(' ')
+                else -> append(c)
+            }
+        }
+        return temiz.replace(Regex(" +"), " ").trim().take(IFADE_SINIRI).trim()
     }
 
     companion object {
