@@ -2,6 +2,7 @@ package dev.eren.ajanda.ekran.sahne.kulis
 
 import dev.eren.ajanda.gozlem.GozlemMotoru
 import dev.eren.ajanda.gozlem.OrnekGozlem
+import dev.eren.ajanda.gozlem.OrnekMedya
 import dev.eren.ajanda.gozlem.OrnekSenaryo
 import dev.eren.ajanda.gozlem.PcDefteri
 import dev.eren.ajanda.gozlem.PcDilimi
@@ -66,15 +67,16 @@ internal object PcGunOrnekleri {
         )
     }
 
-    fun motor(tur: Tur): GozlemMotoru {
-        val m = OrnekGozlem.motor(OrnekSenaryo.DOLU, simdi)
+    /** [medya] dolu verilirse Repertuvar da dolar (bilgisayarlı gün ve çalan medya birlikte). */
+    fun motor(tur: Tur, medya: OrnekMedya = OrnekMedya.YOK): GozlemMotoru {
+        val m = OrnekGozlem.motor(OrnekSenaryo.DOLU, simdi, medya)
         PcDefteri(m.depo).yaz(dun() + if (tur == Tur.BILINMIYOR) yarimBugun() else doluBugun())
         val fark = if (tur == Tur.SAAT_UYUSMUYOR) 8 * 60_000L else 2_000L
         m.depo.tabloYaz(PcKanalKaydi.TABLO, PcKanalKaydi.oku(m.depo).copy(pcAcik = true, saatFarkiMs = fark, sonBasariMs = 1).tablo())
         return m
     }
 
-    fun hal(tur: Tur): KulisHali = KulisEsleyici.yukle(MotorKulisKaynagi(motor(tur), toplasin = false))
+    fun hal(tur: Tur, medya: OrnekMedya = OrnekMedya.YOK): KulisHali = KulisEsleyici.yukle(MotorKulisKaynagi(motor(tur, medya), toplasin = false))
 
     fun sayfalar(tur: Tur): KulisSayfalari = (hal(tur) as KulisHali.Hazir).sayfalar
 }
