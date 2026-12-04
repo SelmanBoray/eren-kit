@@ -161,6 +161,32 @@ internal object BaglilikOkuyucu {
         return olay
     }
 
+    /**
+     * Grupta bildirimin ek koşulu (§4.2 "bildirim", grup): zaman ifadelerinin ([zaman]) dışındaki her sözcük kapalı bir
+     * listeden: yüklem, bildirilen olay (yalın ya da çoğul ikinci kişi; tekil "nöbetin" grupta tek bir üyeye
+     * söylenir, kime olduğu bilinmez), "saat", yer türü ve bütün gruba seslenen ya da duyuru sözleri ([GRUP_SOZU]).
+     * Listede olmayan her sözcük (bir üyenin adı, "@" ile anılan kişi, "satış ekibi" gibi bir alt topluluk, "haftalık"
+     * gibi bir niteleme) bildirimi düşürür: grupta kimin olayı olduğu belli değilse fiş yok. Kesinlik önce; bazı
+     * gerçek duyurular kaçar (derlemde ölçülür).
+     */
+    fun grupSade(m: HazirMetin, zaman: List<Aralik>): Boolean {
+        for (e in SOZCUK.findAll(m.duz)) {
+            val a = Aralik(e.range.first, e.range.last + 1)
+            if (zaman.any { it.kesisir(a) }) continue
+            val s = e.value.replace("'", "")
+            if (s.isEmpty() || s == "?") continue
+            val olay = Sozluk.bildirilen(s) != null && !Sozluk.ikinciTekil(s)
+            val yer = YerTuru.entries.any { it.desen.matches(s) }
+            if (s !in BILDIRIM_YUKLEMI && s !in GRUP_SOZU && !olay && !yer) return false
+        }
+        return true
+    }
+
+    /** Bütün gruba seslenme, selam ve duyuru sözleri (kapalı). Tek kişiye seslenen ("hocam", "unutma") yoktur. */
+    private val GRUP_SOZU = setOf("saat", "arkadaslar", "arkadaslarim", "millet", "ekip", "herkes", "herkese", "tum",
+        "butun", "selam", "selamlar", "merhaba", "merhabalar", "hatirlatma", "duyuru", "bilginize", "bilgilerinize",
+        "unutmayin", "haberiniz", "olsun")
+
     fun oku(m: HazirMetin): Set<Isaret> {
         val duz = m.duz
         val isaret = mutableSetOf<Isaret>()

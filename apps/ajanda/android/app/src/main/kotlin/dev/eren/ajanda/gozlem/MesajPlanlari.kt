@@ -10,6 +10,7 @@ import dev.eren.ajanda.ezber.plan.PlanBulgusu
 import dev.eren.ajanda.ezber.plan.PlanSinifi
 import dev.eren.ajanda.ezber.plan.PlanTakipcisi
 import dev.eren.ajanda.ezber.plan.PlanTaniyici
+import dev.eren.ajanda.ezber.plan.Sozluk
 import dev.eren.ajanda.ezber.plan.YerTuru
 import java.security.SecureRandom
 import java.time.Instant
@@ -56,6 +57,8 @@ data class PlanOlcumu(val karar: Int, val degismeden: Int)
  * @property secenekler saatli fişte bir ya da iki an (iki: saat belirsiz, kullanıcı seçer); günlü fişte boş.
  * @property cakisanSaat aynı gün aynı konuşmanın adını taşıyan, saati farklı kayıt (okurken hesaplanır).
  * @property uygulama uygulamanın görünen adı (okurken; bilinmiyorsa `null`).
+ * @property gerekceler tanıyıcının gerekçe kodları (fişin türünü ayırır: [Gerekce.BILDIRIM] bildirilen olay,
+ *   [Gerekce.GRUP] grup); metin taşımaz. Bu alan eklenmeden önce saklanan satırlar boş küme okunur.
  */
 data class PlanFisi(
     val id: String,
@@ -75,8 +78,12 @@ data class PlanFisi(
     val sonMs: Long,
     val cakisanSaat: LocalTime? = null,
     val uygulama: String? = null,
+    val gerekceler: Set<Gerekce> = emptySet(),
 ) {
     val gunFisi: Boolean get() = secenekler.isEmpty()
+
+    /** Karşı tarafın bildirdiği olay ("yarın 9da iş var"): ortak plan değil, hiçbir yoldan kesinleşmez. */
+    val bildirim: Boolean get() = Gerekce.BILDIRIM in gerekceler
 }
 
 /** Bekleyen fişleri, kararları ve sayacı yazan saf katman ([GozlemDeposu] tabloları). Bütün yazımlar [KILIT]'te. */
@@ -96,6 +103,9 @@ class MesajPlanDefteri(private val depo: GozlemDeposu) {
 
         /** §4.5: aynı gün bu kadar yakın, adı ya da etkinliği taşıyan kayıt varsa fiş gösterilmez. */
         const val YAKIN_DK = 90L
+
+        /** Bir grubun bekleyen bildirim fişi en çok (kalabalık grup sayfayı doldurmasın; sayfa en çok 3 fiş gösterir). */
+        const val GRUP_BILDIRIM_EN_COK = 2
 
         val KILIT = Any()
 
@@ -172,6 +182,7 @@ class MesajPlanDefteri(private val depo: GozlemDeposu) {
                     if (f.id in kararlar || f.sonMs <= simdiMs) continue
                     val eski = fisler[f.id]?.let(::fisCoz)
                     if (eski != null && (eski.kesin || !f.kesin)) continue
+                    if (f.grup && f.bildirim && !grupBildirimi(fisler, f, simdiMs)) continue
                     fisler[f.id] = fisKodla(f)
                     if (eski == null) yeni++
                 }
@@ -186,6 +197,33 @@ class MesajPlanDefteri(private val depo: GozlemDeposu) {
         yeni
     }
 
+    /**
+     * Grupta bildirilen olayın korkulukları (birebirde yoktur). Aynı grubun aynı gün aynı olayı için tek fiş: başka
+     * bir üye aynı saati yinelerse yeni fiş doğmaz (yeni ileti daha belirliyse, iki seçenekten birini söylüyorsa, onun
+     * yerine geçer); saat farklıysa düzeltme sayılır, sonra yazılan kalır. Grup başına en çok [GRUP_BILDIRIM_EN_COK]
+     * bekleyen bildirim fişi: fazlasında en yakın planlar kalır. Döner: [f] yazılsın mı; yerine geçtiklerini
+     * [fisler]'den siler.
+     */
+    private fun grupBildirimi(fisler: MutableMap<String, String>, f: PlanFisi, simdiMs: Long): Boolean {
+        fun ayniGrup() = fisler.entries.mapNotNull { (k, v) ->
+            fisCoz(v)?.takeIf { it.konusmaKimligi == f.konusmaKimligi && it.bildirim && it.sonMs > simdiMs }?.let { k to it }
+        }
+        for ((k, e) in ayniGrup().filter { it.second.etkinlik == f.etkinlik && it.second.gun == f.gun }) {
+            val ortak = e.secenekler.any { it in f.secenekler }
+            val dahaBelirli = ortak && f.secenekler.size < e.secenekler.size && e.secenekler.containsAll(f.secenekler)
+            if (ortak && !dahaBelirli) return false
+            if (!ortak && f.iletiAniMs < e.iletiAniMs) return false
+            fisler.remove(k)
+        }
+        val kalan = ayniGrup()
+        if (kalan.size >= GRUP_BILDIRIM_EN_COK) {
+            val enGec = kalan.maxBy { it.second.secenekler.min() }
+            if (f.secenekler.min() >= enGec.second.secenekler.min()) return false
+            fisler.remove(enGec.first)
+        }
+        return true
+    }
+
     private fun fis(a: PlanAdayi): PlanFisi? {
         val b = a.bulgu
         val gun = b.gun ?: return null
@@ -193,10 +231,11 @@ class MesajPlanDefteri(private val depo: GozlemDeposu) {
         val son = b.sonGecerlilik ?: return null
         val id = if (gunFisi) "${b.konusma.kimlik}|g$gun" else b.tekilAnahtari ?: "${b.konusma.kimlik}|s${b.secenekler.joinToString(",")}"
         return PlanFisi(
-            id = id, kesin = b.sinif == PlanSinifi.KESIN, konusmaKimligi = b.konusma.kimlik, konusmaAdi = b.konusma.ad,
-            paket = a.paket, grup = b.konusma.grup, secenekler = if (gunFisi) emptyList() else b.secenekler, gun = gun,
+            id = id, kesin = b.sinif == PlanSinifi.KESIN, konusmaKimligi = b.konusma.kimlik,
+            konusmaAdi = Sozluk.gorunurAd(b.konusma.ad), paket = a.paket, grup = b.konusma.grup,
+            secenekler = if (gunFisi) emptyList() else b.secenekler, gun = gun,
             gunBolumu = b.gunBolumu, dilim = b.saatDilimi, etkinlik = b.etkinlik, baslik = b.baslik, ifade = b.ifade,
-            iletiAniMs = b.iletiAni.toEpochMilli(), sonMs = son.toEpochMilli(),
+            iletiAniMs = b.iletiAni.toEpochMilli(), sonMs = son.toEpochMilli(), gerekceler = b.gerekceler,
         )
     }
 
@@ -303,8 +342,13 @@ class MesajPlanDefteri(private val depo: GozlemDeposu) {
         f.id.let(TsvKacis::kac), if (f.kesin) "1" else "0", f.konusmaKimligi, ya(f.konusmaAdi), ya(f.paket), if (f.grup) "1" else "0",
         f.secenekler.joinToString(",").ifEmpty { "-" }, f.gun?.toString() ?: "-", f.gunBolumu?.name ?: "-", f.dilim.id,
         f.etkinlik?.name ?: "-", ya(f.baslik), ya(f.ifade), f.iletiAniMs.toString(), f.sonMs.toString(),
+        f.gerekceler.joinToString(",") { it.name }.ifEmpty { "-" },
     ).joinToString("\t")
 
+    /**
+     * Gerekçeler 16. sütundadır (sonradan eklendi): o sütunu taşımayan eski satır boş küme, tanınmayan kod
+     * (sonraki bir sürümden) yok sayılır; satır yine okunur.
+     */
     private fun fisCoz(v: String): PlanFisi? = runCatching {
         val p = v.split('\t')
         PlanFisi(
@@ -313,6 +357,8 @@ class MesajPlanDefteri(private val depo: GozlemDeposu) {
             gun = p[7].takeIf { it != "-" }?.let(LocalDate::parse), gunBolumu = p[8].takeIf { it != "-" }?.let(GunBolumu::valueOf),
             dilim = ZoneId.of(p[9]), etkinlik = p[10].takeIf { it != "-" }?.let(Etkinlik::valueOf), baslik = yo(p[11])!!,
             ifade = yo(p[12]).orEmpty(), iletiAniMs = p[13].toLong(), sonMs = p[14].toLong(),
+            gerekceler = p.getOrNull(15)?.takeIf { it != "-" }?.split(',')
+                ?.mapNotNull { k -> Gerekce.entries.firstOrNull { it.name == k } }?.toSet().orEmpty(),
         )
     }.getOrNull()
 
