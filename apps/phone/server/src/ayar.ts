@@ -447,6 +447,14 @@ export interface ServisEkAyari {
    * yeniden başlatılır.
    */
   readonly ajandaAracV3: boolean;
+  /**
+   * Ezber Z12 okuma işi (`docs/OZET.md` "Okuma işi"). `acik` (`ozet_okuma`, yoksa false): iş hiç kurulmaz; ilk
+   * gerçek okumanın ölçümünden (maliyet, döküm yeri) sonra açılır. `baslangicDk` (`ozet_okuma_saat` 0-23, yoksa 5),
+   * `aySiniri` (`ozet_okuma_ay_siniri` 1-31, yoksa 31), `model` (`ozet_okuma_modeli`, yoksa `haiku`).
+   */
+  readonly ozetOkuma: { readonly acik: boolean; readonly baslangicDk: number; readonly aySiniri: number; readonly model: string };
+  /** Okuma oturumunun ortamı: `CLAUDE*`/`ANTHROPIC*` silinmiş, kapatma anahtarları, claude.ai bağlayıcıları kapalı. */
+  ozetOkumaOrtami(): Record<string, string>;
 }
 
 export const ayarKur = (async (b: AyarBagimliliklari): Promise<Ayar & ServisEkAyari> => {
@@ -465,6 +473,12 @@ export const ayarKur = (async (b: AyarBagimliliklari): Promise<Ayar & ServisEkAy
   const telefonIsModeli = modelAlani(yerel, "telefon_is_modeli") ?? VARSAYILAN_TELEFON_IS_MODELI;
   const tamYetki = mantikAlani(yerel, "tam_yetki") ?? true;
   const ajandaAracV3 = mantikAlani(yerel, "ajanda_arac_v3") ?? false;
+  const ozetOkuma = {
+    acik: mantikAlani(yerel, "ozet_okuma") ?? false,
+    baslangicDk: (tamSayiAlani(yerel, "ozet_okuma_saat", 0, 23) ?? 5) * 60,
+    aySiniri: tamSayiAlani(yerel, "ozet_okuma_ay_siniri", 1, 31) ?? 31,
+    model: modelAlani(yerel, "ozet_okuma_modeli") ?? "haiku",
+  };
   const computerUse = mcpTanimi(yerel, "computer_use");
   const rea = mcpTanimi(yerel, "rea");
   const telegram = telegramTanimi(yerel);
@@ -523,6 +537,10 @@ export const ayarKur = (async (b: AyarBagimliliklari): Promise<Ayar & ServisEkAy
     // `tam` profil kullanıcı ayarlarını (kancalar dahil) yükler: işaret, PC ajanda kancasının bu oturumda
     // hiçbir şey yapmamasını sağlar (AJANDA.md "PC oturumları", "Servisin kendi oturumları").
     pcIsOrtami: () => ({ ...claudeSil(ortamKopyasi), ...PC_IS_KAPATMA_ANAHTARLARI, [PC_SERVIS_OTURUMU_ORTAMI]: "1" }),
+    ozetOkuma,
+    // claude.ai bağlayıcıları (hesaba bağlı MCP) `--strict-mcp-config`'e rağmen gelebilir mi ölçülmedi: kapatılır;
+    // gelirse iş `system/init` denetiminde zaten durur (`ozet-okuma.ts`).
+    ozetOkumaOrtami: () => ({ ...kapatmali(), ENABLE_CLAUDEAI_MCP_SERVERS: "false" }),
     async kimlikEki(): Promise<string> {
       return (await b.dosya.oku(yollar.kimlikEki)) ?? "";
     },

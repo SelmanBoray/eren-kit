@@ -80,6 +80,7 @@ function sahteOzet(sec: { takil?: boolean; patla?: boolean } = {}) {
       return sec.takil === true ? new Promise(() => undefined) : Promise.resolve({ kayitlar: [], son_sira: 0, devami: false });
     },
     sil: async (id) => (cagrilar.push(`sil ${id}`), HAL),
+    yenidenDene: async (id) => (cagrilar.push(`yenidenDene ${id}`), HAL),
   };
   return { yuz, cagrilar };
 }
@@ -181,6 +182,18 @@ describe("özet: yol ve bağımlılık", () => {
     await bosalt();
     assert.deepEqual(s.cagrilar, ["hal aj-2", "ayarla aj-2 true", "ozetYaz aj-2 2026-12-02", "notlar aj-2 0", "sil aj-2"]);
     assert.deepEqual(a.oku().map((m) => m.type), ["auth_challenge", "welcome", "tamam", "alindi", "notlar", "tamam"]);
+  });
+
+  it("Z12 `yeniden_dene` yalnız kendi cihazına gider ve `tamam{islem:yeniden_dene}` döner", async () => {
+    const s = sahteOzet();
+    const o = await kur({ ozet: s.yuz });
+    const a = await o.giris("aj-2", AJ2);
+    a.yolla({ v: 1, type: "yeniden_dene" });
+    await bosalt();
+    assert.deepEqual(s.cagrilar, ["hal aj-2", "yenidenDene aj-2"]);
+    const son = a.oku().at(-1) as { type: string; islem?: string };
+    assert.equal(son.type, "tamam");
+    assert.equal(son.islem, "yeniden_dene");
   });
 });
 

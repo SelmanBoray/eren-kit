@@ -13,7 +13,9 @@ const KAYNAK_DIZINI = join(dirname(fileURLToPath(import.meta.url)), "..", "src")
 // bağlıdır (yalnız izinli modüller). `kulis-dis.ts`: Kulis PC gözleminin gerçek portları (dosya, yoklayıcı
 // süreci, olay günlüğü); `dis-dunya.ts`'in Kulis'e ayrılmış eşidir, gözlem verisi öteki modüllerin
 // portlarına karışmasın diye ayrı durur (`kulis-bagimlilik.test.ts`).
-const MUAF = new Set(["dis-dunya.ts", "ana.ts", "kopru.ts", "eslestir.ts", "bekci-ana.ts", "kanca.ts", "kulis-dis.ts"]);
+// `ozet-sil.ts` (Ezber Z12) `eslestir.ts` gibi komut satırı giriş noktasıdır (`eren ozet sil`): ortamdan veri kökünü
+// okur, sonucu konsola yazar.
+const MUAF = new Set(["dis-dunya.ts", "ana.ts", "kopru.ts", "eslestir.ts", "bekci-ana.ts", "kanca.ts", "kulis-dis.ts", "ozet-sil.ts"]);
 const SOZLESME = "sozlesme.ts";
 
 const dosyalar = (): string[] =>

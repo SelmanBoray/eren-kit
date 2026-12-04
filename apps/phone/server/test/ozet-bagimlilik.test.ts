@@ -28,7 +28,10 @@ interface Aktarim {
   readonly yalnizTip: boolean;
 }
 
-const OZET_MODULLERI = ["gateway-ozet.ts", "ozet-depo.ts"];
+// Z12: okuma işi (tek okuyucu) bilerek eklendi; o da yalnız protokolü ve sözleşmenin tiplerini alır.
+const OZET_MODULLERI = ["gateway-ozet.ts", "ozet-depo.ts", "ozet-okuma.ts"];
+/** Z12: `eren ozet sil`'in betiği: depoyu ve diski kurar (silen, okumaz); `ana` gibi bağlayıcıdır, kimse onu almaz. */
+const OZET_BAGLAYICILARI = ["ana.ts", "gateway.ts", "ozet-sil.ts"];
 const kulisMi = (yol: string): boolean => /(?:^|\/)kulis(?:-[a-z]+)?\.ts$/.test(yol);
 
 /**
@@ -37,11 +40,15 @@ const kulisMi = (yol: string): boolean => /(?:^|\/)kulis(?:-[a-z]+)?\.ts$/.test(
  * `dis-dunya.ts` özet diskini (`ozetDiskiKur`) kurabildiği için korunur; `eslestir.ts` eşleştirme komutudur.
  */
 const KORUNAN: Readonly<Record<string, readonly string[]>> = {
-  "ozet-depo.ts": ["ana.ts"],
+  "ozet-depo.ts": ["ana.ts", "ozet-sil.ts"],
   "gateway-ozet.ts": ["gateway.ts", "ana.ts"],
   "gateway.ts": ["ana.ts"],
   "ana.ts": [],
-  "dis-dunya.ts": ["ana.ts", "eslestir.ts"],
+  "dis-dunya.ts": ["ana.ts", "eslestir.ts", "ozet-sil.ts"],
+  // Z12: okuma işini yalnız `ana` kurar; araç sunucusu ve silme betiği hiçbir yerden içe aktarılmaz.
+  "ozet-okuma.ts": ["ana.ts"],
+  "ozet-okuma-araci.ts": [],
+  "ozet-sil.ts": [],
 };
 /** Adı dizgeyle kurulan aktarma (`import(ifade)`, `require`, `createRequire`, `eval`, `new Function`): dosya başına izinli sayı. */
 const BELIRSIZ_IZINLI: Readonly<Record<string, number>> = {
@@ -110,7 +117,7 @@ const ihlaller = (kaynaklar: ReadonlyMap<string, string>): string[] => {
   for (const y of dosyalar) {
     const c = kod.get(y) ?? "";
     // 3. Modül adı dizgede (dinamik aktarma için kurulmasın).
-    if (!["ana.ts", "gateway.ts", ...OZET_MODULLERI].includes(y) && /ozet-depo|gateway-ozet/.test(c)) sonuc.push(`${y}: özet modül adı geçiyor`);
+    if (![...OZET_BAGLAYICILARI, ...OZET_MODULLERI].includes(y) && /ozet-depo|gateway-ozet/.test(c)) sonuc.push(`${y}: özet modül adı geçiyor`);
     // 4. Adı dizgeyle kurulan aktarma yalnız izinli sayıda.
     const belirsiz =
       [...c.matchAll(/\b(?:import|require)\s*\(/g)].length -
@@ -188,7 +195,7 @@ describe("özet bağımlılıkları (EZBER.md §5.3)", () => {
   });
 
   it("değişmez 4: özet deposunun tipleri yalnız sözleşmede ve onu bağlayan dosyalarda geçer", () => {
-    const izinli = new Set(["sozlesme.ts", "ana.ts", "gateway.ts", "dis-dunya.ts", ...OZET_MODULLERI]);
+    const izinli = new Set(["sozlesme.ts", "dis-dunya.ts", ...OZET_BAGLAYICILARI, ...OZET_MODULLERI]);
     const sonuc = dosyalar.filter((y) => !izinli.has(y) && /\b(?:OzetDeposu|OzetKanalYuzu|OzetDiski|ozetDeposuKur|ozetDiskiKur|ozetKanaliKur|OZET_KLASORU)\b/.test(oku(y)));
     assert.deepEqual(sonuc, []);
   });
@@ -199,6 +206,13 @@ describe("özet bağımlılıkları (EZBER.md §5.3)", () => {
       if (/ozet-depo|gateway-ozet|\/ozet\b|\bOzet[A-Z]\w*|\bOZET_|ozetDeposu|ozetKanali/.test(oku(yol))) sonuc.push(yol);
     }
     assert.deepEqual(sonuc, []);
+  });
+
+  it("Z12: okuma aracının sunucusu yalnız `node:readline`'ı içe aktarır (dosya, ağ, süreç, servis modülü yok)", () => {
+    const k = yorumsuz(oku("ozet-okuma-araci.ts"));
+    const aktarmalar = [...k.matchAll(/\bfrom\s+["']([^"']+)["']|\bimport\s*\(|\brequire\s*\(/g)].map((m) => m[1] ?? m[0]);
+    assert.deepEqual(aktarmalar, ["node:readline"]);
+    assert.equal(/\b(?:fs|child_process|net|http|https|fetch|process\.env)\b/.test(k.replace(/process\.(?:stdin|stdout|exit)/g, "")), false);
   });
 
   it("değişmez 3: `/gozlem` kanal modülü ve protokolü özeti bilmez", () => {
