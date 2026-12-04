@@ -238,6 +238,7 @@ object Liste {
             if (k.turKokeni == TurKokeni.INSAN) "Bilgisayardaki oturum, isteğiniz üzerine ekledi"
             else "Bilgisayardaki oturum kendiliğinden ekledi"
         KaynakYolu.ARKA_PLAN -> "Konuşmalardan otomatik çıkarıldı"
+        KaynakYolu.BILDIRIM -> "Uygulama bir mesaj bildiriminden ekledi"
     }
 
     data class KayitSatiri(
