@@ -29,14 +29,18 @@ enum class MaddeGrubu(val ad: String) {
  *
  * @property kod depodaki ve anahtardaki ad (değişmez).
  * @property duzeltilebilir "Düzelt" eylemi var mı (yalnız ad taşıyan maddeler: yer, konuşma).
+ * @property hassas maddenin anahtarı ve cümlesi kullanıcının arama sorgusundan bir sözcük taşır (EZBER.md §3.4, §5.2):
+ *   sayfada sözcük yalnız kullanıcı isteyince açılır ([Madde.ortuluCumle]); madde günlük özete, bildirime, pencere
+ *   öğesine, gün anlatısına ve asistana hiçbir koşulda girmez; türetilen her şey sorgunun ömrüyle
+ *   ([EzberHesabi.HASSAS_OMUR_GUN]) ve her silme yoluyla gider (`EzberMotoru` belgesi).
  */
-enum class MaddeTuru(val kod: String, val grup: MaddeGrubu, val duzeltilebilir: Boolean = false) {
+enum class MaddeTuru(val kod: String, val grup: MaddeGrubu, val duzeltilebilir: Boolean = false, val hassas: Boolean = false) {
     RUTIN_YER("rutin.yer", MaddeGrubu.RUTIN, duzeltilebilir = true),
     RUTIN_IS("rutin.is", MaddeGrubu.RUTIN),
     YER_SURE("yer.sure", MaddeGrubu.YER, duzeltilebilir = true),
     ILGI_MEDYA("ilgi.medya", MaddeGrubu.ILGI),
     ILGI_SITE("ilgi.site", MaddeGrubu.ILGI),
-    ILGI_ARAMA("ilgi.arama", MaddeGrubu.ILGI),
+    ILGI_ARAMA("ilgi.arama", MaddeGrubu.ILGI, hassas = true),
     ILGI_PROJE("ilgi.proje", MaddeGrubu.ILGI),
     ILGI_OYUN("ilgi.oyun", MaddeGrubu.ILGI),
     KONUSMA("konusma", MaddeGrubu.KONUSMA, duzeltilebilir = true),
@@ -110,6 +114,8 @@ data class Dayanak(val gozlenen: Int, val tutan: Int, val birim: DayanakBirimi, 
  * @property ilkGun eşiği ilk geçtiği gün (elde tutulan verinin içinde; bkz. [EzberHesabi]).
  * @property sonGecisGun eşiği en son geçtiği gün.
  * @property kaynak maddenin dayandığı gözlem kaynağı (kaynağın geçmişi silinince madde de gider).
+ * @property ortuluCumle [MaddeTuru.hassas] türde [cumle]'nin sözcüğü taşımayan hâli: sayfa bunu çizer, [cumle]'yi yalnız
+ *   kullanıcı "Sözcüğü göster" deyince; öteki türlerde `null`.
  */
 data class Madde(
     val anahtar: String,
@@ -125,7 +131,32 @@ data class Madde(
     val cetele: List<Boolean>,
     val nesneAdi: String?,
     val kaynak: Kaynak,
-)
+    val ortuluCumle: String? = null,
+) {
+    /**
+     * Ekranın satır kimliği (açık satır, test etiketi): hassas türde anahtarın özeti (anahtar sözcüğü taşır; ekranın
+     * kaydedilen hâline ve erişilebilirlik ağacına girmesin), öteki türlerde anahtarın kendisi.
+     */
+    val satirKimligi: String get() = if (tur.hassas) "h:" + EzberMotoru.ozet(SATIR_TUZU + anahtar).take(16) else anahtar
+
+    companion object {
+        /**
+         * Satır kimliğinin süreç başına rastgele tuzu: kimlik ekranın kaydedilen hâline (`rememberSaveable`, süreç
+         * dışına çıkar) ve test etiketine girer; tuzsuz özet sözcüğü tahmin edene doğrulatırdı. Süreç ölünce açık
+         * satır eşleşmez, kapalı açılır (istenen).
+         */
+        private val SATIR_TUZU: String = java.security.SecureRandom().let { r -> ByteArray(16).also(r::nextBytes) }
+            .joinToString("") { "%02x".format(it) } + "\u0000"
+    }
+
+    /** Hassas maddede günlüğe ve hata iletisine sözcük düşmesin ([dev.eren.ajanda.gozlem.PcAramasi] gibi). */
+    override fun toString(): String = if (!tur.hassas) {
+        "Madde(anahtar=$anahtar, tur=$tur, cumle=$cumle, dayanakMetni=$dayanakMetni, altSatir=$altSatir, dayanak=$dayanak, " +
+            "hal=$hal, isaret=$isaret, ilkGun=$ilkGun, sonGecisGun=$sonGecisGun, cetele=$cetele, nesneAdi=$nesneAdi, kaynak=$kaynak)"
+    } else {
+        "Madde(anahtar=<${tur.kod}>, tur=$tur, cumle=<gizli>, ortuluCumle=$ortuluCumle, dayanakMetni=$dayanakMetni, hal=$hal, isaret=$isaret)"
+    }
+}
 
 /** Ezber'in "öğreniyor" durumu: hiçbir kaynak [gerekenGun] gözlenen güne ulaşmadı; madde iddia edilmez. */
 data class EzberOgrenme(val eldekiGun: Int, val gerekenGun: Int) {
@@ -148,13 +179,26 @@ data class EzberDurumu(
     val ogreniyor: EzberOgrenme?,
 ) {
     fun grup(g: MaddeGrubu): List<Madde> = maddeler.filter { it.tur.grup == g }
+
+    /**
+     * Telefondan çıkabilecek maddeler (EZBER.md §5.2 günlük özetin "Ezber" satırı, asistan, bildirim, pencere öğesi,
+     * gün anlatısı): taze maddeler, [MaddeTuru.hassas] türler **hiçbir koşulda** hariç. Sayfa dışındaki her okuyucu
+     * maddeleri yalnız buradan almalıdır; "Yanlış" işaretleri (özet) de hassas türde dışarı çıkmaz.
+     */
+    fun telefondanCikabilir(): List<Madde> = maddeler.filter { it.hal == MaddeHali.TAZE && !it.tur.hassas }
 }
 
 /**
  * "Unut"un onay penceresi ve sonucu. [hamSatir]: maddenin nesnesine ait silinen (ya da silinecek) ham satır sayısı;
- * nesnenin ayrı ham verisi yoksa 0. [metin] pencerenin cümlesi (sayıyla).
+ * nesnenin ayrı ham verisi yoksa 0. [metin] pencerenin cümlesi (sayıyla). `toString` hassas anahtarı yazmaz.
  */
-data class UnutOzeti(val anahtar: String, val hamSatir: Int, val metin: String)
+data class UnutOzeti(val anahtar: String, val hamSatir: Int, val metin: String) {
+    override fun toString(): String {
+        val tur = MaddeTuru.koddan(anahtar.substringBefore(':'))
+        val a = if (tur?.hassas == true) "<${tur.kod}>" else anahtar
+        return "UnutOzeti(anahtar=$a, hamSatir=$hamSatir, metin=$metin)"
+    }
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Girdi: gözlem motorunun günlerinden süzülmüş, Ezber'in baktığı kadarı
@@ -194,6 +238,14 @@ data class EzberGunu(
     val medyaAdsizDk: Int? = null,
     /** Günün konuşma başına bildirim sayıları (`KonusmaUretici.kt`); bildirim kaynağı o gün gözlenmediyse boş. */
     val konusmalar: List<EzberKonusma> = emptyList(),
+    /**
+     * Bilgisayarda o gün açılan alan adları ve ziyaret sayıları (`PcIlgiUreticileri.kt`). Ezber'de [Kaynak.PC]'nin
+     * kapsamı "siteler ve aramalar okunuyordu" demektir (bilgisayar kullanımının kapsamı değil): okunmayan gün boş ve
+     * kapsamsızdır, "hiç site açılmadı" sayılmaz.
+     */
+    val siteler: Map<String, Long> = emptyMap(),
+    /** O günün aramalarındaki içerik sözcükleri; `null`: aramalar bilinmiyor (okunmuyordu ya da saklama süresi doldu). */
+    val aramalar: EzberAramalari? = null,
 ) {
     /** Biten gün ve kaynağın kapsamı en az [EzberHesabi.GOZLENEN_ORAN]. */
     fun gozlendi(k: Kaynak): Boolean = tamamlandi && (kapsam[k] ?: 0.0) >= EzberHesabi.GOZLENEN_ORAN
@@ -204,3 +256,13 @@ data class EzberGunu(
  * [kaynakBasi] kaynağın elde tutulan en eski verisinin günü; verisi yoksa anahtar yoktur.
  */
 data class EzberGirdisi(val bugun: LocalDate, val gunler: List<EzberGunu>, val kaynakBasi: Map<Kaynak, LocalDate>)
+
+/**
+ * Bir günün aramalarından Ezber'e kalan: [sayi] arama, [sozcukler] içerik sözcüğü → geçtiği arama sayısı
+ * ([AramaSozcukleri]). Sorgunun kendisi burada yoktur. `toString` sözcükleri yazmaz (günlüğe düşmesin).
+ */
+class EzberAramalari(val sayi: Int, val sozcukler: Map<String, Int>) {
+    override fun equals(other: Any?) = other is EzberAramalari && other.sayi == sayi && other.sozcukler == sozcukler
+    override fun hashCode() = sayi * 31 + sozcukler.hashCode()
+    override fun toString() = "EzberAramalari(sayi=$sayi, sozcuk=<${sozcukler.size}>)"
+}

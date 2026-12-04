@@ -80,7 +80,8 @@ internal fun EzberPenceresiniCiz(d: EzberDenetleyici) {
             Metin(p.ozet.metin, stil = Sahne.kulisYazi.govde, renk = Sahne.defter.murekkep)
             Metin(EzberMetni.GERI_ALINMAZ, stil = Sahne.kulisYazi.govde, renk = Sahne.defter.murekkep)
             Spacer(Modifier.size(8.dp))
-            Metin(p.madde.cumle, stil = Sahne.kulisYazi.kucuk, renk = Sahne.defter.kursun)
+            // Hassas maddede (arama sözcüğü) pencere sözcüksüz cümleyi gösterir: onay penceresi sözcüğü açmaz.
+            Metin(p.madde.ortuluCumle ?: p.madde.cumle, stil = Sahne.kulisYazi.kucuk, renk = Sahne.defter.kursun)
         }
         EzberPenceresi.SilOnayi -> OnayPenceresi(
             baslik = EzberMetni.SIL_BASLIK,
