@@ -216,14 +216,25 @@ object Kodlama {
  * yasaklamaz (imzalı değer olduğu gibi kabul edilir), ama ekranda çevresindeki metni ters çevirip kullanıcıyı
  * yanıltabilirler ("{etiket} bağlanmak istiyor"): gösterimde yön ve görünmez biçim karakterleri atılır ve metin
  * tek satıra indirilir. İmza, karşılaştırma ve saklama her zaman ham değerle yapılır.
+ *
+ * Kod noktası kod noktası: denetim (Cc), biçim (Cf: yön işaretleri ve yalıtıcıları, sıfır genişlikli karakterler,
+ * U+00AD, U+FFF9-FFFB, U+E0000 etiketleri), satır ve paragraf ayırıcı (Zl, Zp: U+2028, U+2029) ve eşsiz vekil
+ * atılır. Sonuç boş kalabilir; çağıran o zaman etiketsiz gösterir.
  */
 fun gosterimIcin(metin: String): String {
     val sb = StringBuilder(metin.length)
-    for (c in metin) {
-        val k = c.code
-        val at = k <= 0x1f || k in 0x7f..0x9f || k == 0x061c || k in 0x200b..0x200f || k in 0x202a..0x202e ||
-            k in 0x2060..0x2069 || k == 0xfeff
-        if (!at) sb.append(c)
+    var i = 0
+    while (i < metin.length) {
+        val k = metin.codePointAt(i)
+        val n = Character.charCount(k)
+        val at = when (Character.getType(k).toByte()) {
+            Character.CONTROL, Character.FORMAT, Character.LINE_SEPARATOR, Character.PARAGRAPH_SEPARATOR,
+            Character.SURROGATE,
+            -> true
+            else -> k == 0x180e // Moğolca ünlü ayırıcı: Unicode 6.3'ten beri Cf; eski çalışma zamanlarında Zs.
+        }
+        if (!at) sb.appendCodePoint(k)
+        i += n
     }
     return sb.toString()
 }

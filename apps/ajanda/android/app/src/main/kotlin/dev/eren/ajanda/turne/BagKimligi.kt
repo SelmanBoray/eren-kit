@@ -2,9 +2,13 @@ package dev.eren.ajanda.turne
 
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
+import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.nio.file.StandardOpenOption
 import java.security.SecureRandom
+import java.util.concurrent.ConcurrentHashMap
 
 /** Kutu anahtarının kimlik dosyasındaki kaydı: türü, açığı ve (sarılmış türde) sarılı skaleri. */
 class KutuKaydi(val tur: Tur, acik: ByteArray, sarili: ByteArray?) {
@@ -66,7 +70,19 @@ class BagKimligi internal constructor(
         simdiMs: Long,
     ) = AcmaBaglami(bagId, kutu, guvenilenler, bekleyenTanismalar, islenmis, simdiMs)
 
+    /**
+     * Onay kaydının yerel mührü ([OnayKaydi]): HMAC-SHA256(yuva tuzu, "eren-turne-onay-yerel-v1\n" + kendi bag_id +
+     * katılan + kart özeti + tid + n + onay_ms). Tuz paylaşılmaz ve kimlikle birlikte yenilenir; ilk satır yuva
+     * kimliğinin önekinden (§6.6) farklı olduğu için iki kullanım karışmaz.
+     */
+    internal fun onayMuhru(katilan: String, kartOzeti: String, tid: String, n: String, onayMs: Long): ByteArray =
+        Kodlama.hmac(yuvaTuzu, Kodlama.utf8(Kodlama.satirlar(ONEK_ONAY, bagId, katilan, kartOzeti, tid, n, onayMs.toString())))
+
     override fun toString() = "BagKimligi($bagId)"
+
+    private companion object {
+        const val ONEK_ONAY = "eren-turne-onay-yerel-v1"
+    }
 }
 
 /**
@@ -82,7 +98,12 @@ class KimlikDeposu(
     private val rastgele: SecureRandom,
     private val saat: () -> Long,
 ) {
-    private val kilit = Any()
+    /**
+     * Aynı dosyaya bakan bütün örnekler (ör. ekran ve saatlik iş ayrı `KeystoreKasasi.depo(...)` çağırırsa) tek kilidi
+     * paylaşır ve her artırmada sayaç dosyadan yeniden okunur: bir örneğin bellekteki eski sayısı aynı `sira`'yı ikinci
+     * kez veremez, dosyadaki sayacı geri yazamaz. (Süreç içidir; Turne tek süreçte çalışır.)
+     */
+    private val kilit: Any = KILITLER.computeIfAbsent(dosya.absoluteFile.normalize().path) { Any() }
     private var kayit: Kayit? = null
 
     private class Kayit(
@@ -115,7 +136,7 @@ class KimlikDeposu(
 
     /** Kartın etiketini değiştirir (anahtarlar ve `bag_id` aynı; kart yeniden imzalanır). */
     fun etiketiDegistir(etiket: String?): BagKimligi = synchronized(kilit) {
-        val k = checkNotNull(kayit) { "kimlik açılmadı" }
+        val k = guncel()
         val imza = checkNotNull(kasa.imzaAc(k.imzaAd)) { "imza anahtarı yok" }
         val kutu = checkNotNull(kasa.kutuAc(k.kutuAd, k.kutu)) { "kutu anahtarı yok" }
         val kart = Kart.kur(imza, kutu.kutuAcik(), Platform.ANDROID, saat(), etiket)
@@ -127,12 +148,24 @@ class KimlikDeposu(
 
     /** Gönderen sayacı (§2): bir artırır, kalıcı yazar, döndürür. Yazılamazsa atar (sayı kullanılmaz). */
     fun sonrakiSira(): Long = synchronized(kilit) {
-        val k = checkNotNull(kayit) { "kimlik açılmadı" }
+        val k = guncel()
         check(k.sira < Turne.AZAMI_SAYI) { "sayaç tükendi; kimlik sıfırlanmalı" }
         val yeni = Kayit(k.imzaAd, k.kutuAd, k.kutu, k.yuvaTuzu, k.sira + 1, k.kart)
         yaz(yeni)
         kayit = yeni
         yeni.sira
+    }
+
+    /**
+     * Bu örneğin açtığı kimliğin dosyadaki güncel hâli (sayaç = dosyadaki ile bellekteki büyüğü). Dosya okunamıyorsa
+     * ya da başka bir örnek kimliği sıfırlamışsa atar: eski kimlik adına sayı verilmez, kimlik burada habersizce
+     * yeniden üretilmez (o yalnız [ac]'ın işidir).
+     */
+    private fun guncel(): Kayit {
+        val bellek = checkNotNull(kayit) { "kimlik açılmadı" }
+        val disk = checkNotNull(oku()) { "kimlik dosyası okunamadı" }
+        check(disk.imzaAd == bellek.imzaAd && disk.kutuAd == bellek.kutuAd) { "kimlik başka bir örnekte değişti; yeniden açılmalı" }
+        return Kayit(disk.imzaAd, disk.kutuAd, disk.kutu, disk.yuvaTuzu, maxOf(disk.sira, bellek.sira), disk.kart)
     }
 
     private fun tutarli(k: Kayit, imza: BagImzaAnahtari, kutu: KutuAnahtari): Boolean =
@@ -193,12 +226,20 @@ class KimlikDeposu(
             o.fd.sync()
         }
         Files.move(gecici.toPath(), dosya.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        // Yer değiştirmenin kendisi dizin girdisindedir: dizin fsync'lenmezse elektrik kesilince eski dosya (eski sayaç)
+        // geri gelebilir. Linux/Android'de dizin okumak için açılıp zorlanır; desteklemeyen dosya sisteminde (Windows
+        // JVM testi) sessizce geçilir.
+        try {
+            FileChannel.open(dosya.absoluteFile.parentFile.toPath(), StandardOpenOption.READ).use { it.force(true) }
+        } catch (_: IOException) {
+        }
     }
 
     override fun toString() = "KimlikDeposu"
 
     companion object {
         const val AZAMI_DOSYA = 16 * 1024L
+        private val KILITLER = ConcurrentHashMap<String, Any>()
 
         /** Cihazdaki yer: `noBackupFilesDir/turne/kimlik.json` (yedek ve aktarım dışı; `kulis_veri_kurallari.xml`). */
         fun dosyasi(noBackupFilesDir: File): File = File(File(noBackupFilesDir, "turne"), "kimlik.json")

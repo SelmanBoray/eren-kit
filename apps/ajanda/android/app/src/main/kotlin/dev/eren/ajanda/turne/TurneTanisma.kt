@@ -112,7 +112,7 @@ object Tanisma {
         val ic = acilan.icerik as? Icerik.Tanisma ?: return null
         val n = Kodlama.base64Yaz(ByteArray(16).also(rastgele::nextBytes))
         val kod = GuvenlikKodu.hesapla(kendiBagId, t.kart.bagId, ic.tid, n)
-        return OnaysizKatilan(t.kart, ic.tid, n, kod, simdiMs)
+        return OnaysizKatilan(t.kart, ic.tid, n, kod, simdiMs, kendiBagId)
     }
 }
 
@@ -127,31 +127,58 @@ class OnaysizKatilan internal constructor(
     val n: String,
     val kod: GuvenlikKodu,
     val kabulMs: Long,
+    /** Kodu hesaplayan tanıtanın (bu cihazın) `bag_id`'si: onay yalnız o kimlikle mühürlenir. */
+    internal val tanitan: String,
 ) {
     /** Onay penceresi (15 dk) geçti mi; geçtiyse onaylanamaz, `ayrilma` yollanır. */
     fun suresiDolduMu(simdiMs: Long) = simdiMs > kabulMs + Turne.ONAY_BEKLEME_MS
 
     /**
      * Kullanıcı telefonda "Evet" dedi (kodu iPad'dekiyle karşılaştırdı). Tek geçit budur: [OnayliAlici] başka yoldan
-     * yalnız bu adımın kaydından ([OnayKaydi]) geri yüklenir. Süre dolmuşsa `null`.
+     * yalnız bu adımın mühürlü kaydından ([OnayKaydi], [OnayliAlici.yukle]) geri yüklenir. Süre dolmuşsa `null`.
+     * `kimlik` kodu hesaplayan tanıtan olmalıdır.
      */
-    fun onayla(simdiMs: Long): OnayliAlici? {
+    fun onayla(kimlik: BagKimligi, simdiMs: Long): OnayliAlici? {
+        require(kimlik.bagId == tanitan) { "onay başka bir bağ kimliğiyle mühürlenemez" }
         if (suresiDolduMu(simdiMs) || simdiMs < kabulMs) return null
-        return OnayliAlici(kart, OnayKaydi(kart.bagId, tid, n, simdiMs))
+        val ozet = OnayKaydi.kartOzeti(kart)
+        val muhur = kimlik.onayMuhru(kart.bagId, ozet, tid, n, simdiMs)
+        return OnayliAlici(kart, OnayKaydi(kart.bagId, tid, n, simdiMs, ozet, muhur))
     }
 
     override fun toString() = "OnaysizKatilan(${kart.bagId}, $tid)"
 }
 
-/** Kullanıcı onayının kalıcı kaydı (bağlı cihazlar deposu yazar). Gizli değer içermez. */
-class OnayKaydi(val katilan: String, val tid: String, val n: String, val onayMs: Long) {
+/**
+ * Kullanıcı onayının kalıcı kaydı (bağlı cihazlar deposu yazar). Gizli değer içermez; `muhur` bu cihazın bağ
+ * kimliğine özgü yerel bir HMAC'tir ([BagKimligi.onayMuhru]): kayıt yalnız [OnaysizKatilan.onayla]'dan doğar, onaylanan
+ * kartın tamamına (kutu açığı dahil) ve o kimliğe bağlıdır. Uydurulmuş ya da elle düzenlenmiş bir kayıt, aynı
+ * `bag_id`'li başka bir kart (yeniden tanışmada değişen kutu açığı) ve kimlik sıfırlamasından önceki bir kayıt
+ * [OnayliAlici.yukle]'den geçmez. Yerel biçimdir; sözleşmede (VESTIYER.md) yeri yoktur.
+ */
+class OnayKaydi internal constructor(
+    val katilan: String,
+    val tid: String,
+    val n: String,
+    val onayMs: Long,
+    /** hex(SHA-256(onaylanan kartın kablo metni)). */
+    val kartOzeti: String,
+    muhur: ByteArray,
+) {
+    private val muhurB = muhur.copyOf()
+    internal fun muhur(): ByteArray = muhurB.copyOf()
+
     fun json(): JNesne = TurneJson.nesne(
         "katilan" to JMetin(katilan), "tid" to JMetin(tid), "n" to JMetin(n), "onay_ms" to TurneJson.sayi(onayMs),
+        "kart_ozeti" to JMetin(kartOzeti), "muhur" to JMetin(Kodlama.base64Yaz(muhurB)),
     )
 
     override fun toString() = "OnayKaydi($katilan, $tid)"
 
     companion object {
+        internal fun kartOzeti(kart: Kart): String = Kodlama.hexYaz(Kodlama.sha256(Kodlama.utf8(kart.metin())))
+
+        /** Biçim denetimi; mührü [OnayliAlici.yukle] denetler. */
         fun coz(d: JDeger?): OnayKaydi? {
             val a = Alanlar(d as? JNesne ?: return null)
             return OnayKaydi(
@@ -159,6 +186,8 @@ class OnayKaydi(val katilan: String, val tid: String, val n: String, val onayMs:
                 a.hex16("tid") ?: return null,
                 a.metin("n")?.takeIf { a.ikili("n", 16, 16) != null } ?: return null,
                 a.tam("onay_ms") ?: return null,
+                a.metin("kart_ozeti")?.takeIf { Kodlama.hexMi(it, 64) } ?: return null,
+                a.ikili("muhur", 32, 32) ?: return null,
             )
         }
     }
@@ -169,8 +198,15 @@ class OnayliAlici internal constructor(val kart: Kart, val kayit: OnayKaydi) {
     override fun toString() = "OnayliAlici(${kart.bagId})"
 
     companion object {
-        /** Kalıcı depodan geri yükleme: kayıt bu kartın olmalı. Kart yeniden doğrulanmış olarak gelir ([Kart.coz]). */
-        fun yukle(kart: Kart, kayit: OnayKaydi): OnayliAlici? = if (kayit.katilan == kart.bagId) OnayliAlici(kart, kayit) else null
+        /**
+         * Kalıcı depodan geri yükleme. Kart yeniden doğrulanmış olarak gelir ([Kart.coz]); kayıt bu kimliğin mührünü
+         * taşımalı ve tam olarak bu kartın onayı olmalı. Tutmazsa `null`: o karta sayfa kapatılmaz (yeniden tanışma).
+         */
+        fun yukle(kimlik: BagKimligi, kart: Kart, kayit: OnayKaydi): OnayliAlici? {
+            if (kayit.katilan != kart.bagId || kayit.kartOzeti != OnayKaydi.kartOzeti(kart)) return null
+            val beklenen = kimlik.onayMuhru(kayit.katilan, kayit.kartOzeti, kayit.tid, kayit.n, kayit.onayMs)
+            return if (Kodlama.esit(beklenen, kayit.muhur())) OnayliAlici(kart, kayit) else null
+        }
     }
 }
 

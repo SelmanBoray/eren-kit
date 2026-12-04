@@ -174,8 +174,9 @@ class TurneZarfVektorTest {
         assertEquals(yuvaKimligi(ByteArray(32) { 7 }, ipad.bagId, "tanisma_tamam"), tamam.yuva)
 
         // 5. Süre dolmuşsa onay yok; içinde onay var.
-        assertNull(katilan.onayla(simdi + 1000 + Turne.ONAY_BEKLEME_MS + 1))
-        val alici = katilan.onayla(simdi + 60_000)!!
+        val kimlik = BagKimligi(telefon.kart, telefon.imza, telefon.kutu, ByteArray(32) { 7 }, { ++sira }, yeniUretildi = false)
+        assertNull(katilan.onayla(kimlik, simdi + 1000 + Turne.ONAY_BEKLEME_MS + 1))
+        val alici = katilan.onayla(kimlik, simdi + 60_000)!!
 
         // 6. Sayfa yalnız onaylı alıcıya; iPad açar, sıra artar.
         val sayfa = gonderici.sayfa(alici, SayfaIcerigi.Gorunum("kulis/genel", "kulis-genel-1", simdi, null, TurneJson.nesne("a" to JMetin("ç‮b"))))
@@ -193,8 +194,8 @@ class TurneZarfVektorTest {
 
         // Kayıttan geri yükleme yalnız aynı kartla.
         val kayit = OnayKaydi.coz(TurneJson.oku(TurneJson.yaz(alici.kayit.json())))!!
-        assertNotNull(OnayliAlici.yukle(ipad.kart, kayit))
-        assertNull(OnayliAlici.yukle(telefon.kart, kayit))
+        assertNotNull(OnayliAlici.yukle(kimlik, ipad.kart, kayit))
+        assertNull(OnayliAlici.yukle(kimlik, telefon.kart, kayit))
     }
 
     @Test
@@ -219,7 +220,8 @@ class TurneZarfVektorTest {
     fun yenidenYollamaAyniBaytlar() {
         var sira = 0L
         val gonderici = TurneGonderici(GondericiKimligi(telefon.bagId, telefon.imza, ByteArray(32), { ++sira }), rastgele, { simdi })
-        val alici = OnayliAlici(ipad.kart, OnayKaydi(ipad.bagId, "0123456789abcdef", "AAECAwQFBgcICQoLDA0ODw==", simdi))
+        // Modül içi kısa yol (onay akışı tanismaAkisiVeOnayKapisi'nde): kurucu `internal`, mühür burada sınanmaz.
+        val alici = OnayliAlici(ipad.kart, OnayKaydi(ipad.bagId, "0123456789abcdef", "AAECAwQFBgcICQoLDA0ODw==", simdi, OnayKaydi.kartOzeti(ipad.kart), ByteArray(32)))
         val z = gonderici.sayfa(alici, SayfaIcerigi.Yetenek(listOf("a-1")))
         // Aynı zarf ikinci kez gelirse alıcı `yinelenen` der; yeniden yollama yeni zarf değil, aynı metindir.
         val ilk = ZarfAcici.ac(z.metin, ipadBaglami()) as AcmaSonucu.Acildi

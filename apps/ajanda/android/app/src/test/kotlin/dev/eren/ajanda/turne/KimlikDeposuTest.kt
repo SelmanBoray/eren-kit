@@ -167,7 +167,8 @@ class KimlikDeposuTest {
     fun kimliktenGondericiVeAcmaBaglami() {
         val telefon = depo(BellekKasasi(false)).ac("Telefon")
         val ipad = TurneVektor.kimlik("ipad")
-        val alici = OnayliAlici.yukle(ipad.kart, OnayKaydi(ipad.bagId, "0123456789abcdef", "AAECAwQFBgcICQoLDA0ODw==", saat))!!
+        // Modül içi kısa yol: onay akışı ve mühür TurneZarfVektorTest / TurneSertlestirmeTest'te sınanır.
+        val alici = OnayliAlici(ipad.kart, OnayKaydi(ipad.bagId, "0123456789abcdef", "AAECAwQFBgcICQoLDA0ODw==", saat, OnayKaydi.kartOzeti(ipad.kart), ByteArray(32)))
         val z = telefon.gonderici(SecureRandom(), { saat }).sayfa(alici, SayfaIcerigi.Yetenek(listOf("kulis-gun-1")))
         assertEquals(1L, z.sira)
         val b = AcmaBaglami(ipad.bagId, ipad.kutu, mapOf(telefon.bagId to telefon.kart), emptyList(), { _, _ -> false }, saat)

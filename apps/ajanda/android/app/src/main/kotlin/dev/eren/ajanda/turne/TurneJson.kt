@@ -51,9 +51,10 @@ object JBos : JDeger() {
 }
 
 /**
- * Katı JSON okuyucu/yazıcı (RFC 8259). Başvurudaki `JSON.parse`'tan iki farkı vardır, ikisi de yalnız reddeder:
- * aynı adlı iki üye (§1: "ayrıştırıcısı bunu görebilen alıcı reddeder") ve [AZAMI_DERINLIK]'ten derin iç içelik
- * (yığın taşmasına karşı). Girdi boyu çağıranın sınırıdır; okuyucu doğrusal zamanda çalışır.
+ * Katı JSON okuyucu/yazıcı (RFC 8259). Başvurudaki `JSON.parse`'tan üç farkı vardır, üçü de yalnız reddeder:
+ * aynı adlı iki üye (§1: "ayrıştırıcısı bunu görebilen alıcı reddeder"), [AZAMI_DERINLIK]'ten derin iç içelik
+ * (yığın taşmasına karşı) ve eşsiz vekil taşıyan metin (`"\ud800"`; §1 metin alanında zaten yasak, burada belgenin
+ * her yerinde: okunan her değer yeniden yazılabilir). Girdi boyu çağıranın sınırıdır; okuyucu doğrusal zamanda çalışır.
  */
 object TurneJson {
     const val AZAMI_DERINLIK = 64
@@ -202,7 +203,9 @@ object TurneJson {
             while (true) {
                 val c = s[i++]
                 when {
-                    c == '"' -> return sb.toString()
+                    // Eşsiz vekil (kaçışla ya da çiğ): okunan her değer [yaz] ile yeniden yazılabilsin ve UTF-8'e
+                    // kayıpsız çevrilsin; yoksa geçerli sayılmış bir içerik kalıcı yazılırken istisna atar.
+                    c == '"' -> return sb.toString().also { if (!Kodlama.iyiBicimliMi(it)) throw Gecersiz() }
                     c == '\\' -> when (s[i++]) {
                         '"' -> sb.append('"')
                         '\\' -> sb.append('\\')
