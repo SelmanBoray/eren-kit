@@ -15,6 +15,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -73,9 +74,26 @@ class MesajMetniTaramaTest {
 
     private fun gunlukte(aranan: String) = ShadowLog.getLogs().filter { aranan in it.msg.orEmpty() || aranan in it.tag.orEmpty() || aranan in (it.throwable?.toString() ?: "") }
 
+    /**
+     * `Gozlem.motor` süreç başına tektir; Robolectric ise her sınamaya yeni bir veri dizini verir. Aynı kum havuzunda
+     * daha önce koşan bir sınama motoru kurduysa motorun deposu o sınamanın (silinmiş) dizinine yazar ve tarama hiçbir
+     * dosyayı görmeden geçerdi. Motor bu sınamanın bağlamıyla yeniden kurulsun diye tekil önce ve sonra boşaltılır.
+     */
+    private fun motoruBirak() {
+        Gozlem.yurutucu.submit {}.get()
+        Gozlem::class.java.getDeclaredField("ornek").apply { isAccessible = true }.set(null, null)
+        MesajPlanlari.bellegiBirak()
+    }
+
+    @Before
+    fun kur() {
+        motoruBirak()
+    }
+
     @After
     fun kapat() {
         runCatching { MesajPlanlari.ac(u, false) }
+        motoruBirak()
     }
 
     @Test
