@@ -1,5 +1,10 @@
 package dev.eren.ajanda.ekran.sahne.kulis.kaynak
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.view.Window
+import android.view.WindowManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -17,8 +23,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.eren.ajanda.ekran.sahne.kagit.MetinBaglantisi
 import dev.eren.ajanda.ekran.sahne.kulis.KulisBolumBasligi
 import dev.eren.ajanda.ekran.sahne.kulis.KulisYuvaBaglami
@@ -38,13 +48,16 @@ import java.time.ZoneId
 
 /*
  * Bilgisayarda açılan siteler ve yapılan aramalar, bir gün için (EZBER.md §3.4, §8.7; GOZLEM.md "Siteler ve
- * aramalar"). Kulis'te bilgisayar kaynağının altında durur; veri telefondaki PC defterindendir.
+ * aramalar"). Kulis'te Repertuvar'dan sonra, aynı yuvada durur (`KulisVarsayilanYuvalari`); veri telefondaki PC
+ * defterindendir.
  *
  * Söz: liste yalnız söylenir (alan adı ve ziyaret sayısı), nitelenmez; sitede geçen süre ölçülmediği için süre
  * yazılmaz. Bilinmeyen bilinmiyor kalır: anahtar kapalıyken "site yok" denmez, servis siteleri tanımıyorsa o söylenir.
  *
  * Aramalar uygulamanın en hassas verisidir: sayısı yazılır, metinleri yalnız kullanıcı "Aramaları göster" deyince
- * açılır (omuz üstünden bir bakış okumasın); açık hâl kaydedilmez, gün değişince ya da bölüm yeniden kurulunca kapanır.
+ * açılır (omuz üstünden bir bakış okumasın); açık hâl kaydedilmez, gün ya da veri değişince, bölüm yeniden kurulunca
+ * ve uygulama arka plana geçince kapanır; açıkken pencere ekran görüntüsüne ve son uygulamalar önizlemesine kapalıdır
+ * (`FLAG_SECURE`). Sorgu ekrandan başka yere (bildirim, pencere öğesi, gün anlatısı, asistan) gitmez.
  * Ekranda sorgu yön ve denetim karakterlerinden arındırılır ([PcSiteMetni.sorgu]); alan adı şemanın ASCII biçimindedir
  * ve uluslararası ad `xn--` olarak kalır (benzer harfli taklit ad gerçek adın kılığına giremez).
  */
@@ -140,8 +153,9 @@ object PcSiteMetni {
     const val GIZLE = "Aramaları gizle"
     const val ILK_SITE = 8
 
-    fun ozet(site: Int, ziyaret: Long): String = "${TurkceMetin.sayi(site)} site, ${TurkceMetin.sayi(ziyaret.toInt())} ziyaret."
-    fun ziyaret(n: Long): String = "${TurkceMetin.sayi(n.toInt())} ziyaret"
+    // Toplam Int'i aşabilir (kayıt başına 100 000): Long olarak yazılır.
+    fun ozet(site: Int, ziyaret: Long): String = "${TurkceMetin.sayi(site)} site, ${TurkceMetin.sayi(ziyaret)} ziyaret."
+    fun ziyaret(n: Long): String = "${TurkceMetin.sayi(n)} ziyaret"
     fun aramaSayisi(n: Int): String = "${TurkceMetin.sayi(n)} arama."
     fun hepsi(n: Int): String = "Bütün siteler ($n)"
 
@@ -150,24 +164,43 @@ object PcSiteMetni {
 
     /**
      * Sorgunun ekran hâli: denetim, biçim (yön işaretleri), satır ayırıcı ve yalnız kalmış vekil karakterler boşluk olur,
-     * boşluklar sadeleşir, en çok [AZAMI_SORGU] birim.
+     * boşluklar sadeleşir, bir harfin üstündeki birleşen işaretler [AZAMI_ISARET]'te kesilir (yığılan işaret satırın
+     * dışına taşıp komşu satırların üstüne çizilirdi), en çok [AZAMI_SORGU] birim.
      */
     fun sorgu(s: String): String {
         val sb = StringBuilder()
         var i = 0
+        var isaret = 0
         while (i < s.length) {
             val c = s[i]
             val tur = Character.getType(c).toByte()
+            val yigilan = tur == Character.NON_SPACING_MARK || tur == Character.ENCLOSING_MARK
             when {
                 Character.isHighSurrogate(c) && i + 1 < s.length && Character.isLowSurrogate(s[i + 1]) -> {
                     val cp = s.codePointAt(i)
                     val t = Character.getType(cp).toByte()
-                    if (t == Character.FORMAT || t == Character.PRIVATE_USE || t == Character.UNASSIGNED) sb.append(' ') else sb.appendCodePoint(cp)
+                    val isaretMi = t == Character.NON_SPACING_MARK || t == Character.ENCLOSING_MARK
+                    when {
+                        t == Character.FORMAT || t == Character.PRIVATE_USE || t == Character.UNASSIGNED -> sb.append(' ')
+                        isaretMi && isaret >= AZAMI_ISARET -> {}
+                        else -> sb.appendCodePoint(cp)
+                    }
+                    isaret = if (isaretMi) isaret + 1 else 0
                     i++
                 }
                 Character.isSurrogate(c) || tur == Character.CONTROL || tur == Character.FORMAT || tur == Character.LINE_SEPARATOR ||
-                    tur == Character.PARAGRAPH_SEPARATOR || Character.isWhitespace(c) || Character.isSpaceChar(c) -> sb.append(' ')
-                else -> sb.append(c)
+                    tur == Character.PARAGRAPH_SEPARATOR || Character.isWhitespace(c) || Character.isSpaceChar(c) -> {
+                    sb.append(' ')
+                    isaret = 0
+                }
+                yigilan -> {
+                    if (isaret < AZAMI_ISARET) sb.append(c)
+                    isaret++
+                }
+                else -> {
+                    sb.append(c)
+                    isaret = 0
+                }
             }
             i++
         }
@@ -176,6 +209,9 @@ object PcSiteMetni {
     }
 
     const val AZAMI_SORGU = 120
+
+    /** Bir harfin üstüne yığılabilecek en çok birleşen işaret (fazlası atılır; Türkçe ve Hint yazısı 2'yi aşmaz). */
+    const val AZAMI_ISARET = 2
 
     fun aramaBasi(a: AramaSatiri, dilim: ZoneId): String {
         val z = Instant.ofEpochMilli(a.anMs).atZone(dilim)
@@ -208,14 +244,61 @@ fun PcSiteleriBolumu(baglam: KulisYuvaBaglami) {
     }
 }
 
+/**
+ * Çizildiği sürece etkinliğin penceresine `FLAG_SECURE` koyar (ekran görüntüsü, ekran kaydı ve son uygulamalar
+ * önizlemesi boş kalır). Aynı pencerede birden çok açık liste olabilir (komşu günler): bayrak sonuncusu kalkınca kalkar.
+ */
+@Composable
+private fun EkranGoruntusuKapali() {
+    val gorunum = LocalView.current
+    DisposableEffect(gorunum) {
+        val pencere = gorunum.context.etkinlik()?.window
+        if (pencere != null) {
+            val n = GUVENLI_PENCERELER[pencere] ?: 0
+            GUVENLI_PENCERELER[pencere] = n + 1
+            if (n == 0) pencere.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+        onDispose {
+            if (pencere != null) {
+                val n = (GUVENLI_PENCERELER[pencere] ?: 1) - 1
+                if (n <= 0) {
+                    GUVENLI_PENCERELER.remove(pencere)
+                    pencere.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                } else {
+                    GUVENLI_PENCERELER[pencere] = n
+                }
+            }
+        }
+    }
+}
+
+/** Pencere başına açık arama listesi sayısı (yalnız ana iş parçacığında; pencere gidince kendiliğinden düşer). */
+private val GUVENLI_PENCERELER = java.util.WeakHashMap<Window, Int>()
+
+private tailrec fun Context.etkinlik(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.etkinlik()
+    else -> null
+}
+
 /** Bölümün içeriği (saf girdiden; görüntü testleri bunu çizer). [anahtar] `null` ise bağlantı yok. */
 @Composable
 fun PcSiteleriIcerik(g: PcSiteGunu, bugun: Boolean, dilim: ZoneId, anahtar: ((Boolean) -> Unit)?, modifier: Modifier = Modifier) {
     val r = Sahne.kulisRenk
     val y = Sahne.kulisYazi
-    // Gün değişince açık arama listesi kapanır; kaydedilmez.
-    var aramalarAcik by remember(g) { mutableStateOf(false) }
+    // Gün ya da veri değişince açık arama listesi kapanır; kaydedilmez (süreç ölümü, yapılandırma değişimi kapatır).
+    val aramaHali = remember(g) { mutableStateOf(false) }
+    var aramalarAcik by aramaHali
     var hepsi by remember(g) { mutableStateOf(false) }
+    // Uygulama arka plana geçince kapanır: dönüşte sorgular kendiliğinden ekranda olmaz.
+    val yasam = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(yasam, aramaHali) {
+        val gozcu = LifecycleEventObserver { _, olay -> if (olay == Lifecycle.Event.ON_STOP) aramaHali.value = false }
+        yasam.addObserver(gozcu)
+        onDispose { yasam.removeObserver(gozcu) }
+    }
+    // Açıkken pencere ekran görüntüsüne ve son uygulamalar önizlemesine kapalıdır.
+    if (aramalarAcik) EkranGoruntusuKapali()
     Column(modifier.fillMaxWidth().testTag(PC_SITELERI_ETIKETI)) {
         KulisBolumBasligi(PcSiteMetni.BASLIK)
         val durumSozu = when (g.durum) {
