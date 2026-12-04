@@ -54,6 +54,11 @@ enum class Gerekce {
     GEC_ONAY,
     KOSULLU_TEKLIF,
     MUSAITLIK_SORUSU,
+    /**
+     * Karşı taraf kullanıcıya bir olay bildiriyor ("yarın 9da iş var"); teklif ya da onay değil. Bu gerekçeyi taşıyan
+     * bulgu en çok [PlanSinifi.FIS]'tir, hiçbir yoldan kesinleşmez ve bekleyen teklif doğurmaz.
+     */
+    BILDIRIM,
 }
 
 /**

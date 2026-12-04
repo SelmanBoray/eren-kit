@@ -89,10 +89,12 @@ object EzberMetni {
     }
 
     /**
-     * Kulis kartının alt satırı (EZBER.md §8.1). Fiş yok (Z5'e dek): yalnız madde sayısı. "Yeni madde": son bakıştan
-     * sonra eşiği ilk geçmiş taze madde ([EzberKartOzeti.yeni]); yoksa son bakışın günü.
+     * Kulis kartının alt satırı (EZBER.md §8.1): "{n} öneri bekliyor · {m} yeni madde" (ekranda fişin adı "öneri").
+     * "Yeni madde": son bakıştan sonra eşiği ilk geçmiş taze madde ([EzberKartOzeti.yeni]); ikisi de yoksa son bakışın günü.
      */
     fun kartSatiri(o: EzberKartOzeti, bugun: LocalDate): String = when {
+        o.fis > 0 && o.yeni > 0 -> "${TurkceMetin.sayi(o.fis)} öneri bekliyor · ${TurkceMetin.sayi(o.yeni)} yeni madde"
+        o.fis > 0 -> "${TurkceMetin.sayi(o.fis)} öneri bekliyor"
         o.yeni > 0 -> "${TurkceMetin.sayi(o.yeni)} yeni madde"
         o.sonBakis != null -> "Son bakış ${gunSozu(o.sonBakis, bugun)}"
         o.toplam > 0 -> "${TurkceMetin.sayi(o.toplam)} madde"

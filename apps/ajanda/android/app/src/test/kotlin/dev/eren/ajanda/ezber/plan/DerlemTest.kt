@@ -129,6 +129,14 @@ class DerlemTest {
         assertEquals("kesin sınıfta yanlış pozitif", 0, s.count { it.kesinYanlis })
     }
 
+    /** Karşı tarafın bildirdiği olay ("yarın 9da iş var"): en çok fiş; kesin hiçbir zaman. */
+    @Test
+    fun bildirimKumesi() {
+        val s = olc("derlem-bildirim.txt", "bildirim")
+        assertEquals("kesin sınıfta yanlış pozitif", 0, s.count { it.kesinYanlis })
+        assertEquals("bildirim kümesinde kesin tahmin", 0, s.count { it.tahmin == Etiket.KESIN })
+    }
+
     @Test
     fun derlemBoyutu() {
         val toplam = oku("derlem-ayar.txt").size + oku("derlem-sakli.txt").size
