@@ -319,6 +319,14 @@ export const ozetKanaliKur = (d: OzetKanaliBagimliliklari): OzetKanali => {
     gunluk.bilgi("gateway", "ozet_sil", { kanal: "ozet", device_id: id });
   };
 
+  /** Z12: durmuş okumayı açar (§5.8 "Yeniden dene"); okumayı başlatmaz. */
+  const yenidenAl = async (g: Baglanti): Promise<void> => {
+    const id = (g.kimlik as Kimlik).device_id;
+    const h = await ozet.yenidenDene(id);
+    if (!yolla(g, { type: "tamam", islem: "yeniden_dene", acik: h.acik })) return;
+    gunluk.bilgi("gateway", "ozet_yeniden", { kanal: "ozet", device_id: id });
+  };
+
   // ------------------------------------------------------------------------------------------
   // Çerçeve
   // ------------------------------------------------------------------------------------------
@@ -353,6 +361,9 @@ export const ozetKanaliKur = (d: OzetKanaliBagimliliklari): OzetKanali => {
           case "sil":
             if (!islemKabul(g)) return;
             return sirayaKoy(g, "ozet_sil_hatasi", () => silAl(g));
+          case "yeniden_dene":
+            if (!islemKabul(g)) return;
+            return sirayaKoy(g, "ozet_yeniden_hatasi", () => yenidenAl(g));
           default:
             return reddet(g, "yetkisiz");
         }

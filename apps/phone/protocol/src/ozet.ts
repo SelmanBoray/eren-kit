@@ -323,6 +323,15 @@ export const OzetNotlarIste = ozetMesaj("notlar_iste", {
 });
 /** Bu cihazın PC'deki özetlerini ve notlarını siler; anahtarı değiştirmez. */
 export const OzetSil = ozetMesaj("sil", {});
+/**
+ * Z12: okuma işi üç ardışık hatayla durduysa (`welcome.okuma` `durdu`) TEK bir deneme için yeniden açar (EZBER.md
+ * §5.8 "Yeniden dene"; `docs/OZET.md` "Okuma işi"). O deneme de başarısızsa iş yeniden durur. Cihaz başına günde en
+ * çok bir kez açar; okumayı hemen başlatmaz, işin bir sonraki yoklamasında (en çok 10 dk) koşullar yine denetlenir
+ * (yeni özet, aylık sınır). Durmamış işte hiçbir şeyi değiştirmez (hata beklemesi atlatılamaz). Yanıt her durumda
+ * `tamam{islem:"yeniden_dene"}`; işin hâli sonraki `welcome.okuma`'dadır. Telefon bunu yalnız `welcome.okuma`
+ * `durdu` iken yollar: Z12'den eski servis `durdu` demez ve bu çerçeveyi `gecersiz_mesaj` ile reddeder.
+ */
+export const OzetYenidenDene = ozetMesaj("yeniden_dene", {});
 
 export const OzetAuthChallenge = ozetMesaj("auth_challenge", { server_nonce: Nonce, server_signature: Imza });
 export const OZET_OKUMA_DURUMLARI = ["hazir", "durdu", "ay_siniri"] as const;
@@ -361,8 +370,8 @@ export const OzetNotlar = ozetMesaj("notlar", {
     onceki = k.sira;
   }
 });
-/** `ayar` ya da `sil` uygulandı; `acik` PC'deki güncel anahtar. */
-export const OzetTamam = ozetMesaj("tamam", { islem: z.enum(["ayar", "sil"]), acik: z.boolean() });
+/** `ayar`, `sil` ya da `yeniden_dene` uygulandı; `acik` PC'deki güncel anahtar. */
+export const OzetTamam = ozetMesaj("tamam", { islem: z.enum(["ayar", "sil", "yeniden_dene"]), acik: z.boolean() });
 /** Ret; ardından bağlantı kapanır. */
 export const OzetError = ozetMesaj("error", { code: OzetKanalHatasi });
 
@@ -374,8 +383,9 @@ export const OZET_YUKARI_SEMALARI = {
   ozet: OzetOzet,
   notlar_iste: OzetNotlarIste,
   sil: OzetSil,
+  yeniden_dene: OzetYenidenDene,
 } as const;
-export const OzetYukari = z.discriminatedUnion("type", [OzetHello, OzetAuthResponse, OzetAyar, OzetOzet, OzetNotlarIste, OzetSil]);
+export const OzetYukari = z.discriminatedUnion("type", [OzetHello, OzetAuthResponse, OzetAyar, OzetOzet, OzetNotlarIste, OzetSil, OzetYenidenDene]);
 export type OzetYukari = z.infer<typeof OzetYukari>;
 export const OzetAsagi = z.discriminatedUnion("type", [OzetAuthChallenge, OzetWelcome, OzetAlindi, OzetNotlar, OzetTamam, OzetError]);
 export type OzetAsagi = z.infer<typeof OzetAsagi>;

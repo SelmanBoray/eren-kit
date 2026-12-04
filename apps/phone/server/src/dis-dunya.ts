@@ -49,6 +49,7 @@ import { WebSocketServer } from "ws";
 import type { RawData, WebSocket } from "ws";
 import type {
   AnahtarPortu,
+  OkumaCalistiricisi,
   AracIstegi,
   AracSonucu,
   AyrikSurec,
@@ -1402,7 +1403,92 @@ const agaciBagIzlemedenSil = async (yol: string): Promise<boolean> => {
   }
 };
 
-const transkriptKur = (kok: string): TranskriptPortu => ({
+/** Okuma oturumunun stdout sınırları (`OkumaCalistiricisi`). */
+const OKUMA_SATIR_BAYT = 1024 * 1024;
+const OKUMA_TOPLAM_BAYT = 8 * 1024 * 1024;
+
+/**
+ * Ezber Z12 okuma işinin süreç portu. Girdi yalnız stdin'den; stdout bellekte satır satır, diske yazılmaz; stderr
+ * okunup atılır (içeriği hiçbir yere gitmez). Süre, satır, toplam ya da `satir`'ın `"durdur"`'u ya da iptal:
+ * süreç ağacı (`agaciKes`, MCP torunu dahil) öldürülür. Hiç atmaz.
+ */
+export const okumaCalistiricisiKur = (): OkumaCalistiricisi => ({
+  calistir: async (istek) => {
+    try {
+      await mkdir(istek.cwd, { recursive: true });
+    } catch {
+      return { cikisKodu: null, neden: "baslamadi" };
+    }
+    if (istek.iptal?.aborted === true) return { cikisKodu: null, neden: "durduruldu" };
+    let cocuk: ChildProcess;
+    try {
+      cocuk = spawn(istek.exe, [...istek.argv], { cwd: istek.cwd, env: { ...istek.ortam }, stdio: ["pipe", "pipe", "pipe"], windowsHide: true, shell: false });
+    } catch {
+      return { cikisKodu: null, neden: "baslamadi" };
+    }
+    type Neden = "bitti" | "zaman_asimi" | "durduruldu" | "tasma" | "baslamadi";
+    return await new Promise<{ cikisKodu: number | null; neden: Neden }>((coz) => {
+      let neden: Neden = "bitti";
+      let bitti = false;
+      let toplam = 0;
+      let parca = "";
+      const cozucu = new StringDecoder("utf8");
+      const kes = (n: Neden): void => {
+        if (neden === "bitti") neden = n;
+        void agaciKes(cocuk);
+      };
+      const zaman = setTimeout(() => kes("zaman_asimi"), istek.zamanAsimiMs);
+      const iptal = (): void => kes("durduruldu");
+      istek.iptal?.addEventListener("abort", iptal, { once: true });
+      const son = (kod: number | null): void => {
+        if (bitti) return;
+        bitti = true;
+        clearTimeout(zaman);
+        istek.iptal?.removeEventListener("abort", iptal);
+        coz({ cikisKodu: kod, neden });
+      };
+      const isle = (s: string): void => {
+        if (neden !== "bitti") return;
+        let r: "devam" | "durdur";
+        try {
+          r = istek.satir(s);
+        } catch {
+          r = "durdur";
+        }
+        if (r === "durdur") kes("durduruldu");
+      };
+      cocuk.stdout?.on("data", (b: Buffer) => {
+        if (neden !== "bitti") return;
+        toplam += b.length;
+        if (toplam > OKUMA_TOPLAM_BAYT) return kes("tasma");
+        parca += cozucu.write(b);
+        for (let i = parca.indexOf("\n"); i >= 0; i = parca.indexOf("\n")) {
+          const s = parca.slice(0, i).replace(/\r$/, "");
+          parca = parca.slice(i + 1);
+          isle(s);
+          if (neden !== "bitti") return;
+        }
+        if (parca.length > OKUMA_SATIR_BAYT) kes("tasma");
+      });
+      cocuk.stderr?.on("data", () => undefined);
+      cocuk.stdin?.on("error", () => undefined);
+      cocuk.on("error", () => {
+        if (cocuk.pid === undefined) {
+          neden = "baslamadi";
+          son(null);
+        }
+      });
+      cocuk.on("close", (kod) => {
+        parca += cozucu.end();
+        if (parca.trim() !== "") isle(parca);
+        son(kod);
+      });
+      cocuk.stdin?.end(istek.girdi, "utf8");
+    });
+  },
+});
+
+export const transkriptKur = (kok: string): TranskriptPortu => ({
   sil: async (oturumlar): Promise<TranskriptSilmeSonucu> => {
     const sonuc: TranskriptSilmeSonucu = { silinen: 0, bulunamayan: 0, silinemeyen: 0, reddedilen: 0 };
     try {

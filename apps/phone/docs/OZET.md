@@ -70,6 +70,7 @@ Bütün çerçeveler katıdır (bilinmeyen alan `gecersiz_mesaj`). `v` her çer�
 | `ozet` | `gun: "YYYY-MM-DD"`, `govde` | Bir günün özeti; aynı gün yeniden gelirse öncekinin yerini alır | `alindi{gun}` ya da `error{kapali}` |
 | `notlar_iste` | `sonra_sira: int ≥ 0`, `azami?: 1..50` | `sonra_sira`'dan sonraki notlar | `notlar` |
 | `sil` | (alan yok) | Bu cihazın PC'deki özetlerini ve notlarını siler; anahtarı değiştirmez | `tamam{islem:"sil", acik}` |
+| `yeniden_dene` | (alan yok) | Z12: durmuş okuma işini tek bir deneme için açar ("Okuma işi"); yalnız `welcome.okuma` `durdu` iken yollanır | `tamam{islem:"yeniden_dene", acik}` |
 
 ### Aşağı (PC → telefon)
 
@@ -79,7 +80,7 @@ Bütün çerçeveler katıdır (bilinmeyen alan `gecersiz_mesaj`). `v` her çer�
 | `welcome` | `acik` (PC'deki anahtar, bu cihaz için), `saglayici` (rıza metnindeki `{saglayici}`; bugün `"Anthropic"`), `son_ozet_gunu` (PC'deki en yeni özetin günü ya da `null`), `son_not_sira` (verilen son not sırası, yoksa 0), `ay_okuma`, `ay_siniri` (bu ay yapılan okuma ve aylık sınır), `okuma` (`hazir` · `durdu` · `ay_siniri`), `server_time_ms` |
 | `alindi` | `gun`: özet kalıcı olarak yazıldı |
 | `notlar` | `kayitlar[]` (sıra artan, her biri `son_sira`'yı aşmaz), `son_sira` (telefonun yeni imleci), `devami` (PC'de bundan sonra not var) |
-| `tamam` | `islem: "ayar" \| "sil"`, `acik` (PC'deki güncel anahtar) |
+| `tamam` | `islem: "ayar" \| "sil" \| "yeniden_dene"`, `acik` (PC'deki güncel anahtar). `yeniden_dene`'nin `tamam`'ı işin açıldığını söylemez: hâl sonraki `welcome.okuma`'dadır |
 | `error` | `code` (aşağıda "Hatalar"); ardından bağlantı kapanır |
 
 ## Özet gövdesi (`ozet.govde`)
@@ -162,7 +163,9 @@ yalnız anahtar açıkken yazılır.
 
 | Olay | PC'de ne gider | Ne kalır |
 |---|---|---|
-| `sil` | `gelen\` (bütün özetler), `notlar.jsonl`, yarım yazım artıkları: dosyalar diskten silinir | `durum.json` (anahtar, son not sırası) |
+| `sil` | `gelen\` (bütün özetler), `notlar.jsonl`, yarım yazım artıkları: dosyalar diskten silinir; son okunan özetin özü (sha256); okuma oturumlarının dökümleri (varsa, oturum kimliğiyle `~\.claude\projects\` altında aranır) | `durum.json` (anahtar, son not sırası, okuma sayaçları, dökümü aranacak oturum kimlikleri) |
+| `eren ozet sil` (PC'de, servis çalışsa da çalışmasa da) | Her cihaz alanında `sil`'in sildiği her şey | `sil` ile aynı |
+| `eren ozet sil --hepsi` | Bunlar + her alanın `durum.json`'ı (anahtar, sayaçlar) | Hiçbir şey; ama anahtar telefonda açık kalır: telefon sonraki bağlantıda `ayar{acik:true}` yollar ve okuma yeniden başlayabilir. Aylık sayaç sıfırlanır |
 | `ayar{acik:false}` | Hiçbir şey (EZBER.md §5.7: silme ayrı seçimdir ve kapatma penceresinde işaretli gelir) | Her şey; ama anahtar kapalıyken PC özet kabul etmez, not yazmaz ve okuma yolu (Z12) özet göremez |
 | Eşleşme kaldırıldı (`eren cihaz kaldir`) | Cihazın bütün alanı, `durum.json` dahil (açılışta ve saatlik bakımda: kaldırmadan sonra en çok bir saat diskte kalır, ama hiçbir bağlantı ona ulaşamaz) | Hiçbir şey; yeniden eşleşen cihaz PC'den yeni bir `device_id` alır, yani yeni ve rızasız bir alanla başlar |
 | 30 gün | O günden eski `gelen\<gün>.json` (her yazımda ve saatlik bakımda) | Notlar (en çok 2 000, eskisi düşer) |
@@ -174,6 +177,13 @@ yalnız anahtar açıkken yazılır.
   döner) ve bakım silmeyi bitirir. Silme yarıda `ic_hata` aldıysa telefon `sil`'i kuyrukta tutar ve yeniden yollar.
 - Sağlayıcıya (asistanın modeline) ulaşmış olanı hiçbir silme geri alamaz; uygulama bunu rıza ve kapatma metninde
   söyler.
+- Süren bir okuma (Z12) `sil` ile durdurulmaz: oturum sonuna dek (en çok 10 dk) çalışır, ama notları yazılmaz
+  (deneme kaydı silindi, dayanak özet yok) ve dökümü sonra silinir. Özet o oturumun ilk isteğiyle zaten sağlayıcıya
+  gitmiştir.
+- `eren ozet sil [--hepsi]` (`server/src/ozet-sil.ts`, kurulu güncel sürümden çalışır): servis aynı anda yazıyorsa
+  silmeden sonra alanları yeniden tarar, en çok üç kez tekrarlar; yine de özet ya da not kalırsa 1 ile çıkar ve
+  yeniden çalıştırılmasını ister. Çıktıya yalnız sayılar yazılır. Kabuktaki veri kökü servisin kalıcı ortamındakinden
+  farklıysa hiçbir şeye dokunmaz.
 
 ## Sınırlar
 
@@ -184,7 +194,7 @@ yalnız anahtar açıkken yazılır.
 | Gövde | 16 384 bayt | `gecersiz_mesaj` |
 | Sırada bekleyen iş (bağlantı başına) | 4 | `gecersiz_mesaj` |
 | Okunmamış gönderim tamponu | 1 MiB | `gecersiz_mesaj` |
-| `ayar` + `sil` (bütün bağlantılar) | dakikada 10 | `gecersiz_mesaj`, uygulanmaz |
+| `ayar` + `sil` + `yeniden_dene` (bütün bağlantılar) | dakikada 10 | `gecersiz_mesaj`, uygulanmaz |
 | `ozet` (cihaz başına; yeniden bağlanmak sıfırlamaz) | saatte 24 | `gecersiz_mesaj`, yazılmaz |
 
 ## Hatalar
@@ -244,8 +254,11 @@ EZBER.md §5.3'ün dört değişmezi ve onları sabitleyen testler:
    aktarması, tek tırnak ve dinamik aktarma dahil; kök listesi yok) özet deposuna, kanala, `ana`'ya, `gateway`'e ve
    özet diskini kurabilen `dis-dunya`'ya yalnız izinli dosyalardan ulaşır; adı dizgeyle kurulan aktarma
    (`import(ifade)`, `require`, `createRequire`, `eval`) ve özet klasörüne doğrudan dosya yolu yalnız izinli yerlerde
-   geçer; denetimin kendisi bu yolların her biriyle sınanır. Z12 tek bir okuyucuyu (okuma işi) bilerek açacak ve bu
-   testin izinli kümelerine yalnız onu ekleyecek.
+   geçer; denetimin kendisi bu yolların her biriyle sınanır. Z12 tek bir okuyucuyu bilerek açtı: okuma işi
+   (`ozet-okuma.ts`, yalnız `ana` kurar) ve silme komutu (`ozet-sil.ts`, depoyu yalnız silmek için kurar; kimse onu
+   içe aktarmaz). Okuma aracının sunucusu (`ozet-okuma-araci.ts`) yalnız `node:readline`'ı alır; içe aktarmasız
+   kaçış yolları (yan etki aktarması, `process.getBuiltinModule`, `globalThis`, `eval`) da yasaktır ve denetimin
+   kendisi bunlarla sınanır.
 
 Ek olarak şemanın kapalılığı `protocol/test/ozet.test.ts`'te yapısından sabitlenir: her nesne katı, her dizi
 sınırlı, her sayı tam sayı (koordinat sığmaz), her metin izinli kısa biçimlerden biri ve hiçbiri çok satırlı metin
@@ -260,6 +273,91 @@ de sınırlıdır). "İleti metni ve arama sorgusu özete girmez" sözünü tele
 kendi kaynaklarından alır (uygulamanın görünen adı, medya oturumunun kanal/sanatçı alanı, PC'nin proje adı,
 kullanıcının verdiği yer ve konuşma adı, kararlı takma ad) ve EZBER.md §6.4 (d) testi özet çerçevelerini sahte bir
 mesajın ayırt edici parçası için tarar. Bu güvence telefonda sınanır, PC'de sınanamaz.
+
+## Okuma işi (Z12)
+
+**Durum: kurulu ama kapalı.** İş yalnız `ayar.local.json`'da `"ozet_okuma": true` iken kurulur (varsayılan `false`;
+`docs/SERVIS.md` "Ezber"). İlk gerçek okumanın ölçümünden (maliyet, dökümün yeri, sağlayıcıya giden istek) önce
+açılmaz. Kapalıyken `welcome.okuma` hep `hazir`, `ay_okuma` 0'dır ve hiçbir süreç başlamaz.
+
+**Ne zaman.** Servis 10 dakikada bir yoklar; anahtarı açık cihazlar sırayla, aynı anda en çok bir okuma. Bir cihaz
+için okuma şu kuralların hepsi tutarsa başlar (kurallar depodadır, `ozet-depo.ts` `okumaBaslat`; deneme başlamadan
+`durum.json`'a yazılır, çökme ya da yeniden başlama fazladan okuma doğurmaz):
+
+| Kural | Ayrıntı |
+|---|---|
+| Anahtar açık, silme işareti yok, süren deneme yok | — |
+| İş durmamış | 3 ardışık hata işi durdurur (`welcome.okuma` `durdu`) |
+| Aylık sınır | Her deneme sayılır, başarılı olsun olmasın (`ay_okuma`); sınır `ozet_okuma_ay_siniri` (1-31, varsayılan 31). Ay yerel saatle; kayıtlı ay geri gitmez |
+| Günde bir başarılı okuma | PC'nin yerel günü; başarıdan sonra o gün yeni deneme yok |
+| Saat | Yerel saat `ozet_okuma_saat`'ten (0-23, varsayılan 5) önce değil |
+| Hata beklemesi | Başarısız denemeden sonra en az 1 saat |
+| Yeni özet | En yeni okunabilir özet son okunandan kesin yeni gün olmalı ve içeriği (sha256) son okunandan farklı |
+
+Bir günde en çok 3 hatalı deneme (sonra iş durur) ve `yeniden_dene` ile bir deneme daha: en kötü durumda günde 4
+deneme, ayda en çok aylık sınır kadar.
+
+**`yeniden_dene`.** Yalnız durmuş işi açar ve yalnız TEK deneme için: hata sayacı sınırın bir altına iner, o deneme
+de başarısızsa iş yeniden durur. Cihaz başına günde (UTC) en çok bir kez açar; aynı gün ikinci istek hiçbir şey
+değiştirmez. Durmamış işte de hiçbir şey değiştirmez: hata beklemesi, aylık ve günlük sınırlar kanaldan
+atlatılamaz. Okumayı hemen başlatmaz; işin sonraki yoklamasında (en çok 10 dk) bütün kurallar yeniden denetlenir.
+Yanıt her durumda `tamam{islem:"yeniden_dene"}`; telefon işin hâlini sonraki `welcome`'dan okur. Uyumluluk: eski
+telefon bu çerçeveyi hiç yollamaz, değişen bir şey yok; yeni telefon onu yalnız `welcome.okuma` `durdu` iken
+yollamalıdır: Z12'den eski servis `durdu` demez ve bilinmeyen çerçeveyi `gecersiz_mesaj` ile reddedip bağlantıyı
+kapatır. Bu yüzden ayrı sürüm ya da yetenek alanı yoktur.
+
+**Saat ve kesinti.** Saat geri alınırsa aynı gün yeniden okunmaz (son okuma günü geri gitmez); iki günden çok
+ileride kalmış bir kayıt kilit olmaz (bugüne çekilir). Saat dilimi değişirse yerel gün kayabilir; aylık sınır yine
+tutar. Okuma sırasında servis kapanırsa süren oturum kesilir ve hata sayılır; servis çökerse yarım deneme sonraki
+açılışta hata sayılır, sayaç geri gelmez. Bilinen açık: çöken servisin başlattığı asistan süreci sonraki açılışta
+öldürülmez (kimliği saklanmaz); kendi sonuna dek çalışır, sonucu atılır. `durum.json` bozulur ya da silinirse
+alan kapalı rızayla yeniden kurulur ve sayaçlar sıfırdan başlar.
+
+**Asistana ne gider (bir okuma).** Okumanın oturumu `claude -p`'dir (`ozet-okuma.ts` `okumaArgv`); istem yalnız
+stdin'den gider (komut satırına, geçici dosyaya, günlüğe girmez):
+
+1. Sistem istemi: sabit yönerge (`OKUMA_YONERGESI`; kişisel veri yok).
+2. Kullanıcı iletisi: sabit görev metni ve rastgele kimlikli çitin içinde tek satır JSON:
+   `{gun, ozet (özet gövdesi, en çok 16 KiB), gecmis_anahtarlar (son 14 gün, en çok 150 anahtar), yanlis (en çok
+   100), onceki_notlar (son 20 not, her biri en çok 300 karakter, denetim ve biçim karakterleri temizlenmiş)}`.
+   Toplam en çok 64 KiB; sığmazsa önce en eski günün anahtarları, sonra en eski not, sonra `yanlis` kısalır; özet
+   hiç kısalmaz.
+3. Tek aracın tanımı (`ezber_notu_yaz`, şeması ve kısa açıklaması).
+4. Çalıştırıcının kendi eklediği (ölçüm 2026-12-04, claude 2.1.336, sahte yerel API): sürümünü taşıyan bir fatura
+   başlığı satırı ve bir kimlik satırı (sistem isteminde); bir ortam bloğu (çalışma dizini `C:\Windows`, git deposu
+   değil, platform, kabuk, işletim sistemi sürümü, model adı, tarih); istek üst verisi (çalıştırıcının kendi cihaz
+   özeti ve oturum kimliği) ve HTTP başlıkları (çalıştırıcı, Node ve işletim sistemi sürümü). Kullanıcının
+   `CLAUDE.md`'si, ayarları, kancaları, skill'leri ve başka MCP sunucuları gitmez (aynı ölçüm, dikilmiş kanaryalarla).
+
+Çalışma dizini `%SystemRoot%`'tur (`okumaCalismaDizini`): veri kökünün yolu kullanıcı adını taşır, ortam bloğuna
+girmesin diye. Ortam izin listesiyle kurulur (`okumaOrtamiKur`: sistem yolları, profil, PATH, geçici dizin,
+vekil ve sertifika ayarları); servisin ortamındaki belirteçler, `NODE_OPTIONS` ve `CLAUDE*`/`ANTHROPIC*` geçmez.
+Telemetri, hata raporu, güncelleme trafiği ve claude.ai bağlayıcıları kapalıdır.
+
+**Kısıt.** `--tools ""` (yerleşik araç yok), `--strict-mcp-config` ve tek sunuculu `--mcp-config`, `--setting-sources ""`
+(kullanıcı, proje ve yerel ayar dosyaları, `CLAUDE.md` yok), `--disable-slash-commands`, `--allowedTools` yalnız
+`mcp__eren-ezber__ezber_notu_yaz`, `--permission-mode dontAsk`, `--no-session-persistence`, `autoMemoryEnabled: false`.
+Kısıta güvenilmez, çalışırken denetlenir: `system/init`'te araç listesi tam olarak bu tek araç, MCP listesi tam
+olarak `eren-ezber`, izin kipi açıkça `dontAsk` değilse ya da skill, komut veya ek dizin varsa süreç ağacı öldürülür,
+deneme hata sayılır, not yazılmaz. Model başka bir ad çağırırsa da aynı. Bu denetim kapalı kalır (alan kaybolursa da
+durur) ama bir tespittir, engel değildir: kısıtın kendisi çalıştırıcının bu bayraklara uymasına dayanır. Yeni bir
+sürüm `init`'te göstermediği bir araç eklerse ve model onu çağırırsa süreç öldürülür, ama öldürme çalıştırıcının
+aracı yürütmesiyle yarışır.
+
+**Çıktı.** Notlar oturumun `stream-json` çıktısındaki araç çağrılarından servisin kendi denetimiyle alınır (araç
+sunucusu yalnız modele geri bildirim verir, hiçbir şey yazmaz): en çok 5; metin en çok 600 karakter, öneri başlığı
+80; denetim ve biçim karakterleri (yön, sıfır genişlik) silinir; bağlantı (`şema://`, `www.`, `mailto:`, `tel:` ...),
+e-posta, ters tırnak ve 7 ya da daha çok rakamlık dizi (tarih ve saat hariç) taşıyan not reddedilir. Çıplak alan adı
+(`ornek.com`, `Node.js`) yalnız okumanın girdisinde (özet, anahtarlar, `yanlis`) aynen geçiyorsa kalır; önceki notlar
+sayılmaz, böylece bir not sonraki okumaya alan adı taşıyamaz. Önceki notun aynısı düşer; `dayanak_gunler` yalnız
+son 14 gün. Ret sayıları günlüğe girer. Sınır: bu denetim biçimdir, anlam değildir. Özetteki adlar dış dünyadan
+gelir (uygulama, site, konuşma adı); onlara gömülü bir yönerge modelin yazdığı düz metni etkileyebilir. Yönerge ve
+çit veriyi talimat saymamasını söyler, sonuç yine yalnız kısa, eylemsiz düz metindir.
+
+**Dökümler ve günlük.** `--no-session-persistence` ile çalıştırıcı oturum dökümü yazmaz (ölçüldü). Yine de oturum
+kimliği `durum.json`'da tutulur ve iş bitince, açılışta, saatlik bakımda ve `sil`'de `~\.claude\projects\` altında
+aranıp silinir. Oturumun çıktısı bellekte işlenir, diske yazılmaz. Günlüğe yalnız sayılar (bayt, maliyet, token, tur)
+ve kısa hata kodları girer.
 
 ## Vektörler
 
@@ -284,8 +382,9 @@ yollamadan önce aynı kurallarla denetlemelidir (geçersiz özet yollanmaz, kuy
   işlemler tek iş sırasındadır: rıza denetimi ile yazım arasına başka iş giremez. Açılışta (`/ozet` dinlenmeden
   önce) ve saatte bir bakım: yarım silmeyi bitirir, `.yaziliyor` artıklarını, 30 günden eski özetleri, eşleşmesi
   kalkmış cihazın ve durumu okunamayan alanın tamamını siler.
-- Kurulum: yeni yapılandırma yok. Servis güncellenip yeniden başlayınca yol açılır. Eski servise geri alınırsa yol
-  404 döner, `ozet\` klasörü olduğu gibi kalır.
+- Kurulum: kanal için yeni yapılandırma yok. Servis güncellenip yeniden başlayınca yol açılır. Eski servise geri
+  alınırsa yol 404 döner, `ozet\` klasörü olduğu gibi kalır. Okuma işinin ayarları (`ozet_okuma`, varsayılan kapalı)
+  `docs/SERVIS.md` "Ezber"dedir; silme komutu `eren ozet sil [--hepsi]`.
 
 ## Tasarımdan sapmalar (EZBER.md'ye düşülecek)
 
@@ -297,5 +396,9 @@ yollamadan önce aynı kurallarla denetlemelidir (geçersiz özet yollanmaz, kuy
 - **Eşleşme kaldırılınca cihazın alanı silinir** (tasarımda yoktu).
 - **`kapali` genel hata listesine girmedi**; yalnız bu kanalın listesindedir.
 - **`welcome`'a `ay_siniri` eklendi** ("Bu ayın okuma sınırı doldu" metni için); `okuma` §5.8'deki durumları taşır.
-- **`eren ozet sil` komutu bu dilimde yok** (kurulum betiği bu dilimin dışında); silme şimdilik kanalın `sil`'i ve
-  eşleşmeyi kaldırmakla.
+- **`yeniden_dene` tek deneme açar, günde bir kez** (Z12). §5.8 yalnız "Yeniden dene" düğmesini der; sınırsız
+  açılış §5.5'in "günde en çok bir okuma" ve maliyet kuralını kanaldan deldirirdi.
+- **Başarısız deneme de aylık sınıra sayılır**; günde bir kuralı başarılı okumaya uygulanır, hatalılar saatlik
+  bekleme ve 3 hatada durma ile sınırlıdır (günde en çok 4 deneme).
+- **Okuma oturumunun çalışma dizini `%SystemRoot%`, ortamı izin listesi** (tasarımda yoktu; kişisel yol ve
+  servisin belirteçleri gitmesin diye).

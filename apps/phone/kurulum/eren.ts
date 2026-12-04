@@ -1,4 +1,4 @@
-// Telefon servisini yöneten küçük komut: eren durum | yeniden-baslat | dur | baslat | log [n] [--bekci] | eslestir [...] | kulis [...]
+// Telefon servisini yöneten küçük komut: eren durum | yeniden-baslat | dur | baslat | log [n] [--bekci] | eslestir [...] | kulis [...] | ozet sil
 // ("eren" komut adıdır.) Veri kökü ve görev adı ortamdan: ortam.ts.
 import { execFileSync, spawnSync } from "node:child_process";
 import { closeSync, existsSync, fstatSync, openSync, readSync } from "node:fs";
@@ -40,6 +40,8 @@ const YARDIM = `Kullanım: eren <komut>
                         için kod ve QR; --ajanda ajanda uygulaması için; --liste, --kaldir <kimlik>
                         (ayrıntı: eren eslestir --yardim)
   kulis durum           PC gözleminin (Kulis) durumu; içerik göstermez (ayrıntı: eren kulis yardim)
+  ozet sil [--hepsi]    "Eren de okusun" özetlerini, notlarını ve okuma dökümlerini PC'den siler
+                        (servis kapalıyken de); --hepsi anahtar ve sayaç dosyalarını da siler
   yardim | -h           bu yardım`;
 
 export const sureMetni = (ms: number): string => {
@@ -441,6 +443,30 @@ export const eslestirKomutu = (args: readonly string[], b: EslestirBag = gercekE
   return b.calistir(process.execPath, ["--disable-warning=ExperimentalWarning", betik, ...args]);
 };
 
+/** Güncel sürümün özet silme betiği: `<uygulama kökü>\guncel\server\src\ozet-sil.ts` (Ezber Z12). */
+export const ozetSilBetigi = (ortam: Ortam): string => join(uygulamaKoku(veriKoku(ortam)), "guncel", "server", "src", "ozet-sil.ts");
+
+/**
+ * `eren ozet sil [--hepsi]`: PC'deki "Eren de okusun" özetlerini, notlarını ve okuma oturumlarının dökümlerini
+ * siler (`docs/OZET.md` "Silme"). Servis çalışsa da çalışmasa da işler: GÜNCEL sürümün `ozet-sil.ts`'i aynı Node
+ * ile çalışır (`eren eslestir` düzeni). Kabuktaki veri kökü kalıcı ortamdakinden farklıysa hiçbir şeye dokunmaz:
+ * başka kökü silmek kullanıcıya "silindi" diye yalan söylerdi. Eski sürüm betiği tanımıyorsa 1 ile durur.
+ */
+export const ozetKomutu = (args: readonly string[], b: EslestirBag = gercekEslestirBag, ortam: Ortam = process.env): number => {
+  const [alt, ...geri] = args;
+  if (alt !== "sil" || geri.some((a) => a !== "--hepsi")) {
+    console.error("Kullanım: eren ozet sil [--hepsi]");
+    return 2;
+  }
+  if (!kaliciOrtamDenetle({ kaliciOrtam: b.kaliciOrtam }, ortam, "ozet sil")) return 1;
+  const betik = ozetSilBetigi(ortam);
+  if (!b.varMi(betik)) {
+    console.error(`eren ozet sil: kurulu sürüm bu komutu tanımıyor (${betik}). Önce kurulum/kur.ts ile güncelleyin.`);
+    return 1;
+  }
+  return b.calistir(process.execPath, ["--disable-warning=ExperimentalWarning", betik, ...geri]);
+};
+
 const logKomutu = (args: readonly string[]): number => {
   const bekci = args.includes("--bekci");
   const sayiArg = args.find((a) => /^\d+$/.test(a));
@@ -482,6 +508,8 @@ const komutCalistir = async (argv: readonly string[]): Promise<number> => {
       return logKomutu(geri);
     case "eslestir":
       return eslestirKomutu(geri);
+    case "ozet":
+      return ozetKomutu(geri);
     case "kulis":
       // Anahtar servisin okuduğu veri köküne yazılmalı: kabuk ile kalıcı ortam ayrı kök gösteriyorsa durur.
       if (!kaliciOrtamDenetle({ kaliciOrtam: gercekBag.kaliciOrtam }, process.env, "kulis")) return 1;
