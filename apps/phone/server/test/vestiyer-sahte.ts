@@ -110,7 +110,7 @@ export function zarfAc(a: Bag, z: TurneZarf): unknown {
     ct: new Uint8Array(Buffer.from(z.sifreli, "base64")),
   });
   if (pt === undefined) return undefined;
-  const j = cerceveCoz(pt);
+  const j = cerceveCoz(pt.pt);
   return j === undefined ? undefined : JSON.parse(Buffer.from(j).toString("utf8"));
 }
 

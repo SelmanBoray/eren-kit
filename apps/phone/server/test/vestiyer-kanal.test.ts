@@ -211,7 +211,7 @@ describe("vestiyer: yol ve vektörler", () => {
       const y = await o.istek(ist, JSON.parse(v.ham));
       if (v.tur === "koy") assert.deepEqual(y, { v: 1, type: "sonuc", istek_id: "k-1", ok: false, code: "zarf_gecersiz" }, "zarfın göndereni bu bağ değil");
       if (v.tur === "al") assert.equal(y?.type, "kutu", v.ad);
-      if (v.tur === "geri_al") assert.equal(y?.silinen, 0, v.ad);
+      if (v.tur === "geri_al") assert.equal((y as Msg).silinen, 0, v.ad);
       assert.equal(kapanis(ist), null, v.ad);
     }
   });
