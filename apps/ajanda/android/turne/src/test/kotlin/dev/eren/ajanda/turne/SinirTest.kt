@@ -47,6 +47,12 @@ class SinirTest {
     @Test fun gondericiKurulamaz() = reddedilir("GondericiKurucusu.kt")
     @Test fun zarfKapiyaUgramadanKapatilamaz() = reddedilir("ZarfKapatici.kt")
     @Test fun geciciAnahtarSecilemez() = reddedilir("GeciciAnahtar.kt")
+    @Test fun baglarBaskaKimlikleKurulamaz() = reddedilir("TurneBaglariKurucusu.kt")
+    @Test fun gelenZarfUydurulamaz() = reddedilir("GelenIsle.kt")
+    @Test fun baglarinKimligineErisilemez() = reddedilir("BaglarinKimligi.kt")
+    @Test fun bagBilgisiUydurulamaz() = reddedilir("BagBilgisiKurucusu.kt")
+    @Test fun depoDogrudanYazilamaz() = reddedilir("BagDeposu.kt")
+    @Test fun vestiyerOturumuKurulamaz() = reddedilir("VestiyerOturumu.kt")
 
     private fun reddedilir(ad: String) {
         val beklenen = requireNotNull(DENEMELER[ad]) { ad }.first
@@ -109,6 +115,25 @@ class SinirTest {
                 val geri: OnayliAlici? = OnayliAlici.yukle(kimlik, kart, TurneJson.oku(kayitMetni))
                 val ayrilma: GidenZarf = gonderici.ayrilma(kart)
                 val etiket: String = gosterimIcin(kart.etiket ?: "")
+                val pc = object : VestiyerPcBaglantisi {
+                    override fun eslesme(): VestiyerEslesmesi? = VestiyerEslesmesi("telefon-1", "127.0.0.1", 1, spki)
+                    override fun imzala(veri: ByteArray): ByteArray = veri
+                }
+                val baglar: TurneBaglari = TurneBaglari.ac(context, pc, "Telefon")
+                val liste: List<BagBilgisi> = baglar.baglar()
+                val satir: String = liste.firstOrNull()?.let { it.guvenlikKodu.gosterim + it.durum.kod + it.sonTeslimMs } ?: ""
+                val tanisma: TanismaBaslatma = baglar.tanismaBaslat()
+                if (tanisma is TanismaBaslatma.Qr) baglar.tanismayiIptal(tanisma.tid)
+                val onay: OnaySonucu = baglar.onayla(kart.bagId)
+                val kalkti: Boolean = baglar.reddet(kart.bagId) || baglar.bagiKaldir(kart.bagId)
+                val konan: Int = baglar.sayfaKoy(SayfaIcerigi.GorunumSil(null)) + baglar.sayfaKoy(SayfaIcerigi.Yetenek(emptyList()), kart.bagId) + baglar.dizinKoy()
+                baglar.tazelemeYapildi(kart.bagId)
+                val es: EsitlemeSonucu = baglar.esitle()
+                val bekle: Long = baglar.sonrakiDenemeMs()
+                baglar.izle { o: TurneOlayi -> }.close()
+                val sayac: Map<String, Int> = baglar.sayaclar()
+                val kendi: Kart = baglar.kendiKarti
+                baglar.kimligiSifirla()
                 return if (geri == null) 0 else 1
             }
         """.trimIndent()
@@ -151,6 +176,16 @@ class SinirTest {
             "YuvaTuzu.kt" to deneme("fun f(k: BagKimligi) = k.yuvaTuzu"),
             "GondericiKurucusu.kt" to deneme("fun f() = TurneGonderici(TODO(), java.security.SecureRandom(), { 0L })"),
             "ZarfKapatici.kt" to deneme("fun f() = ZarfKapatici"),
+            "TurneBaglariKurucusu.kt" to deneme(
+                "fun f(k: KimlikDeposu, pc: VestiyerPcBaglantisi) = TurneBaglari(k, java.io.File(\"x\"), pc, TODO(), java.security.SecureRandom(), { 0L }, null)",
+            ),
+            "GelenIsle.kt" to deneme("""fun f(t: TurneBaglari, k: BagKimligi, a: AcmaSonucu.Acildi) = t.gelenIsle(k, a, "0011223344556677", 1L)"""),
+            "BaglarinKimligi.kt" to deneme("fun f(t: TurneBaglari) = t.kimlik.yeniUretildi"),
+            "BagBilgisiKurucusu.kt" to deneme(
+                "fun f(k: GuvenlikKodu) = BagBilgisi(\"a\", null, Platform.IOS, BagDurumu.ONAYLI, k, null, emptyList(), null, 0, false)",
+            ),
+            "BagDeposu.kt" to deneme("fun f() = BagDeposu(java.io.File(\"x\"))"),
+            "VestiyerOturumu.kt" to deneme("fun f() = VestiyerOturumu::class"),
             "GeciciAnahtar.kt" to deneme(
                 "fun f(k: BagKimligi) = k.gonderici(java.security.SecureRandom(), { 0L }, TODO())",
                 Regex("(?i)(is internal in|cannot access|too many arguments)"),
