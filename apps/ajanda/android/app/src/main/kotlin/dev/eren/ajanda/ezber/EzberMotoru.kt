@@ -59,8 +59,11 @@ fun interface EzberHamVerisi {
  *   anlatısına girmez (sayfa dışındaki okuyucu yalnız `EzberDurumu.telefondanCikabilir`'i okur); sayfa sözcüğü yalnız
  *   kullanıcı isteyince açar. "Yanlış"ın anı sözcüğün geçtiği son gündür: tuzsuz özet o günün aramasından uzun
  *   yaşamaz. Ömrü dolan hassas madde ve işaret [durum]'da da diskten silinir (günlük hesap beklenmez).
- *   Bilinen açık: "Unut" telefondaki aramaları siler; günlük kimliği değişip PC baştan yollarsa ya da imleç geri
- *   dönerse PC'deki kopyası (en çok 60 gün) yeniden gelir (`PcKanalIstemcisi`; yerel silmenin su çizgisi gerekir).
+ *   Silinen arama ve site geri gelmez: PC'deki kopyası (en çok 60 gün) günlük kimliği değişince, imleç geri dönünce
+ *   ya da PC'ye yeniden eşleşince baştan gelse de telefon onu yeniden yazmaz (`PcKanalKaydi.atilirMi`: PC başına
+ *   teslim ufku; silinen sözcük ya da alan adı hiçbir yerde tutulmaz). Açık kalan: PC'nin henüz teslim etmediği,
+ *   "Unut"tan önce yapılmış eşleşen aramalar sonraki çekmede gelir (telefon onları hiç görmemişti; sözleşmede tek
+ *   sözcüğü ya da alan adını PC'de silen çerçeve yok).
  * - "Unut" ve "Ezberi sil": aşağıda.
  *
  * ## Yeni sinyal nasıl eklenir (Z3, Z8, Z10 …)

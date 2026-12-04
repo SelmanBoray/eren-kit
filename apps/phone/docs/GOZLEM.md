@@ -209,6 +209,16 @@ Opera GX; Firefox ailesi: Firefox, Zen, LibreWolf, Waterfox). Pencere başlığ�
   `FLAG_SECURE`'dur, uygulama arka plana geçince kapanır.
 - **Tekilleştirme**: kayıt kimliği öteki türlerdeki gibi `sira` dışındaki bütün alanlardır. PC okuma ile imleç yazımı
   arasında çökerse aynı kayıt yeni sırayla bir daha gelebilir: kimlik aynıdır, telefon tekilleştirir.
+- **Telefonda silinen geri gelmez (Kotlin, telefon tarafı; sözleşme değişmedi)**: telefon kullanıcının sildiği site ve
+  aramayı (tek alan adı ya da sözcük için "Unut", "PC verisini sil", "Kulis geçmişini sil") PC baştan yollasa da
+  yazmaz. Silinenin kendisi hiçbir yerde tutulmaz; telefon PC başına bir **teslim ufku** tutar: o PC'den yazdığı en
+  yeni site ya da arama kaydının `an_ms`'i, ve "bu günlükte bu sıradan sonrası kesin yeni" noktası (`gunluk_id`,
+  sıra). Kesin yeni olmayan (aynı günlükte o sıraya dek, ya da başka günlükte: kimlik değişti, imleç geri döndü, PC'ye
+  yeniden eşleşildi) ve anı ufuktan yeni olmayan `pc_ziyaret`/`pc_arama` yazılmaz, imleç yine geçer: böyle kayıt
+  telefonda ya zaten durur ya da bilerek silinmiştir. Yeni günlük, sonuna dek bir kez okununca benimsenir. Ufuk yerel
+  silmeyle silinmez ve başka PC'ye eşleşince o PC için saklanır (`sil` kuyruğu düşse de aynı PC'ye dönünce silinen
+  gelmez). Bedeli: PC'nin ufuktan eski anla **ve** telefon onu hiç görmeden yazdığı kayıt (ör. PC saati geri gitti,
+  bir okuma iki parçaya bölündü) yalnız baştan yollamada gelirse atılır. Kesin yeni sıradaki kayıt hiç süzülmez.
 
 ## İmleç ve teslim
 
@@ -275,6 +285,8 @@ numaraları yeniden verilebilir, ama PC'de duran kayıtlar silinmez. Telefonun y
 1. İmleci 0'a çeker, yeni kimliği saklar ve olağan akışla baştan çeker.
 2. Kayıtları kimlikle tekilleştirerek ekler: PC'nin hâlâ tuttuğu ve telefonda zaten olan kayıtlar çiftlenmez.
 3. **Hiçbir kaydı atmaz.** PC'nin artık tutmadığı (teslimden 7 gün sonra silinmiş) eski kayıtlar telefonda kalır.
+   Tek ayrık (telefon tarafı): telefonda silinmiş olabilecek site ve arama kayıtları yeniden yazılmaz (bkz. "Siteler
+   ve aramalar", "Telefonda silinen geri gelmez").
 
 Sonuç, "PC'nin tuttuğu aralığı PC'deki hâliyle değiştir, öncesini koru" ile aynıdır ve ondan güvenlidir: PC
 kayıtları zamana göre değil sıra ve yazılış gününe göre siler, durum dosyası kaybolunca neyi sildiğini de bilmez;
@@ -300,6 +312,10 @@ silme anından öncesi bir daha yazılmaz. Günlük kimliği ve sıra sayacı de
 Yanıt `tamam{islem:"sil", kaynaklar}`. İdempotenttir. Telefon kullanıcının "PC verisini sil" isteğini kalıcı bir
 kuyruğa koyar ve bağlantıda `iste`'den önce yollar: böylece bir kimlik değişiminden sonraki baştan çekme silinen
 kayıtları geri getirmez. `sil` telefonun kendi kopyasına dokunmaz; onu telefon siler.
+
+Tek bir alan adının ya da sözcüğün silinmesi ("Unut") için çerçeve yoktur: PC'deki kopya kendi ömrüyle (teslimden 7
+gün, en çok 60 gün) düşer; telefon onu baştan yollamada yeniden yazmaz (teslim ufku, "Siteler ve aramalar"). PC'nin
+henüz teslim etmediği, "Unut"tan önce yapılmış eşleşen aramalar ise sonraki çekmede gelir (telefon onları görmemişti).
 
 ## Birden çok ajanda cihazı
 
