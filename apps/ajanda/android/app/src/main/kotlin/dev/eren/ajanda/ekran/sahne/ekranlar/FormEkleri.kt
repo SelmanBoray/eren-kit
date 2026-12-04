@@ -1,9 +1,5 @@
 package dev.eren.ajanda.ekran.sahne.ekranlar
 
-import dev.eren.ajanda.ekran.sahne.bilesen.KagitKose
-import dev.eren.ajanda.ekran.sahne.bilesen.PlakaDurumu
-import dev.eren.ajanda.ekran.sahne.cizim.CizimOnerisi
-import dev.eren.ajanda.ekran.sahne.cizim.GravurPlakasi
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -53,7 +49,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import dev.eren.ajanda.ekran.sahne.tema.DefterRenkleri
+import dev.eren.ajanda.ekran.sahne.cizim.CIZIM_ANAHTARLARI
+import dev.eren.ajanda.ekran.sahne.cizim.KayitCizimi
+import dev.eren.ajanda.ekran.sahne.cizim.varsayilanLevhaRengi
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import dev.eren.ajanda.ekran.sahne.tema.Simge
@@ -95,7 +93,7 @@ internal fun CizimPaneli(h: FormHali, degistir: ((FormHali) -> FormHali) -> Unit
             CizimKutusu("öneri", h.oneri, "Öneri: ${CIZIM_ADLARI[h.oneri] ?: h.oneri}", secili = h.v3.elleCizim == null, koyu = koyu, sira = 0) {
                 degistir { it.cizimSec(null) }
             }
-            CizimOnerisi.ANAHTARLAR.forEachIndexed { i, a ->
+            CIZIM_ANAHTARLARI.forEachIndexed { i, a ->
                 CizimKutusu(a, a, CIZIM_ADLARI[a] ?: a, secili = h.v3.elleCizim == a, koyu = koyu, sira = i + 1) {
                     degistir { it.cizimSec(a) }
                 }
@@ -107,26 +105,26 @@ internal fun CizimPaneli(h: FormHali, degistir: ((FormHali) -> FormHali) -> Unit
 @Composable
 private fun CizimKutusu(anahtar: String, cizim: String, ad: String, secili: Boolean, koyu: Boolean, sira: Int, onSec: () -> Unit) {
     val r = LocalFormRenkleri.current
-    val kd = if (koyu) DefterRenkleri.Koyu else DefterRenkleri.Acik
+    val takim = varsayilanLevhaRengi(cizim).takim(koyu)
     Box(
         Modifier
             .size(64.dp)
             .belirme(sira.coerceAtMost(12))
-            .clip(KagitKose)
+            .clip(RoundedCornerShape(18.dp))
             .selectable(selected = secili, role = Role.RadioButton, onClick = onSec)
             .semantics { contentDescription = ad }
-            .background(kd.kagitKart)
-            .border(if (secili) 2.dp else 1.dp, if (secili) r.yazi else Sahne.defter.cizgi, KagitKose)
+            .background(takim.zemin)
+            .then(if (secili) Modifier.border(3.dp, r.yazi, RoundedCornerShape(18.dp)) else Modifier)
             .padding(8.dp),
     ) {
-        GravurPlakasi(cizim, PlakaDurumu(1f, pul = true))
+        KayitCizimi(cizim, ilerleme = 1f, takim = takim, canli = false, modifier = Modifier.fillMaxSize())
         if (anahtar == "öneri") {
             Box(
                 Modifier
                     .align(Alignment.TopEnd)
                     .size(14.dp)
                     .clip(CircleShape)
-                    .background(kd.murekkep),
+                    .background(takim.yazi),
             )
         }
     }
@@ -171,13 +169,13 @@ internal fun FotografPaneli(
                     Box(
                         Modifier
                             .size(width = 132.dp, height = 99.dp)
-                            .clip(RoundedCornerShape(2.dp))
+                            .clip(RoundedCornerShape(20.dp))
                             .selectable(selected = kapak, role = Role.RadioButton) { degistir { it.v3Eylem(it.v3.kapakEylemi(e.ekId)) } }
                             .semantics {
                                 contentDescription = "Fotoğraf ${i + 1} / ${ekler.size}"
                                 stateDescription = if (kapak) "kapak" else "kapak yapmak için dokun"
                             }
-                            .then(if (kapak) Modifier.border(3.dp, r.yazi, RoundedCornerShape(2.dp)) else Modifier),
+                            .then(if (kapak) Modifier.border(3.dp, r.yazi, RoundedCornerShape(20.dp)) else Modifier),
                     ) {
                         ekGorseli(e.ekId, null, Modifier.fillMaxSize())
                         if (kapak) {
@@ -188,7 +186,7 @@ internal fun FotografPaneli(
                                 modifier = Modifier
                                     .align(Alignment.BottomStart)
                                     .padding(8.dp)
-                                    .clip(Sahne.olcu.kose)
+                                    .clip(Sahne.olcu.hap)
                                     .background(r.yazi)
                                     .padding(horizontal = 8.dp, vertical = 2.dp),
                             )
@@ -215,7 +213,7 @@ internal fun FotografPaneli(
                         Modifier
                             .padding(vertical = 6.dp)
                             .size(width = 99.dp, height = 99.dp)
-                            .clip(RoundedCornerShape(2.dp))
+                            .clip(RoundedCornerShape(20.dp))
                             .clickable(enabled = !yukleniyor, role = Role.Button, onClick = fotografEkle)
                             .drawBehind {
                                 drawRoundRect(
@@ -266,8 +264,8 @@ internal fun BaglantiPaneli(h: FormHali, degistir: ((FormHali) -> FormHali) -> U
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(2.dp))
-                    .border(if (secili) 3.dp else 2.dp, r.yazi, RoundedCornerShape(2.dp))
+                    .clip(RoundedCornerShape(20.dp))
+                    .border(if (secili) 3.dp else 2.dp, r.yazi, RoundedCornerShape(20.dp))
                     .padding(start = 14.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

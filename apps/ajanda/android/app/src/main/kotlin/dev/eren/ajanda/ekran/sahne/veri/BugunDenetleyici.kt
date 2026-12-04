@@ -262,7 +262,7 @@ class BugunDenetleyici(private val c: CekirdekYuzu, private val saat: () -> Zone
             ),
             okumaHatasi = okumaHatasi,
             gunOkunamadi = gunOkunamadi,
-        )
+        ).komsuRenkleriAyir()
     }
 
     /**

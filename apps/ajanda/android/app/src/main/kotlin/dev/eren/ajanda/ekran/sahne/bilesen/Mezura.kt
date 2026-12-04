@@ -1,12 +1,5 @@
 package dev.eren.ajanda.ekran.sahne.bilesen
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.sp
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -79,10 +72,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.layout.Layout
-import kotlin.math.roundToInt
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.eren.ajanda.ekran.sahne.tema.LevhaTakimi
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import kotlinx.coroutines.launch
@@ -104,10 +96,8 @@ import java.time.LocalTime
  *   "5 dakika ileri/geri", "1 saat ileri/geri", "Saati yaz".
  * - Klavye: sol/sağ ok 5 dakika, Page Up/Down 1 saat, Home/End 00:00/23:45.
  *
- * Görünüş (DEFTER.md §6.7): şerit kâğıt (`kagitKart` + doku, 4 dp köşe, 1 px `cizgi` kenar, 72 dp; yazıyla büyür),
- * çentikler mürekkep, ibre ve okuma `maviKalem`. [oneri]: saat dokunulmamış bir öneri (formdaki önerilen saat,
- * SAHNE.md §3.8): okuma ve ibre `kursun` ve okumanın sağında Kalam "öneri" notu (TalkBack okumaz); öneri kalkınca
- * mavi kaleme 220 ms'de döner, not solar.
+ * [takim] verilirse şerit takımdan boyanır (şerit `l`, çentik `d`, ibre ve okuma `i`); yeni kayıt ekranı
+ * takımın `b` zemini üstünde olduğu için form takımı geçirmeli. Verilmezse Cetvel'in sarı şeridi.
  * [etiketGoster] okumanın üstüne [etiket]'i yazar (aralıkta "Başlangıç" / "Bitiş" için).
  *
  * [kullaniciDokundu]: kullanıcı mezuraya dokundu, saat aynı kalsa da (şeride dokunma, sürükleme, klavye ve TalkBack
@@ -123,20 +113,13 @@ fun MezuraSaatSecici(
     degisti: (LocalTime) -> Unit,
     modifier: Modifier = Modifier,
     etiket: String = "Saat",
+    takim: LevhaTakimi? = null,
     bosKonum: LocalTime? = null,
     etiketGoster: Boolean = false,
     kullaniciDokundu: () -> Unit = {},
-    oneri: Boolean = false,
 ) {
     val hareket = Sahne.hareket
-    val d = Sahne.defter
-    val vurgu by animateColorAsState(if (oneri) d.kursun else d.maviKalem, hareket.solma(ONERI_GECISI_MS), label = "mezuraVurgu")
-    val renk = mezuraRenkleri(vurgu)
-    // Okuma 48 sp; 320 dp genişlikte 40 sp (DEFTER.md §10.5).
-    val okumaStili = Sahne.yazi.mezuraOkuma.copy(
-        fontSize = if (LocalConfiguration.current.screenWidthDp < DAR_EKRAN_DP) 40.sp else 48.sp,
-        textAlign = TextAlign.Center,
-    )
+    val renk = mezuraRenkleri(takim)
     val yogunluk = LocalDensity.current
     val titresim = LocalHapticFeedback.current
     val kapsam = rememberCoroutineScope()
@@ -210,11 +193,11 @@ fun MezuraSaatSecici(
             Metin(
                 etiket,
                 stil = Sahne.yazi.etiket.copy(fontWeight = FontWeight.SemiBold),
-                renk = d.kursun,
+                renk = renk.okuma.copy(alpha = 0.85f),
                 modifier = Modifier.clearAndSetSemantics {},
             )
         }
-        Box(Modifier.fillMaxWidth().heightIn(min = Sahne.olcu.dokunma), contentAlignment = Alignment.Center) {
+        Box(Modifier.heightIn(min = Sahne.olcu.dokunma), contentAlignment = Alignment.Center) {
             if (yaziyor) {
                 SayiAlani(
                     alan = alan,
@@ -225,39 +208,19 @@ fun MezuraSaatSecici(
                     },
                     etiket = etiket,
                     renk = renk,
-                    stil = okumaStili,
                     onayla = { onayla() },
                     vazgec = vazgec,
                 )
             } else {
                 val okumaSaydam by animateFloatAsState(if (secili) 1f else 0.4f, hareket.solma(), label = "okuma")
-                val notSaydam by animateFloatAsState(if (oneri && secili) 1f else 0f, hareket.solma(ONERI_NOTU_MS), label = "oneriNotu")
-                OkumaVeNot(
-                    not = {
-                        // Not hep ölçülür (görünmezken saydam): öneri gelip gidince ibre ve şerit yerinden oynamasın.
-                        Metin(
-                            "öneri",
-                            stil = Sahne.kulisYazi.elNotu,
-                            renk = d.kursun,
-                            satirSiniri = 1,
-                            modifier = Modifier
-                                .clearAndSetSemantics {}
-                                .graphicsLayer {
-                                    alpha = notSaydam
-                                    rotationZ = -3f
-                                    translationY = (1f - notSaydam) * -6.dp.toPx()
-                                },
-                        )
-                    },
-                ) {
                 Metin(
                     okumaMetni,
-                    stil = okumaStili,
+                    stil = Sahne.yazi.mezuraOkuma.copy(textAlign = TextAlign.Center),
                     renk = renk.okuma.copy(alpha = renk.okuma.alpha * okumaSaydam),
                     satirSiniri = 1,
                     modifier = Modifier
                         .testTag(MEZURA_OKUMA)
-                        .clip(RoundedCornerShape(4.dp))
+                        .clip(RoundedCornerShape(12.dp))
                         .clickable(onClick = ac)
                         .clearAndSetSemantics {
                             contentDescription = "$etiket yaz"
@@ -268,14 +231,13 @@ fun MezuraSaatSecici(
                         .graphicsLayer { translationY = ziplama.value }
                         .padding(horizontal = 16.dp, vertical = 2.dp),
                 )
-                }
             }
         }
         if (hata) {
             Metin(
                 HATA_METNI,
                 stil = Sahne.yazi.kucuk.copy(fontWeight = FontWeight.SemiBold),
-                renk = d.kirmiziKalem,
+                renk = renk.okuma,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
@@ -304,6 +266,7 @@ fun MezuraAralikSecici(
     bitis: LocalTime?,
     degisti: (baslangic: LocalTime?, bitis: LocalTime?) -> Unit,
     modifier: Modifier = Modifier,
+    takim: LevhaTakimi? = null,
     bosKonum: LocalTime? = null,
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -314,6 +277,7 @@ fun MezuraAralikSecici(
                 degisti(b, s)
             },
             etiket = "Başlangıç",
+            takim = takim,
             bosKonum = bosKonum,
             etiketGoster = true,
         )
@@ -325,6 +289,7 @@ fun MezuraAralikSecici(
                 degisti(b, s)
             },
             etiket = "Bitiş",
+            takim = takim,
             bosKonum = bitisBos,
             etiketGoster = true,
         )
@@ -352,7 +317,7 @@ private fun MezuraSeridi(
     // Şerit yazıyla büyür (SAHNE.md §10.2): uzun çentik + pay + rakam + alt pay, en az 58 dp.
     val seritBoy: Dp = with(yogunluk) {
         val rakam = rakamlar[0].size.height.toDp()
-        maxOf(MezuraOlcu.OLAGAN_SERIT, MezuraOlcu.SAAT_CENTIK + MezuraOlcu.RAKAM_PAYI + rakam + 8.dp)
+        maxOf(MezuraOlcu.EN_AZ_SERIT, MezuraOlcu.SAAT_CENTIK + MezuraOlcu.RAKAM_PAYI + rakam + 8.dp)
     }
     val ibreSaydam by animateFloatAsState(if (secili) 1f else 0.35f, hareket.solma(), label = "ibre")
     val kaynak = remember { MutableInteractionSource() }
@@ -412,8 +377,7 @@ private fun MezuraSeridi(
                 onDragStarted = { durum.suruklemeBasladi() },
                 onDragStopped = { hiz -> durum.birakildi(hiz) },
             )
-            .drawWithContent {
-                drawContent()
+            .drawBehind {
                 mezuraCiz(
                     konum = durum.konum,
                     pxDk = durum.pxDk,
@@ -426,17 +390,7 @@ private fun MezuraSeridi(
                     odakta = odakta,
                 )
             },
-    ) {
-        // Şeridin kâğıdı: `kagitKart` + doku 0.5, 4 dp köşe, 1 px `cizgi` kenar (§6.7).
-        Box(
-            Modifier
-                .fillMaxSize()
-                .padding(vertical = MezuraOlcu.TASMA)
-                .clip(KagitKose)
-                .kagitDokusu(renk.serit, doku = 0.5f)
-                .border(1.dp, renk.kenar, KagitKose),
-        )
-    }
+    )
 }
 
 @Composable
@@ -445,7 +399,6 @@ private fun SayiAlani(
     degisti: (TextFieldValue) -> Unit,
     etiket: String,
     renk: MezuraRenkleri,
-    stil: TextStyle,
     onayla: () -> Boolean,
     vazgec: () -> Unit,
 ) {
@@ -457,7 +410,7 @@ private fun SayiAlani(
         value = alan,
         onValueChange = degisti,
         singleLine = true,
-        textStyle = stil.copy(color = renk.okuma),
+        textStyle = Sahne.yazi.mezuraOkuma.copy(color = renk.okuma, textAlign = TextAlign.Center),
         cursorBrush = SolidColor(renk.okuma),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { if (onayla()) bayrak[1] = true }),
@@ -482,7 +435,7 @@ private fun SayiAlani(
         decorationBox = { ic ->
             Box(
                 Modifier.drawBehind {
-                    val k = 1.5.dp.toPx()
+                    val k = 3.dp.toPx()
                     drawLine(renk.okuma, androidx.compose.ui.geometry.Offset(0f, size.height - k / 2f),
                         androidx.compose.ui.geometry.Offset(size.width, size.height - k / 2f), k)
                 }.padding(bottom = 6.dp),
@@ -491,7 +444,7 @@ private fun SayiAlani(
                 if (alan.text.isEmpty()) {
                     Metin(
                         "ss:dd",
-                        stil = stil,
+                        stil = Sahne.yazi.mezuraOkuma.copy(textAlign = TextAlign.Center),
                         renk = renk.okuma.copy(alpha = 0.35f),
                         satirSiniri = 1,
                         modifier = Modifier.clearAndSetSemantics {},
@@ -515,39 +468,3 @@ internal const val BOS_OKUMA = "––:––"
 internal const val BOS_DURUM = "seçilmedi"
 internal const val HATA_METNI = "00:00 ile 23:45 arasında bir saat yaz"
 private const val ZIPLAMA_MS = 90
-private const val ONERI_GECISI_MS = 220
-private const val ONERI_NOTU_MS = 160
-
-/**
- * Büyük okuma ortada, Kalam "öneri" notu sağ kenarda (8 dp içeride, okumayla dikey ortalı). Büyük yazıda dar ekranda
- * not okumanın yanına sığmazsa (okumanın 16 dp iç payı dışındaki rakamlarına binerdi) okumanın altına, yine sağa
- * yaslı iner; o zaman kutu notun boyu kadar uzar. Karar öneri gelip gitmeden bağımsızdır (not hep ölçülür): şerit,
- * kullanıcı dokunurken yerinden oynamaz.
- */
-@Composable
-private fun OkumaVeNot(not: @Composable () -> Unit, okuma: @Composable () -> Unit) {
-    Layout(content = { not(); okuma() }, modifier = Modifier.fillMaxWidth()) { olculer, kisit ->
-        val serbest = kisit.copy(minWidth = 0, minHeight = 0)
-        val n = olculer[0].measure(serbest)
-        val o = olculer[1].measure(serbest)
-        val en = if (kisit.hasBoundedWidth) kisit.maxWidth else maxOf(o.width, n.width)
-        // Ortalamalar Box'un Alignment.Center'ı gibi yuvarlanır (eski yerleşimle piksel piksel aynı).
-        fun orta(bosluk: Int) = (bosluk / 2f).roundToInt()
-        val okumaX = orta(en - o.width)
-        val notX = en - n.width - 8.dp.roundToPx()
-        val yanda = notX >= okumaX + o.width - 16.dp.roundToPx()
-        val boy = if (yanda) maxOf(o.height, n.height) else o.height + n.height
-        val tam = boy.coerceIn(kisit.minHeight, if (kisit.hasBoundedHeight) kisit.maxHeight else boy)
-        val ust = orta(tam - boy)
-        layout(en, tam) {
-            if (yanda) {
-                o.place(okumaX, ust + orta(boy - o.height))
-                n.place(notX, ust + orta(boy - n.height))
-            } else {
-                o.place(okumaX, ust)
-                n.place(notX, ust + o.height)
-            }
-        }
-    }
-}
-private const val DAR_EKRAN_DP = 340

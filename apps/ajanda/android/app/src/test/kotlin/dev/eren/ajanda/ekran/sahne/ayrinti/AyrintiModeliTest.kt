@@ -26,6 +26,7 @@ import dev.eren.ajanda.ekran.kayit
 import dev.eren.ajanda.ekran.sahne.bugun.GUN
 import dev.eren.ajanda.ekran.sahne.bugun.SIMDI
 import dev.eren.ajanda.ekran.sahne.bugun.gunSonra
+import dev.eren.ajanda.ekran.sahne.tema.LevhaRengi
 import dev.eren.ajanda.ekran.sahne.veri.AyrintiDuzeni
 import dev.eren.ajanda.ekran.sahne.veri.AyrintiDurumu
 import dev.eren.ajanda.ekran.sahne.veri.AyrintiEylemi
@@ -90,6 +91,7 @@ class AyrintiModeliTest {
         assertEquals("Elle eklendi", m.ekleyen!!.metin)
         val cizim = Gorunus.cizim(null, "Vardiya")
         assertEquals(cizim, m.kayit!!.cizim)
+        assertEquals(Gorunus.renkAnahtardan(cizim), m.kayit!!.renk)
     }
 
     @Test
@@ -132,6 +134,18 @@ class AyrintiModeliTest {
         assertTrue(m.ertelenen)
         // Bölge yalnız adıyla: zaman satırına "@" girmez (bölge kartı ayrı), konum hiç yok.
         assertEquals("Bugün, 16:00", m.zaman)
+    }
+
+    @Test
+    fun levhaninRengiCizimAyniysaKorunur() {
+        val c = AyrintiCekirdegi()
+        c.ekle(kayit("k", "Kahve molası", an(GUN.toString(), "15:30")))
+        val ilk = model(c, "k")
+        // Komşu kuralı levhayı başka takıma kaydırmış olsun.
+        val levha = ilk.kayit!!.copy(renk = LevhaRengi.GECE)
+        assertEquals(LevhaRengi.GECE, model(c, "k", onizleme = AyrintiOzeti(levha, "Bugün")).kayit!!.renk)
+        // Simge bu arada değiştiyse renk yeni çizimden.
+        assertEquals(ilk.kayit!!.renk, model(c, "k", onizleme = AyrintiOzeti(levha.copy(cizim = "araba"), "Bugün")).kayit!!.renk)
     }
 
     @Test

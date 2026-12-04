@@ -12,60 +12,56 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.semantics.Role
-import dev.eren.ajanda.ekran.sahne.kulis.halka.HalkaEsleyici
-import dev.eren.ajanda.ekran.sahne.kulis.kadro.KadroVurgusu
-import dev.eren.ajanda.ekran.sahne.kulis.kadro.LocalKadroVurgusu
-import dev.eren.ajanda.gozlem.Kaynak
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.Stable
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -79,13 +75,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.eren.ajanda.ekran.sahne.bilesen.YuvarlakDugme
+import dev.eren.ajanda.ekran.sahne.kagit.YuvarlakDugme
+import dev.eren.ajanda.ekran.sahne.kulis.halka.HalkaEsleyici
+import dev.eren.ajanda.ekran.sahne.kulis.kadro.KadroVurgusu
+import dev.eren.ajanda.ekran.sahne.kulis.kadro.LocalKadroVurgusu
+import dev.eren.ajanda.ekran.sahne.tema.kagit
+import dev.eren.ajanda.ekran.sahne.tema.kulisRenk
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import dev.eren.ajanda.ekran.sahne.tema.SahneHareket
 import dev.eren.ajanda.ekran.sahne.tema.Simgeler
-import dev.eren.ajanda.ekran.sahne.tema.kagit
-import dev.eren.ajanda.ekran.sahne.tema.kulisRenk
+import dev.eren.ajanda.gozlem.Kaynak
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -449,7 +449,9 @@ private fun KulisSayfalariIcerigi(
             )
         }
         yuvalar.ustKatman?.let { ustKatman ->
-            val ust = remember(gorunenGun, sayfalar, acikKatman) { KulisUstBaglami(gorunenGun, sayfalar, acikKatman, katmanKapat) }
+            val ust = remember(gorunenGun, sayfalar, acikKatman) {
+                KulisUstBaglami(gorunenGun, sayfalar, acikKatman, katmanKapat, kaynaklaraGit = { katmanKapat(); kaynaklaraGit(sayfaNo) })
+            }
             ustKatman(ust)
         }
     }
@@ -488,7 +490,7 @@ private fun KadroPusulasi(
     AnimatedVisibility(
         visible = satir != null && halkaDisarida,
         modifier = modifier.padding(top = ust + KulisOlcu.UST_CUBUK + 4.dp),
-        enter = fadeIn(hareket.solma(200)) + if (hareket.uzamsal) slideInVertically(hareket.yay()) { -it } else fadeIn(hareket.solma()),
+        enter = fadeIn(hareket.solma(200)) + if (hareket.uzamsal) slideInVertically(hareket.kagit()) { -it } else fadeIn(hareket.solma()),
         exit = fadeOut(hareket.solma(160)) + if (hareket.uzamsal) slideOutVertically(hareket.oturma()) { -it } else fadeOut(hareket.solma()),
     ) {
         val s = son ?: return@AnimatedVisibility
@@ -573,6 +575,7 @@ private fun KulisGunSayfasi(
         } else {
             yuvalar.suflorunNotlari?.let { y -> BolumYeri { y(baglam) } }
         }
+        yuvalar.ezber?.let { y -> BolumYeri { y(baglam) } }
         yuvalar.rekorlar?.let { y -> BolumYeri { y(baglam) } }
         if (afis != null && !afis.ustte) yuvalar.afisKarti?.let { y -> BolumYeri { y(baglam) } }
         yuvalar.kaynaklar?.let { y -> with(izleyici) { BolumYeri(Modifier.yer(SayfaIzleyici.KAYNAKLAR)) { y(baglam) } } }

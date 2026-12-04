@@ -3,6 +3,7 @@ package dev.eren.ajanda.ekran.sahne.kulis.kocan
 import dev.eren.ajanda.ekran.sahne.kulis.KaynakHali
 import dev.eren.ajanda.ekran.sahne.kulis.KulisGunu
 import dev.eren.ajanda.ekran.sahne.kulis.KulisSayfalari
+import dev.eren.ajanda.ekran.sahne.kulis.halka.HalkaPcEsleyici
 import dev.eren.ajanda.gozlem.GunOzeti
 import java.time.LocalDate
 import kotlin.math.roundToInt
@@ -38,7 +39,9 @@ object KocanHesap {
         val gunler = gunHaritasi(gun, sayfalar.gecmis)
         val k = gun.kocanlar
         val kullanim = sayfalar.kaynaklar.kullanim
-        return KocanTuru.entries.map { tur ->
+        // Bilgisayar koçanı yalnız halkada bilgisayar izi olan günde (kaynak çalışıyor ve gün gözlemin başından sonra).
+        val pcVar = HalkaPcEsleyici.esle(gun.gorunum) != null
+        return KocanTuru.entries.filter { it != KocanTuru.PC || pcVar }.map { tur ->
             val (deger, payda) = when (tur) {
                 KocanTuru.EKRAN -> k.ekranDk to null
                 KocanTuru.ACILIS -> k.acilis to null
@@ -47,11 +50,13 @@ object KocanHesap {
                     val planli = k.planli?.takeIf { it > 0 }
                     if (planli != null) (k.planliBiten ?: k.biten) to planli else k.biten to null
                 }
+                // `null`: günün hiçbir anı bilgisayardan bilinmiyor ("—"; sıfır değil).
+                KocanTuru.PC -> gun.gorunum.ozet.pc?.dk to null
             }
             val kaynak = when (tur) {
                 KocanTuru.EKRAN, KocanTuru.ACILIS -> kullanim
                 KocanTuru.ADIM -> sayfalar.kaynaklar.adim
-                KocanTuru.IS -> KaynakHali.ACIK
+                KocanTuru.IS, KocanTuru.PC -> KaynakHali.ACIK
             }
             val eksik = if (deger == null) kaynak.takeIf { it != KaynakHali.ACIK } else null
             val yaklasik = tur == KocanTuru.ADIM && k.adimYaklasik && deger != null
@@ -96,6 +101,8 @@ object KocanHesap {
                 yaklasik -> KocanMetni.adimYaklasikNotu(gun.kapanmis)
                 else -> dun?.takeIf { it.tamamlandi }?.adimGuvenilir?.let { KocanMetni.adimFarki(deger, it, gun.kapanmis) }
             }
+            // Günün en uzun uygulaması (proje ve commit K6'da).
+            KocanTuru.PC -> gun.gorunum.ozet.pc?.enCok?.firstOrNull()?.takeIf { it.dakika >= 1 }?.let { KocanMetni.pcFarki(it.ad, it.dakika, sure) }
             KocanTuru.IS -> {
                 if (payda == null) return null
                 val kalan = gun.kocanlar.kalan ?: (payda - deger)
@@ -140,6 +147,7 @@ object KocanHesap {
         KocanTuru.ACILIS -> { g -> g.elAlma }
         KocanTuru.ADIM -> { g -> g.adim }
         KocanTuru.IS -> { g -> g.bitenIs }
+        KocanTuru.PC -> { g -> g.pc?.dk }
     }
 
     /** Geçmiş günler tarihe göre; koçanın günü kendi görünümünden (en taze sayılar). */

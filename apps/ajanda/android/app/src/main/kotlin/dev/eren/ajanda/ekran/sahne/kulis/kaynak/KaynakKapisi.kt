@@ -72,6 +72,27 @@ interface KaynakKapisi {
      * açıldı/kapandı ya da geçmiş silindi. Ana iş parçacığından çağrılır, hemen döner.
      */
     fun kulisiYenile()
+
+    /**
+     * Bilgisayar kaynağının hâli (kanalın durumu; dosya okur, çağıran ana iş parçacığını bekletmez). `null`: bu
+     * kapının bilgisayar kaynağı yok ya da okunamadı; bölüm o zaman bilgisayar satırını ve grupları çizmez.
+     */
+    suspend fun pcDurumu(): PcDurumu? = null
+
+    /**
+     * Bilgisayar kaynağını açar ya da kapatır; [basliklar] `null` değilse medya başlıklarının saklanmasını da (istek
+     * kuyruğa girer, bilgisayara ilk bağlantıda gider; motorun önbelleği boşaltılır).
+     */
+    suspend fun pcAyarla(acik: Boolean, basliklar: Boolean? = null) {}
+
+    /** Eşleştirme ekranını açar; açamadıysa `false` (bölüm yolu sözle söyler). */
+    fun eslestirmeyiAc(): Boolean = false
+
+    /**
+     * Bilgisayardan her çekmenin sonucunu dinler (ana iş parçacığında): [dinle] `true` ise yeni kayıt geldi (Kulis
+     * yeniden okunmalı), `false` ise yalnız kanalın hâli değişmiş olabilir. Dönen işlev dinlemeyi bırakır.
+     */
+    fun pcDinle(dinle: (yeniVeri: Boolean) -> Unit): () -> Unit = {}
 }
 
 /** Bölümün kapısı; `null` iken bölüm cihazdakini kurar ([rememberAndroidKaynakKapisi], Kulis yenilenmez). */

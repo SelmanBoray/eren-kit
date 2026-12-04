@@ -176,7 +176,7 @@ fun KulisHalkasi(
                 izinVer = izinVer,
             )
         }
-        HalkaLejanti(Modifier.padding(top = 12.dp), renk, medya = gun.medya.isNotEmpty(), medyaBoslugu = gun.medyaBosluklari.isNotEmpty())
+        HalkaLejanti(Modifier.padding(top = 12.dp), renk, medya = gun.medya.isNotEmpty(), medyaBoslugu = gun.medyaBosluklari.isNotEmpty(), pc = gun.pc != null)
         Box(
             Modifier
                 .padding(top = 4.dp)
@@ -296,7 +296,7 @@ private fun HalkaTuvali(
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 colorFilter = renk.gravurSuzgeci,
-                modifier = Modifier.size(boyut * (2 * HalkaOlcu.GRAVUR / HalkaOlcu.TUVAL)).clip(CircleShape),
+                modifier = Modifier.size(boyut * (2 * HalkaOlcu.gravur(gun.pc != null) / HalkaOlcu.TUVAL)).clip(CircleShape),
             )
         }
         Box(

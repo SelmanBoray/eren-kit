@@ -35,12 +35,12 @@ class PcHesabiTest {
         assertEquals(listOf(Aralik(an("2026-03-12T00:00"), an("2026-03-12T09:00"))), bugun.halka.kapsamlar[Kaynak.PC])
         assertEquals(PcHalTuru.KAPALI, bugun.halka.pcHalleri.last().hal)
         // Bilinen ve bilinmeyen anlar
-        assertEquals("PC'de Editör", bugun.halka.neYapiyordu(an("2026-03-12T00:10")).pc!!.metin)
-        assertEquals("PC açıktı, kullanılmıyordu", bugun.halka.neYapiyordu(an("2026-03-12T00:50")).pc!!.metin)
-        assertEquals("PC kapalıydı", bugun.halka.neYapiyordu(an("2026-03-12T03:00")).pc!!.metin)
+        assertEquals("Bilgisayarda Editör", bugun.halka.neYapiyordu(an("2026-03-12T00:10")).pc!!.metin)
+        assertEquals("Bilgisayar açıktı, kullanılmıyordu", bugun.halka.neYapiyordu(an("2026-03-12T00:50")).pc!!.metin)
+        assertEquals("Bilgisayar kapalıydı", bugun.halka.neYapiyordu(an("2026-03-12T03:00")).pc!!.metin)
         val bilinmeyen = bugun.halka.neYapiyordu(an("2026-03-12T10:00")).pc!!
         assertTrue(bilinmeyen.bilinmiyor)
-        assertEquals("PC bu aralıkta görünmüyor", bilinmeyen.metin)
+        assertEquals("Bilgisayar bu aralıkta görünmüyor", bilinmeyen.metin)
         assertEquals(listOf(Aralik(an("2026-03-12T09:00"), an("2026-03-13T00:00"))), bugun.halka.gozlenmeyenler(Kaynak.PC))
         // Gözlemin başından önce PC'ye dair söylenecek bir şey yok (kopukluk değil).
         val onceki = pcGun(GUN.minusDays(2), pc)
@@ -93,9 +93,9 @@ class PcHesabiTest {
         assertEquals(160, esit.ozet.pc!!.telefonKenardaDk)
         val c = esit.halka.neYapiyordu(an("2026-03-12T10:10"))
         assertEquals(AnTuru.TELEFON, c.tur)
-        assertEquals("PC'de Editör; telefonda Sohbet.", c.pc!!.okumaSatiri(c))
+        assertEquals("Bilgisayarda Editör; telefonda Sohbet.", c.pc!!.okumaSatiri(c))
         val yalnizPc = esit.halka.neYapiyordu(an("2026-03-12T11:00"))
-        assertEquals("PC'de Editör.", yalnizPc.pc!!.okumaSatiri(yalnizPc))
+        assertEquals("Bilgisayarda Editör.", yalnizPc.pc!!.okumaSatiri(yalnizPc))
 
         // PC iki dakika geride: kayıtlar düzeltilir, karşılaştırma sürer.
         val geri = pcGun(GUN, veri(-2 * dk, -2 * dk), girdi(ekran = ekran))
@@ -109,7 +109,7 @@ class PcHesabiTest {
         assertNull(ileri.ozet.pc!!.ikisiBirdenDk)
         assertNull(ileri.ozet.pc!!.telefonKenardaDk)
         val c2 = ileri.halka.neYapiyordu(an("2026-03-12T10:10"))
-        assertEquals("PC'de Editör.", c2.pc!!.okumaSatiri(c2))
+        assertEquals("Bilgisayarda Editör.", c2.pc!!.okumaSatiri(c2))
         // Telefonun okuması PC'den etkilenmez.
         assertEquals(c.copy(pc = null), c2.copy(pc = null))
     }
@@ -202,7 +202,7 @@ class PcHesabiTest {
         val s = pcGun(GUN, pc)
         val a = GunAnlatisi.kur(s.ozet, s.plan, s.halka)
         assertEquals("Perşembe böyle geçti.", a.baslik)
-        assertTrue(a.metin, a.metin.contains("Öğleden sonra iki buçuk saat PC başındaydın; çoğu Editör."))
+        assertTrue(a.metin, a.metin.contains("Öğleden sonra iki buçuk saat bilgisayar başındaydın; çoğu Editör."))
 
         // Telefon kenarda, PC başında: sessiz aranın cümlesi PC'yi anar, ayrı PC cümlesi gelmez.
         // Gün boyu iki saatte bir kısa bakış; en uzun telefonsuz ara 13:05-16:45.
@@ -212,13 +212,13 @@ class PcHesabiTest {
         }
         val t = pcGun(GUN, pc, girdi(ekran = ekran))
         val b = GunAnlatisi.kur(t.ozet, t.plan, t.halka)
-        assertTrue(b.metin, b.metin.contains("Telefon üç buçuk saat kenardaydı; o sırada PC'de Editör."))
-        assertFalse(b.metin, b.metin.contains("PC başındaydın"))
+        assertTrue(b.metin, b.metin.contains("Telefon üç buçuk saat kenardaydı; o sırada bilgisayarda Editör."))
+        assertFalse(b.metin, b.metin.contains("bilgisayar başındaydın"))
 
-        // Sürerken: "…'ten beri PC başındasın".
+        // Sürerken: "…'ten beri bilgisayar başındasın".
         val surer = pcGun(GUN, pc, girdi(simdi = an("2026-03-12T16:41")))
         val c = GunAnlatisi.kur(surer.ozet, surer.plan, surer.halka)
-        assertTrue(c.metin, c.metin.contains("14:00'ten beri PC başındasın; çoğu Editör."))
+        assertTrue(c.metin, c.metin.contains("14:00'ten beri bilgisayar başındasın; çoğu Editör."))
 
         // PC çalışmıyorsa hikâye değişmez.
         val yok = GunHesabi.hesapla(girdi(ekran = ekran))

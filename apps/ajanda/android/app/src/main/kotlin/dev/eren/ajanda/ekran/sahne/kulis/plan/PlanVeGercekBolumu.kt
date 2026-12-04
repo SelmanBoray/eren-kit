@@ -52,15 +52,16 @@ import androidx.compose.ui.unit.sp
 import dev.eren.ajanda.ekran.sahne.kulis.KulisBolumu
 import dev.eren.ajanda.ekran.sahne.kulis.KulisMetin
 import dev.eren.ajanda.ekran.sahne.kulis.KulisYuvaBaglami
+import dev.eren.ajanda.ekran.sahne.tema.kagitHizli
+import dev.eren.ajanda.ekran.sahne.tema.kulisRenk
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import dev.eren.ajanda.ekran.sahne.tema.SahneHareket
-import dev.eren.ajanda.ekran.sahne.tema.kulisRenk
 import dev.eren.ajanda.ekran.sahne.tema.yazilis
+import kotlin.math.max
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.max
 
 /**
  * Kulis'in "Plan ve gerçek" bölümü (KULIS.md §5.6, §7.1, §12): o günün saatli işleri, sahne amirinin defteri gibi:

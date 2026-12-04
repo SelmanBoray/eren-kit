@@ -21,11 +21,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 
 /**
- * Hareket belirteçleri. Eğriler `apps/ajanda/tasarim/SAHNE.md` §4'ten; yay değerleri DEFTER.md §3.5'ten: kâğıt
- * sekmez, hafifçe oturur ([yay] = Kulis'in `kagit()` yayı, sönüm 0.82 / sertlik 240). Yaylar, hareket yarıda kesilip
- * yön değiştirse de (ayrıntı açılırken geri çekmek gibi) hız korunsun diye kullanılır. Kâğıt hareketleri (`kagit`,
- * `notDusme`, `damgaIn`, `yazilis`) `KulisHareket.kt`'de uzantıdır ve bütün uygulamada geçerlidir; defterin iki yeni
- * belirteci [murekkepleGecme] ve [kalemIzi] buradadır.
+ * Hareket belirteçleri. Değerler `apps/ajanda/tasarim/SAHNE.md` §4'ten (prototipin Bezier eğrilerinin aşma
+ * oranı ve tepe zamanından hesaplanmış yay karşılıkları). Sahne'nin hareketi yaylıdır: öğe yerine biraz
+ * aşarak oturur. Aşan eğriler yayla verilir ki hareket yarıda kesilip yön değiştirse de (ayrıntı açılırken
+ * geri çekmek gibi) hız korunsun. SAHNE.md §12.9: sertlikler gerçek telefonda denenip ±%30 ayarlanabilir.
  *
  * "Hareketi azalt" (Erişilebilirlik → "Animasyonları kaldır", animatör ölçeği 0): [azalt] doğru olur ve
  * çağıran açıkça dallanır (SAHNE.md §6): yer değiştiren, büyüyen, dönen ve paylaşılan öğe hareketleri kapanır
@@ -37,23 +36,20 @@ import androidx.compose.ui.platform.LocalContext
  */
 @Immutable
 class SahneHareket(val azalt: Boolean) {
-    /** Kâğıdın oturması (DEFTER.md §3.5: sönüm 0.82, sertlik 240; neredeyse aşmasız). Çoğu giriş ve yerleşme. */
+    /** `YAY` ve alt çubuk lekesi: %6–7 aşan yay (tepe ~330 ms). Çoğu giriş ve yerleşme. */
     fun <T> yay(): FiniteAnimationSpec<T> =
         if (azalt) snap() else spring(dampingRatio = YAY_SONUMU, stiffness = YAY_SERTLIGI)
 
-    /**
-     * Kâğıdın kısa yayı (DEFTER.md §3.5: sönüm 0.85, sertlik 320): geri yaylanma, kısa girişler; Kulis'in koçan
-     * basması, plan çentiği, tutamak ve rekor kartı da (D5'te eski 0.65 / 300 yayından geçti).
-     */
-    fun <T> kagitHizli(): FiniteAnimationSpec<T> =
-        if (azalt) snap() else spring(dampingRatio = YAY_HIZLI_SONUMU, stiffness = YAY_HIZLI_SERTLIGI)
+    /** Kısa `YAY` (420 ms): geri yaylanma, basılı geri bildirim, kısa girişler. */
+    fun <T> yayHizli(): FiniteAnimationSpec<T> =
+        if (azalt) snap() else spring(dampingRatio = YAY_SONUMU, stiffness = YAY_HIZLI_SERTLIGI)
 
     /** Hafif aşan, oturan yay: levhadan ayrıntıya büyüme, yeniden diz, büyük yüzeyler. */
     fun <T> oturma(): FiniteAnimationSpec<T> =
         if (azalt) snap() else spring(dampingRatio = OTURMA_SONUMU, stiffness = OTURMA_SERTLIGI)
 
-    /** Basılınca %97'ye inme ve bırakınca dönme (temanın `BasmaIzi`'si): DEFTER.md §3.5, [kagitHizli]. */
-    fun <T> basma(): FiniteAnimationSpec<T> = kagitHizli()
+    /** Basılınca 0.97'ye inme ve bırakınca dönme (SAHNE.md §8.1: `yayHizli`). */
+    fun <T> basma(): FiniteAnimationSpec<T> = yayHizli()
 
     /** `YUM`: aşmasız yavaşlayan eğri (baş yazısı, kapak resmi, tost). */
     fun <T> yumusak(sureMs: Int = 460): FiniteAnimationSpec<T> =
@@ -78,23 +74,6 @@ class SahneHareket(val azalt: Boolean) {
     fun <T> solma(sureMs: Int = SOLMA_MS): FiniteAnimationSpec<T> =
         tween(durationMillis = if (azalt) AZ_SOLMA_MS else sureMs, easing = YUMUSAK)
 
-    /**
-     * Mürekkeple geçme (DEFTER.md §7.3): taslak onaylanınca kurşundan mürekkebe, 120 ms bekleyip 600 ms `YUMUSAK`.
-     * Azaltılmış kipte 150 ms solma (gecikmesiz); çağıran o kipte mürekkep cephesini çizmez, düz çapraz solma yapar
-     * (`if (uzamsal) cephe else solma`).
-     */
-    fun <T> murekkepleGecme(): FiniteAnimationSpec<T> =
-        if (azalt) tween(AZ_SOLMA_MS, easing = YUMUSAK)
-        else tween(MUREKKEPLE_GECME_MS, delayMillis = MUREKKEPLE_GECME_GECIKMESI_MS, easing = YUMUSAK)
-
-    /**
-     * Kalem izinin çizilişi (el çizimi daire, elips, alt çizgi, üstü çizgi; DEFTER.md §3.5): 220 ms `ACILIS`.
-     * Azaltılmış kipte iz anında tam çizilir ([snap]); rengin 150 ms solması [solma] ile ayrıca verilir (DEFTER.md §7.4,
-     * bkz. `bilesen/KalemIzleri.kt` `kalemIziDurumu`).
-     */
-    fun <T> kalemIzi(gecikmeMs: Int = 0): FiniteAnimationSpec<T> =
-        if (azalt) snap() else tween(KALEM_IZI_MS, delayMillis = gecikmeMs, easing = ACILIS)
-
     /** Ardışık girişlerde öğeler arası gecikme (ms); prototipteki kademeler korunur. */
     fun kademe(i: Int, adimMs: Int = 90, ilkMs: Int = 0): Int = if (azalt) 0 else ilkMs + i * adimMs
 
@@ -105,17 +84,13 @@ class SahneHareket(val azalt: Boolean) {
     val surekli: Boolean get() = !azalt
 
     companion object {
-        const val YAY_SONUMU = KulisHareket.KAGIT_SONUMU
-        const val YAY_SERTLIGI = KulisHareket.KAGIT_SERTLIGI
-        const val YAY_HIZLI_SONUMU = 0.85f
-        const val YAY_HIZLI_SERTLIGI = 320f
+        const val YAY_SONUMU = 0.65f
+        const val YAY_SERTLIGI = 200f
+        const val YAY_HIZLI_SERTLIGI = 300f
         const val OTURMA_SONUMU = 0.8f
         const val OTURMA_SERTLIGI = 220f
         const val SOLMA_MS = 240
         const val AZ_SOLMA_MS = 150
-        const val MUREKKEPLE_GECME_MS = 600
-        const val MUREKKEPLE_GECME_GECIKMESI_MS = 120
-        const val KALEM_IZI_MS = 220
 
         /** Prototipteki `cubic-bezier(.2,.8,.2,1)`. */
         val YUMUSAK = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)

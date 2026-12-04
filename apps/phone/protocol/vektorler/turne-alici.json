@@ -1,0 +1,1408 @@
+{
+ "surum": 1,
+ "aciklama": "Alıcı durum makinesi: açılmış (zarf denetimlerinden geçmiş) içerikler sırayla uygulanır; her adımın sonucu ve son durum. Durum gönderen başına: durum, tid (yalnız bekliyor), taban, dizin {sira, yuvalar: yuva → güncel sürüm}, son_sira, gorunumler (yuva → sira), semalar {sira, liste}.",
+ "senaryolar": [
+  {
+   "ad": "sıra dışı varış",
+   "kendi": "ipad",
+   "baslangic": {
+    "734f1be3b478b53f906aa2f9873c7eba": {
+     "durum": "bagli",
+     "taban": 10,
+     "dizin": {
+      "sira": 0,
+      "yuvalar": {}
+     },
+     "son_sira": {},
+     "gorunumler": {},
+     "semalar": {
+      "sira": 0,
+      "liste": []
+     }
+    }
+   },
+   "adimlar": [
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "gorunum",
+      "sira": 15,
+      "yuva_adi": "kulis/gun/2026-12-01",
+      "sema": "kulis-gun-1",
+      "uretim_ms": 1796288000015,
+      "veri_son_ms": null,
+      "govde": {}
+     },
+     "sonuc": "uygulandi"
+    },
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "gorunum",
+      "sira": 12,
+      "yuva_adi": "kulis/gun/2026-12-01",
+      "sema": "kulis-gun-1",
+      "uretim_ms": 1796288000012,
+      "veri_son_ms": null,
+      "govde": {}
+     },
+     "sonuc": "yok_sayildi"
+    },
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "gorunum",
+      "sira": 13,
+      "yuva_adi": "kulis/gun/2026-12-02",
+      "sema": "kulis-gun-1",
+      "uretim_ms": 1796288000013,
+      "veri_son_ms": null,
+      "govde": {}
+     },
+     "sonuc": "uygulandi"
+    }
+   ],
+   "son_durum": {
+    "734f1be3b478b53f906aa2f9873c7eba": {
+     "durum": "bagli",
+     "taban": 10,
+     "dizin": {
+      "sira": 0,
+      "yuvalar": {}
+     },
+     "son_sira": {
+      "kulis/gun/2026-12-01": 15,
+      "kulis/gun/2026-12-02": 13
+     },
+     "gorunumler": {
+      "kulis/gun/2026-12-01": 15,
+      "kulis/gun/2026-12-02": 13
+     },
+     "semalar": {
+      "sira": 0,
+      "liste": []
+     }
+    }
+   }
+  },
+  {
+   "ad": "yeniden oynatma ve taban altı",
+   "kendi": "ipad",
+   "baslangic": {
+    "734f1be3b478b53f906aa2f9873c7eba": {
+     "durum": "bagli",
+     "taban": 10,
+     "dizin": {
+      "sira": 0,
+      "yuvalar": {}
+     },
+     "son_sira": {},
+     "gorunumler": {},
+     "semalar": {
+      "sira": 0,
+      "liste": []
+     }
+    }
+   },
+   "adimlar": [
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "gorunum",
+      "sira": 11,
+      "yuva_adi": "kulis/gun/2026-12-01",
+      "sema": "kulis-gun-1",
+      "uretim_ms": 1796288000011,
+      "veri_son_ms": null,
+      "govde": {}
+     },
+     "sonuc": "uygulandi"
+    },
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "gorunum",
+      "sira": 11,
+      "yuva_adi": "kulis/gun/2026-12-01",
+      "sema": "kulis-gun-1",
+      "uretim_ms": 1796288000011,
+      "veri_son_ms": null,
+      "govde": {}
+     },
+     "sonuc": "yok_sayildi"
+    },
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "ayrilma",
+      "sira": 5
+     },
+     "sonuc": "yok_sayildi"
+    }
+   ],
+   "son_durum": {
+    "734f1be3b478b53f906aa2f9873c7eba": {
+     "durum": "bagli",
+     "taban": 10,
+     "dizin": {
+      "sira": 0,
+      "yuvalar": {}
+     },
+     "son_sira": {
+      "kulis/gun/2026-12-01": 11
+     },
+     "gorunumler": {
+      "kulis/gun/2026-12-01": 11
+     },
+     "semalar": {
+      "sira": 0,
+      "liste": []
+     }
+    }
+   }
+  },
+  {
+   "ad": "mezar: silinen yuvayı eski zarf diriltemez",
+   "kendi": "ipad",
+   "baslangic": {
+    "734f1be3b478b53f906aa2f9873c7eba": {
+     "durum": "bagli",
+     "taban": 0,
+     "dizin": {
+      "sira": 0,
+      "yuvalar": {}
+     },
+     "son_sira": {},
+     "gorunumler": {},
+     "semalar": {
+      "sira": 0,
+      "liste": []
+     }
+    }
+   },
+   "adimlar": [
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "gorunum",
+      "sira": 4,
+      "yuva_adi": "kulis/gun/2026-12-01",
+      "sema": "kulis-gun-1",
+      "uretim_ms": 1796288000004,
+      "veri_son_ms": null,
+      "govde": {}
+     },
+     "sonuc": "uygulandi"
+    },
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "gorunum_sil",
+      "sira": 6,
+      "yuvalar": [
+       "kulis/gun/2026-12-01"
+      ]
+     },
+     "sonuc": "uygulandi"
+    },
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "gorunum",
+      "sira": 5,
+      "yuva_adi": "kulis/gun/2026-12-01",
+      "sema": "kulis-gun-1",
+      "uretim_ms": 1796288000005,
+      "veri_son_ms": null,
+      "govde": {}
+     },
+     "sonuc": "yok_sayildi"
+    },
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "gorunum",
+      "sira": 7,
+      "yuva_adi": "kulis/gun/2026-12-01",
+      "sema": "kulis-gun-1",
+      "uretim_ms": 1796288000007,
+      "veri_son_ms": null,
+      "govde": {}
+     },
+     "sonuc": "uygulandi"
+    },
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "gorunum_sil",
+      "sira": 8,
+      "yuvalar": [
+       "kulis/genel"
+      ]
+     },
+     "sonuc": "uygulandi"
+    },
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "gorunum",
+      "sira": 3,
+      "yuva_adi": "kulis/genel",
+      "sema": "kulis-gun-1",
+      "uretim_ms": 1796288000003,
+      "veri_son_ms": null,
+      "govde": {}
+     },
+     "sonuc": "yok_sayildi"
+    }
+   ],
+   "son_durum": {
+    "734f1be3b478b53f906aa2f9873c7eba": {
+     "durum": "bagli",
+     "taban": 0,
+     "dizin": {
+      "sira": 0,
+      "yuvalar": {}
+     },
+     "son_sira": {
+      "kulis/gun/2026-12-01": 7,
+      "kulis/genel": 8
+     },
+     "gorunumler": {
+      "kulis/gun/2026-12-01": 7
+     },
+     "semalar": {
+      "sira": 0,
+      "liste": []
+     }
+    }
+   }
+  },
+  {
+   "ad": "hepsi eşiği ve sıra dışı varış",
+   "kendi": "ipad",
+   "baslangic": {
+    "734f1be3b478b53f906aa2f9873c7eba": {
+     "durum": "bagli",
+     "taban": 0,
+     "dizin": {
+      "sira": 0,
+      "yuvalar": {}
+     },
+     "son_sira": {},
+     "gorunumler": {},
+     "semalar": {
+      "sira": 0,
+      "liste": []
+     }
+    }
+   },
+   "adimlar": [
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "gorunum",
+      "sira": 2,
+      "yuva_adi": "kulis/gun/2026-12-01",
+      "sema": "kulis-gun-1",
+      "uretim_ms": 1796288000002,
+      "veri_son_ms": null,
+      "govde": {}
+     },
+     "sonuc": "uygulandi"
+    },
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "gorunum",
+      "sira": 3,
+      "yuva_adi": "kulis/gun/2026-12-02",
+      "sema": "kulis-gun-1",
+      "uretim_ms": 1796288000003,
+      "veri_son_ms": null,
+      "govde": {}
+     },
+     "sonuc": "uygulandi"
+    },
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "gorunum",
+      "sira": 8,
+      "yuva_adi": "kulis/genel",
+      "sema": "kulis-gun-1",
+      "uretim_ms": 1796288000008,
+      "veri_son_ms": null,
+      "govde": {}
+     },
+     "sonuc": "uygulandi"
+    },
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "gorunum_sil",
+      "sira": 5,
+      "hepsi": true
+     },
+     "sonuc": "uygulandi"
+    },
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "gorunum",
+      "sira": 4,
+      "yuva_adi": "kulis/hafta/2026-11-30",
+      "sema": "kulis-gun-1",
+      "uretim_ms": 1796288000004,
+      "veri_son_ms": null,
+      "govde": {}
+     },
+     "sonuc": "yok_sayildi"
+    },
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "gorunum",
+      "sira": 6,
+      "yuva_adi": "kulis/gun/2026-12-01",
+      "sema": "kulis-gun-1",
+      "uretim_ms": 1796288000006,
+      "veri_son_ms": null,
+      "govde": {}
+     },
+     "sonuc": "uygulandi"
+    },
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "gorunum_sil",
+      "sira": 1,
+      "hepsi": true
+     },
+     "sonuc": "yok_sayildi"
+    }
+   ],
+   "son_durum": {
+    "734f1be3b478b53f906aa2f9873c7eba": {
+     "durum": "bagli",
+     "taban": 0,
+     "dizin": {
+      "sira": 5,
+      "yuvalar": {}
+     },
+     "son_sira": {
+      "kulis/gun/2026-12-01": 6,
+      "kulis/gun/2026-12-02": 5,
+      "kulis/genel": 8
+     },
+     "gorunumler": {
+      "kulis/gun/2026-12-01": 6,
+      "kulis/genel": 8
+     },
+     "semalar": {
+      "sira": 0,
+      "liste": []
+     }
+    }
+   }
+  },
+  {
+   "ad": "dizin düşürülen silmeyi onarır",
+   "kendi": "ipad",
+   "baslangic": {
+    "734f1be3b478b53f906aa2f9873c7eba": {
+     "durum": "bagli",
+     "taban": 0,
+     "dizin": {
+      "sira": 0,
+      "yuvalar": {}
+     },
+     "son_sira": {},
+     "gorunumler": {},
+     "semalar": {
+      "sira": 0,
+      "liste": []
+     }
+    }
+   },
+   "adimlar": [
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "gorunum",
+      "sira": 2,
+      "yuva_adi": "kulis/gun/2026-12-01",
+      "sema": "kulis-gun-1",
+      "uretim_ms": 1796288000002,
+      "veri_son_ms": null,
+      "govde": {}
+     },
+     "sonuc": "uygulandi"
+    },
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "gorunum",
+      "sira": 3,
+      "yuva_adi": "kulis/gun/2026-12-02",
+      "sema": "kulis-gun-1",
+      "uretim_ms": 1796288000003,
+      "veri_son_ms": null,
+      "govde": {}
+     },
+     "sonuc": "uygulandi"
+    },
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "gorunum",
+      "sira": 4,
+      "yuva_adi": "kulis/genel",
+      "sema": "kulis-gun-1",
+      "uretim_ms": 1796288000004,
+      "veri_son_ms": null,
+      "govde": {}
+     },
+     "sonuc": "uygulandi"
+    },
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "dizin",
+      "sira": 6,
+      "yuvalar": [
+       {
+        "yuva_adi": "kulis/genel",
+        "sira": 4
+       },
+       {
+        "yuva_adi": "kulis/gun/2026-12-01",
+        "sira": 2
+       }
+      ]
+     },
+     "sonuc": "uygulandi"
+    },
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "gorunum",
+      "sira": 5,
+      "yuva_adi": "kulis/gun/2026-12-02",
+      "sema": "kulis-gun-1",
+      "uretim_ms": 1796288000005,
+      "veri_son_ms": null,
+      "govde": {}
+     },
+     "sonuc": "yok_sayildi"
+    },
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "gorunum",
+      "sira": 5,
+      "yuva_adi": "ezber/sayfa",
+      "sema": "kulis-gun-1",
+      "uretim_ms": 1796288000005,
+      "veri_son_ms": null,
+      "govde": {}
+     },
+     "sonuc": "yok_sayildi"
+    },
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "gorunum",
+      "sira": 7,
+      "yuva_adi": "kulis/gun/2026-12-02",
+      "sema": "kulis-gun-1",
+      "uretim_ms": 1796288000007,
+      "veri_son_ms": null,
+      "govde": {}
+     },
+     "sonuc": "uygulandi"
+    },
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "dizin",
+      "sira": 9,
+      "yuvalar": [
+       {
+        "yuva_adi": "kulis/genel",
+        "sira": 4
+       }
+      ]
+     },
+     "sonuc": "uygulandi"
+    },
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "dizin",
+      "sira": 8,
+      "yuvalar": [
+       {
+        "yuva_adi": "kulis/gun/2026-12-01",
+        "sira": 2
+       },
+       {
+        "yuva_adi": "kulis/gun/2026-12-02",
+        "sira": 7
+       },
+       {
+        "yuva_adi": "kulis/genel",
+        "sira": 4
+       }
+      ]
+     },
+     "sonuc": "yok_sayildi"
+    }
+   ],
+   "son_durum": {
+    "734f1be3b478b53f906aa2f9873c7eba": {
+     "durum": "bagli",
+     "taban": 0,
+     "dizin": {
+      "sira": 9,
+      "yuvalar": {
+       "kulis/genel": 4
+      }
+     },
+     "son_sira": {
+      "kulis/gun/2026-12-01": 9,
+      "kulis/gun/2026-12-02": 9,
+      "kulis/genel": 4
+     },
+     "gorunumler": {
+      "kulis/genel": 4
+     },
+     "semalar": {
+      "sira": 0,
+      "liste": []
+     }
+    }
+   }
+  },
+  {
+   "ad": "dizin sürümü: düşürülen güncellemenin eskisi gösterilmez",
+   "kendi": "ipad",
+   "baslangic": {
+    "734f1be3b478b53f906aa2f9873c7eba": {
+     "durum": "bagli",
+     "taban": 0,
+     "dizin": {
+      "sira": 0,
+      "yuvalar": {}
+     },
+     "son_sira": {},
+     "gorunumler": {},
+     "semalar": {
+      "sira": 0,
+      "liste": []
+     }
+    }
+   },
+   "adimlar": [
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "gorunum",
+      "sira": 2,
+      "yuva_adi": "ezber/sayfa",
+      "sema": "kulis-gun-1",
+      "uretim_ms": 1796288000002,
+      "veri_son_ms": null,
+      "govde": {}
+     },
+     "sonuc": "uygulandi"
+    },
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "gorunum",
+      "sira": 4,
+      "yuva_adi": "kulis/genel",
+      "sema": "kulis-gun-1",
+      "uretim_ms": 1796288000004,
+      "veri_son_ms": null,
+      "govde": {}
+     },
+     "sonuc": "uygulandi"
+    },
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "dizin",
+      "sira": 6,
+      "yuvalar": [
+       {
+        "yuva_adi": "ezber/sayfa",
+        "sira": 5
+       },
+       {
+        "yuva_adi": "kulis/genel",
+        "sira": 4
+       }
+      ]
+     },
+     "sonuc": "uygulandi"
+    },
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "gorunum",
+      "sira": 3,
+      "yuva_adi": "ezber/sayfa",
+      "sema": "kulis-gun-1",
+      "uretim_ms": 1796288000003,
+      "veri_son_ms": null,
+      "govde": {}
+     },
+     "sonuc": "yok_sayildi"
+    }
+   ],
+   "son_durum": {
+    "734f1be3b478b53f906aa2f9873c7eba": {
+     "durum": "bagli",
+     "taban": 0,
+     "dizin": {
+      "sira": 6,
+      "yuvalar": {
+       "ezber/sayfa": 5,
+       "kulis/genel": 4
+      }
+     },
+     "son_sira": {
+      "kulis/genel": 4,
+      "ezber/sayfa": 2
+     },
+     "gorunumler": {
+      "kulis/genel": 4
+     },
+     "semalar": {
+      "sira": 0,
+      "liste": []
+     }
+    }
+   }
+  },
+  {
+   "ad": "dizin sürümü: geç gelen güncel sürüm saklanır",
+   "kendi": "ipad",
+   "baslangic": {
+    "734f1be3b478b53f906aa2f9873c7eba": {
+     "durum": "bagli",
+     "taban": 0,
+     "dizin": {
+      "sira": 0,
+      "yuvalar": {}
+     },
+     "son_sira": {},
+     "gorunumler": {},
+     "semalar": {
+      "sira": 0,
+      "liste": []
+     }
+    }
+   },
+   "adimlar": [
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "gorunum",
+      "sira": 2,
+      "yuva_adi": "ezber/sayfa",
+      "sema": "kulis-gun-1",
+      "uretim_ms": 1796288000002,
+      "veri_son_ms": null,
+      "govde": {}
+     },
+     "sonuc": "uygulandi"
+    },
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "dizin",
+      "sira": 6,
+      "yuvalar": [
+       {
+        "yuva_adi": "ezber/sayfa",
+        "sira": 5
+       }
+      ]
+     },
+     "sonuc": "uygulandi"
+    },
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "gorunum",
+      "sira": 5,
+      "yuva_adi": "ezber/sayfa",
+      "sema": "kulis-gun-1",
+      "uretim_ms": 1796288000005,
+      "veri_son_ms": null,
+      "govde": {}
+     },
+     "sonuc": "uygulandi"
+    },
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "dizin",
+      "sira": 6,
+      "yuvalar": [
+       {
+        "yuva_adi": "ezber/sayfa",
+        "sira": 5
+       }
+      ]
+     },
+     "sonuc": "uygulandi"
+    }
+   ],
+   "son_durum": {
+    "734f1be3b478b53f906aa2f9873c7eba": {
+     "durum": "bagli",
+     "taban": 0,
+     "dizin": {
+      "sira": 6,
+      "yuvalar": {
+       "ezber/sayfa": 5
+      }
+     },
+     "son_sira": {
+      "ezber/sayfa": 5
+     },
+     "gorunumler": {
+      "ezber/sayfa": 5
+     },
+     "semalar": {
+      "sira": 0,
+      "liste": []
+     }
+    }
+   }
+  },
+  {
+   "ad": "ayrılma her şeyi siler",
+   "kendi": "ipad",
+   "baslangic": {
+    "734f1be3b478b53f906aa2f9873c7eba": {
+     "durum": "bagli",
+     "taban": 0,
+     "dizin": {
+      "sira": 0,
+      "yuvalar": {}
+     },
+     "son_sira": {},
+     "gorunumler": {},
+     "semalar": {
+      "sira": 0,
+      "liste": []
+     }
+    }
+   },
+   "adimlar": [
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "gorunum",
+      "sira": 2,
+      "yuva_adi": "kulis/gun/2026-12-01",
+      "sema": "kulis-gun-1",
+      "uretim_ms": 1796288000002,
+      "veri_son_ms": null,
+      "govde": {}
+     },
+     "sonuc": "uygulandi"
+    },
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "ayrilma",
+      "sira": 3
+     },
+     "sonuc": "uygulandi"
+    },
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "gorunum",
+      "sira": 4,
+      "yuva_adi": "kulis/gun/2026-12-01",
+      "sema": "kulis-gun-1",
+      "uretim_ms": 1796288000004,
+      "veri_son_ms": null,
+      "govde": {}
+     },
+     "sonuc": "gonderen_tanimsiz"
+    }
+   ],
+   "son_durum": {}
+  },
+  {
+   "ad": "katılan: tanisma_tamam bağı kurar, taban eskiyi keser",
+   "kendi": "ipad",
+   "baslangic": {
+    "734f1be3b478b53f906aa2f9873c7eba": {
+     "durum": "bekliyor",
+     "taban": 0,
+     "dizin": {
+      "sira": 0,
+      "yuvalar": {}
+     },
+     "son_sira": {},
+     "gorunumler": {},
+     "semalar": {
+      "sira": 0,
+      "liste": []
+     },
+     "tid": "4416d8f70ee35ca4"
+    }
+   },
+   "adimlar": [
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "gorunum",
+      "sira": 50,
+      "yuva_adi": "kulis/gun/2026-12-01",
+      "sema": "kulis-gun-1",
+      "uretim_ms": 1796288000050,
+      "veri_son_ms": null,
+      "govde": {}
+     },
+     "sonuc": "yok_sayildi"
+    },
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "tanisma_tamam",
+      "sira": 59,
+      "tid": "0123456789abcdef",
+      "n": "AAECAwQFBgcICQoLDA0ODw=="
+     },
+     "sonuc": "yok_sayildi"
+    },
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "tanisma_tamam",
+      "sira": 60,
+      "tid": "4416d8f70ee35ca4",
+      "n": "AAECAwQFBgcICQoLDA0ODw=="
+     },
+     "sonuc": "uygulandi"
+    },
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "gorunum",
+      "sira": 55,
+      "yuva_adi": "kulis/gun/2026-12-01",
+      "sema": "kulis-gun-1",
+      "uretim_ms": 1796288000055,
+      "veri_son_ms": null,
+      "govde": {}
+     },
+     "sonuc": "yok_sayildi"
+    },
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "gorunum",
+      "sira": 61,
+      "yuva_adi": "kulis/gun/2026-12-01",
+      "sema": "kulis-gun-1",
+      "uretim_ms": 1796288000061,
+      "veri_son_ms": null,
+      "govde": {}
+     },
+     "sonuc": "uygulandi"
+    },
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "tanisma_tamam",
+      "sira": 62,
+      "tid": "4416d8f70ee35ca4",
+      "n": "AAECAwQFBgcICQoLDA0ODw=="
+     },
+     "sonuc": "yok_sayildi"
+    }
+   ],
+   "son_durum": {
+    "734f1be3b478b53f906aa2f9873c7eba": {
+     "durum": "bagli",
+     "taban": 60,
+     "dizin": {
+      "sira": 0,
+      "yuvalar": {}
+     },
+     "son_sira": {
+      "kulis/gun/2026-12-01": 61
+     },
+     "gorunumler": {
+      "kulis/gun/2026-12-01": 61
+     },
+     "semalar": {
+      "sira": 0,
+      "liste": []
+     }
+    }
+   }
+  },
+  {
+   "ad": "yeniden bağlanınca önceki bağın ayrılması geçmez",
+   "kendi": "ipad",
+   "baslangic": {
+    "734f1be3b478b53f906aa2f9873c7eba": {
+     "durum": "bagli",
+     "taban": 100,
+     "dizin": {
+      "sira": 0,
+      "yuvalar": {}
+     },
+     "son_sira": {},
+     "gorunumler": {},
+     "semalar": {
+      "sira": 0,
+      "liste": []
+     }
+    }
+   },
+   "adimlar": [
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "ayrilma",
+      "sira": 90
+     },
+     "sonuc": "yok_sayildi"
+    },
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "gorunum",
+      "sira": 101,
+      "yuva_adi": "kulis/gun/2026-12-01",
+      "sema": "kulis-gun-1",
+      "uretim_ms": 1796288000101,
+      "veri_son_ms": null,
+      "govde": {}
+     },
+     "sonuc": "uygulandi"
+    }
+   ],
+   "son_durum": {
+    "734f1be3b478b53f906aa2f9873c7eba": {
+     "durum": "bagli",
+     "taban": 100,
+     "dizin": {
+      "sira": 0,
+      "yuvalar": {}
+     },
+     "son_sira": {
+      "kulis/gun/2026-12-01": 101
+     },
+     "gorunumler": {
+      "kulis/gun/2026-12-01": 101
+     },
+     "semalar": {
+      "sira": 0,
+      "liste": []
+     }
+    }
+   }
+  },
+  {
+   "ad": "bilinmeyen tür yok sayılır, yetenek şema listesini, tazele_iste hiçbir şeyi değiştirmez",
+   "kendi": "ipad",
+   "baslangic": {
+    "734f1be3b478b53f906aa2f9873c7eba": {
+     "durum": "bagli",
+     "taban": 0,
+     "dizin": {
+      "sira": 0,
+      "yuvalar": {}
+     },
+     "son_sira": {},
+     "gorunumler": {},
+     "semalar": {
+      "sira": 0,
+      "liste": []
+     }
+    }
+   },
+   "adimlar": [
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "cihaz_tanit",
+      "sira": 3
+     },
+     "sonuc": "yok_sayildi"
+    },
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "yetenek",
+      "sira": 4,
+      "semalar": [
+       "kulis-gun-1"
+      ]
+     },
+     "sonuc": "uygulandi"
+    },
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "tazele_iste",
+      "sira": 5
+     },
+     "sonuc": "uygulandi"
+    }
+   ],
+   "son_durum": {
+    "734f1be3b478b53f906aa2f9873c7eba": {
+     "durum": "bagli",
+     "taban": 0,
+     "dizin": {
+      "sira": 0,
+      "yuvalar": {}
+     },
+     "son_sira": {},
+     "gorunumler": {},
+     "semalar": {
+      "sira": 4,
+      "liste": [
+       "kulis-gun-1"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "ad": "tanıtan: tanisma bağı kurar, şema listesini alır",
+   "kendi": "telefon",
+   "baslangic": {},
+   "adimlar": [
+    {
+     "gonderen": "24d20b564ef3255a1f97aab81ed1fd4e",
+     "icerik": {
+      "v": 1,
+      "tur": "tazele_iste",
+      "sira": 1
+     },
+     "sonuc": "gonderen_tanimsiz"
+    },
+    {
+     "gonderen": "24d20b564ef3255a1f97aab81ed1fd4e",
+     "icerik": {
+      "v": 1,
+      "tur": "tanisma",
+      "sira": 3,
+      "tid": "4416d8f70ee35ca4",
+      "kart": {
+       "v": 1,
+       "bag_id": "24d20b564ef3255a1f97aab81ed1fd4e",
+       "platform": "ios",
+       "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEOQ+9wtDDvS6DwC4D1UyfDln6Y4Ppmdw3IIH5GWhHQA5VB/s0/j9IcRZ7bGQ581KZpp5MCjVv1rwJ+AFyAjbzHA==",
+       "kutu_acik": "BCBGByoTK+N+FweddL0UXgXeDcXuAglHthPWd4ov1JSeareB5MwWVetSV1McGHekX6BmNBpMiDiz3lOuhY/0jOc=",
+       "olusma_ms": 1795683600000,
+       "etiket": "Çalışma iPad'i",
+       "imza": "MEUCIBBj0o5fbb0C9Nyhg70qrB0b66FBKZ0x2ShHph8fSKmiAiEAs6j11ZDoxH1JNAE1PjHoLZe42C/wgy0oCSkiaLNFucc="
+      },
+      "kanit": "zVnLPtVNQD2q86WTATFm7tGLNy9MoC67V150aIwCBLM=",
+      "semalar": [
+       "kulis-gun-1",
+       "kulis-hafta-1",
+       "kulis-genel-1",
+       "ezber-1"
+      ]
+     },
+     "sonuc": "uygulandi"
+    },
+    {
+     "gonderen": "24d20b564ef3255a1f97aab81ed1fd4e",
+     "icerik": {
+      "v": 1,
+      "tur": "tazele_iste",
+      "sira": 2
+     },
+     "sonuc": "yok_sayildi"
+    },
+    {
+     "gonderen": "24d20b564ef3255a1f97aab81ed1fd4e",
+     "icerik": {
+      "v": 1,
+      "tur": "tazele_iste",
+      "sira": 4
+     },
+     "sonuc": "uygulandi"
+    }
+   ],
+   "son_durum": {
+    "24d20b564ef3255a1f97aab81ed1fd4e": {
+     "durum": "bagli",
+     "taban": 3,
+     "dizin": {
+      "sira": 0,
+      "yuvalar": {}
+     },
+     "son_sira": {},
+     "gorunumler": {},
+     "semalar": {
+      "sira": 3,
+      "liste": [
+       "kulis-gun-1",
+       "kulis-hafta-1",
+       "kulis-genel-1",
+       "ezber-1"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "ad": "sıra dışı yetenek: eski şema listesi yenisinin yerine geçmez",
+   "kendi": "telefon",
+   "baslangic": {},
+   "adimlar": [
+    {
+     "gonderen": "24d20b564ef3255a1f97aab81ed1fd4e",
+     "icerik": {
+      "v": 1,
+      "tur": "tanisma",
+      "sira": 3,
+      "tid": "4416d8f70ee35ca4",
+      "kart": {
+       "v": 1,
+       "bag_id": "24d20b564ef3255a1f97aab81ed1fd4e",
+       "platform": "ios",
+       "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEOQ+9wtDDvS6DwC4D1UyfDln6Y4Ppmdw3IIH5GWhHQA5VB/s0/j9IcRZ7bGQ581KZpp5MCjVv1rwJ+AFyAjbzHA==",
+       "kutu_acik": "BCBGByoTK+N+FweddL0UXgXeDcXuAglHthPWd4ov1JSeareB5MwWVetSV1McGHekX6BmNBpMiDiz3lOuhY/0jOc=",
+       "olusma_ms": 1795683600000,
+       "etiket": "Çalışma iPad'i",
+       "imza": "MEUCIBBj0o5fbb0C9Nyhg70qrB0b66FBKZ0x2ShHph8fSKmiAiEAs6j11ZDoxH1JNAE1PjHoLZe42C/wgy0oCSkiaLNFucc="
+      },
+      "kanit": "zVnLPtVNQD2q86WTATFm7tGLNy9MoC67V150aIwCBLM=",
+      "semalar": [
+       "kulis-gun-1",
+       "kulis-hafta-1",
+       "kulis-genel-1",
+       "ezber-1"
+      ]
+     },
+     "sonuc": "uygulandi"
+    },
+    {
+     "gonderen": "24d20b564ef3255a1f97aab81ed1fd4e",
+     "icerik": {
+      "v": 1,
+      "tur": "yetenek",
+      "sira": 6,
+      "semalar": [
+       "kulis-gun-2",
+       "ezber-1"
+      ]
+     },
+     "sonuc": "uygulandi"
+    },
+    {
+     "gonderen": "24d20b564ef3255a1f97aab81ed1fd4e",
+     "icerik": {
+      "v": 1,
+      "tur": "yetenek",
+      "sira": 5,
+      "semalar": [
+       "kulis-gun-1"
+      ]
+     },
+     "sonuc": "yok_sayildi"
+    }
+   ],
+   "son_durum": {
+    "24d20b564ef3255a1f97aab81ed1fd4e": {
+     "durum": "bagli",
+     "taban": 3,
+     "dizin": {
+      "sira": 0,
+      "yuvalar": {}
+     },
+     "son_sira": {},
+     "gorunumler": {},
+     "semalar": {
+      "sira": 6,
+      "liste": [
+       "kulis-gun-2",
+       "ezber-1"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "ad": "iki telefon birbirinden bağımsız",
+   "kendi": "ipad",
+   "baslangic": {
+    "734f1be3b478b53f906aa2f9873c7eba": {
+     "durum": "bagli",
+     "taban": 0,
+     "dizin": {
+      "sira": 0,
+      "yuvalar": {}
+     },
+     "son_sira": {},
+     "gorunumler": {},
+     "semalar": {
+      "sira": 0,
+      "liste": []
+     }
+    },
+    "a47a0bfd5a1229753cea44c44b19fdc4": {
+     "durum": "bagli",
+     "taban": 0,
+     "dizin": {
+      "sira": 0,
+      "yuvalar": {}
+     },
+     "son_sira": {},
+     "gorunumler": {},
+     "semalar": {
+      "sira": 0,
+      "liste": []
+     }
+    }
+   },
+   "adimlar": [
+    {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "icerik": {
+      "v": 1,
+      "tur": "gorunum",
+      "sira": 5,
+      "yuva_adi": "kulis/gun/2026-12-01",
+      "sema": "kulis-gun-1",
+      "uretim_ms": 1796288000005,
+      "veri_son_ms": null,
+      "govde": {}
+     },
+     "sonuc": "uygulandi"
+    },
+    {
+     "gonderen": "a47a0bfd5a1229753cea44c44b19fdc4",
+     "icerik": {
+      "v": 1,
+      "tur": "gorunum",
+      "sira": 3,
+      "yuva_adi": "kulis/gun/2026-12-01",
+      "sema": "kulis-gun-1",
+      "uretim_ms": 1796288000003,
+      "veri_son_ms": null,
+      "govde": {}
+     },
+     "sonuc": "uygulandi"
+    },
+    {
+     "gonderen": "a47a0bfd5a1229753cea44c44b19fdc4",
+     "icerik": {
+      "v": 1,
+      "tur": "gorunum_sil",
+      "sira": 6,
+      "hepsi": true
+     },
+     "sonuc": "uygulandi"
+    }
+   ],
+   "son_durum": {
+    "734f1be3b478b53f906aa2f9873c7eba": {
+     "durum": "bagli",
+     "taban": 0,
+     "dizin": {
+      "sira": 0,
+      "yuvalar": {}
+     },
+     "son_sira": {
+      "kulis/gun/2026-12-01": 5
+     },
+     "gorunumler": {
+      "kulis/gun/2026-12-01": 5
+     },
+     "semalar": {
+      "sira": 0,
+      "liste": []
+     }
+    },
+    "a47a0bfd5a1229753cea44c44b19fdc4": {
+     "durum": "bagli",
+     "taban": 0,
+     "dizin": {
+      "sira": 6,
+      "yuvalar": {}
+     },
+     "son_sira": {
+      "kulis/gun/2026-12-01": 6
+     },
+     "gorunumler": {},
+     "semalar": {
+      "sira": 0,
+      "liste": []
+     }
+    }
+   }
+  }
+ ]
+}

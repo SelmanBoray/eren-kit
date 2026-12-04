@@ -13,6 +13,16 @@ import kotlin.math.sqrt
 object HalkaOlcu {
     const val TUVAL = 348f
     const val GRAVUR = 80f
+
+    /** Bilgisayar izi varken gravür (KULIS-KAYNAKLAR.md §7.1: "Yalnız PC varsa 0–66"). */
+    const val GRAVUR_PC = 66f
+
+    /** Bilgisayar izi: 72–86 dp (orta yarıçap, kalınlık). Bilinmeyen aralıkta oluk da çizilmez. */
+    const val PC_R = 79f
+    const val PC_K = 14f
+
+    /** Gravürün yarıçapı: bilgisayar izi varsa küçülür, iz gravüre binmez. */
+    fun gravur(pcVar: Boolean): Float = if (pcVar) GRAVUR_PC else GRAVUR
     const val CERCEVE = 3f
     const val UYKU_R = 94f
     const val UYKU_K = 6f

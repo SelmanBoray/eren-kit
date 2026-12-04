@@ -1,5 +1,14 @@
 # Defter: uygulamanın tamamı kâğıda geçer
 
+> **GERİ ALINDI (2026-12-03 akşamı, kullanıcı kararı).** Kullanıcı Defter'li sürümü telefonunda görünce yazdı
+> (kelimesi kelimesine): "ui stilini eskiye çevirsene tamamen yenisini beğenmedim". Hangi eskiye sorulunca seçtiği:
+> Sahne dünkü görünüşüne döner (renkli levhalar, vektör çizimler); Kulis ve Ezber sayfası, Kulis'in baştan beri
+> olduğu gibi kâğıtta kalır. Bununla `KULIS.md` §1.1'deki malzeme ayrımı (kâğıt yalnız Kulis tarafında) yeniden
+> yürürlüktedir; aşağıdaki "kaldırıldı" ve "her yüzey kâğıt" hükümleri geçersizdir. Sahne'nin yüzleri `6363be7^`
+> hâline döndü; 29 gravür ve kâğıt Sahne bileşenleri silindi; vektör çizim takımı, `LevhaRengi` ve patlama geri
+> geldi. Kulis ve Ezber'in kullandığı kâğıt parçaları `ekran/sahne/kagit/` paketinde yaşar (yalnız Kulis tarafı).
+> Bu belge tarih olarak kalır; yeni iş için sözleşme değildir.
+
 Tarih: 2026-12-03. Dal: `ajanda-kulis`. Bu belge, Kulis'in malzemesinin (kâğıt, mürekkep, kalemler, gravür)
 Sahne'nin bütün yüzlerine yayılmasının tasarım sözleşmesidir. Uygulama agent'ları (Kotlin/Compose) ve görsel
 varlık agent'ı soru sormadan bu belgeyle çalışır.

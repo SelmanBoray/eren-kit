@@ -62,11 +62,18 @@ object KaynakMetni {
     const val SILINECEKLER_MEDYALI =
         "Silinecekler: telefon kullanımı, adım ve şarj kayıtları, çalan medya kayıtları ve adları, işlerin bitiş izi, rekor damgaları ve gizlediğin not türleri."
 
-    fun silinecekler(medya: Boolean): String = if (medya) SILINECEKLER_MEDYALI else SILINECEKLER
-
     /** Bildirim sayıları satırı olan kurulumda döküm onu da sayar (EZBER.md §8.7). */
-    fun silinecekler(medya: Boolean, bildirim: Boolean): String =
-        if (!bildirim) silinecekler(medya) else silinecekler(medya).replace(", işlerin bitiş izi", ", bildirim sayıları ve konuşma adları, işlerin bitiş izi")
+    const val SILINECEKLER_BILDIRIM_PARCASI = "bildirim sayıları ve konuşma adları"
+
+    fun silinecekler(medya: Boolean, pc: Boolean = false, bildirim: Boolean = false): String {
+        val s = if (medya) SILINECEKLER_MEDYALI else SILINECEKLER
+        // Cihaz kayıtları bir arada, "işlerin bitiş izi"nden önce: önce telefonun bildirim sayıları, sonra bilgisayardan gelenler.
+        val ekler = listOfNotNull(
+            SILINECEKLER_BILDIRIM_PARCASI.takeIf { bildirim },
+            PcMetni.SILINECEKLER_PARCASI.takeIf { pc },
+        )
+        return if (ekler.isEmpty()) s else s.replace(", işlerin bitiş izi", ", ${ekler.joinToString(", ")}, işlerin bitiş izi")
+    }
 
     // ---- bildirim sayıları (EZBER.md §3.2, §8.7) ---------------------------------------------------------------------
 
@@ -130,7 +137,7 @@ object KaynakMetni {
         Kaynak.SARJ -> KulisMetin.SARJ
         Kaynak.MEDYA -> KulisMetin.CALAN_MEDYA
         Kaynak.BILDIRIM -> BILDIRIMLER
-        Kaynak.PC -> k.ad
+        Kaynak.PC -> PcMetni.AD
     }
 
     fun aciklama(k: Kaynak): String = when (k) {
@@ -140,7 +147,7 @@ object KaynakMetni {
         Kaynak.SARJ -> SARJ_ACIKLAMASI
         Kaynak.MEDYA -> MEDYA_ACIKLAMASI
         Kaynak.BILDIRIM -> BILDIRIM_ACIKLAMASI
-        Kaynak.PC -> k.aciklama
+        Kaynak.PC -> PcMetni.ACIKLAMA
     }
 
     fun cihazdaYok(k: Kaynak): String = when (k) {
@@ -150,7 +157,7 @@ object KaynakMetni {
         Kaynak.AJANDA -> "Ajanda kayıtları şu an okunamıyor."
         Kaynak.MEDYA -> "Bu telefon çalan medyayı vermiyor."
         Kaynak.BILDIRIM -> "Bu telefon bildirim sayılarını vermiyor."
-        Kaynak.PC -> "Eren servisiyle eşleşmedi."
+        Kaynak.PC -> PcMetni.ESLESMEDI
     }
 
     /** "bugün 18:40'tan", "dün 18:40'tan", "9 Mart 18:40'tan" (o günün saatiyle). */

@@ -77,6 +77,7 @@ object HalkaEsleyici {
             adimlar = h.adimDilimleri.map { HalkaAdimi(dk(it.basMs), dk(it.bitMs), it.adim) },
             medya = h.medya.sortedBy { it.basMs }.map { HalkaMedyasi(dk(it.basMs), dk(it.bitMs), it.kaynakAdi) },
             medyaBosluklari = medyaBosluklari(g).map { HalkaAraligi(dk(it.basMs), dk(it.bitMs)) },
+            pc = HalkaPcEsleyici.esle(g),
         )
     }
 

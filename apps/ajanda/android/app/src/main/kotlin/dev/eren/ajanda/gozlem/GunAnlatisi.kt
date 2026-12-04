@@ -55,7 +55,7 @@ object GunAnlatisi {
         // ve arayüzün hikâye çözücüsü saatleri paragraf başına yorumlar.
         val yuvalar = listOfNotNull(acilis(b, s), isler(b, s), donum(b))
         // PC cümlesi (KULIS-KAYNAKLAR.md §7.5) eskileri itmez: yalnız yer varsa ve dönüm PC'yi zaten anmadıysa.
-        val pc = if (yuvalar.size < 3 && yuvalar.none { "; o sırada PC" in it }) pcCumlesi(b) else null
+        val pc = if (yuvalar.size < 3 && yuvalar.none { "; o sırada bilgisayar" in it }) pcCumlesi(b) else null
         val gun = (yuvalar + listOfNotNull(pc)).joinToString(" ")
         val gece = listOfNotNull(kapanis(b, s), uyku(b)).joinToString(" ")
         val paragraflar = (if (b.tamam) listOf(gun, gece) else listOf("$gun $gece".trim())).filter { it.isNotBlank() }
@@ -249,7 +249,8 @@ object GunAnlatisi {
 
     /**
      * Telefonsuz ara PC'de geçtiyse (aranın en az yarısı PC dilimi; saatler uyuşuyorsa): "Telefon {süre} kenardaydı;
-     * o sırada PC'de {uygulama}." Uygulama aranın PC süresinin en az yarısını tutmuyorsa "o sırada PC başındaydın".
+     * o sırada bilgisayarda {uygulama}." Uygulama aranın PC süresinin en az yarısını tutmuyorsa "o sırada bilgisayar
+     * başındaydın". Ekranda olduğu gibi gösterilir: makine "bilgisayar"dır, "PC" yazılmaz (D6).
      */
     private fun pcKenarda(b: Bilgi, a: OdakBlogu): String? {
         val p = b.o.pc ?: return null
@@ -258,12 +259,12 @@ object GunAnlatisi {
         if (PcHesabi.sureIcinde(b.h.pcDilimleri, ara) * 2 < ara.sureMs) return null
         val ad = PcHesabi.baskinAd(b.h.pcDilimleri, ara)
         val sure = TurkceMetin.insanSuresi(a.sureDk)
-        return if (ad != null) "Telefon $sure kenardaydı; o sırada PC'de $ad." else "Telefon $sure kenardaydı; o sırada PC başındaydın."
+        return if (ad != null) "Telefon $sure kenardaydı; o sırada bilgisayarda $ad." else "Telefon $sure kenardaydı; o sırada bilgisayar başındaydın."
     }
 
     /**
-     * Günün en uzun PC bloğu (en az [UZUN_BLOK_DK]): "Öğleden sonra iki buçuk saat PC başındaydın; çoğu {uygulama}."
-     * Blok sürüyorsa: "14:05'ten beri PC başındasın; çoğu {uygulama}." Uygulama bloğun yarısını tutmuyorsa ek yok.
+     * Günün en uzun PC bloğu (en az [UZUN_BLOK_DK]): "Öğleden sonra iki buçuk saat bilgisayar başındaydın; çoğu {uygulama}."
+     * Blok sürüyorsa: "14:05'ten beri bilgisayar başındasın; çoğu {uygulama}." Uygulama bloğun yarısını tutmuyorsa ek yok.
      */
     private fun pcCumlesi(b: Bilgi): String? {
         val blok = b.o.pc?.enUzunBlok ?: return null
@@ -272,11 +273,11 @@ object GunAnlatisi {
         val ad = PcHesabi.baskinAd(b.h.pcDilimleri, blok)
         val suruyor = !b.tamam && blok.bitMs >= b.ufukMs - 5 * 60_000L
         val bas = if (suruyor) {
-            "${TurkceMetin.andan(b.saat(blok.basMs))} beri PC başındasın"
+            "${TurkceMetin.andan(b.saat(blok.basMs))} beri bilgisayar başındasın"
         } else {
             val t = b.saat(blok.basMs)
             val bolum = if (t.hour < 4) "Gece" else bolumAdi(t).let { if (it == "Öğle") "Öğlen" else it }
-            "$bolum ${TurkceMetin.insanSuresi(dk)} PC başındaydın"
+            "$bolum ${TurkceMetin.insanSuresi(dk)} bilgisayar başındaydın"
         }
         return buyuk(if (ad != null) "$bas; çoğu $ad." else "$bas.")
     }

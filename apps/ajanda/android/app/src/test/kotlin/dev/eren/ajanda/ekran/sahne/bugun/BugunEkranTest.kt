@@ -17,6 +17,7 @@ import dev.eren.ajanda.cekirdek.KayitDurumu
 import dev.eren.ajanda.ekran.sahne.SahneKok
 import dev.eren.ajanda.ekran.sahne.gezinme.Hedef
 import dev.eren.ajanda.ekran.sahne.gezinme.rememberGezgin
+import dev.eren.ajanda.ekran.sahne.tema.LevhaRengi
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -353,10 +354,7 @@ class BugunEkranTest {
         assertTrue("vazgeç (§5.5) anında", hemenSonHalinde(1000))
     }
 
-    /**
-     * Eskiden köpüklü vektör çizim (araba) büyük levhada süzülürdü (SAHNE.md §5.15). G2a'dan beri kartta gravür vardır
-     * ve gravür durağandır (DEFTER.md §8): büyük kart da hemen son hâlindedir.
-     */
+    /** Köpüklü çizim (araba): büyük levhada köpük süzülür; kare levhada çizim durağandır (SAHNE.md §5.15). */
     @Test
     fun canliParcalarYalnizBuyukLevhadaOynar() {
         c.ekle(
@@ -365,7 +363,7 @@ class BugunEkranTest {
             kayit("kitap", "Kitap iadesi", an(GUN.toString(), "17:00")),
         )
         ac(SahneHareket.Tam, saatDursun = true)
-        assertTrue("büyük kartta gravür durağan", hemenSonHalinde(800))
+        assertFalse("büyük levhada köpük oynar", hemenSonHalinde(800))
     }
 
     @Test
@@ -580,7 +578,7 @@ class BugunEkranTest {
     fun ayrintiGercekKaydiGosterirVeGercektenTamamlar() {
         ornekGun()
         depo = sahteDepo(c).also { it.acilisOynadi = true; it.basla() }
-        val k = depo.model.value.acikler.first { it.cizim !in setOf("genel", "doktor", "yemek") }
+        val k = depo.model.value.acikler.first { it.renk != LevhaRengi.KUM }
         kural.setContent {
             SahneTema(koyu = false, hareket = SahneHareket.Azaltilmis) {
                 SahneKok(bugun = GUN, gezgin = rememberGezgin(Hedef.Sekme.BUGUN, Hedef.Ayrinti(k.kayitId)), bugunDeposu = depo)
@@ -589,13 +587,10 @@ class BugunEkranTest {
         kural.waitForIdle()
         kural.onNode(hasText(k.baslik).and(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))).assertIsDisplayed()
         kural.onNodeWithText("Bugün, ${k.zaman}").assertIsDisplayed()
-        // Kapağın sol kenarı (plakanın yan payı) levhanın takım zemini (`kagitKart`); kâğıt dokusu (DEFTER.md §6.5)
-        // tonu birkaç basamak oynatır, bu yüzden kanal başına 16 basamak pay.
+        // Kapağın sol kenarı (çizimin yan payı) levhanın takım zemini.
         val resim = goruntu()
-        val beklenen = dev.eren.ajanda.ekran.sahne.tema.DefterRenkleri.Acik.kagitKart.toArgb()
-        val piksel = resim.getPixel((resim.width * 0.04f).toInt(), (resim.height * 0.2f).toInt())
-        val fark = listOf(16, 8, 0).maxOf { kay -> kotlin.math.abs(((beklenen shr kay) and 0xFF) - ((piksel shr kay) and 0xFF)) }
-        org.junit.Assert.assertTrue("kapak zemini ${Integer.toHexString(piksel)}, beklenen ~${Integer.toHexString(beklenen)}", fark <= 16)
+        val beklenen = k.renk.takim(koyu = false).zemin.toArgb()
+        assertEquals(beklenen, resim.getPixel((resim.width * 0.04f).toInt(), (resim.height * 0.2f).toInt()))
         kural.onNodeWithText("Bitti").performClick()
         kural.waitForIdle()
         assertEquals(listOf("durum:${k.kayitId}:TAMAM"), durumCagrilari())

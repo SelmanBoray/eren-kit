@@ -9,14 +9,15 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import dev.eren.ajanda.ekran.sahne.tema.kagitHizli
 import dev.eren.ajanda.ekran.sahne.tema.SahneHareket
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 /**
  * Gün halkasının durumu: tutamağın yeri, boşta mı, dışarıdan atlama istekleri. [rememberKulisHalkaDurumu] ile kurulur

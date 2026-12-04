@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.eren.ajanda.ekran.sahne.SahneKosucusu
 import dev.eren.ajanda.ekran.sahne.TestEtkinligi
+import dev.eren.ajanda.ekran.sahne.kagit.KagitEtkilesimi
 import dev.eren.ajanda.ekran.sahne.kulis.KulisYuvaBaglami
 import dev.eren.ajanda.ekran.sahne.kulis.kagitDokusu
 import dev.eren.ajanda.ekran.sahne.tema.SahneHareket
@@ -56,8 +57,11 @@ class KocanGoruntuTest {
 
     @Composable
     private fun Cerceve(icerik: @Composable () -> Unit) {
-        Box(Modifier.fillMaxSize().kagitDokusu()) {
-            Column(Modifier.fillMaxWidth().testTag(CERCEVE).padding(horizontal = 20.dp, vertical = 24.dp)) { icerik() }
+        // Kulis'in kökü gibi kâğıdın dokunma izini verir (bölüm tek başına çizilir; `donerken` basma yayını yakalar).
+        KagitEtkilesimi {
+            Box(Modifier.fillMaxSize().kagitDokusu()) {
+                Column(Modifier.fillMaxWidth().testTag(CERCEVE).padding(horizontal = 20.dp, vertical = 24.dp)) { icerik() }
+            }
         }
     }
 

@@ -31,7 +31,8 @@ Kullanıcı kararları (2026-12-03) **[K]**:
   **[D?]**'dir; yalnız `YOL-HARITASI.md` §5'te "R" (resmi kaynakla doğrulandı) diye geçenler oradan aktarılır.
 - `KULIS.md` ve `KULIS-KAYNAKLAR.md`'nin ekidir: belirteçleri, anlatı sesini (`KULIS.md` §10.1), eşik kuralını
   (`KULIS.md` §17) ve "bilinmeyen bilinmiyordur" kuralını (`KULIS-KAYNAKLAR.md` §1, karar 3) devralır. Görsel dil
-  `DEFTER.md`'dir.
+  `DEFTER.md`'nin kâğıt dilidir; Defter 2026-12-03'te geri alındığından bu dil artık yalnız Kulis'in ve Ezber'indir
+  (Sahne yüzleri `SAHNE.md` ile çizilir; `DEFTER.md` başındaki not).
 - Örnek cümlelerde gerçek ad yoktur: `{kişi}`, `{konuşma}`, `{yer}`, `{uygulama}`, `{site}`, `{etkinlik}` yazılır.
 - Dilimler **Z1–Z12**'dir (§9). `K1–K10` `KULIS-KAYNAKLAR.md`'nin, `D1–D8` ve `E1–E8` yol haritasının dilimleridir.
 - Bu belgenin değiştirdiği eski kararlar §6.3'te, eski belgelere düşülecek düzeltmeler §12'dedir. Eski belgeler bu
@@ -561,6 +562,7 @@ deposundan ve Kulis günlüğünden ayrıdır. Silme komutu: `eren ozet sil` ve 
 - Ayrım **[K]**: telefonun kendi maddeleri `kagitKart` üstünde mürekkep yazıdır (gözlenmiş olgu). Eren'in notu
   `aydinger` üstünde **kurşun** yazı, kesikli kurşun kenar, gölgesiz, altında Kalam imza "— Eren" ve `kucuk` `kursun`
   "PC'deki asistandan, {tarih}". Bu `DEFTER.md` §5.3'teki taslak dilidir: asistanın sözü kurşundur, kesinleşmemiştir.
+  (`aydinger` 2026-12-03 geri almasında koddan kalktı; bu dilim onu kâğıt takımına Ezber için geri ekler.)
 - Eren'in notunda "Doğru / Yanlış / Sil" vardır; "Yanlış" bir sonraki özetle Eren'e döner.
 
 ### 5.7 Anahtar kapanınca
@@ -702,13 +704,15 @@ Bölüm başlıkları `etiket` 600 `kursun` (`DEFTER.md` §4.3). Boş bölüm ba
 
 ### 8.3 Fişler (öneriler)
 
-- **Biçim.** Taslak iş kartının dili (`DEFTER.md` §5.3 "Taslak"): `aydinger` zemin, 1.5 dp kesikli `kursun` kenar,
+- **Biçim.** `DEFTER.md` §5.3 "Taslak" kartının dili (Sahne'de geri alındı, Ezber'in fişinde kalır): `aydinger`
+  zemin (renk geri almada koddan kalktı; fiş dilimi onu kâğıt takımına Ezber için geri ekler), 1.5 dp kesikli `kursun` kenar,
   gölge yok, başlık `kursun`. Kalam notu kökeni söyler: "ezberden" (rutin), "bildirimden" (mesaj), "Eren önerdi".
   Altında `kucuk` `kursun` dayanak: "Son 6 haftanın 5'inde." / "{uygulama} · {konuşma} · {saat}".
 - **Eylemler.** Birincil "Ekle", ikincil "Değil", metin bağlantısı "Düzenle" (Form'u önerilen değerlerle açar).
   Saat belirsizse (§4.2 adım 3) başlık altında iki seçenek `ElElipsi` ile seçilir: "08:00" / "20:00"; seçilmeden
   "Ekle" etkisizdir.
-- **Ekle.** `DEFTER.md` §7.3 mürekkeple geçme; kayıt kullanıcının emriyle (insan yolu `elle`) doğar: onaylayan
+- **Ekle.** `DEFTER.md` §7.3 mürekkeple geçme (belirteci geri almada koddan kalktı; fiş dilimi Ezber için geri
+  ekler); kayıt kullanıcının emriyle (insan yolu `elle`) doğar: onaylayan
   kullanıcıdır, köken yalan değildir. Rutin fişi haftalık tekrarlı kayıt önerir; çekirdeğin telefondan tekrarlı kayıt
   eklemeyi desteklediği **[D?]** (tekrar arayüzü henüz yok, yol haritası §7.1): desteklemiyorsa fiş bir sonraki
   örneği tek kayıt olarak ekler ve bunu söyler.
@@ -750,8 +754,8 @@ ekleme açık · son 30 günde {n} plan, {k}'si geri alındı".
 | PC'nden | PC kullanımı altında ikinci anahtar | "Siteler ve aramalar: tarayıcı geçmişinden site adları ve arama sorguları. Sayfa adresi ve başlığı saklanmaz." | Anahtar |
 | | Eren de okusun | "Her gün günün özeti PC'ne gider, Eren okuyup not yazar; özet {saglayici}'e de ulaşır." | Anahtar (varsayılan kapalı), altında "Bu ay {n} okuma" |
 
-- Yerler ve Mesajlardaki planlar açılmadan önce **açık bilgilendirme** (`ekranlar/IzinAni.kt` dili, `DEFTER.md`
-  §6.14): Kalam 20 sp tek not ve iki düğme. Yerler: "Nerelerde zaman geçirdiğini öğrenmem için konumuna, uygulama
+- Yerler ve Mesajlardaki planlar açılmadan önce **açık bilgilendirme** (`DEFTER.md` §6.14'ün kâğıt
+  dili; Sahne'nin `ekranlar/IzinAni.kt`'si geri almada eski görünüşüne döndü, örnek alınmaz): Kalam 20 sp tek not ve iki düğme. Yerler: "Nerelerde zaman geçirdiğini öğrenmem için konumuna, uygulama
   kapalıyken de, bakmam gerekiyor. Konumun bu telefondan çıkmaz." / "Devam" · "Şimdi değil". Planlar: §4.8'in
   cümlesi / "Aç" · "Şimdi değil".
 - "Kulis geçmişini sil" onayına eklenen satırlar (hepsi işaretli gelir): "Konum geçmişi", "Bildirim sayıları",

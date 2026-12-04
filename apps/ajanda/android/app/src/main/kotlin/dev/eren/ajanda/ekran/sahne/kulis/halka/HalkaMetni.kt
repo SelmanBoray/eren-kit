@@ -24,6 +24,12 @@ enum class DokumTuru {
 
     /** Çalan medyanın gözlenmediği aralık (bilinmiyor). */
     MEDYA_YOK,
+
+    /** Bilgisayarda öndeki uygulama (KULIS-KAYNAKLAR.md §7.1). */
+    PC,
+
+    /** Bilgisayarın bilinmediği aralık ("görünmüyor"; "kapalı" değil). */
+    PC_YOK,
 }
 
 /** Halka metinleri (saf). Türkçe ek ve sayılar motorun [TurkceMetin]'inden. */
@@ -54,6 +60,12 @@ object HalkaMetni {
 
     /** Gün dökümünde aynı şeyin aralık satırı. */
     const val MEDYA_BILINMIYOR_ARALIK = "Çalan medya bu aralıkta bilinmiyor"
+
+    /** Lejantın üçüncü satırı (bilgisayar izi varsa): iç içe izlerin sırası. Ekranda makine "bilgisayar"dır (D6). */
+    const val LEJANT_CIHAZLAR = "dıştan içe: telefon, bilgisayar"
+
+    /** Gün dökümünde bilgisayar satırının başı: "Bilgisayar, Editör, Oku ve üret, 1 sa 35 dk". */
+    const val BILGISAYAR = "Bilgisayar"
 
     /** Adım satırı Gün dökümüne bu sayıdan çok adımlı saatler için girer (yürüyüş ölçüsü). */
     const val DOKUM_ADIM_ESIGI = 1_000
@@ -120,7 +132,12 @@ object HalkaMetni {
         val calan = g.medya.firstOrNull { m >= it.basDk && m < it.bitDk }
         // Çalan medyanın gözlenmediği an: "bir şey çalmıyordu" değil, bilinmiyor (ekranın KAYIT_YOK'u gibi).
         val medyaBilinmiyor = calan == null && g.medyaBosluklari.any { it.icerir(m) }
+        // Bilgisayar o an (motorun cümlesi): telefonda da bir uygulama öndeyse iki cihaz tek satırda (§7.5), değilse ek satıra.
+        val pcAni = g.pc?.an(m)
+        val telefonUygulamasi = if (g.ekranIzni) g.ekran.firstOrNull { m >= it.basDk && m < it.bitDk }?.uygulama else null
+        val ikiCihaz = pcAni?.dilim != null && telefonUygulamasi != null && !pcAni.saatUyusmuyor
         val ek = listOfNotNull(
+            if (pcAni != null && !ikiCihaz) pcAni.metin else null,
             if (sarjda) (if (simdi) "Şarjda" else "Şarjdaydı") else null,
             calan?.let { if (simdi) "${it.uygulama} çalıyor" else "${it.uygulama} çalıyordu" },
             if (medyaBilinmiyor) MEDYA_BILINMIYOR else null,
@@ -144,6 +161,11 @@ object HalkaMetni {
             uyku != null -> {
                 buyuk = if (simdi) "Büyük olasılıkla uyku vakti" else "Büyük olasılıkla uyuyordun"
                 kucuk = kucukBasla(buyuk)
+            }
+            ekranAcik != null && ikiCihaz -> {
+                buyuk = pcAni!!.okumaSatiri(telefonUygulamasi).removeSuffix(".")
+                kucuk = kucukBasla(buyuk)
+                grupEki = ekranAcik.grup.ad.lowercase(TR)
             }
             ekranAcik != null -> {
                 buyuk = ekranAcik.uygulama?.let { "Ekran açık: $it" } ?: "Ekran açık"
@@ -200,6 +222,14 @@ object HalkaMetni {
         val parcalar = mutableListOf<String>()
         val ekran = ekranToplami(g)
         parcalar += if (ekran == null) "$gun ekran bilgisi yok" else "$gun ekran ${uzunSure(ekran)} açık"
+        g.pc?.let { pc ->
+            val dk = pc.toplamDk
+            parcalar += when {
+                dk >= 1.0 -> "bilgisayarda ${uzunSure(dk)}"
+                pc.bilinen.isNotEmpty() -> "bilgisayarda öndeki uygulama yok"
+                else -> "bilgisayar bilinmiyor"
+            }
+        }
         val biten = g.isler.count { it.bitti }
         parcalar += if (biten == 0) "biten iş yok" else "$biten iş bitti"
         sabahUykusu(g)?.let { u ->
@@ -243,6 +273,19 @@ object HalkaMetni {
         g.medyaBosluklari.forEach { b ->
             satirlar += b.basDk to DokumSatiri(dk(b.basDk), aralik(b.basDk, b.bitDk), MEDYA_BILINMIYOR_ARALIK,
                 "${aralikErisim(b.basDk, b.bitDk)}, ${kucukBasla(MEDYA_BILINMIYOR_ARALIK)}", DokumTuru.MEDYA_YOK)
+        }
+        g.pc?.let { pc ->
+            HalkaHesap.sadelestir(pc.dilimler).forEach { y ->
+                val sure = y.bitDk - y.basDk
+                val ad = pc.baskinAd(y.basDk, y.bitDk)?.let { "$it, " }.orEmpty()
+                satirlar += y.basDk to DokumSatiri(dk(y.basDk), aralik(y.basDk, y.bitDk),
+                    "$BILGISAYAR, $ad${y.grup.ad}, ${kisaSure(sure)}",
+                    "${aralikErisim(y.basDk, y.bitDk)}, ${BILGISAYAR.lowercase(TR)}, $ad${y.grup.ad}, ${uzunSure(sure)}", DokumTuru.PC)
+            }
+            pc.bilinmeyen.forEach { b ->
+                satirlar += b.basDk to DokumSatiri(dk(b.basDk), aralik(b.basDk, b.bitDk), HalkaPc.BILINMIYOR,
+                    "${aralikErisim(b.basDk, b.bitDk)}, ${kucukBasla(HalkaPc.BILINMIYOR)}", DokumTuru.PC_YOK)
+            }
         }
         g.adimlar.filter { it.adim >= DOKUM_ADIM_ESIGI }.forEach { a ->
             val n = TurkceMetin.sayi(a.adim)

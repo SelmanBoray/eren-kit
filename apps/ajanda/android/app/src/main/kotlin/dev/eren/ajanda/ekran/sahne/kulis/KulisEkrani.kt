@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -30,6 +31,7 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.core.view.WindowCompat
 import dev.eren.ajanda.ekran.sahne.gezinme.LocalHedefKapsami
+import dev.eren.ajanda.ekran.sahne.kagit.KagitEtkilesimi
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import dev.eren.ajanda.ekran.sahne.tema.kagit
 import dev.eren.ajanda.ekran.sahne.tema.kulisRenk
@@ -102,6 +104,11 @@ fun KulisEkrani(
         remember(disKapi, istekler) { YenileyenKapi(disKapi) { istekler.trySend(Unit) } }
     } else {
         rememberAndroidKaynakKapisi(kulisiYenile = { istekler.trySend(Unit) })
+    }
+    // Bilgisayardan yeni kayıt geldi (çekme Kulis açılınca arka planda başlar; çizim onu beklemez): sessizce yeniden oku.
+    DisposableEffect(kapi) {
+        val birak = kapi.pcDinle { yeni -> if (yeni) istekler.trySend(Unit) }
+        onDispose { birak() }
     }
     LaunchedEffect(kaynak, deneme, yasam) {
         if (kaynak == null) return@LaunchedEffect
@@ -232,7 +239,8 @@ fun KulisSahnesi(
                 }
                 .background(r.kagit),
         ) {
-            when (hal) {
+            // Kâğıdın dokunma izi (Sahne'ninki değil): Kulis ve üst katmanları (afiş, Ezber) kaydedildikleri gibi basılır.
+            KagitEtkilesimi { when (hal) {
                 KulisHali.Yukleniyor -> TekSayfa(gun ?: bugun, bugun, onKapat, saat = { saat.value }, onKagitta = { kagitta = it }) {
                     YukleniyorNotu()
                 }
@@ -251,7 +259,7 @@ fun KulisSahnesi(
                         izinIste = izinIste,
                     )
                 }
-            }
+            } }
         }
     }
 }

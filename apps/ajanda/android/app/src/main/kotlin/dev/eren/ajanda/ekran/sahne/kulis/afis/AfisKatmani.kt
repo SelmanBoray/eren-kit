@@ -54,7 +54,7 @@ import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
-import dev.eren.ajanda.ekran.sahne.bilesen.YuvarlakDugme
+import dev.eren.ajanda.ekran.sahne.kagit.YuvarlakDugme
 import dev.eren.ajanda.ekran.sahne.kulis.KulisUstBaglami
 import dev.eren.ajanda.ekran.sahne.kulis.rekor.rememberDamgaTitresimi
 import dev.eren.ajanda.ekran.sahne.tema.KulisRenkleri

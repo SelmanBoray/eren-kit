@@ -1,6 +1,7 @@
 package dev.eren.ajanda.ekran.sahne.perde
 
 import androidx.compose.runtime.Immutable
+import dev.eren.ajanda.ekran.sahne.tema.LevhaRengi
 import dev.eren.ajanda.ekran.sahne.veri.BugunKaydi
 import dev.eren.ajanda.ekran.sahne.veri.BugunModeli
 import dev.eren.ajanda.ekran.sahne.veri.LevhaHali
@@ -152,9 +153,9 @@ enum class PerdeTuru { HEPSI_BITTI, DOLU, SAKIN, BOS }
 
 /** Sahneye çıkan (ya da emanet edilen) kayıt: Bugün levhasıyla aynı çizim ve renk. */
 @Immutable
-data class Oyuncu(val anahtar: String, val baslik: String, val zaman: String?, val cizim: String?)
+data class Oyuncu(val anahtar: String, val baslik: String, val zaman: String?, val cizim: String?, val renk: LevhaRengi)
 
-private fun BugunKaydi.oyuncu() = Oyuncu(anahtar, baslik, zaman, cizim)
+private fun BugunKaydi.oyuncu() = Oyuncu(anahtar, baslik, zaman, cizim, renk)
 
 /**
  * Selamdaki dizilis: dört kişiye kadar tek sıra; daha kalabalıkta arkada daha küçük ikinci sıra (ön sıra arka

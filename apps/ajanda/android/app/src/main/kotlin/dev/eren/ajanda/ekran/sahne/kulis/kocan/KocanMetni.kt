@@ -45,7 +45,7 @@ object KocanMetni {
     /** Koçanın büyük sayısı; [deger] `null` ise "—". İşte "5/7". */
     fun buyukSayi(tur: KocanTuru, deger: Int?, payda: Int?): List<Parca> = when {
         deger == null -> listOf(Parca("—", false))
-        tur == KocanTuru.EKRAN -> sureParcalari(deger)
+        tur == KocanTuru.EKRAN || tur == KocanTuru.PC -> sureParcalari(deger)
         tur == KocanTuru.IS && payda != null -> listOf(Parca("${TurkceMetin.sayi(deger)}/${TurkceMetin.sayi(payda)}", false))
         else -> listOf(Parca(TurkceMetin.sayi(deger), false))
     }
@@ -59,6 +59,7 @@ object KocanMetni {
         KocanTuru.ACILIS -> "kez açıldı"
         KocanTuru.ADIM -> if (yaklasik) "adım, yaklaşık" else "adım"
         KocanTuru.IS -> "iş bitti"
+        KocanTuru.PC -> "bilgisayar başında"
     }
 
     /**
@@ -81,6 +82,7 @@ object KocanMetni {
         KocanTuru.ACILIS -> "Telefonun açılışı"
         KocanTuru.ADIM -> "Adım"
         KocanTuru.IS -> "Biten iş"
+        KocanTuru.PC -> "Bilgisayar başında"
     }
 
     /** Değer yokken adın altındaki küçük satır; yalnız "izin yok" belgede (§5.5), ötekiler aynı seste. */
@@ -107,6 +109,9 @@ object KocanMetni {
             else -> "haftalık ortalamadan ${sure(f)} fazla"
         }
     }
+
+    /** Bilgisayar: günün en uzun uygulaması, "en çok Editör: 2 sa 40 dk" (yargısız; KULIS-KAYNAKLAR.md §7.2). */
+    fun pcFarki(ad: String, dk: Int, sure: (Int) -> String): String = "en çok $ad: ${sure(dk)}"
 
     /** Açılış: "en uzun ara 2 sa 40 dk". */
     fun araFarki(araDk: Int, sure: (Int) -> String): String = "en uzun ara ${sure(araDk)}"
@@ -155,10 +160,11 @@ object KocanMetni {
         KocanTuru.ACILIS -> "${TurkceMetin.sayi(ort)} kez"
         KocanTuru.ADIM -> "${TurkceMetin.sayi(ort)} adım"
         KocanTuru.IS -> "${TurkceMetin.sayi(ort)} iş"
+        KocanTuru.PC -> sureKisa(ort)
     }
 
     private fun ortalamaOkunusu(tur: KocanTuru, ort: Int): String = when (tur) {
-        KocanTuru.EKRAN -> sureUzun(ort)
+        KocanTuru.EKRAN, KocanTuru.PC -> sureUzun(ort)
         KocanTuru.ACILIS -> "${TurkceMetin.sayi(ort)} açılış"
         else -> ortalamaDegeri(tur, ort)
     }
@@ -177,6 +183,7 @@ object KocanMetni {
         val ana = when {
             deger == null -> okunanAd(tur) + ": " + (eksik?.let { eksikMetni(it) } ?: "bilinmiyor") + "."
             tur == KocanTuru.EKRAN -> "Ekran açık, ${sureUzun(deger)}."
+            tur == KocanTuru.PC -> "Bilgisayar başında, ${sureUzun(deger)}."
             tur == KocanTuru.ACILIS -> "Telefon ${TurkceMetin.sayi(deger)} kez açıldı."
             tur == KocanTuru.ADIM && yaklasik -> "Yaklaşık ${TurkceMetin.sayi(deger)} adım."
             tur == KocanTuru.ADIM -> "${TurkceMetin.sayi(deger)} adım."

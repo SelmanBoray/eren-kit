@@ -21,6 +21,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import dev.eren.ajanda.ekran.sahne.SahneKosucusu
 import dev.eren.ajanda.ekran.sahne.TELEFON
 import dev.eren.ajanda.ekran.sahne.TestEtkinligi
+import dev.eren.ajanda.ekran.sahne.tema.LevhaRengi
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import dev.eren.ajanda.ekran.sahne.tema.SahneHareket
@@ -57,7 +58,7 @@ class BosGunGravuruTest {
         kural.setContent {
             SahneTema(koyu = koyu, hareket = SahneHareket.Azaltilmis) {
                 Column(
-                    Modifier.fillMaxSize().kagitDokusu().padding(start = 16.dp, end = 16.dp, top = 40.dp),
+                    Modifier.fillMaxSize().background(Sahne.renk.zemin).sahneGreni().padding(start = 16.dp, end = 16.dp, top = 40.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Metin("Perşembe, 12 Mart", stil = Sahne.yazi.etiket, renk = Sahne.renk.soluk)
@@ -70,10 +71,10 @@ class BosGunGravuruTest {
                     if (bitenli) {
                         Metin("Bitenler · 4", stil = Sahne.yazi.etiket, renk = Sahne.renk.soluk, modifier = Modifier.padding(top = 12.dp))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            BitenHapi("Formu imzala", {}, saat = "09:12")
-                            BitenHapi("Vitamin", {})
-                            BitenHapi("Kahve molası", {}, saat = "10:41")
-                            BitenHapi("Kargo teslimi", {}, saat = "14:28")
+                            BitenHapi("Formu imzala", LevhaRengi.CAM, {}, saat = "09:12")
+                            BitenHapi("Vitamin", LevhaRengi.GOK, {})
+                            BitenHapi("Kahve molası", LevhaRengi.HARDAL, {}, saat = "10:41")
+                            BitenHapi("Kargo teslimi", LevhaRengi.DOMATES, {}, saat = "14:28")
                         }
                     }
                 }

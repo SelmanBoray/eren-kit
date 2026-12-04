@@ -23,7 +23,8 @@ ve barındırılan sunucu (aşama 2) yalnız vestiyerdir.
 - Var olan koda dair her cümle kodla karşılaştırıldı; yol ve satır yanında verilir (satır numaraları
   `cihaz-baglantisi` dalının açıldığı `bc42808` içindir).
 - `KULIS.md`, `KULIS-KAYNAKLAR.md`, `EZBER.md`, `apps/phone/docs/AJANDA.md`, `GOZLEM.md` ve `YOL-HARITASI.md`'nin
-  ekidir. Görsel dil `DEFTER.md`'dir. Eski belgeler bu belge yazılırken değiştirilmedi; düzeltmeleri §13'te.
+  ekidir. Görsel dil: telefonda Sahne yüzleri `SAHNE.md`; `DEFTER.md`'nin kâğıt dili 2026-12-03 geri almasından beri
+  yalnız Kulis'in ve Ezber'indir (`DEFTER.md` başındaki not). Eski belgeler bu belge yazılırken değiştirilmedi; düzeltmeleri §13'te.
 - Dilimler: aşama 1 **T0–T10**, aşama 2 **U0–U9** (§10). `K*` `KULIS-KAYNAKLAR.md`'nin, `Z*` `EZBER.md`'nin, `D*`
   yol haritasının dilimleridir.
 - **iOS geliştiricisi** §2, §8 ve §9'u okur; §9 kendi başına yeter (Android'in ve servisin kodunu okumak
@@ -532,8 +533,9 @@ böyle bir alanı tanımaz).
 
 ## 8. iPad ekranları (iskelet, durumlar, metinler)
 
-Görsel dil `DEFTER.md`'dir (kâğıt, mürekkep, kurşun; `kagit`, `kagitKart`, `aydinger`, `murekkep`, `kursun`; Kalam
-yalnız kenar notu). iOS geliştiricisi bu iskelet içinde tasarlar; ölçüleri ve hareketi kendisi seçer, değiştirdiğini
+Görsel dil, bu belge yazılırken `DEFTER.md` diye seçilmişti (kâğıt, mürekkep, kurşun; `kagit`, `kagitKart`,
+`murekkep`, `kursun`; Kalam yalnız kenar notu). Defter 2026-12-03'te geri alındı: telefonda kâğıt dili artık yalnız
+Kulis'in ve Ezber'indir, `aydinger` koddan kalktı; iPad'in dili iPad dilimi başlarken yeniden seçilir. iOS geliştiricisi bu iskelet içinde tasarlar; ölçüleri ve hareketi kendisi seçer, değiştirdiğini
 yazar. iPad yatay ve dikey çalışır (`project.yml` iPad yönleri).
 
 ### 8.1 Bağlama (Ayarlar > "Telefonla bağla")

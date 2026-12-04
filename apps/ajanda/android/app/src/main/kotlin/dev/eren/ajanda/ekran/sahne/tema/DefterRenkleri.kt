@@ -1,19 +1,20 @@
 package dev.eren.ajanda.ekran.sahne.tema
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
 
 /**
- * Defter renkleri (DEFTER.md §3.1): uygulamanın tek renk takımı. Kâğıt ve kalemler; vurgu rengi yoktur. Rengi
- * kalemler taşır ve her birinin tek anlamı vardır (§2.3): [murekkep] gerçek ve kesinleşmiş, [kursun] ikincil ya da
- * henüz kesin değil (taslak), [maviKalem] plan, [kirmiziKalem] plandan sapma (yargı değil, olgu). Renk hiçbir zaman
- * tek başına anlam taşımaz; her kalem işaretinin yanında sözü ya da biçimi vardır (§10.4).
+ * Kâğıt malzemesinin renkleri: Kulis ve Ezber sayfasının takımı (KULIS.md §1.1: kâğıt yalnız Kulis tarafındadır; Sahne
+ * yüzleri `Sahne.renk` ile çizilir). Kâğıt ve kalemler; vurgu rengi yoktur. Rengi kalemler taşır ve her birinin tek
+ * anlamı vardır: [murekkep] gerçek, [kursun] ikincil, [maviKalem] plan, [kirmiziKalem] plandan sapma (yargı değil,
+ * olgu). Değerler KULIS.md §3.1'den; [cizgi] Ezber sayfası için eklendi. Grup renkleri ([sosyal],
+ * [izle], [oku], [diger]) ve [uyku] Kulis halkasında ve kadrosunda.
  *
- * Değerler KULIS.md §3.1'den gelir (Kulis değişmeden bu takımı kullanır: [KulisRenkleri] bu sınıfın adıdır); yeni
- * olanlar [aydinger], [cizgi], [cilt], [ciltYazi]. Grup renkleri ([sosyal], [izle], [oku], [diger]) ve [uyku] yalnız
- * Kulis halkasında ve kadrosunda kullanılır; Sahne yüzlerine girmez.
- *
- * Koyu temada mürekkep tebeşir rengine döner; gravürler negatife çevrilmez, parlaklığı [gravurParlakligi] ile iner.
+ * Ad, 2026-12-03'te geri alınan "Defter" programından kalır (DEFTER.md başındaki not); [KulisRenkleri] bu sınıfın
+ * öteki adıdır. Koyu temada mürekkep tebeşir rengine döner; gravürler negatife çevrilmez, parlaklığı
+ * [gravurParlakligi] ile iner.
  *
  * Erişim: `Sahne.defter` (Kulis kodunda `Sahne.kulisRenk`, aynı nesne).
  */
@@ -50,16 +51,9 @@ data class DefterRenkleri(
     /** Kapak görselinin parlaklık çarpanı (açık 1, koyu 0.85). */
     val kapakParlakligi: Float,
     val koyu: Boolean,
-    /** Taslak kartının zemini (ince, yarı saydam kâğıt); fotoğraf baskısının kenarı. */
-    val aydinger: Color = if (koyu) Color(0xFF201E1A) else Color(0xFFF4F0E6),
-    /** Çizgili sayfa çizgisi, kart kenarı (1 px), takvim hafta çizgisi. Süstür, anlam taşımaz. */
+    /** Çizgili sayfa çizgisi, kart kenarı (1 px). Süstür, anlam taşımaz. */
     val cizgi: Color = if (koyu) Color(0xFF3F3A30) else Color(0xFFCFC6B1),
 ) {
-    /** Alt çubuğun (cilt şeridi) zemini: her temada [murekkep] (koyu temada açık şerit olur). */
-    val cilt: Color get() = murekkep
-
-    /** Cilt üstündeki yazı, simge ve artı etiketinin kâğıdı: her temada [kagit]. */
-    val ciltYazi: Color get() = kagit
 
     companion object {
         /** Gravürlerin ikili tonu her temada açık temanın mürekkebi ve kâğıt kartı arasındadır (KULIS.md §11). */
@@ -83,7 +77,6 @@ data class DefterRenkleri(
             gravurParlakligi = 1f,
             kapakParlakligi = 1f,
             koyu = false,
-            aydinger = Color(0xFFF4F0E6),
             cizgi = Color(0xFFCFC6B1),
         )
         val Koyu = DefterRenkleri(
@@ -103,10 +96,14 @@ data class DefterRenkleri(
             gravurParlakligi = 0.82f,
             kapakParlakligi = 0.85f,
             koyu = true,
-            aydinger = Color(0xFF201E1A),
             cizgi = Color(0xFF3F3A30),
         )
 
         fun tema(koyu: Boolean): DefterRenkleri = if (koyu) Koyu else Acik
     }
 }
+
+/** Kâğıt renkleri; açık/koyu seçimi [LocalSahneRenkleri]'nden (bir alt ağaç açık temaya zorlanırsa bu da açılır). */
+val Sahne.defter: DefterRenkleri
+    @Composable @ReadOnlyComposable
+    get() = DefterRenkleri.tema(LocalSahneRenkleri.current.koyu)

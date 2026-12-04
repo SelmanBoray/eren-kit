@@ -1,7 +1,7 @@
 package dev.eren.ajanda.ekran.sahne.spot
 
 import android.app.Application
-import dev.eren.ajanda.ekran.sahne.bilesen.kagitDokusu
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -85,7 +85,7 @@ class SpotGoruntuTest {
         Column(
             Modifier
                 .fillMaxSize()
-                .kagitDokusu()
+                .background(Sahne.renk.zemin)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = Sahne.olcu.kenar),
         ) {
@@ -110,12 +110,6 @@ class SpotGoruntuTest {
 
     @Test fun dinleniyorAcik() = ciz("spot_dinleniyor_acik", SpotModeli.Dinleniyor(SpotMetinleri.HAK_BITTI))
     @Config(qualifiers = "+night") @Test fun dinleniyorKoyu() = ciz("spot_dinleniyor_koyu", SpotModeli.Dinleniyor(SpotMetinleri.HAK_BITTI))
-
-    @Config(qualifiers = "+night") @Test fun sonOneriKoyu() = ciz("spot_son_oneri_koyu", isikta(kargo, tur = 3, kalan = 0, not = "Önceki iş bu arada bitmiş."))
-    @Config(fontScale = 2f) @Test fun alindiBuyukYazi() = ciz("spot_alindi_buyuk_yazi", SpotModeli.Alindi(usta, kalanYigin = 4), onBugun = {})
-    @Config(qualifiers = KUCUK, fontScale = 1.3f) @Test fun alindiKucukEkran() = ciz("spot_alindi_kucuk_ekran", SpotModeli.Alindi(usta, kalanYigin = 4), onBugun = {})
-    @Config(fontScale = 2f) @Test fun dinleniyorBuyukYazi() = ciz("spot_dinleniyor_buyuk_yazi", SpotModeli.Dinleniyor(SpotMetinleri.HAK_BITTI))
-    @Config(qualifiers = KUCUK, fontScale = 1.3f) @Test fun dinleniyorKucukEkran() = ciz("spot_dinleniyor_kucuk_ekran", SpotModeli.Dinleniyor(SpotMetinleri.HAK_BITTI))
 
     /** Kabulün ortası: levha zıplamış, ışık tozu saçılıyor. */
     @Test

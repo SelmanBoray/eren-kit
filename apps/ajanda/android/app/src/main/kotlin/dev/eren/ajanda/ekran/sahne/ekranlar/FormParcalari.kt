@@ -1,20 +1,6 @@
 package dev.eren.ajanda.ekran.sahne.ekranlar
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.height
-import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
-import dev.eren.ajanda.ekran.sahne.bilesen.KagitKose
-import dev.eren.ajanda.ekran.sahne.bilesen.elElipsi
-import dev.eren.ajanda.ekran.sahne.bilesen.kagitDokusu
-import dev.eren.ajanda.ekran.sahne.bilesen.kagitKaymasi
-import dev.eren.ajanda.ekran.sahne.bilesen.rememberKalemIzi
-import dev.eren.ajanda.ekran.sahne.tema.Yazi
-import dev.eren.ajanda.ekran.sahne.tema.yaziStili
+import android.view.HapticFeedbackConstants
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
@@ -51,7 +37,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import android.view.HapticFeedbackConstants
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -67,26 +52,20 @@ import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import kotlin.math.roundToInt
 
 /**
- * Formun renkleri (DEFTER.md §6.6): form boş bir fiştir; zemin `kagit`, yazı `murekkep` (renkli levha zemini kalktı).
- * Bütün form parçaları bunları okur.
+ * Formun renkleri: zemin önerilen takımın `b`'si, yazı `i` (SAHNE.md §3.8). Bütün form parçaları bunları okur; renkler
+ * öneri değişince yumuşakça geçer (zemin 450 ms, yazı 300 ms; §5.11).
  */
 @Immutable
 data class FormRenkleri(
     val zemin: Color,
     val yazi: Color,
+    /** Önerilen çizimin takımı (mezura şeridi takımdan boyanır, SAHNE.md §8.4). */
+    val takim: dev.eren.ajanda.ekran.sahne.tema.LevhaTakimi? = null,
 )
 
 internal val LocalFormRenkleri = staticCompositionLocalOf { FormRenkleri(Color.White, Color.Black) }
 
-/**
- * Formun seçeneği (DEFTER.md §6.6, §4.2). Dokunma alanı 48 dp.
- *
- * - [secimli] (tekli seçimde [Role.RadioButton], çoklu seçimde [Role.Checkbox]): kâğıt formdaki "birini daire içine
- *   alın" seçeneği: düz yazı (Ysabeau 600 16 sp), seçili olmayan `kursun`; seçili olan `murekkep` 700 ve el çizimi
- *   elipsle daire içine alınmış. Seçim değişince eski elips solar, yenisi kalem iziyle çizilir.
- * - [etiket] (örnek başlıklar): 4 dp köşeli, 1 px `cizgi` kenarlı `kagitKart` etiket.
- * - Ötekiler ("Bitiş ekle", "Başka gün…"): ikincil düğme, 4 dp köşe, 1.5 dp `murekkep` çerçeve, zeminsiz.
- */
+/** Hap (SAHNE.md §3.8: 40 dp görünür, 2 dp çerçeve; seçili `i` dolgu / `b` yazı). Dokunma alanı 48 dp. */
 @Composable
 internal fun FormHapi(
     yazi: String,
@@ -98,11 +77,14 @@ internal fun FormHapi(
     secimli: Boolean = true,
     aciklama: String? = null,
     etkin: Boolean = true,
-    etiket: Boolean = false,
 ) {
-    val d = Sahne.defter
+    val r = LocalFormRenkleri.current
+    val hareket = Sahne.hareket
+    val dolum by animateFloatAsState(if (secili) 1f else 0f, if (hareket.azalt) snap() else hareket.yayHizli(), label = "hap")
+    val zemin = lerp(r.zemin, r.yazi, dolum.coerceIn(0f, 1f))
+    val yaziRengi = lerp(r.yazi, r.zemin, dolum.coerceIn(0f, 1f))
     val gorunum = LocalView.current
-    // DEFTER.md §7.2: seçenek daire içine alınınca (seçili değilken seçilince) CLOCK_TICK; sistem ayarına uyar.
+    // Seçili değilken seçilince hafif dokunsal tık (CLOCK_TICK); sistemin dokunsal geri bildirim ayarına uyar.
     val secerek = {
         if (!secili) gorunum.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
         onClick()
@@ -120,61 +102,26 @@ internal fun FormHapi(
             .graphicsLayer { alpha = if (etkin) 1f else 0.45f },
         contentAlignment = Alignment.Center,
     ) {
-        when {
-            secimli -> {
-                val iz = rememberKalemIzi(secili)
-                val renk by animateColorAsState(if (secili) d.murekkep else d.kursun, Sahne.hareket.solma(SECIM_MS), label = "secenek")
-                Metin(
-                    yazi,
-                    stil = SECENEK_STILI.copy(fontWeight = if (secili) FontWeight.Bold else FontWeight.SemiBold),
-                    renk = renk,
-                    modifier = Modifier
-                        .elElipsi(d.murekkep, iz = iz, tohum = yazi, pay = 0.dp)
-                        .padding(horizontal = 14.dp, vertical = 9.dp),
-                )
-            }
-            // 4 dp dikey dış pay: 40 dp etiket 48 dp dokunma alanını aynen doldurur; büyük yazıda etiket 40 dp'yi
-            // aşınca alt alta kayan satırlar birbirine değmez (FlowRow'da aralarında 8 dp kalır).
-            etiket -> Box(
-                Modifier
-                    .padding(vertical = 4.dp)
-                    .heightIn(min = 40.dp)
-                    .clip(KagitKose)
-                    .kagitDokusu(d.kagitKart, doku = 0.5f, kayma = kagitKaymasi(yazi))
-                    .border(1.dp, d.cizgi, KagitKose)
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Metin(yazi, stil = Sahne.yazi.etiket.copy(fontWeight = FontWeight.SemiBold), renk = d.murekkep)
-            }
-            else -> Box(
-                Modifier
-                    .padding(vertical = 4.dp)
-                    .heightIn(min = 40.dp)
-                    .clip(KagitKose)
-                    .then(if (secili) Modifier.background(d.murekkep) else Modifier)
-                    .border(1.5.dp, d.murekkep, KagitKose)
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-                    .defaultMinSize(minWidth = 40.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Metin(yazi, stil = Sahne.yazi.etiket.copy(fontWeight = FontWeight.SemiBold), renk = if (secili) d.kagit else d.murekkep)
-            }
+        Box(
+            Modifier
+                .heightIn(min = 40.dp)
+                .graphicsLayer { val s = 1f + 0.04f * (dolum - dolum.coerceIn(0f, 1f)); scaleX = s; scaleY = s }
+                .clip(Sahne.olcu.hap)
+                .background(zemin)
+                .border(2.dp, r.yazi, Sahne.olcu.hap)
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .defaultMinSize(minWidth = 40.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Metin(yazi, stil = Sahne.yazi.etiket.copy(fontWeight = FontWeight.SemiBold), renk = yaziRengi)
         }
     }
 }
 
-private const val SECIM_MS = 120
-
-/** Daire içine alınan seçeneklerin yazısı: Ysabeau 600 16 sp. */
-private val SECENEK_STILI = yaziStili(Yazi.Ysabeau, FontWeight.SemiBold, 16.sp, 1.25.em)
-
 /**
- * Zaman türü seçici ("Saatli / Gün içinde / Tarihsiz"; DEFTER.md §6.6): çerçeveli parçalı seçici yerine yan yana düz
- * yazı seçenekler, seçili olan daire içine alınmış ([FormHapi]). Sığmazsa alt satıra kayar (§10.5). Seçili yoksa
- * ([secili] `null`) hiçbiri daire içinde değildir. TalkBack: radyo grubu.
+ * Parçalı seçici (zaman türü; SAHNE.md §3.8): 2 dp çerçeve, 3 dp iç pay, 42 dp parçalar; seçili parçanın altında `i`
+ * renkli dolgu kayar (leke yayı, §5.11). Seçili yoksa ([secili] `null`) dolgu görünmez. TalkBack: radyo grubu.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun <T> ParcaliSecici(
     secenekler: List<Pair<T, String>>,
@@ -182,57 +129,94 @@ internal fun <T> ParcaliSecici(
     onSec: (T) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    FlowRow(modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        for ((deger, ad) in secenekler) {
-            FormHapi(ad, secili = deger == secili, onClick = { onSec(deger) }, rol = Role.RadioButton)
+    val r = LocalFormRenkleri.current
+    val hareket = Sahne.hareket
+    val i = secenekler.indexOfFirst { it.first == secili }
+    BoxWithConstraints(
+        modifier
+            .fillMaxWidth()
+            .border(2.dp, r.yazi, Sahne.olcu.hap)
+            .padding(3.dp)
+            .selectableGroup(),
+    ) {
+        val parca = maxWidth / secenekler.size
+        val x by animateDpAsState(parca * i.coerceAtLeast(0), hareket.yay(), label = "dolgu")
+        val gorunur by animateFloatAsState(if (i >= 0) 1f else 0f, hareket.solma(), label = "dolguGorunur")
+        Box(
+            Modifier
+                .offset { IntOffset(x.roundToPx(), 0) }
+                .width(parca)
+                .heightIn(min = 42.dp)
+                .graphicsLayer { alpha = gorunur }
+                .clip(Sahne.olcu.hap)
+                .background(r.yazi),
+        )
+        Row(Modifier.fillMaxWidth()) {
+            secenekler.forEachIndexed { j, (deger, ad) ->
+                val sec = j == i
+                val yazi by animateColorAsState(if (sec) r.zemin else r.yazi, hareket.solma(220), label = "parcaYazi")
+                Box(
+                    Modifier
+                        .width(parca)
+                        .heightIn(min = maxOf(42.dp, Sahne.olcu.dokunma - 6.dp))
+                        .clip(Sahne.olcu.hap)
+                        .selectable(selected = sec, role = Role.RadioButton) { onSec(deger) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Metin(
+                        ad,
+                        stil = Sahne.yazi.etiket.copy(fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center),
+                        renk = yazi,
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+                    )
+                }
+            }
         }
     }
 }
 
-/** Bölüm etiketi ("Ne yapacaksın?", "Hatırlatma"): `etiket` 600, `kursun` (DEFTER.md §6.6). */
+/** Bölüm etiketi ("Ne yapacaksın?", "Hatırlatma"): `etiket` 600, %85 (SAHNE.md §3.8). */
 @Composable
 internal fun FormEtiketi(yazi: String, modifier: Modifier = Modifier) {
     Metin(
         yazi,
         stil = Sahne.yazi.etiket.copy(fontWeight = FontWeight.SemiBold),
-        renk = Sahne.defter.kursun,
+        renk = LocalFormRenkleri.current.yazi.copy(alpha = 0.85f),
         modifier = modifier,
     )
 }
 
 /**
- * Alanın sorun metni: TalkBack kibarca okur (canlı bölge). Belirgin not ("Kaydetmeden önce saate bak …", hata)
- * `murekkep` 600 ve solunda 3 dp `kirmiziKalem` dikey çizgi (DEFTER.md §6.6, §6.13); renk tek başına anlam taşımaz
- * (çizgi ve kalın yazı). [soluk] bilgi notu: `kursun`, çizgisiz.
+ * Alanın sorun metni: TalkBack kibarca okur (canlı bölge). Levha takımında kırmızı her zeminde okunmadığı için renk
+ * değil, kalın yazı ve önündeki işaret ayırır ("Renk tek başına anlam taşımaz", §10.3).
  */
 @Composable
 internal fun FormSorunMetni(mesaj: String?, modifier: Modifier = Modifier, soluk: Boolean = false) {
     if (mesaj == null) return
-    val d = Sahne.defter
-    Row(
-        modifier
-            .height(IntrinsicSize.Min)
-            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-        verticalAlignment = Alignment.Top,
-    ) {
+    val r = LocalFormRenkleri.current
+    Row(modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, verticalAlignment = Alignment.Top) {
         if (!soluk) {
             Box(
                 Modifier
-                    .padding(top = 2.dp, bottom = 2.dp, end = 10.dp)
-                    .width(3.dp)
-                    .fillMaxHeight()
-                    .background(d.kirmiziKalem),
-            )
+                    .padding(top = 3.dp, end = 8.dp)
+                    .width(14.dp)
+                    .heightIn(min = 14.dp)
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(r.yazi),
+                contentAlignment = Alignment.Center,
+            ) {
+                Metin("!", stil = Sahne.yazi.kucuk.copy(fontWeight = FontWeight.Bold), renk = r.zemin)
+            }
         }
         Metin(
             mesaj,
             stil = Sahne.yazi.etiket.copy(fontWeight = if (soluk) FontWeight.Medium else FontWeight.SemiBold),
-            renk = if (soluk) d.kursun else d.murekkep,
+            renk = if (soluk) r.yazi.copy(alpha = 0.7f) else r.yazi,
         )
     }
 }
 
-/** Büyük düğme ("Ekle"; DEFTER.md §6.6: 58 dp, 4 dp köşe, `murekkep` dolu, `kagit` yazı; ikincil 1.5 dp çerçeve). */
+/** Büyük düğme ("Ekle"; SAHNE.md §3.8: 58 dp, tam yuvarlak, `i` zemin, `b` yazı, 700 19 sp). */
 @Composable
 internal fun FormBuyukDugme(
     yazi: String,
@@ -249,8 +233,8 @@ internal fun FormBuyukDugme(
         modifier
             .fillMaxWidth()
             .heightIn(min = if (dolu) 58.dp else Sahne.olcu.dokunma)
-            .clip(Sahne.olcu.kose)
-            .then(if (dolu) Modifier.background(r.yazi) else Modifier.border(1.5.dp, r.yazi, Sahne.olcu.kose))
+            .clip(Sahne.olcu.hap)
+            .then(if (dolu) Modifier.background(r.yazi) else Modifier)
             .clickable(enabled = etkin && !mesgul, role = Role.Button, onClick = onClick)
             .graphicsLayer { alpha = solgun },
         contentAlignment = Alignment.Center,
@@ -310,7 +294,7 @@ internal fun Modifier.kademeliGiris(sira: Int, oyna: Boolean): Modifier = compos
     }
 }
 
-/** İnce ayraç çizgisi (başlık alanının altı 1.5 dp `murekkep` defter satırı; DEFTER.md §6.6). */
+/** İnce ayraç çizgisi (başlık alanının altı 3 dp; SAHNE.md §3.8). */
 @Composable
 internal fun FormCizgi(kalinlik: Dp, modifier: Modifier = Modifier, renk: Color = LocalFormRenkleri.current.yazi) {
     Box(modifier.fillMaxWidth().heightIn(min = kalinlik).background(renk))

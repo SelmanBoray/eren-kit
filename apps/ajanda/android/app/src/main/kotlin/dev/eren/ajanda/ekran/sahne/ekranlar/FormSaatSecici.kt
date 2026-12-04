@@ -17,6 +17,4 @@ internal fun FormSaati(
     modifier: Modifier = Modifier,
     etiket: String = "Saat",
     dokunuldu: () -> Unit = {},
-    /** Saat dokunulmamış bir öneri: okuma ve ibre kurşunla, yanında "öneri" notu (DEFTER.md §6.6). */
-    oneri: Boolean = false,
-) = MezuraSaatSecici(deger, degisti, modifier, etiket, kullaniciDokundu = dokunuldu, oneri = oneri)
+) = MezuraSaatSecici(deger, degisti, modifier, etiket, takim = LocalFormRenkleri.current.takim, kullaniciDokundu = dokunuldu)

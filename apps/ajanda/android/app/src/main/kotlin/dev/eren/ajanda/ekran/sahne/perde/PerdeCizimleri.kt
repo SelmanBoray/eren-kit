@@ -1,6 +1,8 @@
 package dev.eren.ajanda.ekran.sahne.perde
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -19,7 +21,9 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import dev.eren.ajanda.ekran.sahne.tema.DefterRenkleri
+import dev.eren.ajanda.ekran.sahne.tema.KulisRenkleri
+import dev.eren.ajanda.ekran.sahne.tema.LevhaRengi
+import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.max
@@ -27,11 +31,10 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * Perdenin renkleri (DEFTER.md §6.9): hepsi defterin iki takımından ([DefterRenkleri.Koyu], [DefterRenkleri.Acik]) ve
- * gravürün mürekkebinden türer (yeni renk yok). Perde defterin tek tiyatro anıdır ve akşamdır: salon ve alt panel her
- * temada **gece kâğıdı** (`Koyu.kagit`), yazılar tebeşir (`Koyu.murekkep`, ikincil `Koyu.kursun`); sırma (saçak,
- * kuşak, püskül) tebeşir rengi kordon; ışık açık kâğıdın sıcak tonu. Kadifenin rengi K13 fotoğrafının kendisidir
- * (malzemedir, renk belirteci değil; DEFTER.md §2.3); burada yalnız üstüne düşen gölge var. Alkış gülü kırmızı kalem.
+ * Perdenin renkleri: hepsi levha takımlarından ve Kulis'in gravür mürekkebinden türer (yeni renk yok). Salon gecenin
+ * takımı, kadife domatesin (fotoğrafın ışığı bu renge çekilir, [kadifeSuzgeci]), sırma (altın saçak) domatesin figür
+ * rengi, ışık hardalın açık ayrıntısı, fon perdesinin zemini gravürün mürekkebi. Sahne akşamdır: açık temada da koyu
+ * durur; koyu temada levha zeminleri gibi bir ton değişir.
  */
 @Immutable
 data class PerdeRenkleri(
@@ -42,6 +45,9 @@ data class PerdeRenkleri(
     val isik: Color,
     /** Fon perdesinin gravür gelmeden önceki (ve altındaki) rengi. */
     val fonZemini: Color,
+    /** Kadifenin ışık alan yeri (fotoğrafın en aydınlık değeri bu renge çekilir). */
+    val kadife: Color,
+    val kadifeKoyu: Color,
     /** Kadifenin ışık almayan yeri ve kumaşın üstüne düşen gölgeler. */
     val kadifeGolge: Color,
     val sirma: Color,
@@ -49,31 +55,33 @@ data class PerdeRenkleri(
     val soluk: Color,
     val gul: Color,
     val gulKoyu: Color,
-    val gulGobegi: Color,
     val sap: Color,
 )
 
-/** Temadan bağımsız: perde her temada aynı akşamdır (DEFTER.md §6.9 "her temada `Koyu.kagit`"). */
-fun perdeRenkleri(): PerdeRenkleri = PERDE_RENKLERI
-
-private val PERDE_RENKLERI: PerdeRenkleri = run {
-    val gece = DefterRenkleri.Koyu
-    val gun = DefterRenkleri.Acik
-    PerdeRenkleri(
-        gece = gece.kagit,
-        salon = gece.kagit,
-        zemin = lerp(gece.kagit, gece.kursun, 0.20f),
-        tahta = lerp(gece.kagit, gece.kursun, 0.42f),
-        isik = gun.kagit,
-        fonZemini = DefterRenkleri.GravurKoyu,
-        kadifeGolge = gece.kagit,
-        sirma = gece.murekkep,
-        yazi = gece.murekkep,
-        soluk = gece.kursun,
-        gul = gece.kirmiziKalem,
-        gulKoyu = gun.kirmiziKalem,
-        gulGobegi = gece.kagit,
-        sap = gece.kursun,
+@Composable
+@ReadOnlyComposable
+fun perdeRenkleri(): PerdeRenkleri {
+    val gece = Sahne.levha(LevhaRengi.GECE)
+    val domates = Sahne.levha(LevhaRengi.DOMATES)
+    val hardal = Sahne.levha(LevhaRengi.HARDAL)
+    val pembe = Sahne.levha(LevhaRengi.PEMBE)
+    val cam = Sahne.levha(LevhaRengi.CAM)
+    return PerdeRenkleri(
+        gece = gece.zemin,
+        salon = gece.koyuAyrinti,
+        zemin = lerp(hardal.koyuAyrinti, gece.zemin, 0.30f),
+        tahta = lerp(hardal.koyuAyrinti, hardal.zemin, 0.22f),
+        isik = hardal.acikAyrinti,
+        fonZemini = KulisRenkleri.GravurKoyu,
+        kadife = domates.zemin,
+        kadifeKoyu = domates.koyuAyrinti,
+        kadifeGolge = lerp(domates.koyuAyrinti, Color.Black, 0.8f),
+        sirma = domates.figur,
+        yazi = gece.yazi,
+        soluk = gece.acikAyrinti,
+        gul = pembe.zemin,
+        gulKoyu = domates.zemin,
+        sap = cam.zemin,
     )
 }
 
@@ -406,7 +414,7 @@ internal fun DrawScope.gul(r: PerdeRenkleri, merkez: Offset, olcek: Float, aci: 
                 val a = Math.toRadians((k * 72.0) - 90.0)
                 drawCircle(yaprak, 2.9f * s, Offset((cos(a) * 2.5f * s).toFloat(), (sin(a) * 2.5f * s).toFloat()))
             }
-            drawCircle(r.gulGobegi, 2.1f * s, Offset.Zero)
+            drawCircle(if (pembe) r.gulKoyu else r.kadifeKoyu, 2.1f * s, Offset.Zero)
         }
     }
 }

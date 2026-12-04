@@ -1,7 +1,8 @@
 package dev.eren.ajanda.ekran.sahne.bilesen
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -31,7 +32,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
-import dev.eren.ajanda.ekran.sahne.tema.kagit
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -103,38 +103,23 @@ class TostDurumu {
 }
 
 /**
- * Tostun çizildiği yer (DEFTER.md §6.12): kâğıt **kenar fişi**: `kagitKart` + doku, 4 dp, `golge3`, −0.5° eğik; metin
- * Ysabeau `murekkep`; eylem ("Geri al") metin bağlantısı. Hata tostunun solunda 3 dp `kirmiziKalem` dikey çizgi (renk
- * dışı kanal: metnin kendisi). Giriş `kagit()` yayıyla 24 dp aşağıdan kayarak ve 220 ms'de belirerek (görünen tostun
- * yerine yenisi gelirse fiş yerinde kalır, kaymaz); çıkış 160 ms
- * solma (hareket azaltılmışsa anında; SAHNE.md §6). Konumu çağıran verir (alt çubuğun 10 dp üstü). TalkBack:
- * kibar canlı bölge.
+ * Tostun çizildiği yer: ortalı, mürekkep zeminli hap; 12 dp aşağıdan ve saydamdan 220 ms'de gelir, 200 ms'de
+ * söner (hareket azaltılmışsa anında). Konumu çağıran verir (alt çubuğun üstü). TalkBack: kibar canlı bölge.
  */
 @Composable
-fun TostAlani(durum: TostDurumu, modifier: Modifier = Modifier, eylemEtkilesimi: MutableInteractionSource? = null) {
+fun TostAlani(durum: TostDurumu, modifier: Modifier = Modifier) {
     val hareket = Sahne.hareket
-    val d = Sahne.defter
+    val renk = Sahne.renk
     val erisim = LocalAccessibilityManager.current
-    val yog = LocalDensity.current
+    val d = LocalDensity.current
     // Ekranda kalan içerik (sönerken de çizilsin).
     var cizilen by remember { mutableStateOf<TostIcerigi?>(null) }
     val gorunurluk = remember { Animatable(0f) }
-    val kayma = remember { Animatable(1f) }
     val hedef = durum.gorunen
     LaunchedEffect(hedef) {
         if (hedef != null) {
-            // Görünen (ya da sönmekte olan) fişin yerine yenisi gelirse fiş yerinde kalır, yalnız metni değişir: aşağıdan
-            // kayma yalnız ekranda tost yokken. Okuma, görünürlük yayı başlamadan.
-            val gizliydi = gorunurluk.value <= 0f
             cizilen = hedef
             launch { gorunurluk.animateTo(1f, hareket.yumusak(220)) }
-            launch {
-                if (!hareket.uzamsal) kayma.snapTo(0f)
-                else {
-                    if (gizliydi) kayma.snapTo(1f)
-                    kayma.animateTo(0f, hareket.kagit())
-                }
-            }
             // Süre adım adım sayılır (kare saatiyle aynı zaman): ekran giderse kalan süre bilinir.
             var kalan = hedef.sure ?: TostDurumu.sure(hedef.eylem != null, erisim)
             hedef.onKalan(kalan)
@@ -146,46 +131,52 @@ fun TostAlani(durum: TostDurumu, modifier: Modifier = Modifier, eylemEtkilesimi:
             }
             durum.kapat(hedef.no)
         } else {
-            gorunurluk.animateTo(0f, hareket.yumusak(160))
+            gorunurluk.animateTo(0f, hareket.yumusak(200))
             cizilen = null
         }
     }
     val t = cizilen ?: return
     // Sönen tost (artık görünen değil) dokunulmaz.
     val etkin = durum.gorunen?.no == t.no
-    val kose = Sahne.olcu.kose
     Box(modifier, contentAlignment = Alignment.Center) {
         Row(
             Modifier
                 .graphicsLayer {
                     alpha = gorunurluk.value.coerceIn(0f, 1f)
-                    translationY = kayma.value * with(yog) { 24.dp.toPx() }
-                    rotationZ = TOST_EGIMI
+                    translationY = (1f - gorunurluk.value) * with(d) { 12.dp.toPx() }
                 }
                 .widthIn(max = 480.dp)
                 .heightIn(min = 52.dp)
-                .kagitGolgesi(Sahne.olcu.golge3, kose)
-                .clip(kose)
-                .kagitDokusu(zemin = d.kagitKart, doku = 0.5f, kayma = kagitKaymasi(t.no))
-                .then(if (t.hata) Modifier.solKalemCizgisi(d.kirmiziKalem) else Modifier)
+                .clip(Sahne.olcu.hap)
+                .background(renk.murekkep)
                 .semantics { liveRegion = LiveRegionMode.Polite }
-                .padding(start = 18.dp, end = if (t.eylem != null) 6.dp else 18.dp),
+                .padding(start = 20.dp, end = if (t.eylem != null) 6.dp else 20.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Metin(
                 t.mesaj,
                 stil = Sahne.yazi.etiket,
-                renk = d.murekkep,
+                renk = renk.zemin,
                 satirSiniri = 2,
                 modifier = Modifier.weight(1f, fill = false).padding(vertical = 12.dp),
             )
             if (t.eylem != null) {
-                MetinBaglantisi(t.eylem, onClick = { durum.eylem(t.no) }, etkin = etkin, etkilesim = eylemEtkilesimi, modifier = Modifier.padding(end = 6.dp))
+                Box(
+                    Modifier
+                        .heightIn(min = 48.dp)
+                        .clip(Sahne.olcu.hap)
+                        .clickable(enabled = etkin, role = Role.Button) { durum.eylem(t.no) }
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Metin(
+                        t.eylem, stil = Sahne.yazi.etiket.copy(fontWeight = FontWeight.Bold),
+                        // Koyu temada tost açık zeminli: sarı vurgu orada okunmaz (≈1.4:1), koyu yazı kalın.
+                    renk = if (renk.koyu) renk.zemin else renk.vurgu, satirSiniri = 1,
+                )
+                }
             }
         }
     }
 }
-
-/** Tost fişinin eğimi (derece). */
-private const val TOST_EGIMI = -0.5f

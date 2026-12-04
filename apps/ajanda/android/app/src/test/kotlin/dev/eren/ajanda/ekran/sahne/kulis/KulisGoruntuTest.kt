@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
@@ -29,6 +31,9 @@ import dev.eren.ajanda.ekran.sahne.SahneKosucusu
 import dev.eren.ajanda.ekran.sahne.TELEFON
 import dev.eren.ajanda.ekran.sahne.TestEtkinligi
 import dev.eren.ajanda.ekran.sahne.kulis.halka.HALKA
+import dev.eren.ajanda.ekran.sahne.kulis.kaynak.LocalKaynakKapisi
+import dev.eren.ajanda.ekran.sahne.kulis.kaynak.PcOrnekleri
+import dev.eren.ajanda.ekran.sahne.kulis.kaynak.SahtePcKapisi
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import dev.eren.ajanda.ekran.sahne.tema.SahneHareket
@@ -77,8 +82,12 @@ class KulisGoruntuTest {
     ) {
         kural.mainClock.autoAdvance = false
         kural.setContent {
-            SahneTema(koyu = koyu, hareket = hareket) {
-                KulisSahnesi(hal, bugun, onKapat = {}, gun = gun, yuvalar = yuvalar, girisHareketi = giris, ipucu = ipucu)
+            // Kaynaklar bölümünün kapısı sabit (eşleşmemiş bilgisayar): tam sayfa cihazın kanal dosyasına ve G/Ç
+            // zamanlamasına bağlı kalmasın (gerçek kapı bilgisayar satırını saatten bağımsız bir anda getiriyordu).
+            CompositionLocalProvider(LocalKaynakKapisi provides remember { SahtePcKapisi(PcOrnekleri.eslesmedi) }) {
+                SahneTema(koyu = koyu, hareket = hareket) {
+                    KulisSahnesi(hal, bugun, onKapat = {}, gun = gun, yuvalar = yuvalar, girisHareketi = giris, ipucu = ipucu)
+                }
             }
         }
         ilerle(sonra)

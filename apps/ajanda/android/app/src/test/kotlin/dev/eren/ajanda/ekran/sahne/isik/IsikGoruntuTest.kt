@@ -24,15 +24,15 @@ import dev.eren.ajanda.ekran.kayit
 import dev.eren.ajanda.ekran.sahne.SahneKosucusu
 import dev.eren.ajanda.ekran.sahne.TELEFON
 import dev.eren.ajanda.ekran.sahne.TestEtkinligi
-import dev.eren.ajanda.ekran.sahne.bilesen.IsKarti
+import dev.eren.ajanda.ekran.sahne.bilesen.Levha
 import dev.eren.ajanda.ekran.sahne.bilesen.LevhaBoyu
 import dev.eren.ajanda.ekran.sahne.bilesen.TamamlaDugmesi
-import dev.eren.ajanda.ekran.sahne.bilesen.gravurYuvasiOnbellekli
-import dev.eren.ajanda.ekran.sahne.bilesen.kagitDokusu
+import dev.eren.ajanda.ekran.sahne.bilesen.cizimYuvasiOnbellekli
 import dev.eren.ajanda.ekran.sahne.bugun.BugunCekirdegi
 import dev.eren.ajanda.ekran.sahne.bugun.GUN
 import dev.eren.ajanda.ekran.sahne.bugun.sahteDepo
 import dev.eren.ajanda.ekran.sahne.ekranlar.BugunEkrani
+import dev.eren.ajanda.ekran.sahne.tema.LevhaRengi
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import dev.eren.ajanda.ekran.sahne.tema.SahneHareket
@@ -49,10 +49,10 @@ import java.time.ZonedDateTime
 
 /**
  * Işığın görüntüleri: günün altı anı (şafak, sabah, öğle, altın saat, alacakaranlık, gece) açık temada, üçü
- * koyu temada; mevsim farkı için Haziran'da 20:00; ışığı bağlı gerçek Bugün ekranı (iki an).
+ * koyu temada; mevsim farkı için Haziran'da 20:00; gerçek Bugün ekranının arkasında gök (iki an).
  *
- * "Vitrin", ışığın bağlandığı Bugün'ün önizlemesidir: kâğıt sayfa, başın altında [GunSeridi] (gök madalyonu ve
- * saat cetveli, DEFTER.md §6.2), altında kâğıt kartlar. Kartlar ve yazılar Sahne'nin kendi bileşenleridir.
+ * "Vitrin", ışığın bağlandığı Bugün'ün önizlemesidir: başın altında [GunSeridi], levhalarda [isikGolgesi],
+ * hepsi [IsikSahnesi] içinde. Levhalar ve yazılar Sahne'nin kendi bileşenleridir.
  *
  * Kaydet:  gradlew recordRoborazziDebug --tests "dev.eren.ajanda.ekran.sahne.isik.*"
  */
@@ -70,10 +70,10 @@ class IsikGoruntuTest {
     private val mart = LocalDate.of(2026, 3, 12)
 
     private val noktalar = listOf(
-        SeritNoktasi(LocalTime.of(9, 30)),
-        SeritNoktasi(LocalTime.of(14, 45)),
-        SeritNoktasi(LocalTime.of(15, 30)),
-        SeritNoktasi(LocalTime.of(17, 0)),
+        SeritNoktasi(LocalTime.of(9, 30), LevhaRengi.KUM),
+        SeritNoktasi(LocalTime.of(14, 45), LevhaRengi.KOBALT),
+        SeritNoktasi(LocalTime.of(15, 30), LevhaRengi.HARDAL),
+        SeritNoktasi(LocalTime.of(17, 0), LevhaRengi.PEMBE),
     )
 
     private class Bas(val tarih: String, val cumle: String, val alt: String)
@@ -82,7 +82,7 @@ class IsikGoruntuTest {
         val isik = gunIsigi(ZonedDateTime.of(tarih, LocalTime.parse(saat), tr))
         kural.setContent {
             SahneTema(hareket = SahneHareket.Tam) {
-                Box(Modifier.fillMaxSize().kagitDokusu()) {
+                Box(Modifier.fillMaxSize().background(Sahne.renk.zemin)) {
                     IsikSahnesi(isik, Modifier.fillMaxSize()) { Vitrin(isik, bas) }
                 }
             }
@@ -101,33 +101,33 @@ class IsikGoruntuTest {
                 Metin(bas.alt, stil = Sahne.yazi.govde, renk = Sahne.renk.soluk, modifier = Modifier.padding(top = 10.dp))
                 GunSeridi(isik, Modifier.padding(top = 18.dp), noktalar = noktalar)
             }
-            IsKarti(
-                "Arabayı yıkat", "14:45", LevhaBoyu.BUYUK, onAc = {},
-                cizim = gravurYuvasiOnbellekli("araba"),
-                modifier = Modifier.padding(top = 10.dp).fillMaxWidth(),
-                kose = { Daire("Arabayı yıkat") },
+            Levha(
+                "Arabayı yıkat", "14:45", LevhaRengi.KOBALT, LevhaBoyu.BUYUK, onAc = {},
+                cizim = cizimYuvasiOnbellekli("araba"),
+                modifier = Modifier.padding(top = 10.dp).fillMaxWidth().isikGolgesi(LevhaRengi.KOBALT),
+                kose = { Daire("Arabayı yıkat", LevhaRengi.KOBALT) },
             )
             // Bugün'ün mozaiği 1.5 ve üstü yazıda tek sütuna geçer; vitrin o ölçekte yan yana kare çizmez.
             if (LocalDensity.current.fontScale < 1.5f) Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                IsKarti(
-                    "Kargo teslimi", "Öğleden sonra", LevhaBoyu.KARE, onAc = {},
-                    cizim = gravurYuvasiOnbellekli("kargo"),
-                    modifier = Modifier.weight(1f),
-                    kose = { Daire("Kargo teslimi", 42) },
+                Levha(
+                    "Kargo teslimi", "Öğleden sonra", LevhaRengi.DOMATES, LevhaBoyu.KARE, onAc = {},
+                    cizim = cizimYuvasiOnbellekli("kargo"),
+                    modifier = Modifier.weight(1f).isikGolgesi(LevhaRengi.DOMATES),
+                    kose = { Daire("Kargo teslimi", LevhaRengi.DOMATES, 42) },
                 )
-                IsKarti(
-                    "Market alışverişi", "Akşam", LevhaBoyu.KARE, onAc = {},
-                    cizim = gravurYuvasiOnbellekli("market"),
-                    modifier = Modifier.weight(1f),
-                    kose = { Daire("Market alışverişi", 42) },
+                Levha(
+                    "Market alışverişi", "Akşam", LevhaRengi.HARDAL, LevhaBoyu.KARE, onAc = {},
+                    cizim = cizimYuvasiOnbellekli("market"),
+                    modifier = Modifier.weight(1f).isikGolgesi(LevhaRengi.HARDAL),
+                    kose = { Daire("Market alışverişi", LevhaRengi.HARDAL, 42) },
                 )
             }
         }
     }
 
     @Composable
-    private fun Daire(baslik: String, boyut: Int = 46) =
-        TamamlaDugmesi(false, baslik, onDegis = {}, oyukRengi = Sahne.defter.kagitKart, boyut = boyut.dp)
+    private fun Daire(baslik: String, renk: LevhaRengi, boyut: Int = 46) =
+        TamamlaDugmesi(false, baslik, onDegis = {}, oyukRengi = Sahne.levha(renk).zemin, boyut = boyut.dp)
 
     private val toplanti = Bas("Perşembe, 12 Mart", "Sırada ekip toplantısı var.", "2 saat sonra, 09:30")
     private val araba = Bas("Perşembe, 12 Mart", "Sırada arabayı yıkat var.", "2 saat sonra, 14:45")
@@ -174,8 +174,10 @@ class IsikGoruntuTest {
         val isik = gunIsigi(simdi)
         kural.setContent {
             SahneTema(hareket = SahneHareket.Tam) {
-                Box(Modifier.fillMaxSize().kagitDokusu()) {
-                    BugunEkrani(depo, GUN, onKayit = {}, onAyarlar = {}, isik = isik)
+                Box(Modifier.fillMaxSize().background(Sahne.renk.zemin)) {
+                    IsikSahnesi(isik, Modifier.fillMaxSize()) {
+                        BugunEkrani(depo, GUN, onKayit = {}, onAyarlar = {})
+                    }
                 }
             }
         }

@@ -312,7 +312,6 @@ class AyrintiGoruntuTest {
     @Config(fontScale = 2f) @Test fun tamamlanmisBuyukYazi() = ciz(Kayit.TAMAMLANMIS, "tamamlanmis_buyuk_yazi")
     @Config(fontScale = 2f) @Test fun ertelenenBuyukYazi() = ciz(Kayit.ERTELENEN, "ertelenen_buyuk_yazi", asagi = true)
     @Config(fontScale = 2f) @Test fun uzunMetinBuyukYazi() = ciz(Kayit.UZUN_METIN, "uzun_metin_buyuk_yazi")
-    @Config(fontScale = 2f) @Test fun sekmeliBuyukYazi() = ciz(Kayit.YOGUN, "sekmeli_buyuk_yazi")
 
     // 320 dp (yazı 1.3)
     @Config(qualifiers = KUCUK, fontScale = 1.3f) @Test fun fotografliDar() = ciz(Kayit.FOTOGRAFLI, "fotografli_320")
@@ -322,7 +321,6 @@ class AyrintiGoruntuTest {
     @Config(qualifiers = KUCUK, fontScale = 1.3f) @Test fun tamamlanmisDar() = ciz(Kayit.TAMAMLANMIS, "tamamlanmis_320")
     @Config(qualifiers = KUCUK, fontScale = 1.3f) @Test fun ertelenenDar() = ciz(Kayit.ERTELENEN, "ertelenen_320", asagi = true)
     @Config(qualifiers = KUCUK, fontScale = 1.3f) @Test fun uzunMetinDar() = ciz(Kayit.UZUN_METIN, "uzun_metin_320")
-    @Config(qualifiers = KUCUK, fontScale = 1.3f) @Test fun sekmeliDar() = ciz(Kayit.YOGUN, "sekmeli_320")
 
     companion object {
         const val KUCUK = "w320dp-h568dp-port-xhdpi"

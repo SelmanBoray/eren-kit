@@ -1,0 +1,1033 @@
+{
+ "surum": 1,
+ "aciklama": "Kodlama: kablodaki alanlar kablodaki gibi (base64 metin); özel anahtarlar ham 32 bayt skaler, base64 (CryptoKit rawRepresentation). 'hpke' bölümü CFRG vektör dosyasının alan adlarını ve onaltılık kodlamasını kullanır. SINAMA ANAHTARI: gerçek değildir, yalnız vektör içindir; türetimi 'eren-turne-test-anahtari-v1/<etiket>' girdili RFC 9180 DeriveKeyPair.",
+ "test_kimlikleri": [
+  {
+   "ad": "telefon",
+   "platform": "android",
+   "imza_ozel": "wQKmV17MsITFsnqkLWiv4SB8fa3Ahj6zRkjee1npXNE=",
+   "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==",
+   "kutu_ozel": "qiP1Gdjvxx2GE5jsSA5ojckH6aB7bPKFwzcJ7gqR4wA=",
+   "kutu_acik": "BHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=",
+   "bag_id": "734f1be3b478b53f906aa2f9873c7eba",
+   "kart": {
+    "v": 1,
+    "bag_id": "734f1be3b478b53f906aa2f9873c7eba",
+    "platform": "android",
+    "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==",
+    "kutu_acik": "BHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=",
+    "olusma_ms": 1795683600000,
+    "etiket": "Pixel 8",
+    "imza": "MEUCIQDiqGYOdonRTRqzmrHOrQqI/xX2KZgZ1DOcfDgk8Kr78gIgRgsMt8SROeoF859X/j8pRh5GPKR94eNtkWFKkdov15c="
+   }
+  },
+  {
+   "ad": "ipad",
+   "platform": "ios",
+   "imza_ozel": "nEPFBsZ1Md75TZ+6V43bRY3agpM823FrW9gFa6uXLso=",
+   "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEOQ+9wtDDvS6DwC4D1UyfDln6Y4Ppmdw3IIH5GWhHQA5VB/s0/j9IcRZ7bGQ581KZpp5MCjVv1rwJ+AFyAjbzHA==",
+   "kutu_ozel": "gd0tTb9nzeeqxAvHKvoImfNqf4N5dfqJ/z8heoOLlHY=",
+   "kutu_acik": "BCBGByoTK+N+FweddL0UXgXeDcXuAglHthPWd4ov1JSeareB5MwWVetSV1McGHekX6BmNBpMiDiz3lOuhY/0jOc=",
+   "bag_id": "24d20b564ef3255a1f97aab81ed1fd4e",
+   "kart": {
+    "v": 1,
+    "bag_id": "24d20b564ef3255a1f97aab81ed1fd4e",
+    "platform": "ios",
+    "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEOQ+9wtDDvS6DwC4D1UyfDln6Y4Ppmdw3IIH5GWhHQA5VB/s0/j9IcRZ7bGQ581KZpp5MCjVv1rwJ+AFyAjbzHA==",
+    "kutu_acik": "BCBGByoTK+N+FweddL0UXgXeDcXuAglHthPWd4ov1JSeareB5MwWVetSV1McGHekX6BmNBpMiDiz3lOuhY/0jOc=",
+    "olusma_ms": 1795683600000,
+    "etiket": "Çalışma iPad'i",
+    "imza": "MEUCIBBj0o5fbb0C9Nyhg70qrB0b66FBKZ0x2ShHph8fSKmiAiEAs6j11ZDoxH1JNAE1PjHoLZe42C/wgy0oCSkiaLNFucc="
+   }
+  },
+  {
+   "ad": "ipad-b",
+   "platform": "ios",
+   "imza_ozel": "KYN0yMOjSjHGz+/KRs/9JsvQYNMktzBh/0abMyjYgWI=",
+   "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEXVwN6eezktwqoZMvf/grtssQEa0rUNAPOnfIb92Ws7IqLFrf4z7Pkwmbz0V9mluSv5yGnREnSzHyBAuAs+3b9w==",
+   "kutu_ozel": "TkzkpiLr9iIC/rBsYV7yDLdBIPq+FiA9i8NA3ZerWeA=",
+   "kutu_acik": "BFdJzFr4M0hB0F8Q4cat0ZNeM4K32UPKj7g8ecJKY6rix61yOEouvSpv+eIDTPGceuwEG9RXMTo70YM4BeCiimE=",
+   "bag_id": "1083d6f3f1d2a92ac7f9066143431891",
+   "kart": {
+    "v": 1,
+    "bag_id": "1083d6f3f1d2a92ac7f9066143431891",
+    "platform": "ios",
+    "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEXVwN6eezktwqoZMvf/grtssQEa0rUNAPOnfIb92Ws7IqLFrf4z7Pkwmbz0V9mluSv5yGnREnSzHyBAuAs+3b9w==",
+    "kutu_acik": "BFdJzFr4M0hB0F8Q4cat0ZNeM4K32UPKj7g8ecJKY6rix61yOEouvSpv+eIDTPGceuwEG9RXMTo70YM4BeCiimE=",
+    "olusma_ms": 1795683600000,
+    "etiket": "Mutfak iPad'i",
+    "imza": "MEUCIQCRNZSIwGucjj3r5p1/5BXMl7xRHsOAFQh/7+oHPqte/QIgGEl1D1I01HVQgOg5xs4CQap/wA/zq4t/WtHuFk7ehVg="
+   }
+  },
+  {
+   "ad": "ipad-c",
+   "platform": "ios",
+   "imza_ozel": "J7sEQNWb+6mCcQHJUbrxmd1SiUvfSKodsBmxoj9G88c=",
+   "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEkYly/2r0vpWDDVehz/HzIHB+eWYxjt2HcRT4dcn+/Mcqi+C0yIALKttFnuKBMxvLYJNd4dojagW1Riqw84QSGA==",
+   "kutu_ozel": "OQN47QYtY6BmzIUZXQowpDJ7KRynRCw2hakgcM+LoTY=",
+   "kutu_acik": "BEZ3Job/aEWy66DoeYm4bT56uHnFTs9paZhugBLIr718Uzgmt5lmZMmqz4yI34roVMvOI36OMfKJH5R1s9Qiq4I=",
+   "bag_id": "7b526e08e647039bb7d9fa9b710da614",
+   "kart": {
+    "v": 1,
+    "bag_id": "7b526e08e647039bb7d9fa9b710da614",
+    "platform": "ios",
+    "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEkYly/2r0vpWDDVehz/HzIHB+eWYxjt2HcRT4dcn+/Mcqi+C0yIALKttFnuKBMxvLYJNd4dojagW1Riqw84QSGA==",
+    "kutu_acik": "BEZ3Job/aEWy66DoeYm4bT56uHnFTs9paZhugBLIr718Uzgmt5lmZMmqz4yI34roVMvOI36OMfKJH5R1s9Qiq4I=",
+    "olusma_ms": 1795683600000,
+    "imza": "MEUCIQDNVkdFBakp8tZecoyhCR3KytmL26sExUyc4KdMQ5N0bwIgCvgLzBXUEJbnwsL0pqCmBUCNvjYJ3vFj88w7BNiYXDw="
+   }
+  },
+  {
+   "ad": "yabanci",
+   "platform": "android",
+   "imza_ozel": "yZZtsoKEC47yJQRM+nuPMsHQ/Z1H+67md837lF8BDFw=",
+   "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEt97FyUuNX9h1+pQzmkX3cGO2cDCz3CzaEegVULj77r6lfpPSyCqjp4PwtKXljwTvQfkr9u/DNnJE8zC6P2n7ew==",
+   "kutu_ozel": "DwZAkdA6bM6DcFihukZkTlzNo/yYQxDdwCf0dhLgcbs=",
+   "kutu_acik": "BP4AH5cpVwfKiKq+IKNQXjiFAp9hwl5fVstr642pBd4ZA+edSTRs18AlLoljqS8CW9xsbflkWa2T8oxFf9MQxmo=",
+   "bag_id": "a47a0bfd5a1229753cea44c44b19fdc4",
+   "kart": {
+    "v": 1,
+    "bag_id": "a47a0bfd5a1229753cea44c44b19fdc4",
+    "platform": "android",
+    "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEt97FyUuNX9h1+pQzmkX3cGO2cDCz3CzaEegVULj77r6lfpPSyCqjp4PwtKXljwTvQfkr9u/DNnJE8zC6P2n7ew==",
+    "kutu_acik": "BP4AH5cpVwfKiKq+IKNQXjiFAp9hwl5fVstr642pBd4ZA+edSTRs18AlLoljqS8CW9xsbflkWa2T8oxFf9MQxmo=",
+    "olusma_ms": 1795683600000,
+    "etiket": "Tanınmayan",
+    "imza": "MEQCIAS11bdK9ilMS9qGM9U58cJ0kaIvvcYph6tfgutXbW+RAiBZYCyRpBTe+TifKvqmMPLTOh/4dFBkEUZczNIuKE7Gvw=="
+   }
+  }
+ ],
+ "pc": {
+  "ad": "pc",
+  "pc_spki": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEYUYe17n0TBJwtuMi1B7QjlTfI+L0sgNmflsNbRNogpNc9L0Jg/RaBWirhU4KYvHFUWEtseDzoZBHgCYD4x2Onw==",
+  "parmak_izi": "dd4643309fb6860270e48c8aaffdbe8c"
+ },
+ "bag_id": [
+  {
+   "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==",
+   "bag_id": "734f1be3b478b53f906aa2f9873c7eba"
+  },
+  {
+   "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEOQ+9wtDDvS6DwC4D1UyfDln6Y4Ppmdw3IIH5GWhHQA5VB/s0/j9IcRZ7bGQ581KZpp5MCjVv1rwJ+AFyAjbzHA==",
+   "bag_id": "24d20b564ef3255a1f97aab81ed1fd4e"
+  },
+  {
+   "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEXVwN6eezktwqoZMvf/grtssQEa0rUNAPOnfIb92Ws7IqLFrf4z7Pkwmbz0V9mluSv5yGnREnSzHyBAuAs+3b9w==",
+   "bag_id": "1083d6f3f1d2a92ac7f9066143431891"
+  },
+  {
+   "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEkYly/2r0vpWDDVehz/HzIHB+eWYxjt2HcRT4dcn+/Mcqi+C0yIALKttFnuKBMxvLYJNd4dojagW1Riqw84QSGA==",
+   "bag_id": "7b526e08e647039bb7d9fa9b710da614"
+  },
+  {
+   "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEt97FyUuNX9h1+pQzmkX3cGO2cDCz3CzaEegVULj77r6lfpPSyCqjp4PwtKXljwTvQfkr9u/DNnJE8zC6P2n7ew==",
+   "bag_id": "a47a0bfd5a1229753cea44c44b19fdc4"
+  }
+ ],
+ "kartlar": [
+  {
+   "ad": "telefon kartı",
+   "kart": {
+    "v": 1,
+    "bag_id": "734f1be3b478b53f906aa2f9873c7eba",
+    "platform": "android",
+    "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==",
+    "kutu_acik": "BHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=",
+    "olusma_ms": 1795683600000,
+    "etiket": "Pixel 8",
+    "imza": "MEUCIQDiqGYOdonRTRqzmrHOrQqI/xX2KZgZ1DOcfDgk8Kr78gIgRgsMt8SROeoF859X/j8pRh5GPKR94eNtkWFKkdov15c="
+   },
+   "gecerli": true
+  },
+  {
+   "ad": "iPad kartı",
+   "kart": {
+    "v": 1,
+    "bag_id": "24d20b564ef3255a1f97aab81ed1fd4e",
+    "platform": "ios",
+    "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEOQ+9wtDDvS6DwC4D1UyfDln6Y4Ppmdw3IIH5GWhHQA5VB/s0/j9IcRZ7bGQ581KZpp5MCjVv1rwJ+AFyAjbzHA==",
+    "kutu_acik": "BCBGByoTK+N+FweddL0UXgXeDcXuAglHthPWd4ov1JSeareB5MwWVetSV1McGHekX6BmNBpMiDiz3lOuhY/0jOc=",
+    "olusma_ms": 1795683600000,
+    "etiket": "Çalışma iPad'i",
+    "imza": "MEUCIBBj0o5fbb0C9Nyhg70qrB0b66FBKZ0x2ShHph8fSKmiAiEAs6j11ZDoxH1JNAE1PjHoLZe42C/wgy0oCSkiaLNFucc="
+   },
+   "gecerli": true
+  },
+  {
+   "ad": "etiketsiz kart",
+   "kart": {
+    "v": 1,
+    "bag_id": "7b526e08e647039bb7d9fa9b710da614",
+    "platform": "ios",
+    "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEkYly/2r0vpWDDVehz/HzIHB+eWYxjt2HcRT4dcn+/Mcqi+C0yIALKttFnuKBMxvLYJNd4dojagW1Riqw84QSGA==",
+    "kutu_acik": "BEZ3Job/aEWy66DoeYm4bT56uHnFTs9paZhugBLIr718Uzgmt5lmZMmqz4yI34roVMvOI36OMfKJH5R1s9Qiq4I=",
+    "olusma_ms": 1795683600000,
+    "imza": "MEUCIQDNVkdFBakp8tZecoyhCR3KytmL26sExUyc4KdMQ5N0bwIgCvgLzBXUEJbnwsL0pqCmBUCNvjYJ3vFj88w7BNiYXDw="
+   },
+   "gecerli": true
+  },
+  {
+   "ad": "v 2",
+   "kart": {
+    "v": 2,
+    "bag_id": "734f1be3b478b53f906aa2f9873c7eba",
+    "platform": "android",
+    "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==",
+    "kutu_acik": "BHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=",
+    "olusma_ms": 1795683600000,
+    "etiket": "Pixel 8",
+    "imza": "MEUCIQDiqGYOdonRTRqzmrHOrQqI/xX2KZgZ1DOcfDgk8Kr78gIgRgsMt8SROeoF859X/j8pRh5GPKR94eNtkWFKkdov15c="
+   },
+   "gecerli": false
+  },
+  {
+   "ad": "bilinmeyen alan",
+   "kart": {
+    "v": 1,
+    "bag_id": "734f1be3b478b53f906aa2f9873c7eba",
+    "platform": "android",
+    "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==",
+    "kutu_acik": "BHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=",
+    "olusma_ms": 1795683600000,
+    "etiket": "Pixel 8",
+    "imza": "MEUCIQDiqGYOdonRTRqzmrHOrQqI/xX2KZgZ1DOcfDgk8Kr78gIgRgsMt8SROeoF859X/j8pRh5GPKR94eNtkWFKkdov15c=",
+    "renk": "mavi"
+   },
+   "gecerli": false
+  },
+  {
+   "ad": "imza eksik",
+   "kart": {
+    "v": 1,
+    "bag_id": "734f1be3b478b53f906aa2f9873c7eba",
+    "platform": "android",
+    "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==",
+    "kutu_acik": "BHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=",
+    "olusma_ms": 1795683600000,
+    "etiket": "Pixel 8"
+   },
+   "gecerli": false
+  },
+  {
+   "ad": "bag_id başka kimliğin",
+   "kart": {
+    "v": 1,
+    "bag_id": "24d20b564ef3255a1f97aab81ed1fd4e",
+    "platform": "android",
+    "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==",
+    "kutu_acik": "BHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=",
+    "olusma_ms": 1795683600000,
+    "etiket": "Pixel 8",
+    "imza": "MEQCIFECiQ0xR4SGCgptyeohZ7eZ7YtfzcTP9HmjyUvJTW2FAiBYHA1H7khC1Zeu5ESVKESn/voU6rH/Fsf5zVzritDPLQ=="
+   },
+   "gecerli": false
+  },
+  {
+   "ad": "bag_id büyük harf",
+   "kart": {
+    "v": 1,
+    "bag_id": "734F1BE3B478B53F906AA2F9873C7EBA",
+    "platform": "android",
+    "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==",
+    "kutu_acik": "BHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=",
+    "olusma_ms": 1795683600000,
+    "etiket": "Pixel 8",
+    "imza": "MEUCIQDiqGYOdonRTRqzmrHOrQqI/xX2KZgZ1DOcfDgk8Kr78gIgRgsMt8SROeoF859X/j8pRh5GPKR94eNtkWFKkdov15c="
+   },
+   "gecerli": false
+  },
+  {
+   "ad": "platform tanınmıyor",
+   "kart": {
+    "v": 1,
+    "bag_id": "734f1be3b478b53f906aa2f9873c7eba",
+    "platform": "windows",
+    "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==",
+    "kutu_acik": "BHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=",
+    "olusma_ms": 1795683600000,
+    "etiket": "Pixel 8",
+    "imza": "MEYCIQCyGmRZNZa/qBSErCbkIeyMr2613SulgTDcE+hvXgfgbQIhAIP90baF4J4+i0n52TQJIasmC3PMwWvqx0mvGEnB/SUp"
+   },
+   "gecerli": false
+  },
+  {
+   "ad": "imza_acik başka anahtar (bag_id eski)",
+   "kart": {
+    "v": 1,
+    "bag_id": "734f1be3b478b53f906aa2f9873c7eba",
+    "platform": "android",
+    "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEOQ+9wtDDvS6DwC4D1UyfDln6Y4Ppmdw3IIH5GWhHQA5VB/s0/j9IcRZ7bGQ581KZpp5MCjVv1rwJ+AFyAjbzHA==",
+    "kutu_acik": "BHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=",
+    "olusma_ms": 1795683600000,
+    "etiket": "Pixel 8",
+    "imza": "MEUCIQDiqGYOdonRTRqzmrHOrQqI/xX2KZgZ1DOcfDgk8Kr78gIgRgsMt8SROeoF859X/j8pRh5GPKR94eNtkWFKkdov15c="
+   },
+   "gecerli": false
+  },
+  {
+   "ad": "imza_acik sıkıştırılmış SPKI",
+   "kart": {
+    "v": 1,
+    "bag_id": "734f1be3b478b53f906aa2f9873c7eba",
+    "platform": "android",
+    "imza_acik": "MDkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDIgAD5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDA=",
+    "kutu_acik": "BHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=",
+    "olusma_ms": 1795683600000,
+    "etiket": "Pixel 8",
+    "imza": "MEUCIQDiqGYOdonRTRqzmrHOrQqI/xX2KZgZ1DOcfDgk8Kr78gIgRgsMt8SROeoF859X/j8pRh5GPKR94eNtkWFKkdov15c="
+   },
+   "gecerli": false
+  },
+  {
+   "ad": "imza_acik eğri dışında (bag_id ondan türemiş)",
+   "kart": {
+    "v": 1,
+    "bag_id": "2d7d623f290b227d4d4a910f23c671f5",
+    "platform": "android",
+    "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNg==",
+    "kutu_acik": "BHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=",
+    "olusma_ms": 1795683600000,
+    "etiket": "Pixel 8",
+    "imza": "MEUCIFYB5ZOuy1aIqzZ7b4/QDj7kQxnXx9eC09s/uY2vVeXYAiEA10OSH1jkZU0ZaFzPvAR/XtqO7R2+ypRea4HkInIkQ8s="
+   },
+   "gecerli": false
+  },
+  {
+   "ad": "kutu_acik eğri dışında (imza yeniden)",
+   "kart": {
+    "v": 1,
+    "bag_id": "734f1be3b478b53f906aa2f9873c7eba",
+    "platform": "android",
+    "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==",
+    "kutu_acik": "BHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfY=",
+    "olusma_ms": 1795683600000,
+    "etiket": "Pixel 8",
+    "imza": "MEUCIQD4rEot8OoitgqomX4VaosJH0sRLaPNkeIETctDkpe42gIgesdyORMFHtvUTuWo3yZXe9xYPnLLof/vu7uDACzl5XU="
+   },
+   "gecerli": false
+  },
+  {
+   "ad": "kutu_acik 64 bayt",
+   "kart": {
+    "v": 1,
+    "bag_id": "734f1be3b478b53f906aa2f9873c7eba",
+    "platform": "android",
+    "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==",
+    "kutu_acik": "BHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImQ==",
+    "olusma_ms": 1795683600000,
+    "etiket": "Pixel 8",
+    "imza": "MEUCIGf8O1tMcrxom8CpL4LtLCgLRW8SPo/RKnIP7VxrQTL3AiEAyXfUxFBqymr2wnJar3c1l4IqHmyrH0Fo3T3SxX8Jezk="
+   },
+   "gecerli": false
+  },
+  {
+   "ad": "olusma_ms imzadan sonra değişmiş",
+   "kart": {
+    "v": 1,
+    "bag_id": "734f1be3b478b53f906aa2f9873c7eba",
+    "platform": "android",
+    "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==",
+    "kutu_acik": "BHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=",
+    "olusma_ms": 1795683600001,
+    "etiket": "Pixel 8",
+    "imza": "MEUCIQDiqGYOdonRTRqzmrHOrQqI/xX2KZgZ1DOcfDgk8Kr78gIgRgsMt8SROeoF859X/j8pRh5GPKR94eNtkWFKkdov15c="
+   },
+   "gecerli": false
+  },
+  {
+   "ad": "etiket imzadan sonra değişmiş",
+   "kart": {
+    "v": 1,
+    "bag_id": "734f1be3b478b53f906aa2f9873c7eba",
+    "platform": "android",
+    "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==",
+    "kutu_acik": "BHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=",
+    "olusma_ms": 1795683600000,
+    "etiket": "Pixel 9",
+    "imza": "MEUCIQDiqGYOdonRTRqzmrHOrQqI/xX2KZgZ1DOcfDgk8Kr78gIgRgsMt8SROeoF859X/j8pRh5GPKR94eNtkWFKkdov15c="
+   },
+   "gecerli": false
+  },
+  {
+   "ad": "etiket imzadan sonra silinmiş",
+   "kart": {
+    "v": 1,
+    "bag_id": "734f1be3b478b53f906aa2f9873c7eba",
+    "platform": "android",
+    "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==",
+    "kutu_acik": "BHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=",
+    "olusma_ms": 1795683600000,
+    "imza": "MEUCIQDiqGYOdonRTRqzmrHOrQqI/xX2KZgZ1DOcfDgk8Kr78gIgRgsMt8SROeoF859X/j8pRh5GPKR94eNtkWFKkdov15c="
+   },
+   "gecerli": false
+  },
+  {
+   "ad": "etiket imzadan sonra eklenmiş",
+   "kart": {
+    "v": 1,
+    "bag_id": "7b526e08e647039bb7d9fa9b710da614",
+    "platform": "ios",
+    "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEkYly/2r0vpWDDVehz/HzIHB+eWYxjt2HcRT4dcn+/Mcqi+C0yIALKttFnuKBMxvLYJNd4dojagW1Riqw84QSGA==",
+    "kutu_acik": "BEZ3Job/aEWy66DoeYm4bT56uHnFTs9paZhugBLIr718Uzgmt5lmZMmqz4yI34roVMvOI36OMfKJH5R1s9Qiq4I=",
+    "olusma_ms": 1795683600000,
+    "imza": "MEUCIQDNVkdFBakp8tZecoyhCR3KytmL26sExUyc4KdMQ5N0bwIgCvgLzBXUEJbnwsL0pqCmBUCNvjYJ3vFj88w7BNiYXDw=",
+    "etiket": "iPad"
+   },
+   "gecerli": false
+  },
+  {
+   "ad": "etiket boş (imza yeniden)",
+   "kart": {
+    "v": 1,
+    "bag_id": "734f1be3b478b53f906aa2f9873c7eba",
+    "platform": "android",
+    "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==",
+    "kutu_acik": "BHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=",
+    "olusma_ms": 1795683600000,
+    "etiket": "",
+    "imza": "MEUCIQC9QW9MSIbvihGf6nOk8kwEQ2E2PfmKh9nZQ3hkqULWXAIgEsdVU9g3lOhsiCULEHK4ZVNX7w5KWbxQP6TUdcfScJc="
+   },
+   "gecerli": false
+  },
+  {
+   "ad": "etiket satır sonu içeriyor (imza yeniden)",
+   "kart": {
+    "v": 1,
+    "bag_id": "734f1be3b478b53f906aa2f9873c7eba",
+    "platform": "android",
+    "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==",
+    "kutu_acik": "BHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=",
+    "olusma_ms": 1795683600000,
+    "etiket": "Pixel\n8",
+    "imza": "MEUCIAJuODUXuPPJizvime97KO+pJE/Yit3genAtOkEOvNWfAiEAvqrlzh22JvjTibPQulJ17j8x1IDMmvwX7wzHwl7oHc0="
+   },
+   "gecerli": false
+  },
+  {
+   "ad": "etiket 41 karakter (imza yeniden)",
+   "kart": {
+    "v": 1,
+    "bag_id": "734f1be3b478b53f906aa2f9873c7eba",
+    "platform": "android",
+    "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==",
+    "kutu_acik": "BHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=",
+    "olusma_ms": 1795683600000,
+    "etiket": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "imza": "MEYCIQCNU35VixdqdoHZY2sbT5kWCkUgEEVOkaVyEBV5Z0/+xwIhAMRfrgjnH9S3mV3WeJovANcFCvsEAHlH5McNWzZgSP3c"
+   },
+   "gecerli": false
+  },
+  {
+   "ad": "etiket 20 emoji = 40 UTF-16 birimi, 80 UTF-8 baytı (sınırda geçerli; imza yeniden)",
+   "kart": {
+    "v": 1,
+    "bag_id": "734f1be3b478b53f906aa2f9873c7eba",
+    "platform": "android",
+    "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==",
+    "kutu_acik": "BHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=",
+    "olusma_ms": 1795683600000,
+    "etiket": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+    "imza": "MEUCIQCfuoTtRnlb5gM6pvXMfuCYaJsCFaxuhOJiT8QsdYnCCwIgAcrmP33cE4tHygJAK2p3ojwjCHkJoOfRnDHFc45NRCo="
+   },
+   "gecerli": true
+  },
+  {
+   "ad": "etiket 21 emoji = 42 UTF-16 birimi (String.count 21 sayar; imza yeniden)",
+   "kart": {
+    "v": 1,
+    "bag_id": "734f1be3b478b53f906aa2f9873c7eba",
+    "platform": "android",
+    "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==",
+    "kutu_acik": "BHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=",
+    "olusma_ms": 1795683600000,
+    "etiket": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+    "imza": "MEUCIEPz3YVUc0rErviIruUzqhvp3Az9NICxaP3hYYkPvvS0AiEAnHjTGblLWGjp254vzH6Pu4rjiwMNdgdwx11VlItC1QU="
+   },
+   "gecerli": false
+  },
+  {
+   "ad": "imza başka anahtarla",
+   "kart": {
+    "v": 1,
+    "bag_id": "734f1be3b478b53f906aa2f9873c7eba",
+    "platform": "android",
+    "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==",
+    "kutu_acik": "BHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=",
+    "olusma_ms": 1795683600000,
+    "etiket": "Pixel 8",
+    "imza": "MEUCIACeh9o5EMI6wuLnLMRQBbY2FM+ygITBP1VX1etoY4rfAiEAk2UI1mfjzPUCiNhpQvkuZcI2VhkCUC5779qxaJ/LF4s="
+   },
+   "gecerli": false
+  },
+  {
+   "ad": "imza bozuk",
+   "kart": {
+    "v": 1,
+    "bag_id": "734f1be3b478b53f906aa2f9873c7eba",
+    "platform": "android",
+    "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==",
+    "kutu_acik": "BHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=",
+    "olusma_ms": 1795683600000,
+    "etiket": "Pixel 8",
+    "imza": "MEUCIQDiqGYOdonRTRqzmrHOrQqI/xX2KZgZ1DOcfDgk8Kr78gIgRgsMt8SROeoF859X/j8pRh5GPKR94eNtkWFKkdov15Y="
+   },
+   "gecerli": false
+  }
+ ],
+ "hpke": [
+  {
+   "ad": "zarf: telefon → iPad, gorunum (turne-zarf.json'un ilk örneği)",
+   "mode": 0,
+   "kem_id": 16,
+   "kdf_id": 1,
+   "aead_id": 2,
+   "skRm": "81dd2d4dbf67cde7aac40bc72afa0899f36a7f837975fa89ff3f217a838b9476",
+   "pkRm": "042046072a132be37e17079d74bd145e05de0dc5ee020947b613d6778a2fd4949e6ab781e4cc1655eb5257531c1877a45fa066341a4c8838b3de53ae858ff48ce7",
+   "skEm": "e2d9e41ea6976cd47412ed4ac8aa51c05e9879656cf175a13b760662daf46fd2",
+   "pkEm": "04d4e46a78b935d42612c761e573f59711ea0fec782ad33966bf6ea65604beb1de073b6183bd7b50e651ec88edb755de5f437f04c598b107f3ee281d3d201bfb93",
+   "enc": "04d4e46a78b935d42612c761e573f59711ea0fec782ad33966bf6ea65604beb1de073b6183bd7b50e651ec88edb755de5f437f04c598b107f3ee281d3d201bfb93",
+   "info": "6572656e2d7475726e652d7a6172662d76310a37333466316265336234373862353366393036616132663938373363376562610a32346432306235363465663332353561316639376161623831656431666434650a64373437316630333738633539313763366161303966373763633234353366610a31373936323834383030303030",
+   "aad": "",
+   "pt": "000001fe7b2276223a312c22747572223a22676f72756e756d222c2273697261223a34312c22797576615f616469223a226b756c69732f67756e2f323032362d31322d3032222c2273656d61223a226b756c69732d67756e2d31222c2275726574696d5f6d73223a313739363238343730303030302c22766572695f736f6e5f6d73223a313739363238343530303030302c22676f766465223a7b227461726968223a22323032362d31322d3032222c2264696c696d223a224575726f70652f497374616e62756c222c2274616d616d6c616e6469223a747275652c22626f73223a747275652c226261736c696b223a2242752067c3bc6e2069c3a7696e207665726920796f6b2e222c2270617261677261666c6172223a5b5d2c2268616c6b61223a7b226261735f6d73223a313739363135383830303030302c226269745f6d73223a313739363234353230303030302c2273696d64695f6d73223a6e756c6c2c22697a6c6572223a5b5d2c22656c5f616c6d616c6172223a5b5d2c2269736c6572223a5b5d2c2275796b756c6172223a5b5d2c226f64616b6c6172223a5b5d2c227361726a223a5b5d2c226164696d5f736161746c657269223a5b5d2c226b617073616d223a5b5d7d2c226b6f63616e6c6172223a5b5d2c22706c616e223a6e756c6c2c226b6164726f223a5b5d2c2272657065727475766172223a5b5d7d7d000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+   "ct": "6e1bd56c55713efee9a2e087986c25c9ef6ad3e288353003c4ac10c5ad6949660e8ab3870bfa590f3c908493648dbc4aa7ee7ea96f62a8629ec6e1aa4d6161e89ffbc8e900e5f70f2fed4afd01612df7ded153a8d09b7b8e329117d88c46e8314abedbcc378b9d648c36a538b78584836619f5d642f222057ada8eada7fc3c60932cd576f375c8702c328e662e6550ce715d8ef80dc2bd2b48edc58933bf97164f6134f6ab582284bab409aca4a5b9faa8e8928e2c69da84769a87c8e6b2cba66722fedb93ffd5cfe20ec56ea83b98e7548b42c4828ab983979d58bff52968da023e0479fb888a9e31c5583b1d5a0fcc0788d65f2cac00d366157cec91a4f67928fb967f0a220d3d361d4e1d29c2bbc55baab9b98483c93550b474b17fb9633b7f8a9198d2d4ea4c58c6d52d9502745e934f2bd6e81b7eb20d7f87c34774b803c72c75fd2e58561ef20c648db4191106ff1d952510ec575dc705c5360b44b9ef3e57bf9ec08b31f30b7632a1198e70cbbf32f622f19a077674b20e5240391433bc8dcf7a92fa2c0bb07382a4c89613ae7dec7264e3ab8eb160c2b7a0ede7eebe751e07b244e732cd39279ae1caf38635f50043dc8c85570eeaad8f5473d7541ac5cbb0ce7fb27b38e6c4d79e4ca2144cd2d38261c6425b82a8946f2c1ef7729e08f8182647999920ed661b947eb5a9efb87dbdf608ae2a48d3172ebcbebdc847714a9d84656c6ef8628ddd64497f2b04397f6986c278e7e80ea61f73688a904fe52bb20d64696ec6d2064d6f99e74c72e69662aca29342ae51e338e3a2490a816f904290b3404b3a79db73cbba06621ed14729586a188b1feaa003daeaec1dba0cf08877d93af8bc149c8bb9c96d38da845b9bf7883888c6079b0f4003264cfc89debbdea3d35a79d84b001aeeb786ab3bde1f57b1a61360a89eb4f42db25565331aefbcb0b22ac41b57fb580a436ccd84d8eb8aaf4134d3a612512a985942db7d681f1dbd4a630de539fe0576446739b8b9edef0954e68af9779c2ac9d071ee5cfa8e44a8be0f8aa75627521cb9624a5daca84b355b1f04b80bf2a8152f51b80ee5775396b5738e9b4404326a2a4908cba409de7daf3de414b7a3a26179a92e9ab376f8ec5fd9aba3ab3fea6f05cd103798ccfbd906fd1c3baaff19bfad7744816f6158c7cd0cf845a70afe65ab54c45e118527886a4f6490c33bd4cefbea0f15c761a6e49dff7539a76cea87da6068c2bda1cf34d2049e8012f8c8b0dd128f6e3fb54d2e9df697f4b80888f58eed2c9a0a27e583473cb0a89dedd1d54ef7b8103f4f61d2eab172d6de5d84877695186f6fc55874f166909c0119328eb6e91a2167a21771bbcad1b8bad2ccc80b16ea294d3738c29653a86bcc8a4ce6f697dacb98f0bfdd0d21fce7dc67b8b413213c55346067dc47e52fc09c83bd175421ca1fec8002fcb95e08b9acae9c05ff6539",
+   "dh": "f9d34ebc08d48dac0d9f184162320c7ab52fada6520755e4d111ba3f54ab9755",
+   "kem_context": "04d4e46a78b935d42612c761e573f59711ea0fec782ad33966bf6ea65604beb1de073b6183bd7b50e651ec88edb755de5f437f04c598b107f3ee281d3d201bfb93042046072a132be37e17079d74bd145e05de0dc5ee020947b613d6778a2fd4949e6ab781e4cc1655eb5257531c1877a45fa066341a4c8838b3de53ae858ff48ce7",
+   "eae_prk": "ab8e0602ce6bbd6b36d9c71332a52e00bb3b6d107380389f44114fc0f157b33b",
+   "shared_secret": "239598c78459fc660fc4ad3e4db7109f096d5762ce8dd751374671d4c14bbfa3",
+   "psk_id_hash": "8fc3aeb832490a4b5ab3e42023287db29a1f4bc7c222c0df228727b70a402112",
+   "info_hash": "fbf473cd812d083a028bb25cbe923bb420557a2a0b000877cc0cfe1503505bc6",
+   "key_schedule_context": "008fc3aeb832490a4b5ab3e42023287db29a1f4bc7c222c0df228727b70a402112fbf473cd812d083a028bb25cbe923bb420557a2a0b000877cc0cfe1503505bc6",
+   "secret": "772ab77861acb15a91f5bb08afbe43297fc7a2d6dfae9d3600251cfddd38c0a1",
+   "key": "fadf9fb449bfde5aa716747cacd6aac014809052cf530fba2e8455961dfd4749",
+   "base_nonce": "238079382edba14ad6131dcb",
+   "exporter_secret": "e139f33a96789b315f5903de14e5f45a84b77e47b93d448236e54e5afcd0f04a"
+  },
+  {
+   "ad": "kısa açık metin (çerçevesiz; yalnız HPKE)",
+   "mode": 0,
+   "kem_id": 16,
+   "kdf_id": 1,
+   "aead_id": 2,
+   "skRm": "aa23f519d8efc71d861398ec480e688dc907e9a07b6cf285c33709ee0a91e300",
+   "pkRm": "0477aadb26c8b970de9a43bd20f4e16ca24c626ce96976a47cce50aa85253093496ca9701ca54f9b16476c7c02bc2544c917a9664db7601a5e41a13d13964899f7",
+   "skEm": "ebfb114333646603e52d6a3ebf138909bdfae3aa0c9d5ee76d0212f50e765a87",
+   "pkEm": "0448574c7dfde4f483ec6a4e66b12fd0687297cb08273d46eb4cb0da77dba0ebbab5099641f31b91a3bfacaa624c9260a3b06a8524ac8ef66855dfded7b96dc6d1",
+   "enc": "0448574c7dfde4f483ec6a4e66b12fd0687297cb08273d46eb4cb0da77dba0ebbab5099641f31b91a3bfacaa624c9260a3b06a8524ac8ef66855dfded7b96dc6d1",
+   "info": "6572656e2d7475726e652d7a6172662d76310a32346432306235363465663332353561316639376161623831656431666434650a37333466316265336234373862353366393036616132663938373363376562610a34376665613164336632396437386635633665376532306333643038306661390a31373936323838343030303030",
+   "aad": "",
+   "pt": "4d6572686162612074656c65666f6e",
+   "ct": "55436ea314199eb69b64930c657f32d376c00158c569548fa42d146306fc77",
+   "dh": "d26298b5fd289bc0d904922fdc5372e0993bf28eb68401f191afbb2b4b8c853f",
+   "kem_context": "0448574c7dfde4f483ec6a4e66b12fd0687297cb08273d46eb4cb0da77dba0ebbab5099641f31b91a3bfacaa624c9260a3b06a8524ac8ef66855dfded7b96dc6d10477aadb26c8b970de9a43bd20f4e16ca24c626ce96976a47cce50aa85253093496ca9701ca54f9b16476c7c02bc2544c917a9664db7601a5e41a13d13964899f7",
+   "eae_prk": "dad43701dfe39bf5fb255d4e65c1535f5f9718c687858793eee35ca24524a8a0",
+   "shared_secret": "b413f102c2a6fa0f236151b0d2a4fb8c210c379b767e2a135e05ad57c174a70c",
+   "psk_id_hash": "8fc3aeb832490a4b5ab3e42023287db29a1f4bc7c222c0df228727b70a402112",
+   "info_hash": "09f3a6704803e8c7f57d41928f2dec625352d9487000a5c43f64883487778a87",
+   "key_schedule_context": "008fc3aeb832490a4b5ab3e42023287db29a1f4bc7c222c0df228727b70a40211209f3a6704803e8c7f57d41928f2dec625352d9487000a5c43f64883487778a87",
+   "secret": "687580778f4f75743e6d748b77c5c5d071b21d03852ef5d108f5edcb1f18351a",
+   "key": "7e8045f82482387486cc987b3b5c6ec23b67da9068898165ae1590986ac5276c",
+   "base_nonce": "de38e9cea339c977299c5caa",
+   "exporter_secret": "add65441299e1b8355c84e8322f8697386cd7246f8c4a3f14820507856248caa"
+  },
+  {
+   "ad": "enc'in X'i 0x00 ile başlıyor (65 bayt korunur)",
+   "mode": 0,
+   "kem_id": 16,
+   "kdf_id": 1,
+   "aead_id": 2,
+   "skRm": "aa23f519d8efc71d861398ec480e688dc907e9a07b6cf285c33709ee0a91e300",
+   "pkRm": "0477aadb26c8b970de9a43bd20f4e16ca24c626ce96976a47cce50aa85253093496ca9701ca54f9b16476c7c02bc2544c917a9664db7601a5e41a13d13964899f7",
+   "skEm": "694c5286ae0f1ad02e4955dd12d564c6fcbe628e1c22c8dcde1e7b36ed4cb6a2",
+   "pkEm": "04008aee9c0ccf9b017e8734548c9b840ccb543ffa7264a401f166b584ce79dda2be983ba71df95cfaa564af39e32522c2d02b19afca6b01ae8ce4cb2973836e9f",
+   "enc": "04008aee9c0ccf9b017e8734548c9b840ccb543ffa7264a401f166b584ce79dda2be983ba71df95cfaa564af39e32522c2d02b19afca6b01ae8ce4cb2973836e9f",
+   "info": "6572656e2d7475726e652d7a6172662d76310a32346432306235363465663332353561316639376161623831656431666434650a37333466316265336234373862353366393036616132663938373363376562610a34376665613164336632396437386635633665376532306333643038306661390a31373936323838343030303030",
+   "aad": "",
+   "pt": "4d6572686162612074656c65666f6e",
+   "ct": "0ce23ec073ce0992cf4511922201a3d6910266d421220834016ad0ae944752",
+   "dh": "ae73a9845302e107f78c723d5cc14f9036eca996239897f5285a95115984268b",
+   "kem_context": "04008aee9c0ccf9b017e8734548c9b840ccb543ffa7264a401f166b584ce79dda2be983ba71df95cfaa564af39e32522c2d02b19afca6b01ae8ce4cb2973836e9f0477aadb26c8b970de9a43bd20f4e16ca24c626ce96976a47cce50aa85253093496ca9701ca54f9b16476c7c02bc2544c917a9664db7601a5e41a13d13964899f7",
+   "eae_prk": "8e6e7c5465f076b1fd403218fdf5b88ff8ec210a663fe2f67674140275d62188",
+   "shared_secret": "1c1dbe6a04435ef383b770b122b3da2c890161fb0687381324e9e04e68f28d86",
+   "psk_id_hash": "8fc3aeb832490a4b5ab3e42023287db29a1f4bc7c222c0df228727b70a402112",
+   "info_hash": "09f3a6704803e8c7f57d41928f2dec625352d9487000a5c43f64883487778a87",
+   "key_schedule_context": "008fc3aeb832490a4b5ab3e42023287db29a1f4bc7c222c0df228727b70a40211209f3a6704803e8c7f57d41928f2dec625352d9487000a5c43f64883487778a87",
+   "secret": "38cb33a73fbb4f78dd3a9effaac9d4101a976f8432f0792d73e84cf482b68113",
+   "key": "58e1750f83cedde0983a3abd3360b7cbd1ba8ce922bee54549ad2a35c60dd257",
+   "base_nonce": "eb331fdbf439333b9edf44b8",
+   "exporter_secret": "6cec07bbe4d283ab73978a5ba1f77b72b16cea78c00b56f2591430223e24231e"
+  },
+  {
+   "ad": "dh 0x00 ile başlıyor (32 bayt korunur)",
+   "mode": 0,
+   "kem_id": 16,
+   "kdf_id": 1,
+   "aead_id": 2,
+   "skRm": "aa23f519d8efc71d861398ec480e688dc907e9a07b6cf285c33709ee0a91e300",
+   "pkRm": "0477aadb26c8b970de9a43bd20f4e16ca24c626ce96976a47cce50aa85253093496ca9701ca54f9b16476c7c02bc2544c917a9664db7601a5e41a13d13964899f7",
+   "skEm": "790ff3c40aa362affa5e0db004f10f7cac29f04e868cb42a38fd7327f61cbbf9",
+   "pkEm": "049187b789360d271b6ccfcb77089e77c2942c057a40f8f6246f7fc4c515efd6e57567e670158c262ccf22317d21cc99574be4720f53ef6fd8226127147d12c29b",
+   "enc": "049187b789360d271b6ccfcb77089e77c2942c057a40f8f6246f7fc4c515efd6e57567e670158c262ccf22317d21cc99574be4720f53ef6fd8226127147d12c29b",
+   "info": "6572656e2d7475726e652d7a6172662d76310a32346432306235363465663332353561316639376161623831656431666434650a37333466316265336234373862353366393036616132663938373363376562610a34376665613164336632396437386635633665376532306333643038306661390a31373936323838343030303030",
+   "aad": "",
+   "pt": "4d6572686162612074656c65666f6e",
+   "ct": "7f634baec6e1e3053860b767f153ec9bb3f5f0e2d14c17c77a678bef4c78e0",
+   "dh": "00054950d5a35424ce45aa2d632a0f5cfe3852d9c794a06011cc2ec96974a773",
+   "kem_context": "049187b789360d271b6ccfcb77089e77c2942c057a40f8f6246f7fc4c515efd6e57567e670158c262ccf22317d21cc99574be4720f53ef6fd8226127147d12c29b0477aadb26c8b970de9a43bd20f4e16ca24c626ce96976a47cce50aa85253093496ca9701ca54f9b16476c7c02bc2544c917a9664db7601a5e41a13d13964899f7",
+   "eae_prk": "f4f731e6c83fb8e08882221a2ae84cec1642b7f0e1bc55754f8f2601c0ae9f56",
+   "shared_secret": "61a9d0d9dab8aa4579ee8bbb96870ba07e8dace8e5172c29d95cf379add0d8ba",
+   "psk_id_hash": "8fc3aeb832490a4b5ab3e42023287db29a1f4bc7c222c0df228727b70a402112",
+   "info_hash": "09f3a6704803e8c7f57d41928f2dec625352d9487000a5c43f64883487778a87",
+   "key_schedule_context": "008fc3aeb832490a4b5ab3e42023287db29a1f4bc7c222c0df228727b70a40211209f3a6704803e8c7f57d41928f2dec625352d9487000a5c43f64883487778a87",
+   "secret": "8d790e762500b0f96095b39055dca49f40e0726118fb43c3f899bc61c4b187c6",
+   "key": "7acc17dd98043b54a332b927b2667787785d5d7789a0c6a9301d9357ea3d5d98",
+   "base_nonce": "6338d30468db70aa77fc7f56",
+   "exporter_secret": "4f16956d1feb6012f4f06576d61e8d5ffefd1f64c0b0e5e989dd883ecc9436e9"
+  }
+ ],
+ "hpke_acilmaz": [
+  {
+   "ad": "başka info",
+   "skRm": "aa23f519d8efc71d861398ec480e688dc907e9a07b6cf285c33709ee0a91e300",
+   "enc": "0448574c7dfde4f483ec6a4e66b12fd0687297cb08273d46eb4cb0da77dba0ebbab5099641f31b91a3bfacaa624c9260a3b06a8524ac8ef66855dfded7b96dc6d1",
+   "info": "6572656e2d7475726e652d7a6172662d76310a32346432306235363465663332353561316639376161623831656431666434650a37333466316265336234373862353366393036616132663938373363376562610a34376665613164336632396437386635633665376532306333643038306661390a31373936323838343030303031",
+   "aad": "",
+   "ct": "55436ea314199eb69b64930c657f32d376c00158c569548fa42d146306fc77"
+  },
+  {
+   "ad": "etiket bozuk",
+   "skRm": "aa23f519d8efc71d861398ec480e688dc907e9a07b6cf285c33709ee0a91e300",
+   "enc": "0448574c7dfde4f483ec6a4e66b12fd0687297cb08273d46eb4cb0da77dba0ebbab5099641f31b91a3bfacaa624c9260a3b06a8524ac8ef66855dfded7b96dc6d1",
+   "info": "6572656e2d7475726e652d7a6172662d76310a32346432306235363465663332353561316639376161623831656431666434650a37333466316265336234373862353366393036616132663938373363376562610a34376665613164336632396437386635633665376532306333643038306661390a31373936323838343030303030",
+   "aad": "",
+   "ct": "55436ea314199eb69b64930c657f32d376c00158c569548fa42d146306fc76"
+  },
+  {
+   "ad": "enc eğri dışında",
+   "skRm": "aa23f519d8efc71d861398ec480e688dc907e9a07b6cf285c33709ee0a91e300",
+   "enc": "0448574c7dfde4f483ec6a4e66b12fd0687297cb08273d46eb4cb0da77dba0ebbab5099641f31b91a3bfacaa624c9260a3b06a8524ac8ef66855dfded7b96dc6d0",
+   "info": "6572656e2d7475726e652d7a6172662d76310a32346432306235363465663332353561316639376161623831656431666434650a37333466316265336234373862353366393036616132663938373363376562610a34376665613164336632396437386635633665376532306333643038306661390a31373936323838343030303030",
+   "aad": "",
+   "ct": "55436ea314199eb69b64930c657f32d376c00158c569548fa42d146306fc77"
+  },
+  {
+   "ad": "başka alıcının özel anahtarı",
+   "skRm": "81dd2d4dbf67cde7aac40bc72afa0899f36a7f837975fa89ff3f217a838b9476",
+   "enc": "0448574c7dfde4f483ec6a4e66b12fd0687297cb08273d46eb4cb0da77dba0ebbab5099641f31b91a3bfacaa624c9260a3b06a8524ac8ef66855dfded7b96dc6d1",
+   "info": "6572656e2d7475726e652d7a6172662d76310a32346432306235363465663332353561316639376161623831656431666434650a37333466316265336234373862353366393036616132663938373363376562610a34376665613164336632396437386635633665376532306333643038306661390a31373936323838343030303030",
+   "aad": "",
+   "ct": "55436ea314199eb69b64930c657f32d376c00158c569548fa42d146306fc77"
+  },
+  {
+   "ad": "şifreli metin 15 bayt",
+   "skRm": "aa23f519d8efc71d861398ec480e688dc907e9a07b6cf285c33709ee0a91e300",
+   "enc": "0448574c7dfde4f483ec6a4e66b12fd0687297cb08273d46eb4cb0da77dba0ebbab5099641f31b91a3bfacaa624c9260a3b06a8524ac8ef66855dfded7b96dc6d1",
+   "info": "6572656e2d7475726e652d7a6172662d76310a32346432306235363465663332353561316639376161623831656431666434650a37333466316265336234373862353366393036616132663938373363376562610a34376665613164336632396437386635633665376532306333643038306661390a31373936323838343030303030",
+   "aad": "",
+   "ct": "55436ea314199eb69b64930c657f32"
+  }
+ ],
+ "cerceve": [
+  {
+   "ad": "boş J",
+   "p": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+   "gecerli": true,
+   "j": ""
+  },
+  {
+   "ad": "küçük içerik",
+   "p": "000000217b2276223a312c22747572223a22617972696c6d61222c2273697261223a34367d000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+   "gecerli": true,
+   "j": "7b2276223a312c22747572223a22617972696c6d61222c2273697261223a34367d"
+  },
+  {
+   "ad": "J 1 020 bayt, dolgusuz 1 024",
+   "p": "000003fc7b2276223a312c22747572223a2264697a696e222c2273697261223a34372c22797576616c6172223a5b7b22797576615f616469223a22657a6265722f7361796661222c2273697261223a34307d5d2c22646f6c6775223a227878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878227d",
+   "gecerli": true,
+   "j": "7b2276223a312c22747572223a2264697a696e222c2273697261223a34372c22797576616c6172223a5b7b22797576615f616469223a22657a6265722f7361796661222c2273697261223a34307d5d2c22646f6c6775223a227878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878227d"
+  },
+  {
+   "ad": "J 1 021 bayt, 2 048",
+   "p": "000003fd7b2276223a312c22747572223a2264697a696e222c2273697261223a34372c22797576616c6172223a5b7b22797576615f616469223a22657a6265722f7361796661222c2273697261223a34307d5d2c22646f6c6775223a22787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878227d000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+   "gecerli": true,
+   "j": "7b2276223a312c22747572223a2264697a696e222c2273697261223a34372c22797576616c6172223a5b7b22797576615f616469223a22657a6265722f7361796661222c2273697261223a34307d5d2c22646f6c6775223a22787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878227d"
+  },
+  {
+   "ad": "dolgu sıfır değil",
+   "p": "000000217b2276223a312c22747572223a22617972696c6d61222c2273697261223a34367d000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+   "gecerli": false
+  },
+  {
+   "ad": "len toplamı aşıyor",
+   "p": "000003fd7b2276223a312c22747572223a22617972696c6d61222c2273697261223a34367d000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+   "gecerli": false
+  },
+  {
+   "ad": "fazla dolgu",
+   "p": "000000217b2276223a312c22747572223a22617972696c6d61222c2273697261223a34367d00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+   "gecerli": false
+  },
+  {
+   "ad": "boy 1 024'ün katı değil",
+   "p": "000000217b2276223a312c22747572223a22617972696c6d61222c2273697261223a34367d000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+   "gecerli": false
+  },
+  {
+   "ad": "len en büyük bit set (işaretsiz okunmalı)",
+   "p": "800000007b2276223a312c22747572223a22617972696c6d61222c2273697261223a34367d000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+   "gecerli": false
+  }
+ ],
+ "kanit": [
+  {
+   "sir": "kM+6jq8skEVEPR5zRJriPA==",
+   "tid": "4416d8f70ee35ca4",
+   "tanitan_bag_id": "734f1be3b478b53f906aa2f9873c7eba",
+   "katilan_bag_id": "24d20b564ef3255a1f97aab81ed1fd4e",
+   "ileti": "eren-turne-tanisma-v1\n4416d8f70ee35ca4\n734f1be3b478b53f906aa2f9873c7eba\n24d20b564ef3255a1f97aab81ed1fd4e",
+   "kanit": "zVnLPtVNQD2q86WTATFm7tGLNy9MoC67V150aIwCBLM="
+  },
+  {
+   "sir": "AAAAAAAAAAAAAAAAAAAAAA==",
+   "tid": "0000000000000000",
+   "tanitan_bag_id": "734f1be3b478b53f906aa2f9873c7eba",
+   "katilan_bag_id": "1083d6f3f1d2a92ac7f9066143431891",
+   "ileti": "eren-turne-tanisma-v1\n0000000000000000\n734f1be3b478b53f906aa2f9873c7eba\n1083d6f3f1d2a92ac7f9066143431891",
+   "kanit": "IV7gRx5upfGIE+j1kNcOObnKShyXI+NI/ReX1zSO7Xo="
+  }
+ ],
+ "guvenlik_kodu": [
+  {
+   "ad": "telefon tanıtan, iPad katılan",
+   "tanitan": "734f1be3b478b53f906aa2f9873c7eba",
+   "katilan": "24d20b564ef3255a1f97aab81ed1fd4e",
+   "tid": "4416d8f70ee35ca4",
+   "n": "G3busboM/l2Rf5rouHMGcg==",
+   "ileti": "eren-turne-sas-v1\n734f1be3b478b53f906aa2f9873c7eba\n24d20b564ef3255a1f97aab81ed1fd4e\n4416d8f70ee35ca4\nG3busboM/l2Rf5rouHMGcg==",
+   "ozet": "e98ad002b6900d86d0a0e605ad49222ae255390a0cf6ce890e761d7b77d9e136",
+   "kod": "18188546",
+   "gosterim": "1818 8546"
+  },
+  {
+   "ad": "roller ters (YANLIŞ kullanım: başka kod çıkar)",
+   "tanitan": "24d20b564ef3255a1f97aab81ed1fd4e",
+   "katilan": "734f1be3b478b53f906aa2f9873c7eba",
+   "tid": "4416d8f70ee35ca4",
+   "n": "G3busboM/l2Rf5rouHMGcg==",
+   "ileti": "eren-turne-sas-v1\n24d20b564ef3255a1f97aab81ed1fd4e\n734f1be3b478b53f906aa2f9873c7eba\n4416d8f70ee35ca4\nG3busboM/l2Rf5rouHMGcg==",
+   "ozet": "1887c6a01208e492dfbba613ed13364a32c063bec5b4a2dd00d6e8e70f04252b",
+   "kod": "11551392",
+   "gosterim": "1155 1392"
+  },
+  {
+   "ad": "aynı çift, başka n (her tanışmada başka kod)",
+   "tanitan": "734f1be3b478b53f906aa2f9873c7eba",
+   "katilan": "24d20b564ef3255a1f97aab81ed1fd4e",
+   "tid": "4416d8f70ee35ca4",
+   "n": "AAAAAAAAAAAAAAAAAAAAAA==",
+   "ileti": "eren-turne-sas-v1\n734f1be3b478b53f906aa2f9873c7eba\n24d20b564ef3255a1f97aab81ed1fd4e\n4416d8f70ee35ca4\nAAAAAAAAAAAAAAAAAAAAAA==",
+   "ozet": "e6304f163c293de5408a84cbdab6bfd1ef73fc5247f62ecb903a6065bf5dd41c",
+   "kod": "61925654",
+   "gosterim": "6192 5654"
+  },
+  {
+   "ad": "başka çift",
+   "tanitan": "734f1be3b478b53f906aa2f9873c7eba",
+   "katilan": "1083d6f3f1d2a92ac7f9066143431891",
+   "tid": "0000000000000000",
+   "n": "G3busboM/l2Rf5rouHMGcg==",
+   "ileti": "eren-turne-sas-v1\n734f1be3b478b53f906aa2f9873c7eba\n1083d6f3f1d2a92ac7f9066143431891\n0000000000000000\nG3busboM/l2Rf5rouHMGcg==",
+   "ozet": "084cfb4c1dddc71f81a960a85e18584d06888527267e0c3482aebd6fc3da59a2",
+   "kod": "39262796",
+   "gosterim": "3926 2796"
+  }
+ ],
+ "yuva": [
+  {
+   "tuz": "dDgpv76jE5Pb80xu46x4jUE1U30eoNYQ8ZhW9DgulI0=",
+   "alici": "24d20b564ef3255a1f97aab81ed1fd4e",
+   "yuva_adi": "kulis/gun/2026-12-02",
+   "ileti": "eren-turne-yuva-v1\n24d20b564ef3255a1f97aab81ed1fd4e\nkulis/gun/2026-12-02",
+   "yuva": "55a731f7069f8d68b872a88ac7dd2d0f"
+  },
+  {
+   "tuz": "dDgpv76jE5Pb80xu46x4jUE1U30eoNYQ8ZhW9DgulI0=",
+   "alici": "24d20b564ef3255a1f97aab81ed1fd4e",
+   "yuva_adi": "kulis/genel",
+   "ileti": "eren-turne-yuva-v1\n24d20b564ef3255a1f97aab81ed1fd4e\nkulis/genel",
+   "yuva": "bd290da1859a0f5d833b2940a2c4672a"
+  },
+  {
+   "tuz": "dDgpv76jE5Pb80xu46x4jUE1U30eoNYQ8ZhW9DgulI0=",
+   "alici": "24d20b564ef3255a1f97aab81ed1fd4e",
+   "yuva_adi": "ezber/sayfa",
+   "ileti": "eren-turne-yuva-v1\n24d20b564ef3255a1f97aab81ed1fd4e\nezber/sayfa",
+   "yuva": "fd3c6fadb40a28fbf816c565b410c4de"
+  },
+  {
+   "tuz": "dDgpv76jE5Pb80xu46x4jUE1U30eoNYQ8ZhW9DgulI0=",
+   "alici": "24d20b564ef3255a1f97aab81ed1fd4e",
+   "yuva_adi": "dizin",
+   "ileti": "eren-turne-yuva-v1\n24d20b564ef3255a1f97aab81ed1fd4e\ndizin",
+   "yuva": "4ceca8c851f36e1458d4a3d5e8ff7965"
+  },
+  {
+   "tuz": "dDgpv76jE5Pb80xu46x4jUE1U30eoNYQ8ZhW9DgulI0=",
+   "alici": "24d20b564ef3255a1f97aab81ed1fd4e",
+   "yuva_adi": "tek/b30cefeec4811d6143b80892fbaa983d",
+   "ileti": "eren-turne-yuva-v1\n24d20b564ef3255a1f97aab81ed1fd4e\ntek/b30cefeec4811d6143b80892fbaa983d",
+   "yuva": "6c9c70a1219f7669ec57b880ee7239dc"
+  }
+ ],
+ "imza_metinleri": {
+  "kart": [
+   {
+    "girdi": {
+     "bag_id": "24d20b564ef3255a1f97aab81ed1fd4e",
+     "platform": "ios",
+     "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEOQ+9wtDDvS6DwC4D1UyfDln6Y4Ppmdw3IIH5GWhHQA5VB/s0/j9IcRZ7bGQ581KZpp5MCjVv1rwJ+AFyAjbzHA==",
+     "kutu_acik": "BCBGByoTK+N+FweddL0UXgXeDcXuAglHthPWd4ov1JSeareB5MwWVetSV1McGHekX6BmNBpMiDiz3lOuhY/0jOc=",
+     "olusma_ms": 1795683600000,
+     "etiket": "Çalışma iPad'i"
+    },
+    "metin": "eren-turne-kart-v1\n24d20b564ef3255a1f97aab81ed1fd4e\nios\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEOQ+9wtDDvS6DwC4D1UyfDln6Y4Ppmdw3IIH5GWhHQA5VB/s0/j9IcRZ7bGQ581KZpp5MCjVv1rwJ+AFyAjbzHA==\nBCBGByoTK+N+FweddL0UXgXeDcXuAglHthPWd4ov1JSeareB5MwWVetSV1McGHekX6BmNBpMiDiz3lOuhY/0jOc=\n1795683600000\nÇalışma iPad'i"
+   },
+   {
+    "girdi": {
+     "bag_id": "7b526e08e647039bb7d9fa9b710da614",
+     "platform": "ios",
+     "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEkYly/2r0vpWDDVehz/HzIHB+eWYxjt2HcRT4dcn+/Mcqi+C0yIALKttFnuKBMxvLYJNd4dojagW1Riqw84QSGA==",
+     "kutu_acik": "BEZ3Job/aEWy66DoeYm4bT56uHnFTs9paZhugBLIr718Uzgmt5lmZMmqz4yI34roVMvOI36OMfKJH5R1s9Qiq4I=",
+     "olusma_ms": 1795683600000
+    },
+    "metin": "eren-turne-kart-v1\n7b526e08e647039bb7d9fa9b710da614\nios\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEkYly/2r0vpWDDVehz/HzIHB+eWYxjt2HcRT4dcn+/Mcqi+C0yIALKttFnuKBMxvLYJNd4dojagW1Riqw84QSGA==\nBEZ3Job/aEWy66DoeYm4bT56uHnFTs9paZhugBLIr718Uzgmt5lmZMmqz4yI34roVMvOI36OMfKJH5R1s9Qiq4I=\n1795683600000\n"
+   }
+  ],
+  "zarf_info": [
+   {
+    "girdi": {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "alici": "24d20b564ef3255a1f97aab81ed1fd4e",
+     "zarf_id": "d7471f0378c5917c6aa09f77cc2453fa",
+     "olusma_ms": 1796284800000
+    },
+    "metin": "eren-turne-zarf-v1\n734f1be3b478b53f906aa2f9873c7eba\n24d20b564ef3255a1f97aab81ed1fd4e\nd7471f0378c5917c6aa09f77cc2453fa\n1796284800000",
+    "info": "6572656e2d7475726e652d7a6172662d76310a37333466316265336234373862353366393036616132663938373363376562610a32346432306235363465663332353561316639376161623831656431666434650a64373437316630333738633539313763366161303966373763633234353366610a31373936323834383030303030"
+   }
+  ],
+  "zarf_imza": [
+   {
+    "girdi": {
+     "gonderen": "734f1be3b478b53f906aa2f9873c7eba",
+     "alici": "24d20b564ef3255a1f97aab81ed1fd4e",
+     "zarf_id": "d7471f0378c5917c6aa09f77cc2453fa",
+     "olusma_ms": 1796284800000,
+     "enc": "BNTkani5NdQmEsdh5XP1lxHqD+x4KtM5Zr9uplYEvrHeBzthg717UOZR7Ijtt1XeX0N/BMWYsQfz7igdPSAb+5M=",
+     "sifreli_sha256": "2f3849aa98d33f4e1eb7840e1060f7a183d1e6d53c6c7d9da55deca0b439be4d"
+    },
+    "metin": "eren-turne-zarf-imza-v1\n734f1be3b478b53f906aa2f9873c7eba\n24d20b564ef3255a1f97aab81ed1fd4e\nd7471f0378c5917c6aa09f77cc2453fa\n1796284800000\nBNTkani5NdQmEsdh5XP1lxHqD+x4KtM5Zr9uplYEvrHeBzthg717UOZR7Ijtt1XeX0N/BMWYsQfz7igdPSAb+5M=\n2f3849aa98d33f4e1eb7840e1060f7a183d1e6d53c6c7d9da55deca0b439be4d"
+   }
+  ],
+  "vestiyer_kimlik": [
+   {
+    "girdi": {
+     "rol": "cihaz",
+     "device_id": "ipad-cihaz-01",
+     "client_nonce": "UpcgzalnwD9vcy5Pq/9BGgV8R+JWIFIpLMuAyaRZEVc=",
+     "server_nonce": "V5LbdjMHoOx8kPQqjw9ZkNQgzLfof8GnMQEzQe/CFD8="
+    },
+    "metin": "eren-vestiyer-auth-v1\ncihaz\nkanal:vestiyer\nkapsam:ajanda\nipad-cihaz-01\nUpcgzalnwD9vcy5Pq/9BGgV8R+JWIFIpLMuAyaRZEVc=\nV5LbdjMHoOx8kPQqjw9ZkNQgzLfof8GnMQEzQe/CFD8="
+   },
+   {
+    "girdi": {
+     "rol": "pc",
+     "device_id": "ipad-cihaz-01",
+     "client_nonce": "UpcgzalnwD9vcy5Pq/9BGgV8R+JWIFIpLMuAyaRZEVc=",
+     "server_nonce": "V5LbdjMHoOx8kPQqjw9ZkNQgzLfof8GnMQEzQe/CFD8="
+    },
+    "metin": "eren-vestiyer-auth-v1\npc\nkanal:vestiyer\nkapsam:ajanda\nipad-cihaz-01\nUpcgzalnwD9vcy5Pq/9BGgV8R+JWIFIpLMuAyaRZEVc=\nV5LbdjMHoOx8kPQqjw9ZkNQgzLfof8GnMQEzQe/CFD8="
+   }
+  ],
+  "vestiyer_bag": [
+   {
+    "girdi": {
+     "device_id": "ipad-cihaz-01",
+     "client_nonce": "UpcgzalnwD9vcy5Pq/9BGgV8R+JWIFIpLMuAyaRZEVc=",
+     "server_nonce": "V5LbdjMHoOx8kPQqjw9ZkNQgzLfof8GnMQEzQe/CFD8=",
+     "bag_id": "24d20b564ef3255a1f97aab81ed1fd4e"
+    },
+    "metin": "eren-vestiyer-bag-v1\nipad-cihaz-01\n24d20b564ef3255a1f97aab81ed1fd4e\nUpcgzalnwD9vcy5Pq/9BGgV8R+JWIFIpLMuAyaRZEVc=\nV5LbdjMHoOx8kPQqjw9ZkNQgzLfof8GnMQEzQe/CFD8="
+   }
+  ]
+ },
+ "imzalar": [
+  {
+   "ad": "telefon kartı imzası",
+   "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==",
+   "metin": "eren-turne-kart-v1\n734f1be3b478b53f906aa2f9873c7eba\nandroid\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==\nBHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=\n1795683600000\nPixel 8",
+   "imza": "MEUCIQDiqGYOdonRTRqzmrHOrQqI/xX2KZgZ1DOcfDgk8Kr78gIgRgsMt8SROeoF859X/j8pRh5GPKR94eNtkWFKkdov15c=",
+   "gecerli": true,
+   "yuksek_s": false
+  },
+  {
+   "ad": "aynı imzanın öbür S hâli (yüksek ya da düşük S kabul edilir)",
+   "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==",
+   "metin": "eren-turne-kart-v1\n734f1be3b478b53f906aa2f9873c7eba\nandroid\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==\nBHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=\n1795683600000\nPixel 8",
+   "imza": "MEYCIQDiqGYOdonRTRqzmrHOrQqI/xX2KZgZ1DOcfDgk8Kr78gIhALn080c7bsYW+gxgqAHA1rmeoL4JKTW7F2JYgDEiM026",
+   "gecerli": true,
+   "yuksek_s": true
+  },
+  {
+   "ad": "zarf imzası",
+   "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==",
+   "metin": "eren-turne-zarf-imza-v1\n734f1be3b478b53f906aa2f9873c7eba\n24d20b564ef3255a1f97aab81ed1fd4e\nd7471f0378c5917c6aa09f77cc2453fa\n1796284800000\nBNTkani5NdQmEsdh5XP1lxHqD+x4KtM5Zr9uplYEvrHeBzthg717UOZR7Ijtt1XeX0N/BMWYsQfz7igdPSAb+5M=\n2f3849aa98d33f4e1eb7840e1060f7a183d1e6d53c6c7d9da55deca0b439be4d",
+   "imza": "MEUCIQDbtRyIqPS4dGA1s3NwHnxQyOiFb1QMn3dOM976KJh44AIgWdnNA+kUmX0FJucMe2cus0+Q8rbSuN38dqT1uARO6Yw=",
+   "gecerli": true,
+   "yuksek_s": false
+  },
+  {
+   "ad": "başka metin",
+   "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==",
+   "metin": "eren-turne-kart-v1\n734f1be3b478b53f906aa2f9873c7eba\nandroid\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==\nBHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=\n1795683600000\nPixel 8x",
+   "imza": "MEUCIQDiqGYOdonRTRqzmrHOrQqI/xX2KZgZ1DOcfDgk8Kr78gIgRgsMt8SROeoF859X/j8pRh5GPKR94eNtkWFKkdov15c=",
+   "gecerli": false,
+   "yuksek_s": false
+  },
+  {
+   "ad": "başka anahtar",
+   "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEOQ+9wtDDvS6DwC4D1UyfDln6Y4Ppmdw3IIH5GWhHQA5VB/s0/j9IcRZ7bGQ581KZpp5MCjVv1rwJ+AFyAjbzHA==",
+   "metin": "eren-turne-kart-v1\n734f1be3b478b53f906aa2f9873c7eba\nandroid\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==\nBHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=\n1795683600000\nPixel 8",
+   "imza": "MEUCIQDiqGYOdonRTRqzmrHOrQqI/xX2KZgZ1DOcfDgk8Kr78gIgRgsMt8SROeoF859X/j8pRh5GPKR94eNtkWFKkdov15c=",
+   "gecerli": false,
+   "yuksek_s": false
+  },
+  {
+   "ad": "r ile s yer değiştirmiş",
+   "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==",
+   "metin": "eren-turne-kart-v1\n734f1be3b478b53f906aa2f9873c7eba\nandroid\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==\nBHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=\n1795683600000\nPixel 8",
+   "imza": "MEUCIEYLDLfEkTnqBfOfV/4/KUYeRjykfeHjbZFhSpHaL9eXAiEA4qhmDnaJ0U0as5qxzq0KiP8V9imYGdQznHw4JPCq+/I=",
+   "gecerli": false,
+   "yuksek_s": true
+  },
+  {
+   "ad": "ham r‖s, 64 bayt (CryptoKit rawRepresentation / Java P1363): DER değil",
+   "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==",
+   "metin": "eren-turne-kart-v1\n734f1be3b478b53f906aa2f9873c7eba\nandroid\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==\nBHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=\n1795683600000\nPixel 8",
+   "imza": "4qhmDnaJ0U0as5qxzq0KiP8V9imYGdQznHw4JPCq+/JGCwy3xJE56gXzn1f+PylGHkY8pH3h422RYUqR2i/Xlw==",
+   "gecerli": false
+  },
+  {
+   "ad": "r'nin başında fazladan 0x00 (kanonik olmayan DER)",
+   "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==",
+   "metin": "eren-turne-kart-v1\n734f1be3b478b53f906aa2f9873c7eba\nandroid\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==\nBHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=\n1795683600000\nPixel 8",
+   "imza": "MEYCIgAA4qhmDnaJ0U0as5qxzq0KiP8V9imYGdQznHw4JPCq+/ICIEYLDLfEkTnqBfOfV/4/KUYeRjykfeHjbZFhSpHaL9eX",
+   "gecerli": false
+  },
+  {
+   "ad": "SEQUENCE boyu uzun biçimde (0x30 0x81 ..)",
+   "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==",
+   "metin": "eren-turne-kart-v1\n734f1be3b478b53f906aa2f9873c7eba\nandroid\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==\nBHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=\n1795683600000\nPixel 8",
+   "imza": "MIFFAiEA4qhmDnaJ0U0as5qxzq0KiP8V9imYGdQznHw4JPCq+/ICIEYLDLfEkTnqBfOfV/4/KUYeRjykfeHjbZFhSpHaL9eX",
+   "gecerli": false
+  },
+  {
+   "ad": "DER'den sonra fazladan bayt",
+   "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==",
+   "metin": "eren-turne-kart-v1\n734f1be3b478b53f906aa2f9873c7eba\nandroid\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==\nBHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=\n1795683600000\nPixel 8",
+   "imza": "MEUCIQDiqGYOdonRTRqzmrHOrQqI/xX2KZgZ1DOcfDgk8Kr78gIgRgsMt8SROeoF859X/j8pRh5GPKR94eNtkWFKkdov15cA",
+   "gecerli": false
+  },
+  {
+   "ad": "r = 0, s = 0 (CVE-2022-21449)",
+   "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==",
+   "metin": "eren-turne-kart-v1\n734f1be3b478b53f906aa2f9873c7eba\nandroid\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==\nBHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=\n1795683600000\nPixel 8",
+   "imza": "MAYCAQACAQA=",
+   "gecerli": false
+  },
+  {
+   "ad": "s = n (aralık dışı)",
+   "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==",
+   "metin": "eren-turne-kart-v1\n734f1be3b478b53f906aa2f9873c7eba\nandroid\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==\nBHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=\n1795683600000\nPixel 8",
+   "imza": "MEYCIQDiqGYOdonRTRqzmrHOrQqI/xX2KZgZ1DOcfDgk8Kr78gIhAP////8AAAAA//////////+85vqtpxeehPO5ysL8YyVR",
+   "gecerli": false
+  },
+  {
+   "ad": "s = s + n (aynı s mod n, aralık dışı)",
+   "imza_acik": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==",
+   "metin": "eren-turne-kart-v1\n734f1be3b478b53f906aa2f9873c7eba\nandroid\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5FLdvC3uFGKWy3OHgD7qr+FkabGPZ+W5uMj39nHsmDDmKXwSZOyE/9dVFJNWHWbXh2tAMHxiPkeET5U26JDSNw==\nBHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=\n1795683600000\nPixel 8",
+   "imza": "MEYCIQDiqGYOdonRTRqzmrHOrQqI/xX2KZgZ1DOcfDgk8Kr78gIhAUYLDLbEkTnrBfOfV/4/KUXbLTdSJPmB8oUbFVTWkvzo",
+   "gecerli": false
+  }
+ ],
+ "noktalar": [
+  {
+   "ad": "telefon kutu açığı",
+   "nokta": "BHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=",
+   "gecerli": true
+  },
+  {
+   "ad": "y'nin son biti çevrilmiş",
+   "nokta": "BHeq2ybIuXDemkO9IPThbKJMYmzpaXakfM5QqoUlMJNJbKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfY=",
+   "gecerli": false
+  },
+  {
+   "ad": "x = p (alan dışı)",
+   "nokta": "BP////8AAAABAAAAAAAAAAAAAAAA////////////////bKlwHKVPmxZHbHwCvCVEyRepZk23YBpeQaE9E5ZImfc=",
+   "gecerli": false
+  },
+  {
+   "ad": "sıfır nokta",
+   "nokta": "BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+   "gecerli": false
+  }
+ ],
+ "base64": [
+  {
+   "metin": "",
+   "gecerli": true,
+   "hex": ""
+  },
+  {
+   "metin": "AAEC",
+   "gecerli": true,
+   "hex": "000102"
+  },
+  {
+   "metin": "AAE=",
+   "gecerli": true,
+   "hex": "0001"
+  },
+  {
+   "metin": "AA==",
+   "gecerli": true,
+   "hex": "00"
+  },
+  {
+   "metin": "AAF=",
+   "gecerli": false
+  },
+  {
+   "metin": "AB==",
+   "gecerli": false
+  },
+  {
+   "metin": "AAE",
+   "gecerli": false
+  },
+  {
+   "metin": "AA E=",
+   "gecerli": false
+  },
+  {
+   "metin": "AAE=\n",
+   "gecerli": false
+  },
+  {
+   "metin": "-_8=",
+   "gecerli": false
+  },
+  {
+   "metin": "AA=A",
+   "gecerli": false
+  }
+ ]
+}

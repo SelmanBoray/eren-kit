@@ -65,10 +65,11 @@ import dev.eren.ajanda.ekran.sahne.kulis.KulisDugmesi
 import dev.eren.ajanda.ekran.sahne.kulis.KulisGorselleri
 import dev.eren.ajanda.ekran.sahne.kulis.KulisKose
 import dev.eren.ajanda.ekran.sahne.kulis.KulisMetin
+import dev.eren.ajanda.ekran.sahne.tema.kagit
+import dev.eren.ajanda.ekran.sahne.tema.kagitHizli
+import dev.eren.ajanda.ekran.sahne.tema.kulisRenk
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
-import dev.eren.ajanda.ekran.sahne.tema.kagit
-import dev.eren.ajanda.ekran.sahne.tema.kulisRenk
 import dev.eren.ajanda.gozlem.Kaynak
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -91,8 +92,8 @@ internal fun gravuru(k: Kaynak): Int = when (k) {
     Kaynak.MEDYA -> KulisGorselleri.SUFLER
     // Bildirimlerin kendi gravürü henüz yok: suflör gravürü.
     Kaynak.BILDIRIM -> KulisGorselleri.SUFLER
-    // PC satırının gravürü K5b'de seçilir; şimdilik nötr.
-    Kaynak.PC -> KulisGorselleri.SUFLER
+    // Bilgisayar kullanımı da "nerede ne kadar kaldın"dır: telefon kullanımının saat gravürü (yeni gravür yok).
+    Kaynak.PC -> KulisGorselleri.KAYNAK_SAAT
 }
 
 /**
@@ -113,16 +114,17 @@ internal fun KaynakKarti(
     onGeriAl: () -> Unit,
     onAltAnahtar: (Boolean) -> Unit = {},
     onIkinciDugme: () -> Unit = {},
+    girisOynasin: Boolean = true,
 ) {
     val r = Sahne.kulisRenk
     val y = Sahne.kulisYazi
     val h = Sahne.hareket
     val k = satir.kaynak
     var oynadi by rememberSaveable(k) { mutableStateOf(false) }
-    val giris = remember { Animatable(if (h.azalt || oynadi) 1f else 0f) }
+    val giris = remember { Animatable(if (h.azalt || oynadi || !girisOynasin) 1f else 0f) }
     var gorunur by remember { mutableStateOf(false) }
     LaunchedEffect(gorunur) {
-        if (!gorunur || oynadi || h.azalt) return@LaunchedEffect
+        if (!gorunur || oynadi || h.azalt || !girisOynasin) return@LaunchedEffect
         oynadi = true
         delay(kademe.al(withFrameMillis { it }))
         giris.animateTo(1f, h.kagit())
@@ -296,12 +298,13 @@ internal fun KaynakKarti(
 }
 
 private val Denetim.dugmeli: Boolean
-    get() = this == Denetim.AYARLARDAN_IZIN_VER || this == Denetim.IZIN_VER || this == Denetim.AYARLARI_AC
+    get() = this == Denetim.AYARLARDAN_IZIN_VER || this == Denetim.IZIN_VER || this == Denetim.AYARLARI_AC || this == Denetim.ESLES
 
 private val Denetim.dugmeYazisi: String
     get() = when (this) {
         Denetim.AYARLARDAN_IZIN_VER -> KulisMetin.AYARLARDAN_IZIN_VER
         Denetim.IZIN_VER -> KulisMetin.IZIN_VER
+        Denetim.ESLES -> PcMetni.ESLES
         else -> KulisMetin.AYARLARI_AC
     }
 
@@ -375,7 +378,14 @@ private fun lerpRenk(a: Color, b: Color, t: Float): Color = androidx.compose.ui.
  * azaltta yerinde belirir. Silme sürerken düğmeler kilitli, dışarı dokunmak kapatmaz.
  */
 @Composable
-internal fun SilmeOnayi(mesgul: Boolean, onSil: () -> Unit, onVazgec: () -> Unit, medya: Boolean = false, bildirim: Boolean = false) {
+internal fun SilmeOnayi(
+    mesgul: Boolean,
+    onSil: () -> Unit,
+    onVazgec: () -> Unit,
+    medya: Boolean = false,
+    pc: Boolean = false,
+    bildirim: Boolean = false,
+) {
     val r = Sahne.kulisRenk
     val y = Sahne.kulisYazi
     val h = Sahne.hareket
@@ -409,7 +419,12 @@ internal fun SilmeOnayi(mesgul: Boolean, onSil: () -> Unit, onVazgec: () -> Unit
                     Metin(KulisMetin.SIL_ONAYI.substringAfter("? ").trim(), stil = y.govde, renk = r.murekkep)
                     Metin(KaynakMetni.GERI_ALINMAZ, stil = y.govde, renk = r.murekkep)
                     Spacer(Modifier.size(8.dp))
-                    Metin(KaynakMetni.silinecekler(medya, bildirim), stil = y.kucuk, renk = r.kursun)
+                    Metin(KaynakMetni.silinecekler(medya, pc = pc, bildirim = bildirim), stil = y.kucuk, renk = r.kursun)
+                    // Bilgisayar eşleşmişse silme iki cihaza gider; kullanıcı bunu onaylamadan bilsin.
+                    if (pc) {
+                        Spacer(Modifier.size(8.dp))
+                        Metin(PcMetni.SILME_SATIRI, Modifier.testTag(PC_SILME_SATIRI_ETIKETI), stil = y.govde, renk = r.murekkep)
+                    }
                     Spacer(Modifier.size(20.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)) {
                         KulisDugmesi(KulisMetin.VAZGEC, { if (!mesgul) onVazgec() }, Modifier.testTag(VAZGEC_DUGMESI_ETIKETI), birincil = false)

@@ -16,7 +16,6 @@ import dev.eren.ajanda.ekran.sahne.SahneKok
 import dev.eren.ajanda.ekran.sahne.SahneKosucusu
 import dev.eren.ajanda.ekran.sahne.TELEFON
 import dev.eren.ajanda.ekran.sahne.TestEtkinligi
-import dev.eren.ajanda.ekran.sahne.cubukUstuneKaydir
 import dev.eren.ajanda.ekran.sahne.bugun.BugunCekirdegi
 import dev.eren.ajanda.ekran.sahne.bugun.GUN
 import dev.eren.ajanda.ekran.sahne.gezinme.Gezgin
@@ -70,8 +69,7 @@ class SpotBugunGeriAlTest {
         kural.waitForIdle()
     }
 
-    /** Düğmeyi listede yüzen alt çubuğun üstüne getirir (gerçek dokunuş çubuğa gitmesin). */
-    private fun kaydir(etiket: String) = kural.cubukUstuneKaydir(DIKEY_LISTE, hasTestTag(etiket))
+    private fun kaydir(etiket: String) = kural.onNode(DIKEY_LISTE).performScrollToNode(hasTestTag(etiket))
 
     private fun dokun(etiket: String) {
         kaydir(etiket)

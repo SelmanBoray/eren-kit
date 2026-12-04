@@ -44,6 +44,8 @@ data class HalkaGunu(
     val adimlar: List<HalkaAdimi> = emptyList(),
     val medya: List<HalkaMedyasi> = emptyList(),
     val medyaBosluklari: List<HalkaAraligi> = emptyList(),
+    /** Bilgisayar izi (KULIS-KAYNAKLAR.md §7.1, [HalkaPc]); bilgisayar kaynağı çalışmıyorsa `null`, halka eskisi gibi. */
+    val pc: HalkaPc? = null,
 ) {
     /** Günün başı (yerel gece yarısı). */
     val basAn: ZonedDateTime = tarih.atStartOfDay(dilim)
@@ -69,6 +71,7 @@ data class HalkaGunu(
                 uykular.forEach { add(it.bitDk) }
                 isler.forEach { i -> i.bitisDk?.let { add(it) } }
                 medya.forEach { add(it.bitDk) }
+                pc?.dilimler?.forEach { add(it.bitDk) }
             }
             val son = uclar.maxOrNull() ?: return null
             return floor(son).toInt().coerceIn(0, ustDk)

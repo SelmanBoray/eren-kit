@@ -149,6 +149,9 @@ class SahneEtkinligi : ComponentActivity() {
          */
         val kulis: KulisKaynagi = GecikmeliKulisKaynagi { MotorKulisKaynagi(Gozlem.motor(uygulama)) }
 
+        /** Ezber'in kapısı (Kulis kartı ve Ezber sayfası; EZBER.md §8). Kurmak dosya açmaz; okumalar arka planda. */
+        val ezber: dev.eren.ajanda.ekran.sahne.ezber.EzberKapisi = dev.eren.ajanda.ekran.sahne.ezber.EzberKapisi.android(uygulama)
+
         /** İzin anının ayara yönlendiren açıklaması (açıksa); `null`: pencere yok. */
         var izinPenceresi by mutableStateOf<IzinKarari.AyaraYonlendir?>(null)
 
@@ -187,7 +190,10 @@ class SahneEtkinligi : ComponentActivity() {
             val bugun = sahneBugunu(veri.bugun)
             SahneTema {
                 // Kulis'in kapak görselleri ana iş parçacığında değil arka planda çözülür.
-                CompositionLocalProvider(LocalKapakArkaPlani provides Dispatchers.Default) {
+                CompositionLocalProvider(
+                    LocalKapakArkaPlani provides Dispatchers.Default,
+                    dev.eren.ajanda.ekran.sahne.ezber.LocalEzberKapisi provides veri.ezber,
+                ) {
                 SahneKok(
                     bugun = bugun,
                     bugunDeposu = veri.bugun,

@@ -1,13 +1,5 @@
 package dev.eren.ajanda.ekran.sahne
 
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.junit4.ComposeTestRule
-import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.performSemanticsAction
 import dev.eren.ajanda.cekirdek.Degisim
 import dev.eren.ajanda.cekirdek.DuzenlemeTemeli
 import dev.eren.ajanda.cekirdek.GunBolumu
@@ -34,27 +26,6 @@ class BildirenCekirdek(val b: BugunCekirdegi) : CekirdekYuzu by b {
         b.duzenle(kayitId, temel, govde)
         b.gozlemci?.degisti(Degisim(listOf(kayitId), false, false, false, false, emptyList()))
     }
-}
-
-/**
- * [hedef]'i [liste]de dokunulabilir yere getirir. `performScrollToNode` düğümü listenin görünür alanına sokar, ama
- * listenin üstünde yüzen alt çubuğu (sekmeler ve "Yeni kayıt") bilmez: düğüm çubuğun altına düşerse `performClick`'in
- * gerçek dokunuşu çubuğa gider ve düğmeye ulaşmaz. Kullanıcının yapacağı gibi liste çubuğun üstüne kadar biraz daha
- * kaydırılır (sayfanın 120 dp alt payı buna her zaman yer bırakır); sonunda düğümün çubuğun üstünde kaldığı doğrulanır.
- */
-fun ComposeTestRule.cubukUstuneKaydir(liste: SemanticsMatcher, hedef: SemanticsMatcher) {
-    onNode(liste).performScrollToNode(hedef)
-    waitForIdle()
-    val cubuk = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab).or(hasContentDescription("Yeni kayıt"))
-    val cubukUstu = onAllNodes(cubuk).fetchSemanticsNodes().minOfOrNull { it.boundsInRoot.top } ?: return
-    val pay = 24f * density.density
-    val asma = onNode(hedef).fetchSemanticsNode().boundsInRoot.bottom + pay - cubukUstu
-    if (asma > 0f) {
-        onNode(liste).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, asma) }
-        waitForIdle()
-    }
-    val alt = onNode(hedef).fetchSemanticsNode().boundsInRoot.bottom
-    check(alt <= cubukUstu) { "düğüm alt çubuğun altında kaldı: alt $alt, çubuk $cubukUstu" }
 }
 
 /** Testin anı: 12 Mart 2026'nın [saat]'i (İstanbul). */

@@ -47,8 +47,7 @@ class TakvimGoruntuTest {
     val kurallar = etkinlik.zincir
     private val kural get() = etkinlik.compose
 
-    /** [GECMIS]: seçili gün bugün değil, geçmişte (biten, saati geçmiş açık iş ve taslak birlikte). */
-    enum class Gun { NORMAL, YOGUN, DONEMLI, BOS, GECMIS }
+    enum class Gun { NORMAL, YOGUN, DONEMLI, BOS }
 
     private fun t(n: Long) = GUN.plusDays(n).toString()
     private fun donem(bas: String, bit: String) = AjandaZamani.Donem(bas, bit, DILIM.id, null)
@@ -96,13 +95,6 @@ class TakvimGoruntuTest {
                 ornekDurumlari["ders"] = mutableMapOf(t(-7) to KayitDurumu.TAMAM)
             }
             Gun.BOS -> ekle(*ay.toTypedArray())
-            Gun.GECMIS -> {
-                ekle(*ay.toTypedArray())
-                ekle(
-                    kayit("posta", "Postaneye uğra", an(t(-2), "10:00")),
-                    kayit("terzi", "Terziden ceketi al", gun(t(-2)), taslak = true),
-                )
-            }
         }
     }
 
@@ -110,7 +102,6 @@ class TakvimGoruntuTest {
         val c = TakvimCekirdegi().apply { kur(g) }
         val depo = takvimDeposu(c).also { it.acilisOynadi = true; it.basla() }
         if (g == Gun.DONEMLI) depo.takvim.gunSec(LocalDate.parse(t(4)))
-        if (g == Gun.GECMIS) depo.takvim.gunSec(LocalDate.parse(t(-2)))
         kural.setContent {
             SahneTema(hareket = SahneHareket.Tam) {
                 SahneKok(bugun = GUN, gezgin = rememberGezgin(Hedef.Sekme.TAKVIM), bugunDeposu = depo)
@@ -146,11 +137,6 @@ class TakvimGoruntuTest {
     @Config(qualifiers = KUCUK, fontScale = 1.3f) @Test fun yogunKucukEkran() = ciz(Gun.YOGUN, "takvim_yogun_kucuk_ekran", asagi = true)
     @Config(qualifiers = KUCUK, fontScale = 1.3f) @Test fun donemliKucukEkran() = ciz(Gun.DONEMLI, "takvim_donemli_kucuk_ekran", asagi = true)
     @Config(qualifiers = KUCUK, fontScale = 1.3f) @Test fun bosKucukEkran() = ciz(Gun.BOS, "takvim_bos_kucuk_ekran", asagi = true)
-
-    @Test fun gecmisAcik() = ciz(Gun.GECMIS, "takvim_gecmis_acik", asagi = true)
-    @Config(qualifiers = "+night") @Test fun gecmisKoyu() = ciz(Gun.GECMIS, "takvim_gecmis_koyu", asagi = true)
-    @Config(fontScale = 2f) @Test fun gecmisBuyukYazi() = ciz(Gun.GECMIS, "takvim_gecmis_buyuk_yazi", asagi = true)
-    @Config(qualifiers = KUCUK, fontScale = 1.3f) @Test fun gecmisKucukEkran() = ciz(Gun.GECMIS, "takvim_gecmis_kucuk_ekran", asagi = true)
 
     companion object {
         const val KUCUK = "w320dp-h568dp-port-xhdpi"

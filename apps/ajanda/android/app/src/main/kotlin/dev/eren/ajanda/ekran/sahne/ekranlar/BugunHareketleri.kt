@@ -1,7 +1,9 @@
 package dev.eren.ajanda.ekran.sahne.ekranlar
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
@@ -17,6 +19,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import dev.eren.ajanda.ekran.sahne.bilesen.Boyama
+import dev.eren.ajanda.ekran.sahne.cizim.KOPUK_PATLAMA_MS
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
 import dev.eren.ajanda.ekran.sahne.tema.SahneHareket
 import dev.eren.ajanda.ekran.sahne.veri.BugunKaydi
@@ -62,14 +65,13 @@ class BugunHareketleri internal constructor(
     /** Sürmekte olan süreçler (kilit). */
     val surec = mutableStateMapOf<String, Surec>()
 
-    /**
-     * Tamamlama: kartın başlığının üstüne çekilen el çizimi çizginin ilerlemesi (0..1, DEFTER.md §7.1 adım 2; eski
-     * adı "yıkama bandı").
-     */
+    /** Tamamlama: yıkama bandının ilerlemesi. */
     val yikama = mutableStateMapOf<String, Float>()
 
+    /** Tamamlama: çizimdeki köpüklerin patlaması (0..1, [KOPUK_PATLAMA_MS]; bantla aynı anda başlar). */
+    val patlama = mutableStateMapOf<String, Float>()
 
-    /** Onay: mürekkeple geçmenin ara değerleri (DEFTER.md §7.3) ve düğmelerin saydamlığı. */
+    /** Onay: boyama ve düğmelerin saydamlığı. */
     val boyama = mutableStateMapOf<String, Boyama>()
     val dugmeAlfa = mutableStateMapOf<String, Float>()
 
@@ -117,17 +119,17 @@ class BugunHareketleri internal constructor(
     private fun bitir(anahtar: String) {
         surec.remove(anahtar)
         yikama.remove(anahtar)
+        patlama.remove(anahtar)
         boyama.remove(anahtar)
         dugmeAlfa.remove(anahtar)
         cikis.remove(anahtar)
     }
 
     /**
-     * Tamamlar ya da yeniden açar; çekirdeğe hemen gider. [levha] (iş kartı; DEFTER.md §7.1 "Tamamlama"): (1) tik
-     * dairenin içine `yazilis` ile çizilir (280 ms; dairenin kendisi çizer), aynı anda `CONFIRM`; (2) başlığın üstüne
-     * el çizimi çizgi soldan sağa 240 ms ([yikama]); (3) 300 ms bekleme; sonra ekran yeni modele geçer ve kart
-     * Bitenler'e iner. Satırda (çizgisi tikle birlikte gelir) 300 ms (§5.2). Hareket azaltılmışsa çizgi anında tam
-     * (§7.4). Tamamlanamayan kayıtta (not; hangi günü olduğu belli olmayan tekrar) hiçbir şey yapmaz.
+     * Tamamlar ya da yeniden açar; çekirdeğe hemen gider. [levha]: büyük/kare levhada yıkama bandı geçer ve
+     * köpüklü çizimde köpükler aynı anda patlar; ekran 720 ms sonra yeni modele geçer. Satır ve kartlarda bant
+     * ve köpük yok, 300 ms (§5.2). Hareket azaltılmışsa bant yok, köpük patlaması anında son hâlinde (§6).
+     * Tamamlanamayan kayıtta (not; hangi günü olduğu belli olmayan tekrar) hiçbir şey yapmaz.
      */
     fun tamamla(k: BugunKaydi, tamam: Boolean = k.hal != LevhaHali.BITTI, levha: Boolean = false) {
         if (kilitli(k.anahtar) || !k.tamamlanabilir) return
@@ -136,15 +138,18 @@ class BugunHareketleri internal constructor(
         val gorunus: (suspend CoroutineScope.() -> Unit)? = when {
             !tamam -> null
             hareket.azalt -> {
-                if (levha) yikama[k.anahtar] = 1f
+                if (levha) patlama[k.anahtar] = 1f
                 null
             }
             levha -> {
                 {
                     launch {
-                        Animatable(0f).animateTo(1f, tween(USTU_CIZGI_MS, delayMillis = TIK_MS, easing = SahneHareket.ACILIS)) { yikama[k.anahtar] = value }
+                        Animatable(0f).animateTo(1f, tween(700, easing = BANT)) { yikama[k.anahtar] = value }
                     }
-                    delay((TIK_MS + USTU_CIZGI_MS + BEKLEME_MS).toLong())
+                    launch {
+                        Animatable(0f).animateTo(1f, tween(KOPUK_PATLAMA_MS, easing = SahneHareket.YUMUSAK)) { patlama[k.anahtar] = value }
+                    }
+                    delay(720)
                 }
             }
             else -> {
@@ -154,41 +159,35 @@ class BugunHareketleri internal constructor(
         yurut(listOf(k.anahtar), { depo?.tamamla(k, tamam, it) }, gorunus)
     }
 
-
-
     /**
-     * Taslağı onaylar: çekirdeğe hemen; ekranda **mürekkeple geçme** (DEFTER.md §7.3): 120 ms hiçbir şey, sonra 600 ms
-     * ([SahneHareket.murekkepleGecme]) boyunca gravürün mürekkep cephesi sol üstten sağ alta geçer, başlık kurşundan
-     * mürekkebe döner, kâğıt aydıngerden karta geçer (kesikli kenar ilk üçte birde söner, kenar ve gölge gelir, "asistan
-     * önerdi" notu kalkar); "Onayla"/"Vazgeç" 160 ms'de söner. Sonunda `CONFIRM` ve kart sıraya iner. Hareket
-     * azaltılmışsa son hâl hemen gelir (cephe yok), `CONFIRM` hemen.
+     * Bir kez oynayan imza (§5.15) bu gösterimde oynasın mı: gün içinde bir kez (depo sayar). Depo yoksa
+     * (vitrin) her gösterimde.
      */
+    fun imzaOynasin(k: BugunKaydi): Boolean = depo?.imzaOynasin(k.anahtar) ?: true
+
+    /** Taslağı onaylar: çekirdeğe hemen; ekran karakalemden boyamaya geçer (§5.4, 900 ms). */
     fun onayla(kayitlar: List<BugunKaydi>) {
         val bos = kayitlar.filterNot { kilitli(it.anahtar) }
         if (bos.isEmpty()) return
+        titresim.performHapticFeedback(HapticFeedbackType.Confirm)
         bos.forEach { surec[it.anahtar] = Surec.ONAYLANIYOR }
         val idler = bos.map { it.kayitId }
         val cagir: (() -> Unit) -> Unit = { son -> if (idler.size == 1) depo?.onayla(idler.first(), son) else depo?.hepsiniOnayla(idler, son) }
         if (hareket.azalt) {
-            titresim.performHapticFeedback(HapticFeedbackType.Confirm)
             bos.forEach { boyama[it.anahtar] = Boyama.BOYALI; dugmeAlfa[it.anahtar] = 0f }
             yurut(bos.map { it.anahtar }, cagir, null)
             return
         }
-        val h = hareket
         yurut(bos.map { it.anahtar }, cagir) {
             for (k in bos) {
                 val a = k.anahtar
                 boyama[a] = Boyama.KARAKALEM
-                launch {
-                    Animatable(1f).animateTo(0f, tween(DUGME_SONME_MS, delayMillis = SahneHareket.MUREKKEPLE_GECME_GECIKMESI_MS)) { dugmeAlfa[a] = value }
-                }
-                launch {
-                    Animatable(0f).animateTo(1f, h.murekkepleGecme()) { boyama[a] = Boyama(value, value, value) }
-                }
+                launch { Animatable(1f).animateTo(0f, tween(200)) { dugmeAlfa[a] = value } }
+                launch { Animatable(0f).animateTo(1f, tween(800, easing = SahneHareket.ACILIS)) { boyama[a] = (boyama[a] ?: Boyama.KARAKALEM).copy(daire = value) } }
+                launch { Animatable(0f).animateTo(1f, tween(400, easing = LinearEasing)) { boyama[a] = (boyama[a] ?: Boyama.KARAKALEM).copy(yazi = value) } }
+                launch { Animatable(0f).animateTo(1f, tween(600, delayMillis = 150)) { boyama[a] = (boyama[a] ?: Boyama.KARAKALEM).copy(cizim = value) } }
             }
-            delay((SahneHareket.MUREKKEPLE_GECME_GECIKMESI_MS + SahneHareket.MUREKKEPLE_GECME_MS).toLong())
-            titresim.performHapticFeedback(HapticFeedbackType.Confirm)
+            delay(900)
         }
     }
 
@@ -255,17 +254,8 @@ class BugunHareketleri internal constructor(
     }
 
     companion object {
-        /** Tamamlamada tikin yazılışı (`yazilis`; dairenin kendisi çizer, burada yalnız bekleme). */
-        const val TIK_MS = 280
-
-        /** Başlığın üstü çizgisinin soldan sağa çekilişi. */
-        const val USTU_CIZGI_MS = 240
-
-        /** Çizgiden sonra, kart Bitenler'e inmeden önceki bekleme. */
-        const val BEKLEME_MS = 300
-
-        /** Onayda "Onayla"/"Vazgeç" düğmelerinin sönmesi. */
-        const val DUGME_SONME_MS = 160
+        /** Yıkama bandının eğrisi: `cubic-bezier(.4,0,.2,1)`. */
+        val BANT = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
     }
 }
 
