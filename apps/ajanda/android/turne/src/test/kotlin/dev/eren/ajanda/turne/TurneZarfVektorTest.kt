@@ -27,7 +27,9 @@ class TurneZarfVektorTest {
         val kendi = b["kendi"] as Map<String, Any?>
         val ozel = b64(kendi["kutu_ozel"])
         val kutu = TurneVektor.SayanKutu(JcaKutuAnahtari(TurneP256.ozelAnahtar(ozel), kutuAcik(ozel)))
-        val guvenilenler = (b["guvenilenler"] as List<Any?>).map { Kart.coz(jdeger(it))!! }.associateBy { it.bagId }
+        // Örnekteki `guvenilenler` ve `bekleyen_tanismalar` bağlamınkinin yerine geçer; kartlar doğrulanmadan kullanılır
+        // (çarpışma taklidi örneği bilerek geçersiz kart taşır, §12).
+        val guvenilenler = ((o["guvenilenler"] ?: b["guvenilenler"]) as List<Map<String, Any?>>).map(::dogrulanmamisKart).associateBy { it.bagId }
         val bekleyen = ((o["bekleyen_tanismalar"] ?: b["bekleyen_tanismalar"]) as List<Map<String, Any?>>)
             .map { BekleyenTanisma(it["tid"] as String, b64(it["sir"]), it["son"] as Long) }
         val gorulen = ((o["gorulen"] as List<Map<String, Any?>>?) ?: emptyList()).map { it["gonderen"] as String to it["zarf_id"] as String } + gorulenEk
@@ -38,6 +40,18 @@ class TurneZarfVektorTest {
         return Kurulum(baglam, kutu, gonderen != null && gonderen in guvenilenler, enc != null && TurneP256.noktaGecerliMi(enc))
     }
 
+    /** Bağlamdaki kart, şema ve kripto denetimi olmadan (alanlar olduğu gibi). */
+    private fun dogrulanmamisKart(m: Map<String, Any?>): Kart {
+        val ham = KartHam(
+            m["bag_id"] as String, Platform.koddan(m["platform"] as String)!!, m["imza_acik"] as String, m["kutu_acik"] as String,
+            m["olusma_ms"] as Long, m["etiket"] as String?, m["imza"] as String,
+        )
+        return Kart(ham, b64(m["imza_acik"]), b64(m["kutu_acik"]))
+    }
+
+    /** §5: tanıtanın saatiyle şimdi ≤ son + 5 dk (sınır dahil) canlı; sınanan koddan bağımsız hesaplanır. */
+    private fun canliVarMi(b: AcmaBaglami) = b.bekleyenTanismalar.any { b.simdiMs <= it.son + 5 * 60 * 1000L }
+
     /** Bağlamın kutu açığı: vektör kimliklerinden (özel anahtardan açık nokta türetmeden). */
     private fun kutuAcik(ozel: ByteArray): ByteArray =
         liste(TurneVektor.dosya("turne-kripto.json"), "test_kimlikleri").first { b64(it["kutu_ozel"]).contentEquals(ozel) }.let { b64(it["kutu_acik"]) }
@@ -47,7 +61,7 @@ class TurneZarfVektorTest {
         null, AcmaHatasi.CERCEVE_BOZUK, AcmaHatasi.ICERIK_GECERSIZ, AcmaHatasi.KART_GECERSIZ, AcmaHatasi.TANISMA_GECERSIZ -> true
         AcmaHatasi.COZULEMEDI -> k.encEgride // eğri dışı enc özel anahtara hiç ulaşmaz
         AcmaHatasi.IMZA_GECERSIZ -> !k.guvenilen // 15. adım (tanisma, güvenilmeyen gönderen) şifre çözmeden sonradır
-        AcmaHatasi.GONDEREN_TANIMSIZ -> k.baglam.bekleyenTanismalar.isNotEmpty() // 8. adım açmadan, 12. adım açtıktan sonra
+        AcmaHatasi.GONDEREN_TANIMSIZ -> canliVarMi(k.baglam) // 8. adım (canlı tanışma yok) açmadan, 12. adım açtıktan sonra
         else -> false
     }
 
@@ -55,6 +69,7 @@ class TurneZarfVektorTest {
     fun ornekler() {
         val l = liste(v, "ornekler")
         val kodlar = mutableSetOf<String>()
+        var gecen = 0
         for (o in l) {
             val ad = o["ad"] as String
             val k = kur(o)
@@ -72,8 +87,10 @@ class TurneZarfVektorTest {
             }
             val hataKodu = (r as? AcmaSonucu.Hata)?.kod
             assertEquals("$ad: kutu anahtarı kullanımı (sıra)", kutuKullanilmaliMi(hataKodu, k), k.kutu.cagri > 0)
+            gecen++
         }
-        assertEquals(74, l.size)
+        assertEquals(100, l.size)
+        assertEquals(100, gecen)
         assertEquals("her hata kodu için örnek", AcmaHatasi.entries.map { it.kod }.toSet(), kodlar)
     }
 
@@ -112,7 +129,9 @@ class TurneZarfVektorTest {
         val k = kur(ornek("gorunum (kulis-gun-1, boş gün)"))
         assertEquals(AcmaHatasi.YAPI_BOZUK, (ZarfAcici.ac("[".repeat(Turne.ZARF_METIN_AZAMI + 1), k.baglam) as AcmaSonucu.Hata).kod)
         assertEquals(AcmaHatasi.YAPI_BOZUK, (ZarfAcici.ac("[".repeat(10_000), k.baglam) as AcmaSonucu.Hata).kod)
-        assertEquals(AcmaHatasi.SURUM_DESTEKLENMIYOR, (ZarfAcici.ac("{\"v\":1e400}", k.baglam) as AcmaSonucu.Hata).kod)
+        // §1: kesir ve üs yazımı JSON metni kuralıdır (adım 1), sürüm denetiminden (adım 2) önce.
+        assertEquals(AcmaHatasi.YAPI_BOZUK, (ZarfAcici.ac("{\"v\":1e400}", k.baglam) as AcmaSonucu.Hata).kod)
+        assertEquals(AcmaHatasi.SURUM_DESTEKLENMIYOR, (ZarfAcici.ac("{\"v\":2}", k.baglam) as AcmaSonucu.Hata).kod)
         assertEquals(AcmaHatasi.YAPI_BOZUK, (ZarfAcici.ac("{\"v\":\"1\"}", k.baglam) as AcmaSonucu.Hata).kod)
         assertEquals(0, k.kutu.cagri)
     }
@@ -220,8 +239,10 @@ class TurneZarfVektorTest {
     fun yenidenYollamaAyniBaytlar() {
         var sira = 0L
         val gonderici = TurneGonderici(GondericiKimligi(telefon.bagId, telefon.imza, ByteArray(32), { ++sira }), rastgele, { simdi })
-        // Modül içi kısa yol (onay akışı tanismaAkisiVeOnayKapisi'nde): kurucu `internal`, mühür burada sınanmaz.
-        val alici = OnayliAlici(ipad.kart, OnayKaydi(ipad.bagId, "0123456789abcdef", "AAECAwQFBgcICQoLDA0ODw==", simdi, OnayKaydi.kartOzeti(ipad.kart), ByteArray(32)))
+        // Modül içi kısa yol (onay akışı tanismaAkisiVeOnayKapisi'nde): kurucu `internal`; mühür gönderenin tuzuyla.
+        val ozet = OnayKaydi.kartOzeti(ipad.kart)
+        val muhur = onayMuhruHesapla(ByteArray(32), telefon.bagId, ipad.bagId, ozet, "0123456789abcdef", "AAECAwQFBgcICQoLDA0ODw==", simdi)
+        val alici = OnayliAlici(ipad.kart, OnayKaydi(ipad.bagId, "0123456789abcdef", "AAECAwQFBgcICQoLDA0ODw==", simdi, ozet, muhur))
         val z = gonderici.sayfa(alici, SayfaIcerigi.Yetenek(listOf("a-1")))
         // Aynı zarf ikinci kez gelirse alıcı `yinelenen` der; yeniden yollama yeni zarf değil, aynı metindir.
         val ilk = ZarfAcici.ac(z.metin, ipadBaglami()) as AcmaSonucu.Acildi

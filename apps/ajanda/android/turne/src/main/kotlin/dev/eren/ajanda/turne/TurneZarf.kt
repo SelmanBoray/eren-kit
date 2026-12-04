@@ -1,5 +1,8 @@
 package dev.eren.ajanda.turne
 
+import java.security.GeneralSecurityException
+import java.security.ProviderException
+
 /** Zarf açma hata kodları (§6.7, §11). Ağa gitmez; yalnız sayılır. */
 enum class AcmaHatasi(val kod: String) {
     YAPI_BOZUK("yapi_bozuk"),
@@ -18,7 +21,8 @@ enum class AcmaHatasi(val kod: String) {
 
 /**
  * Bu cihazın tanıtan olarak beklediği tanışma (§5): QR'daki `tid`, `sir` ve `son`. `sir` gizlidir: `toString`
- * yazmaz; tanışma kabul edilince ya da süresi geçince çağıran siler ([sil]).
+ * yazmaz; tanışma kabul edilince çağıran siler ([sil]). Yalnız [canliMi] iken vardır: süresi dolan tanışma her
+ * denetimde hiç yokmuş gibidir ve `sir`'ı en geç sonraki zarf açılırken [ZarfAcici] siler.
  */
 class BekleyenTanisma(val tid: String, sir: ByteArray, val son: Long) {
     private val sirB = sir.copyOf()
@@ -29,6 +33,9 @@ class BekleyenTanisma(val tid: String, sir: ByteArray, val son: Long) {
 
     internal fun sir(): ByteArray = sirB.copyOf()
     fun sil() = sirB.fill(0)
+
+    /** §5: tanıtanın saatiyle şimdi ≤ `son` + 5 dk (sınır dahil). Ekran yeni QR gösterse de eskisi bu süre canlıdır. */
+    fun canliMi(simdiMs: Long): Boolean = simdiMs <= son + Turne.QR_PAYI_MS
     override fun toString() = "BekleyenTanisma($tid, son=$son)"
 }
 
@@ -65,9 +72,26 @@ sealed class AcmaSonucu {
     class Hata(val kod: AcmaHatasi) : AcmaSonucu() {
         override fun toString() = "Hata(${kod.kod})"
     }
+
+    /**
+     * Zarf hatası değil, bu cihazın arızası (§6.7 "Alıcının kendi anahtar işlemi başarısız olursa"): kutu özel
+     * anahtarıyla ECDH (Keystore, sarma anahtarı) düştü. `enc`'in eğri denetimi ondan önce geçmiştir, bozuk nokta
+     * buraya düşmez ([AcmaHatasi.COZULEMEDI]). Çağıran zarfı **tüketmez** ve işlenmiş yazmaz, hiçbir kod saymaz,
+     * `kutu`'yu orada bırakır (imleç bu zarfın öncesinde durur) ve yeniden bağlanma beklemesiyle yeniden dener.
+     * `kalici` ise anahtar kalıcı olarak kullanılamaz (Android `KeyPermanentlyInvalidatedException`, anahtar yok):
+     * kimlik kaybolmuştur, [KimlikDeposu.sifirla] ile yeniden üretilir (yeni `bag_id`, bağlar yeniden kurulur).
+     */
+    class AnahtarArizasi internal constructor(val kalici: Boolean) : AcmaSonucu() {
+        override fun toString() = "AnahtarArizasi(kalici=$kalici)"
+    }
 }
 
-/** Tanışma denetimlerinden (13-16) geçmiş `tanisma`: katılanın doğrulanmış kartı ve eşleşen bekleyen tanışma. */
+/**
+ * Tanışma denetimlerinden (13-16) geçmiş `tanisma`: katılanın doğrulanmış kartı ve eşleşen bekleyen tanışma.
+ * Gönderen zaten güvenilense (yeniden tanışma) [kart]'ın imza açığı güvenilen kartınkiyle bayt bayt aynıdır (adım 14);
+ * çağıran güvenilen kartı [kart] ile **değiştirir** (`kutu_acik`, `etiket`, `olusma_ms`, `platform` yenisinden) ve
+ * durum makinesi ([AliciDurumu]) gönderenin durumunu ilk tanışmadaki gibi kurar (§8).
+ */
 class TanismaKaniti internal constructor(val kart: Kart, val bekleyen: BekleyenTanisma, val semalar: List<String>) {
     override fun toString() = "TanismaKaniti(${kart.bagId})"
 }
@@ -144,7 +168,9 @@ internal class ZarfHam(
  * (adım 9) yalnız 1-8 geçince kullanılır, böylece imzasız ya da yinelenen bir zarf şifre çözmeye ulaşıp bir kâhin
  * olamaz. Hiçbir hata zarfı "işlenmiş" yapmaz (çağıranın işi; [AcmaSonucu.Acildi]).
  *
- * Yalnız kutu anahtarının kendisi düşerse (Keystore) `GeneralSecurityException` atar: o zarf tüketilmemelidir.
+ * Bağlamdaki bekleyen tanışmalardan yalnız canlı olanlar ([BekleyenTanisma.canliMi]) sayılır; süresi dolanların
+ * `sir`'ı burada silinir. Kutu anahtarının kendisi düşerse [AcmaSonucu.AnahtarArizasi] döner (atmaz): o zarf
+ * tüketilmemelidir.
  */
 object ZarfAcici {
     fun ac(ham: String, b: AcmaBaglami): AcmaSonucu {
@@ -156,18 +182,29 @@ object ZarfAcici {
         // 5
         if (z.olusmaMs > b.simdiMs + Turne.ILERI_MS || z.olusmaMs < b.simdiMs - Turne.GERI_MS) return hata(AcmaHatasi.ZAMAN_DISI)
         val imzaMetni = z.imzaMetni()
+        // §5: süresi dolan tanışma hiç yokmuş gibidir (adım 8 ve 16); sırrı en geç şimdi silinir.
+        val canli = b.bekleyenTanismalar.filter { it.canliMi(b.simdiMs) }
+        for (t in b.bekleyenTanismalar) if (!t.canliMi(b.simdiMs)) t.sil()
         val kart = b.guvenilenler[z.gonderen]?.takeIf { it.bagId == z.gonderen }
         if (kart != null) {
             // 6, 7
             if (!Ecdsa.dogrula(kart.imzaAcik(), imzaMetni, z.imza)) return hata(AcmaHatasi.IMZA_GECERSIZ)
             if (b.islenmis(z.gonderen, z.zarfId)) return hata(AcmaHatasi.YINELENEN)
-        } else if (b.bekleyenTanismalar.isEmpty()) {
-            // 8: açmadan
+        } else if (canli.isEmpty()) {
+            // 8: açmadan, özel anahtara dokunmadan
             return hata(AcmaHatasi.GONDEREN_TANIMSIZ)
         }
         // 9
         val info = Kodlama.utf8(ZarfMetinleri.info(z.gonderen, z.alici, z.zarfId, z.olusmaMs))
-        val pt = Hpke.ac(b.kutu, z.enc, info, ByteArray(0), z.sifreli)?.first ?: return hata(AcmaHatasi.COZULEMEDI)
+        // Eğri dışı `enc` anahtar işleminden önce düşer (Hpke.ac); sonrasında atan her şey bu cihazın arızasıdır.
+        val acik = try {
+            Hpke.ac(b.kutu, z.enc, info, ByteArray(0), z.sifreli)
+        } catch (e: GeneralSecurityException) {
+            return AcmaSonucu.AnahtarArizasi(kutuArizasiKaliciMi(e))
+        } catch (e: ProviderException) {
+            return AcmaSonucu.AnahtarArizasi(kutuArizasiKaliciMi(e))
+        }
+        val pt = acik?.first ?: return hata(AcmaHatasi.COZULEMEDI)
         // 10
         val j = Cerceve.coz(pt) ?: return hata(AcmaHatasi.CERCEVE_BOZUK)
         pt.fill(0)
@@ -179,13 +216,13 @@ object ZarfAcici {
         if (icerik is Icerik.Tanisma) {
             // 13
             val tk = icerik.kart.dogrula() ?: return hata(AcmaHatasi.KART_GECERSIZ)
-            // 14
+            // 14: bag_id 128 bittir; güvenilen kimlik ancak aynı imza açığıyla yenilenir (çarpışma ~2^64 deneme).
             if (tk.bagId != z.gonderen) return hata(AcmaHatasi.TANISMA_GECERSIZ)
+            if (kart != null && !Kodlama.esit(tk.imzaAcik(), kart.imzaAcik())) return hata(AcmaHatasi.TANISMA_GECERSIZ)
             // 15
             if (kart == null && !Ecdsa.dogrula(tk.imzaAcik(), imzaMetni, z.imza)) return hata(AcmaHatasi.IMZA_GECERSIZ)
             // 16
-            val t = b.bekleyenTanismalar.firstOrNull { it.tid == icerik.tid }
-            if (t == null || b.simdiMs > t.son) return hata(AcmaHatasi.TANISMA_GECERSIZ)
+            val t = canli.firstOrNull { it.tid == icerik.tid } ?: return hata(AcmaHatasi.TANISMA_GECERSIZ)
             val sir = t.sir()
             val beklenen = kanitHesapla(sir, t.tid, b.kendiBagId, z.gonderen)
             sir.fill(0)

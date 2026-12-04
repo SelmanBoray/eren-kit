@@ -4,6 +4,7 @@ import android.annotation.TargetApi
 import android.content.Context
 import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import java.security.GeneralSecurityException
 import java.security.KeyPairGenerator
@@ -24,6 +25,27 @@ object KeystoreKasasi {
     /** Cihazdaki depo: kimlik dosyası `noBackupFilesDir/turne/kimlik.json`. */
     fun depo(context: Context, rastgele: SecureRandom = SecureRandom(), saat: () -> Long = System::currentTimeMillis): KimlikDeposu =
         KimlikDeposu(KimlikDeposu.dosyasi(context.noBackupFilesDir), KeystoreAnahtarKasasi(), rastgele, saat)
+}
+
+/**
+ * Kutu anahtarının kendisi yok (Keystore kaydı silinmiş): kalıcı arıza, kimlik kaybolmuştur (§6.7). Geçici bir Keystore
+ * hatasından ayrılsın diye ayrı tür; [kutuArizasiKaliciMi] tanır.
+ */
+internal class KutuAnahtariKayip(mesaj: String) : GeneralSecurityException(mesaj)
+
+/**
+ * Zarf açarken kutu anahtarı işleminin düşmesi kalıcı mı (§6.7): anahtar kalıcı olarak geçersiz
+ * (`KeyPermanentlyInvalidatedException`) ya da yok ([KutuAnahtariKayip]), neden zincirinin herhangi bir yerinde.
+ * Değilse geçicidir (cihaz ilk kilit açılışından önce, Keystore meşgul): zarf tüketilmeden yeniden denenir.
+ */
+internal fun kutuArizasiKaliciMi(e: Throwable): Boolean {
+    var t: Throwable? = e
+    var adim = 0
+    while (t != null && adim++ < 16) {
+        if (t is KeyPermanentlyInvalidatedException || t is KutuAnahtariKayip) return true
+        t = t.cause
+    }
+    return false
 }
 
 /**
@@ -140,7 +162,7 @@ internal class KeystoreAnahtarKasasi : AnahtarKasasi {
         }
 
         private fun anahtar(): SecretKey =
-            ks().getKey(anahtarAdi, null) as? SecretKey ?: throw GeneralSecurityException("sarma anahtarı yok")
+            ks().getKey(anahtarAdi, null) as? SecretKey ?: throw KutuAnahtariKayip("sarma anahtarı yok")
 
         override fun sar(acik: ByteArray): ByteArray {
             val c = Cipher.getInstance("AES/GCM/NoPadding")

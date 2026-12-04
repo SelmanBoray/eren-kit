@@ -137,6 +137,142 @@ class TurneSertlestirmeTest {
         assertTrue(runCatching { onaysizKatilan().onayla(yabanciKimlik, simdi) }.isFailure)
     }
 
+    // -----------------------------------------------------------------------------------------
+    // Gönderme kapısı: onay, sayfayı kapatan kimliğin onayı olmalı (bellekte kalmış eski OnayliAlici).
+    // -----------------------------------------------------------------------------------------
+
+    @Test
+    fun sayfaYalnizOnaylayanKimlikle() {
+        val alici = onaysizKatilan().onayla(kimlik(7), simdi + 1000)!!
+        val yetenek = SayfaIcerigi.Yetenek(listOf("kulis-gun-1"))
+        assertNotNull(kimlik(7).gonderici(SecureRandom(), { simdi }).sayfa(alici, yetenek))
+        // Kimlik sıfırlandı (yeni tuz); bellekteki eski onaylı alıcı yeni kimlikle mühürlenmemiş: sayfa kapatılmaz.
+        var sayac = 0L
+        val sifirlanmis = BagKimligi(telefon.kart, telefon.imza, telefon.kutu, ByteArray(32) { 8 }, { ++sayac }, yeniUretildi = true)
+        assertTrue(runCatching { sifirlanmis.gonderici(SecureRandom(), { simdi }).sayfa(alici, yetenek) }.isFailure)
+        assertEquals("reddedilen sayfa sayacı ilerletmez", 0L, sayac)
+        // Başka bir kimlik (yeni bag_id) de aynı alıcıya o onayla sayfa kapatamaz.
+        val yabanci = TurneVektor.kimlik("ipad-b")
+        val yabanciKimlik = BagKimligi(yabanci.kart, yabanci.imza, yabanci.kutu, ByteArray(32) { 7 }, { 1L }, yeniUretildi = false)
+        assertTrue(runCatching { yabanciKimlik.gonderici(SecureRandom(), { simdi }).sayfa(alici, yetenek) }.isFailure)
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // Güvenlik kodu girdileri (§4): bağla saklanır, kod sonradan iki tarafta aynı yeniden hesaplanır.
+    // -----------------------------------------------------------------------------------------
+
+    @Test
+    fun guvenlikKoduGirdilerdenYenidenHesaplanir() {
+        val katilan = onaysizKatilan()
+        val tanitanGirdi = GuvenlikKoduGirdileri.coz(TurneJson.oku(TurneJson.yaz(katilan.girdiler.json())))!!
+        assertEquals(GuvenlikKoduGirdileri.Rol.TANITAN, tanitanGirdi.rol)
+        assertEquals(katilan.kod, tanitanGirdi.kod(telefon.bagId, ipad.bagId))
+        // Onaydan sonra da (kayıttan) aynı kod.
+        val alici = katilan.onayla(kimlik(7), simdi + 1000)!!
+        assertEquals(katilan.kod, alici.girdiler.kod(telefon.bagId, ipad.bagId))
+        // Katılan (iPad) tarafı: uyguladığı tanisma_tamam'dan; rolü ters, kodu aynı.
+        val tamam = kimlik(7).gonderici(SecureRandom(), { simdi }).tanismaTamam(katilan)
+        val ib = AcmaBaglami(ipad.bagId, ipad.kutu, mapOf(telefon.bagId to telefon.kart), emptyList(), { _, _ -> false }, simdi)
+        val tt = (ZarfAcici.ac(tamam.metin, ib) as AcmaSonucu.Acildi).icerik as Icerik.TanismaTamam
+        val katilanGirdi = GuvenlikKoduGirdileri.coz(TurneJson.oku(TurneJson.yaz(GuvenlikKoduGirdileri.katilan(tt).json())))!!
+        assertEquals(GuvenlikKoduGirdileri.Rol.KATILAN, katilanGirdi.rol)
+        assertEquals(katilan.kod, katilanGirdi.kod(ipad.bagId, telefon.bagId))
+        // Biçim dışı kayıt okunmaz.
+        assertNull(GuvenlikKoduGirdileri.coz(TurneJson.oku("{\"rol\":\"pc\",\"tid\":\"0123456789abcdef\",\"n\":\"AAECAwQFBgcICQoLDA0ODw==\"}")))
+        assertNull(GuvenlikKoduGirdileri.coz(TurneJson.oku("{\"rol\":\"tanitan\",\"tid\":\"0123456789abcdef\",\"n\":\"AAEC\"}")))
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // Katılan onay anında `son`'u yeniden denetler (§5); tanıtanın bekleyen tanışması son + 5 dk canlı.
+    // -----------------------------------------------------------------------------------------
+
+    @Test
+    fun qrOnayAnindaYenidenDenetlenir() {
+        val pc = "dd4643309fb6860270e48c8aaffdbe8c"
+        val qr = Tanisma.qrUret(telefon.kart, pc, simdi, SecureRandom())
+        val g = Tanisma.qrOku(qr.metin, simdi, ipad.bagId, pc) as QrSonucu.Gecerli
+        val sinir = qr.bekleyen.son + Turne.QR_PAYI_MS
+        assertNull("sınır dahil", g.onayAnindaDenetle(sinir))
+        assertEquals(QrHatasi.QR_SURESI_DOLDU, g.onayAnindaDenetle(sinir + 1))
+        assertTrue(qr.bekleyen.canliMi(sinir))
+        assertTrue(!qr.bekleyen.canliMi(sinir + 1))
+    }
+
+    @Test
+    fun suresiDolanTanismaninSirriSilinir() {
+        val qr = Tanisma.qrUret(telefon.kart, "dd4643309fb6860270e48c8aaffdbe8c", simdi, SecureRandom())
+        val b = AcmaBaglami(telefon.bagId, telefon.kutu, emptyMap(), listOf(qr.bekleyen), { _, _ -> false }, qr.bekleyen.son + Turne.QR_PAYI_MS + 1)
+        assertTrue(qr.bekleyen.sir().any { it != 0.toByte() })
+        // Herhangi bir zarf (burada bozuk olmayan ama tanınmayan gönderenden): adım 8'de açılmadan düşer, sır silinir.
+        val z = ZarfKapatici.kapat(ipad.bagId, ipad.imza, telefon.kart, Kodlama.utf8("{\"v\":1,\"tur\":\"ayrilma\",\"sira\":1}"), "cd".repeat(16), simdi, GeciciAnahtarKaynagi.YAZILIM.uret())
+        assertEquals(AcmaHatasi.GONDEREN_TANIMSIZ, (ZarfAcici.ac(z, b) as AcmaSonucu.Hata).kod)
+        assertTrue(qr.bekleyen.sir().all { it == 0.toByte() })
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // Alıcının kendi anahtar işlemi düşerse (§6.7): zarf hatası değil, ayrı sonuç; eğri denetimi önce.
+    // -----------------------------------------------------------------------------------------
+
+    private class ArizaliKutu(private val ic: KutuAnahtari, private val hata: () -> Throwable) : KutuAnahtari {
+        var cagri = 0
+        override fun kutuAcik() = ic.kutuAcik()
+        override fun anlas(nokta: ByteArray): ByteArray {
+            cagri++
+            throw hata()
+        }
+    }
+
+    private fun telefondanIpadeZarf(): String = ZarfKapatici.kapat(
+        telefon.bagId, telefon.imza, ipad.kart, Kodlama.utf8("{\"v\":1,\"tur\":\"tazele_iste\",\"sira\":3}"), "ef".repeat(16), simdi,
+        GeciciAnahtarKaynagi.YAZILIM.uret(),
+    )
+
+    private fun ipadBaglami(kutu: KutuAnahtari) =
+        AcmaBaglami(ipad.bagId, kutu, mapOf(telefon.bagId to telefon.kart), emptyList(), { _, _ -> false }, simdi)
+
+    @Test
+    fun anahtarArizasiZarfHatasiDegil() {
+        val zarf = telefondanIpadeZarf()
+        assertTrue(ZarfAcici.ac(zarf, ipadBaglami(ipad.kutu)) is AcmaSonucu.Acildi)
+        // Geçici Keystore hatası: ayrı sonuç, kalıcı değil; atmaz.
+        val gecici = ArizaliKutu(ipad.kutu) { java.security.InvalidKeyException("keystore meşgul") }
+        val r1 = ZarfAcici.ac(zarf, ipadBaglami(gecici))
+        assertTrue("$r1", r1 is AcmaSonucu.AnahtarArizasi && !r1.kalici)
+        assertEquals(1, gecici.cagri)
+        val saglayici = ArizaliKutu(ipad.kutu) { java.security.ProviderException("keystore") }
+        assertTrue(ZarfAcici.ac(zarf, ipadBaglami(saglayici)) is AcmaSonucu.AnahtarArizasi)
+        // Anahtar yok (sarma anahtarı silinmiş): kalıcı, kimlik yeniden üretilmeli.
+        val sarici = object : Sarici {
+            override fun sar(acik: ByteArray) = acik
+            override fun ac(sarili: ByteArray): ByteArray = throw KutuAnahtariKayip("sarma anahtarı yok")
+        }
+        val kayip = SarilmisKutuAnahtari(ByteArray(32), ipad.kutu.kutuAcik(), sarici)
+        val r2 = ZarfAcici.ac(zarf, ipadBaglami(kayip))
+        assertTrue("$r2", r2 is AcmaSonucu.AnahtarArizasi && r2.kalici)
+        // Neden zincirinde de tanınır.
+        assertTrue(kutuArizasiKaliciMi(java.security.GeneralSecurityException("dış", KutuAnahtariKayip("iç"))))
+        assertTrue(!kutuArizasiKaliciMi(java.security.InvalidKeyException("geçici")))
+    }
+
+    @Test
+    fun egriDisiEncAnahtarArizasiSayilmaz() {
+        // Bozuk nokta göndericinin kusurudur: anahtar işlemine hiç ulaşmaz, `cozulemedi` (anahtar arızalı olsa da).
+        val v = TurneVektor.dosya("turne-zarf.json")
+        @Suppress("UNCHECKED_CAST")
+        val o = (v["ornekler"] as List<Map<String, Any?>>).single { it["ad"] == "enc eğri dışında (imza yeniden)" }
+        @Suppress("UNCHECKED_CAST")
+        val b = (v["baglamlar"] as Map<String, Map<String, Any?>>)[o["baglam"] as String]!!
+        @Suppress("UNCHECKED_CAST")
+        val kendi = b["kendi"] as Map<String, Any?>
+        val sahip = listOf(ipad, telefon).single { it.bagId == kendi["bag_id"] }
+        @Suppress("UNCHECKED_CAST")
+        val guvenilenler = (b["guvenilenler"] as List<Any?>).map { Kart.coz(TurneVektor.jdeger(it))!! }.associateBy { it.bagId }
+        val ariza = ArizaliKutu(sahip.kutu) { java.security.InvalidKeyException("olmamalı") }
+        val bg = AcmaBaglami(sahip.bagId, ariza, guvenilenler, emptyList(), { _, _ -> false }, b["simdi_ms"] as Long)
+        assertEquals(AcmaHatasi.COZULEMEDI, (ZarfAcici.ac(o["ham"] as String, bg) as AcmaSonucu.Hata).kod)
+        assertEquals(0, ariza.cagri)
+    }
+
     /** Modül dışının tek geri yükleme yolu: depodaki metin (JDeger) -> biçim + mühür denetimi. */
     @Test
     fun onayKaydiMetindenGeriYuklenir() {

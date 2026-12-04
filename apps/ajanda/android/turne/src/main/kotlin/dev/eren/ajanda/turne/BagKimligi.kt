@@ -82,14 +82,14 @@ class BagKimligi internal constructor(
      * kimliğinin önekinden (§6.6) farklı olduğu için iki kullanım karışmaz.
      */
     internal fun onayMuhru(katilan: String, kartOzeti: String, tid: String, n: String, onayMs: Long): ByteArray =
-        Kodlama.hmac(yuvaTuzu, Kodlama.utf8(Kodlama.satirlar(ONEK_ONAY, bagId, katilan, kartOzeti, tid, n, onayMs.toString())))
+        onayMuhruHesapla(yuvaTuzu, bagId, katilan, kartOzeti, tid, n, onayMs)
 
     override fun toString() = "BagKimligi($bagId)"
-
-    private companion object {
-        const val ONEK_ONAY = "eren-turne-onay-yerel-v1"
-    }
 }
+
+/** [BagKimligi.onayMuhru]'nun kendisi: gönderen ([GondericiKimligi]) aynı tuz ve `bag_id` ile yeniden hesaplar. */
+internal fun onayMuhruHesapla(yuvaTuzu: ByteArray, bagId: String, katilan: String, kartOzeti: String, tid: String, n: String, onayMs: Long): ByteArray =
+    Kodlama.hmac(yuvaTuzu, Kodlama.utf8(Kodlama.satirlar("eren-turne-onay-yerel-v1", bagId, katilan, kartOzeti, tid, n, onayMs.toString())))
 
 /**
  * Bağ kimliğinin kalıcı birimi (§2 "Saklama"): iki anahtarın takma adları, kutu kaydı, yuva tuzu, gönderen sayacı ve

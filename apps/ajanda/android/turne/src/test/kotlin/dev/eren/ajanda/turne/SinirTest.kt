@@ -89,15 +89,22 @@ class SinirTest {
                     if (katilan != null) {
                         val tamam: GidenZarf = gonderici.tanismaTamam(katilan)
                         val kod: String = katilan.kod.gosterim
+                        val girdiler: GuvenlikKoduGirdileri = katilan.girdiler
+                        val saklananGirdi: String = TurneJson.yaz(girdiler.json())
+                        val yeniden: GuvenlikKodu? = GuvenlikKoduGirdileri.coz(TurneJson.oku(saklananGirdi))?.kod(kimlik.bagId, katilan.kart.bagId)
                         val alici: OnayliAlici? = katilan.onayla(kimlik, 0L)
                         if (alici != null) {
                             val sayfa: GidenZarf = gonderici.sayfa(alici, SayfaIcerigi.Yetenek(listOf("ajanda-1")))
                             val saklanacak: String = TurneJson.yaz(alici.kayit.json())
+                            val menuKodu: String = alici.girdiler.kod(kimlik.bagId, alici.kart.bagId).gosterim
                         }
                     }
                 } else if (sonuc is AcmaSonucu.Hata) {
                     val k: AcmaHatasi = sonuc.kod
+                } else if (sonuc is AcmaSonucu.AnahtarArizasi) {
+                    if (sonuc.kalici) depo.sifirla(null)
                 }
+                val canli: Boolean = qr.bekleyen.canliMi(0L)
                 val kart: Kart = Kart.coz(kartMetni) ?: return 0
                 val geri: OnayliAlici? = OnayliAlici.yukle(kimlik, kart, TurneJson.oku(kayitMetni))
                 val ayrilma: GidenZarf = gonderici.ayrilma(kart)
@@ -133,6 +140,10 @@ class SinirTest {
             "OnaysizKatilanKurucusu.kt" to deneme("""fun f(kart: Kart, kod: GuvenlikKodu) = OnaysizKatilan(kart, "t", "n", kod, 0L, "x")"""),
             "AcildiKurucusu.kt" to deneme("""fun f(ic: Icerik, t: TanismaKaniti?) = AcmaSonucu.Acildi("g", "z", 0L, ic, t)"""),
             "TanismaKanitiKurucusu.kt" to deneme("fun f(kart: Kart, b: BekleyenTanisma) = TanismaKaniti(kart, b, emptyList())"),
+            "AnahtarArizasiKurucusu.kt" to deneme("fun f() = AcmaSonucu.AnahtarArizasi(false)"),
+            "GuvenlikKoduGirdileriKurucusu.kt" to deneme(
+                """fun f() = GuvenlikKoduGirdileri(GuvenlikKoduGirdileri.Rol.TANITAN, "0123456789abcdef", "AAECAwQFBgcICQoLDA0ODw==")""",
+            ),
             "BagKimligiKurucusu.kt" to deneme("fun f(kart: Kart) = BagKimligi(kart, TODO(), TODO(), ByteArray(32), TODO(), false)"),
             "KimlikDeposuKurucusu.kt" to deneme("fun f(dosya: java.io.File) = KimlikDeposu(dosya, TODO(), java.security.SecureRandom()) { 0L }"),
             "SahteKasa.kt" to deneme("abstract class Kasa : AnahtarKasasi"),
