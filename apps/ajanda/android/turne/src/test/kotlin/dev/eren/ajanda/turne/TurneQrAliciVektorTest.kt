@@ -16,6 +16,7 @@ class TurneQrAliciVektorTest {
         val q = TurneVektor.dosya("turne-qr.json")
         val b = q["baglam"] as Map<String, Any?>
         val l = liste(q, "ornekler")
+        var gecen = 0
         for (o in l) {
             val ad = o["ad"] as String
             val r = Tanisma.qrOku(o["ham"] as String, b["simdi_ms"] as Long, b["kendi_bag_id"] as String, b["kendi_pc_parmak_izi"] as String)
@@ -27,8 +28,10 @@ class TurneQrAliciVektorTest {
             } else {
                 assertEquals(ad, o["kod"], (r as? QrSonucu.Hata)?.kod?.kod)
             }
+            gecen++
         }
-        assertEquals(21, l.size)
+        assertEquals(27, l.size)
+        assertEquals(27, gecen)
     }
 
     @Test
@@ -91,7 +94,7 @@ class TurneQrAliciVektorTest {
             }
             assertEquals(ad, s["son_durum"], durumYaz(a))
         }
-        assertEquals(14, l.size)
-        assertEquals(60, adim)
+        assertEquals(15, l.size)
+        assertEquals(63, adim)
     }
 }

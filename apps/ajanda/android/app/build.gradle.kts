@@ -195,6 +195,8 @@ tasks.withType<Test>().configureEach {
 }
 
 dependencies {
+    // Turne (cihaz bağlama) ayrı modülde: uygulama yalnız public yüzeyini görür (onay kapısı derleme sınırında).
+    implementation(project(":turne"))
     // UniFFI Kotlin bağlamaları JNA kullanır. aar: Android .so'ları; jar: masaüstü JVM testleri.
     implementation(variantOf(libs.jna) { artifactType("aar") })
     // K2: WebSocket istemcisi (Android'de yerleşik yok). Soket Kotlin'de, protokol Rust'ta (sans-IO).

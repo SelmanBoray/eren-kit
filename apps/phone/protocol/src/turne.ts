@@ -57,6 +57,11 @@ export const TURNE_SINIRLARI = {
   DIZIN_ADET: 64,
   /** Bir cihazın en çok bağlı cihazı (arayüz sınırı; kabloda denetlenmez). */
   BAGLI_CIHAZ: 8,
+  /**
+   * Bir JSON metninde iç içe kap (nesne ya da dizi) sayısının üst sınırı; en dıştaki kap 1'dir. Şemaların gerektirdiği
+   * en çok 6'dır (görünüm gövdesi içerikte; `/vestiyer` `kutu` çerçevesi 4); kalan pay yeni görünüm şemaları içindir.
+   */
+  JSON_DERINLIK: 32,
 } as const;
 
 /** Zaman kuralları (ms). */
@@ -67,7 +72,10 @@ export const TURNE_ZAMAN = {
   GERI_MS: 30 * 24 * 60 * 60 * 1000,
   /** Tanışmanın ömrü (QR `son` = oluşturma + bu). */
   TANISMA_MS: 10 * 60 * 1000,
-  /** QR `son`'u için saat payı (geçmişe). */
+  /**
+   * `son`'dan sonraki pay. Katılan QR'ı `şimdi ≤ son + pay` iken kabul eder (saat farkı); tanıtan da bekleyen tanışmayı
+   * kendi saatiyle `şimdi ≤ son + pay` iken canlı sayar (QR'ı son anda okuyan katılanın `tanisma`'sı düşmesin).
+   */
   QR_PAYI_MS: 5 * 60 * 1000,
   /** QR `son`'u şimdi + bu'dan ilerideyse saatler uyuşmuyor. */
   QR_ILERI_MS: 15 * 60 * 1000,
@@ -127,6 +135,153 @@ export function hexCoz(metin: string): Uint8Array | undefined {
   const bayt = new Uint8Array(metin.length / 2);
   for (let i = 0; i < bayt.length; i++) bayt[i] = Number.parseInt(metin.slice(2 * i, 2 * i + 2), 16);
   return bayt;
+}
+
+// ---------------------------------------------------------------------------------------------
+// JSON metni (saf): RFC 8259 dilbilgisi + Turne kuralları (`docs/VESTIYER.md` §1). Ayrıştırıcıdan bağımsız, ham metin
+// üstünde: platform ayrıştırıcıları `1.0`'ı, yinelenen anahtarı ve eşsiz vekili farklı ele alır.
+// ---------------------------------------------------------------------------------------------
+
+/** Metni geçersiz kılan ilk kural: dilbilgisi, sayı yazımı, eşsiz vekil, derinlik, yinelenen anahtar. */
+export type TurneJsonHatasi = "json" | "sayi" | "vekil" | "derinlik" | "yinelenen_anahtar";
+
+class JsonRet {
+  readonly neden: TurneJsonHatasi;
+  constructor(neden: TurneJsonHatasi) {
+    this.neden = neden;
+  }
+}
+
+/**
+ * Ham JSON metnini Turne kurallarıyla denetler; geçerse `undefined`. Kurallar: tek değer, RFC 8259 dilbilgisi
+ * (boşluk yalnız ` \t\n\r`); her sayı `-?(0|[1-9][0-9]*)` (kesir ve üs yok, `-0` yok) ve mutlak değeri ≤ 2^53−1;
+ * çözülmüş her metin (anahtar dahil) iyi biçimli UTF-16 (eşsiz vekil yok, `\ud800` kaçışı dahil); en çok
+ * `JSON_DERINLIK` iç içe kap; bir nesnede çözülmüş adı aynı iki üye yok. Bilinmeyen alanlar dahil her yere uygulanır.
+ */
+export function turneJsonDenetle(m: string): TurneJsonHatasi | undefined {
+  let i = 0;
+  const n = m.length;
+  const ret = (neden: TurneJsonHatasi): never => {
+    throw new JsonRet(neden);
+  };
+  const bosluk = (): void => {
+    while (i < n) {
+      const c = m.charCodeAt(i);
+      if (c !== 0x20 && c !== 0x09 && c !== 0x0a && c !== 0x0d) return;
+      i++;
+    }
+  };
+  const KACIS: Record<string, string> = { '"': '"', "\\": "\\", "/": "/", b: "\b", f: "\f", n: "\n", r: "\r", t: "\t" };
+  const metin = (): string => {
+    i++; // açılış tırnağı
+    let s = "";
+    for (;;) {
+      if (i >= n) ret("json");
+      const c = m.charCodeAt(i);
+      if (c === 0x22) {
+        i++;
+        break;
+      }
+      if (c < 0x20) ret("json");
+      if (c !== 0x5c) {
+        s += m[i];
+        i++;
+        continue;
+      }
+      const e = m[i + 1];
+      if (e === "u") {
+        const h = m.slice(i + 2, i + 6);
+        if (!/^[0-9a-fA-F]{4}$/.test(h)) ret("json");
+        s += String.fromCharCode(Number.parseInt(h, 16));
+        i += 6;
+      } else if (e !== undefined && KACIS[e] !== undefined) {
+        s += KACIS[e];
+        i += 2;
+      } else {
+        ret("json");
+      }
+    }
+    if (!iyiBicimliMi(s)) ret("vekil");
+    return s;
+  };
+  const rakamMi = (c: string | undefined): boolean => c !== undefined && c >= "0" && c <= "9";
+  const sayi = (): void => {
+    const bas = i;
+    if (m[i] === "-") i++;
+    if (m[i] === "0") i++;
+    else if (rakamMi(m[i]) && m[i] !== "0") while (rakamMi(m[i])) i++;
+    else ret("json");
+    if (m[i] === "." || m[i] === "e" || m[i] === "E") ret("sayi");
+    const t = m.slice(bas, i);
+    const mutlak = t.startsWith("-") ? t.slice(1) : t;
+    if (t === "-0" || mutlak.length > 16 || Number(mutlak) > Number.MAX_SAFE_INTEGER) ret("sayi");
+  };
+  const deger = (derinlik: number): void => {
+    bosluk();
+    const c = m[i];
+    if (c === "{" || c === "[") {
+      if (derinlik + 1 > TURNE_SINIRLARI.JSON_DERINLIK) ret("derinlik");
+      const nesne = c === "{";
+      const kapanis = nesne ? "}" : "]";
+      const adlar = new Set<string>();
+      i++;
+      bosluk();
+      if (m[i] === kapanis) {
+        i++;
+        return;
+      }
+      for (;;) {
+        if (nesne) {
+          bosluk();
+          if (m[i] !== '"') ret("json");
+          const ad = metin();
+          if (adlar.has(ad)) ret("yinelenen_anahtar");
+          adlar.add(ad);
+          bosluk();
+          if (m[i] !== ":") ret("json");
+          i++;
+        }
+        deger(derinlik + 1);
+        bosluk();
+        if (m[i] === ",") {
+          i++;
+          continue;
+        }
+        if (m[i] === kapanis) {
+          i++;
+          return;
+        }
+        ret("json");
+      }
+    }
+    if (c === '"') {
+      metin();
+      return;
+    }
+    if (c === "-" || rakamMi(c)) return sayi();
+    for (const k of ["true", "false", "null"]) {
+      if (m.startsWith(k, i)) {
+        i += k.length;
+        return;
+      }
+    }
+    ret("json");
+  };
+  try {
+    deger(0);
+    bosluk();
+    if (i !== n) ret("json");
+    return undefined;
+  } catch (e) {
+    if (e instanceof JsonRet) return e.neden;
+    throw e;
+  }
+}
+
+/** `turneJsonDenetle`'den geçen metni çözer; geçmezse `undefined` (değer `null` olabilir: ayrı tutulur). */
+export function turneJsonCoz(m: string): { ok: true; deger: unknown } | { ok: false; neden: TurneJsonHatasi } {
+  const neden = turneJsonDenetle(m);
+  return neden === undefined ? { ok: true, deger: JSON.parse(m) as unknown } : { ok: false, neden };
 }
 
 /** `bag_id` (ve PC parmak izi): `hex(SHA-256(SPKI DER))`'in ilk 32 karakteri. */
@@ -284,12 +439,9 @@ export function turneQrYapisiCoz(ham: string): { ok: true; qr: TurneQrKartsiz } 
   if (ham.length > TURNE_SINIRLARI.QR_BAYT || !iyiBicimliMi(ham) || utf8Bayt(ham).length > TURNE_SINIRLARI.QR_BAYT) {
     return { ok: false, kod: "qr_tanimsiz" };
   }
-  let deger: unknown;
-  try {
-    deger = JSON.parse(ham);
-  } catch {
-    return { ok: false, kod: "qr_tanimsiz" };
-  }
+  const j = turneJsonCoz(ham);
+  if (!j.ok) return { ok: false, kod: "qr_tanimsiz" };
+  const deger = j.deger;
   if (typeof deger !== "object" || deger === null || Array.isArray(deger)) return { ok: false, kod: "qr_tanimsiz" };
   const d = deger as Record<string, unknown>;
   if (d.t !== TURNE_QR_TURU) return { ok: false, kod: "qr_tanimsiz" };
@@ -363,15 +515,12 @@ export const TURNE_ACMA_HATALARI = [
 ] as const;
 export type TurneAcmaHatasi = (typeof TURNE_ACMA_HATALARI)[number];
 
-/** Zarfın yapı denetimi (adım 1): boy, JSON, sürüm, katı şema. */
+/** Zarfın yapı denetimi (adım 1-3): boy, JSON metni (`turneJsonDenetle`), sürüm, katı şema. */
 export function turneZarfYapisiCoz(ham: string): { ok: true; zarf: TurneZarf } | { ok: false; kod: "surum_desteklenmiyor" | "yapi_bozuk" } {
   if (ham.length > TURNE_SINIRLARI.ZARF_METIN_AZAMI) return { ok: false, kod: "yapi_bozuk" };
-  let deger: unknown;
-  try {
-    deger = JSON.parse(ham);
-  } catch {
-    return { ok: false, kod: "yapi_bozuk" };
-  }
+  const j = turneJsonCoz(ham);
+  if (!j.ok) return { ok: false, kod: "yapi_bozuk" };
+  const deger = j.deger;
   if (typeof deger !== "object" || deger === null || Array.isArray(deger)) return { ok: false, kod: "yapi_bozuk" };
   const v = (deger as { v?: unknown }).v;
   if (typeof v === "number" && v !== TURNE_SURUMU) return { ok: false, kod: "surum_desteklenmiyor" };
@@ -480,7 +629,7 @@ export function icerikYuvaAdi(icerik: { tur: string; yuva_adi?: string }, zarfId
 }
 
 /**
- * İçerik JSON'unun denetimi (açma adımı "icerik_gecersiz"): UTF-8, BOM yok, JSON nesnesi, `v`, `tur`, `sira`; bilinen
+ * İçerik JSON'unun denetimi (açma adımı "icerik_gecersiz"): UTF-8, BOM yok, JSON metni (`turneJsonDenetle`), JSON nesnesi, `v`, `tur`, `sira`; bilinen
  * türse o türün alanları. Dönen `icerik` gelen nesnenin kendisidir (bilinmeyen alanlarla).
  */
 export function turneIcerikCoz(j: Uint8Array): { ok: true; icerik: Record<string, unknown>; bilinen: boolean } | { ok: false } {
@@ -491,12 +640,9 @@ export function turneIcerikCoz(j: Uint8Array): { ok: true; icerik: Record<string
     return { ok: false };
   }
   if (metin.startsWith("﻿")) return { ok: false };
-  let deger: unknown;
-  try {
-    deger = JSON.parse(metin);
-  } catch {
-    return { ok: false };
-  }
+  const jc = turneJsonCoz(metin);
+  if (!jc.ok) return { ok: false };
+  const deger = jc.deger;
   if (typeof deger !== "object" || deger === null || Array.isArray(deger)) return { ok: false };
   if (!IcerikTabani.safeParse(deger).success) return { ok: false };
   const tur = (deger as { tur: string }).tur;

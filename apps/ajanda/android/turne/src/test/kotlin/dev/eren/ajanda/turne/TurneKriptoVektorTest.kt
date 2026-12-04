@@ -126,21 +126,61 @@ class TurneKriptoVektorTest {
         assertTrue("0x00 tuzakları", l.any { (it["enc"] as String).startsWith("0400") } && l.any { (it["dh"] as String).startsWith("00") })
     }
 
+    /**
+     * `hpke_acilmaz` (§12): her örnek `hpke`'deki `kaynak` örneğinden yalnız `degisen` alanlarıyla ayrılır ve `pkRm`
+     * `skRm`'nin açığıdır (kem_context'e girer, verilen açıkla kurulur). Önce kaynak açılır, sonra örnek açılmaz:
+     * açılmaması o değişikliktendir, yanlış kurulmuş bir Decap'ten değil.
+     */
     @Test
     fun hpkeAcilmaz() {
+        val alanlar = listOf("skRm", "pkRm", "enc", "info", "aad", "ct")
         val l = liste(v, "hpke_acilmaz")
+        var gecen = 0
         for (o in l) {
-            // Alıcının gerçek kutu açığı (kem_context'e girer). Rastgele bir açıkla her örnek yanlış nedenle düşerdi:
-            // olumsuz sınama boşa geçerdi. Aynı skRm'li geçerli `hpke` örneği bu kutuyla açılmalı (olumlu denetim).
-            val esi = liste(v, "hpke").first { it["skRm"] == o["skRm"] }
-            val kutu = TurneVektor.SayanKutu(JcaKutuAnahtari(TurneP256.ozelAnahtar(hex(o["skRm"])), hex(esi["pkRm"])))
-            assertNotNull("${o["ad"]}: olumlu denetim", Hpke.ac(kutu, hex(esi["enc"]), hex(esi["info"]), hex(esi["aad"]), hex(esi["ct"])))
-            kutu.cagri = 0
-            assertNull(o["ad"] as String, Hpke.ac(kutu, hex(o["enc"]), hex(o["info"]), hex(o["aad"]), hex(o["ct"])))
-            // Eğri dışı nokta özel anahtara hiç ulaşmaz.
-            if (!TurneP256.noktaGecerliMi(hex(o["enc"]))) assertEquals(o["ad"] as String, 0, kutu.cagri)
+            val ad = o["ad"] as String
+            val kaynak = liste(v, "hpke").single { it["ad"] == o["kaynak"] }
+            val degisen = o["degisen"] as List<String>
+            assertTrue(ad, degisen.isNotEmpty())
+            for (a in alanlar) assertEquals("$ad: $a değişti mi", a in degisen, o[a] != kaynak[a])
+            assertEquals("$ad: pkRm skRm'nin açığı", o["pkRm"], hx(acikNokta(hex(o["skRm"]))))
+            val kk = JcaKutuAnahtari(TurneP256.ozelAnahtar(hex(kaynak["skRm"])), hex(kaynak["pkRm"]))
+            assertNotNull("$ad: kaynak açılır", Hpke.ac(kk, hex(kaynak["enc"]), hex(kaynak["info"]), hex(kaynak["aad"]), hex(kaynak["ct"])))
+            val kutu = TurneVektor.SayanKutu(JcaKutuAnahtari(TurneP256.ozelAnahtar(hex(o["skRm"])), hex(o["pkRm"])))
+            assertNull(ad, Hpke.ac(kutu, hex(o["enc"]), hex(o["info"]), hex(o["aad"]), hex(o["ct"])))
+            // Eğri dışı nokta özel anahtara hiç ulaşmaz; öteki örneklerde anlaşma yapılır ve düşüş sonradandır.
+            assertEquals(ad, if (TurneP256.noktaGecerliMi(hex(o["enc"]))) 1 else 0, kutu.cagri)
+            gecen++
         }
         assertEquals(5, l.size)
+        assertEquals(5, gecen)
+    }
+
+    /** sk·G (P-256, afin, çift-ve-topla): yalnız sınamada, vektördeki açığın özelden geldiğini görmek için. */
+    private fun acikNokta(sk: ByteArray): ByteArray {
+        val p = TurneP256.P
+        val a = p - BigInteger.valueOf(3)
+        fun topla(x: Pair<BigInteger, BigInteger>?, y: Pair<BigInteger, BigInteger>?): Pair<BigInteger, BigInteger>? {
+            if (x == null) return y
+            if (y == null) return x
+            if (x.first == y.first && (x.second + y.second).mod(p).signum() == 0) return null
+            val m = if (x == y) {
+                (BigInteger.valueOf(3) * x.first * x.first + a) * (BigInteger.valueOf(2) * x.second).modInverse(p)
+            } else {
+                (y.second - x.second) * (y.first - x.first).modInverse(p)
+            }.mod(p)
+            val x3 = (m * m - x.first - y.first).mod(p)
+            return x3 to (m * (x.first - x3) - x.second).mod(p)
+        }
+        var r: Pair<BigInteger, BigInteger>? = null
+        var g: Pair<BigInteger, BigInteger>? = BigInteger("6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296", 16) to
+            BigInteger("4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5", 16)
+        val k = BigInteger(1, sk)
+        for (i in 0 until k.bitLength()) {
+            if (k.testBit(i)) r = topla(r, g)
+            g = topla(g, g)
+        }
+        fun b32(v: BigInteger) = v.toByteArray().let { if (it.size > 32) it.copyOfRange(it.size - 32, it.size) else ByteArray(32 - it.size) + it }
+        return byteArrayOf(0x04) + b32(r!!.first) + b32(r.second)
     }
 
     /** RFC 9180 §7.1.3 DeriveKeyPair (P-256): yalnız skaler (açık nokta için skaler çarpım gerekir; çift tutarlılığı Encap'te). */

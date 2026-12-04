@@ -203,7 +203,17 @@ const BAGLAMLAR = {
   },
 };
 
-type ZarfOrnegi = { ad: string; baglam: "ipad" | "telefon"; gorulen?: J[]; bekleyen_tanismalar?: J[]; ham: string; sonuc: "acildi" | "hata"; icerik?: unknown; kod?: S.TurneAcmaHatasi };
+type ZarfOrnegi = {
+  ad: string;
+  baglam: "ipad" | "telefon";
+  gorulen?: J[];
+  guvenilenler?: unknown[];
+  bekleyen_tanismalar?: J[];
+  ham: string;
+  sonuc: "acildi" | "hata";
+  icerik?: unknown;
+  kod?: S.TurneAcmaHatasi;
+};
 
 export const GORUNUM_ZARFI = zarfKur({ etiket: "gorunum", gonderen: TELEFON, alici: IPAD, icerik: ic.gorunum });
 
@@ -326,9 +336,71 @@ function zarfOrnekleri(): ZarfOrnegi[] {
   tel("tanisma zarfı karttaki anahtarla imzalı değil", { etiket: "tanisma-imza", gonderen: IPAD, imzalayan: YABANCI.imzaSk, icerik: ic.tanisma }, "imza_gecersiz");
   tel("tid bekleyen değil", { etiket: "tanisma-tid", gonderen: IPAD, icerik: { ...ic.tanisma, tid: tidUret("baska") } }, "tanisma_gecersiz");
   tel("kanit yanlış", { etiket: "tanisma-kanit", gonderen: IPAD, icerik: { ...ic.tanisma, kanit: kanitHesapla(SIR, TID, TELEFON.bag_id, YABANCI.bag_id) } }, "tanisma_gecersiz");
-  tel("tanışmanın süresi dolmuş", { etiket: "tanisma-sure", gonderen: IPAD, icerik: ic.tanisma }, "tanisma_gecersiz", {
+  // Süresi geçmiş tanışma (şimdi > son + 5 dk) hiç yokmuş gibidir: başka canlı tanışma yoksa adım 8, açmadan.
+  const PAY = S.TURNE_ZAMAN.QR_PAYI_MS;
+  tel("tanışmanın süresi dolmuş", { etiket: "tanisma-sure", gonderen: IPAD, icerik: ic.tanisma }, "gonderen_tanimsiz", {
+    bekleyen_tanismalar: [{ tid: TID, sir: SIR, son: SIMDI - PAY - 1 }],
+  });
+  tel("tanışma son'dan 1 ms sonra: tanıtanın payı içinde açılır", { etiket: "tanisma-pay-1ms", gonderen: IPAD, icerik: ic.tanisma }, undefined, {
     bekleyen_tanismalar: [{ tid: TID, sir: SIR, son: SIMDI - 1 }],
   });
+  tel("tanışma son + 5 dk (sınır dahil) açılır", { etiket: "tanisma-pay-sinir", gonderen: IPAD, icerik: ic.tanisma }, undefined, {
+    bekleyen_tanismalar: [{ tid: TID, sir: SIR, son: SIMDI - PAY }],
+  });
+  tel("süresi dolmuş tanışmanın tid'i, başka canlı tanışma var", { etiket: "tanisma-sure-canli", gonderen: IPAD, icerik: ic.tanisma }, "tanisma_gecersiz", {
+    bekleyen_tanismalar: [
+      { tid: TID, sir: SIR, son: SIMDI - PAY - 1 },
+      { tid: tidUret("canli"), sir: R.b64(R.sha256(R.bayt("sir/canli")).slice(0, 16)), son: SIMDI + 5 * 60_000 },
+    ],
+  });
+  // Kartın bag_id'si imza açığından türemiyor: şemadır (adım 11), kart_gecersiz (13) ya da tanisma_gecersiz (14) değil.
+  const turemeyen = kartImzala(
+    { bag_id: IPAD.bag_id, platform: "ios", imza_acik: YABANCI.kart.imza_acik, kutu_acik: YABANCI.kart.kutu_acik, olusma_ms: SIMDI - GUN, etiket: "iPad" },
+    YABANCI.imzaSk,
+  );
+  tel("tanisma kartının bag_id'si imza açığından türemiyor (bag_id gönderenin; şema: adım 11)", { etiket: "tanisma-kart-bag-id", gonderen: IPAD, icerik: { ...ic.tanisma, kart: turemeyen } }, "icerik_gecersiz");
+  // Yeniden tanışma (gönderen güvenilen): içindeki kartın imza açığı güvenilen kartınkiyle aynı olmalı (adım 14).
+  tel("yeniden tanışma: gönderen güvenilen, kart aynı imza açığıyla", { etiket: "yeniden-tanisma", gonderen: IPAD, icerik: ic.tanisma }, undefined, { guvenilenler: [IPAD.kart] });
+  // Çarpışma taklidi: bağlamdaki güvenilen kart GEÇERSİZDİR (bag_id iPad'in, gerisi yabancının); gerçekte 128 bitlik
+  // bag_id çarpışması gerekir. Bağlam kartları doğrulanmadan kullanılır; zarf yabancının anahtarıyla imzalı (adım 6 geçer).
+  tel("yeniden tanışma: kartın imza açığı güvenilen karttakinden farklı (çarpışma taklidi)", { etiket: "yeniden-tanisma-carpisma", gonderen: IPAD, imzalayan: YABANCI.imzaSk, icerik: ic.tanisma }, "tanisma_gecersiz", {
+    guvenilenler: [{ ...YABANCI.kart, bag_id: IPAD.bag_id }],
+  });
+
+  // JSON metni kuralları (§1): ham metin üstünde; imza çözülmüş değerlerle olduğu için imza yine tutar.
+  const tpHam = (ad: string, s: Omit<ZarfSecenek, "gonderen" | "alici">, degistir: (ham: string) => string, kod?: S.TurneAcmaHatasi) => {
+    const z = zarfKur({ gonderen: TELEFON, alici: IPAD, ...s });
+    const ham = degistir(z.ham);
+    if (ham === z.ham) throw new Error(`ham değişmedi: ${ad}`);
+    o.push({ ad, baglam: "ipad", ham, ...(kod ? { sonuc: "hata", kod } : { sonuc: "acildi", icerik: JSON.parse(new TextDecoder().decode(z.j)) }) });
+  };
+  const OLUSMA = SIMDI - 3_600_000;
+  tpHam("olusma_ms kesir yazımıyla (değeri tam sayı)", { etiket: "sayi-kesir", icerik: { ...ic.ayrilma, sira: 70 } }, (h) => h.replace(`"olusma_ms":${OLUSMA}`, `"olusma_ms":${OLUSMA}.0`), "yapi_bozuk");
+  tpHam("olusma_ms üs yazımıyla (değeri tam sayı)", { etiket: "sayi-us", icerik: { ...ic.ayrilma, sira: 71 } }, (h) => h.replace(`"olusma_ms":${OLUSMA}`, `"olusma_ms":${OLUSMA / 100_000}E5`), "yapi_bozuk");
+  tpHam("v 1.0 (sürüm değil yazım: yapi_bozuk)", { etiket: "sayi-v", icerik: { ...ic.ayrilma, sira: 72 } }, (h) => h.replace(`{"v":1,`, `{"v":1.0,`), "yapi_bozuk");
+  tpHam("yinelenen anahtar (aynı değer)", { etiket: "yinelenen-anahtar", icerik: { ...ic.ayrilma, sira: 73 } }, (h) => h.replace(`{"v":1,`, `{"v":1,"v":1,`), "yapi_bozuk");
+  tpHam("yinelenen anahtar, biri kaçışla yazılmış (\\u0076)", { etiket: "yinelenen-kacis", icerik: { ...ic.ayrilma, sira: 74 } }, (h) => h.replace(`{"v":1,`, `{"v":1,"\\u0076":1,`), "yapi_bozuk");
+  tpHam("boşluklu, çok satırlı zarf açılır", { etiket: "bosluklu", icerik: { ...ic.ayrilma, sira: 75 } }, (h) => JSON.stringify(JSON.parse(h), null, 2));
+  const icMetin = (etiket: string, j: string, kod?: S.TurneAcmaHatasi) => tp(`içerik: ${etiket}`, { etiket: `ic-metin-${o.length}`, j: R.bayt(j) }, kod);
+  icMetin("sira kesir yazımıyla", `{"v":1,"tur":"ayrilma","sira":76.0}`, "icerik_gecersiz");
+  icMetin("sira üs yazımıyla", `{"v":1,"tur":"ayrilma","sira":7.7e1}`, "icerik_gecersiz");
+  icMetin("bilinmeyen alanda -0", `{"v":1,"tur":"ayrilma","sira":78,"x":-0}`, "icerik_gecersiz");
+  icMetin("bilinmeyen alanda 2^53 (sınır dışı)", `{"v":1,"tur":"ayrilma","sira":79,"x":9007199254740992}`, "icerik_gecersiz");
+  icMetin("bilinmeyen alanda ±(2^53−1) açılır", `{"v":1,"tur":"ayrilma","sira":80,"x":9007199254740991,"y":-9007199254740991}`);
+  icMetin("yinelenen anahtar (sira)", `{"v":1,"tur":"ayrilma","sira":81,"sira":81}`, "icerik_gecersiz");
+  icMetin("yinelenen tur, sonuncusu başka (son kazansa ayrilma olurdu)", `{"v":1,"tur":"tazele_iste","sira":82,"tur":"ayrilma"}`, "icerik_gecersiz");
+  icMetin("bilinmeyen alanda eşsiz yüksek vekil \\ud800", `{"v":1,"tur":"ayrilma","sira":83,"not":"a\\ud800"}`, "icerik_gecersiz");
+  icMetin("bilinmeyen anahtarda eşsiz düşük vekil \\udc00", `{"v":1,"tur":"ayrilma","sira":84,"\\udc00":1}`, "icerik_gecersiz");
+  icMetin("vekiller ters sırada \\ude00\\ud83d", `{"v":1,"tur":"ayrilma","sira":85,"not":"\\ude00\\ud83d"}`, "icerik_gecersiz");
+  icMetin("kaçışla yazılmış vekil çifti \\ud83d\\ude00 açılır", `{"v":1,"tur":"ayrilma","sira":86,"not":"\\ud83d\\ude00"}`);
+  icMetin(
+    "görünüm gövdesinin bilinmeyen alanında eşsiz vekil",
+    JSON.stringify({ ...ic.gorunum, sira: 87, govde: { ...bosGun, gelecek: "PLACEHOLDER" } }).replace(`"PLACEHOLDER"`, `"\\udbff"`),
+    "icerik_gecersiz",
+  );
+  const derin = (k: number) => `{"v":1,"tur":"ayrilma","sira":${88 + k},"x":${"[".repeat(k)}${"]".repeat(k)}}`;
+  icMetin(`derinlik ${S.TURNE_SINIRLARI.JSON_DERINLIK} (sınır) açılır`, derin(S.TURNE_SINIRLARI.JSON_DERINLIK - 1));
+  icMetin(`derinlik ${S.TURNE_SINIRLARI.JSON_DERINLIK + 1}`, derin(S.TURNE_SINIRLARI.JSON_DERINLIK), "icerik_gecersiz");
   return o;
 }
 
@@ -389,9 +461,14 @@ function kriptoDosyasi(): J {
   const merhaba = R.bayt("Merhaba telefon");
   hpkeOrnek("enc'in X'i 0x00 ile başlıyor (65 bayt korunur)", TELEFON.kutuPk, TELEFON.kutuSk, geciciAra("x-sifir", (sk) => R.acikNokta(sk)[1] === 0), kisaInfo, new Uint8Array(0), merhaba);
   hpkeOrnek("dh 0x00 ile başlıyor (32 bayt korunur)", TELEFON.kutuPk, TELEFON.kutuSk, geciciAra("dh-sifir", (sk) => R.dh(sk, TELEFON.kutuPk)[0] === 0), kisaInfo, new Uint8Array(0), merhaba);
+  // Her açılmaz örnek tek bir olumlu örnekten (`kaynak`) yalnız `degisen` alanlarıyla ayrılır; `pkRm` = skRm'nin açığı
+  // (kem_context'e giren alıcı açığı). Sınama önce kaynağın açıldığını görmeli: yoksa örnek yanlış nedenle geçer.
   const acilmaz = (ad: string, d: { enc?: Uint8Array; info?: Uint8Array; ct?: Uint8Array; skR?: Uint8Array }): J => ({
     ad,
+    kaynak: hpke[1]!.ad,
+    degisen: [...(d.skR ? ["skRm", "pkRm"] : []), ...(d.enc ? ["enc"] : []), ...(d.info ? ["info"] : []), ...(d.ct ? ["ct"] : [])],
     skRm: R.hex(d.skR ?? TELEFON.kutuSk),
+    pkRm: R.hex(R.acikNokta(d.skR ?? TELEFON.kutuSk)),
     enc: R.hex(d.enc ?? kisa.enc),
     info: R.hex(d.info ?? kisaInfo),
     aad: "",
@@ -562,6 +639,18 @@ function qrDosyasi(): J {
   q("kartta bilinmeyen alan", { ...temel, kart: { ...TELEFON.kart, x: 1 } }, "kart_gecersiz");
   q("kart bir dizi", { ...temel, kart: [] }, "kart_gecersiz");
   q("kendi kartı", { ...temel, kart: IPAD.kart }, "kendi_karti");
+  // JSON metni kuralları (§1) adım 1'dedir: kartın içindeki ihlal de qr_tanimsiz verir, kart_gecersiz değil.
+  const tm = JSON.stringify(temel);
+  const qHam = (ad: string, ham: string, kod?: S.TurneQrHatasi) => {
+    if (ham === tm) throw new Error(`QR değişmedi: ${ad}`);
+    q(ad, ham, kod);
+  };
+  qHam("son kesir yazımıyla (değeri tam sayı)", tm.replace(`"son":${temel.son}`, `"son":${temel.son}.0`), "qr_tanimsiz");
+  qHam("kartın olusma_ms'i üs yazımıyla (değeri tam sayı)", tm.replace(`"olusma_ms":${TELEFON.kart.olusma_ms}`, `"olusma_ms":${TELEFON.kart.olusma_ms / 1000}e3`), "qr_tanimsiz");
+  qHam("tid iki kez (yinelenen anahtar)", tm.replace(`"tid":"${TID}"`, `"tid":"${TID}","tid":"${TID}"`), "qr_tanimsiz");
+  qHam("kart etiketinde eşsiz vekil kaçışı", tm.replace(`"etiket":"${TELEFON.kart.etiket!}"`, `"etiket":"Pixel \\udc00"`), "qr_tanimsiz");
+  qHam(`kartta derinlik ${S.TURNE_SINIRLARI.JSON_DERINLIK + 1}`, tm.replace(`"kart":{`, `"kart":{"x":${"[".repeat(S.TURNE_SINIRLARI.JSON_DERINLIK - 1)}${"]".repeat(S.TURNE_SINIRLARI.JSON_DERINLIK - 1)},`), "qr_tanimsiz");
+  qHam("boşluklu, çok satırlı QR geçerli", JSON.stringify(temel, null, 1));
   return {
     surum: S.TURNE_SURUMU,
     aciklama:
@@ -610,6 +699,12 @@ function vestiyerDosyasi(): J {
   ek(yukari, "koy zarf bozuk", { v: 1, type: "koy", istek_id: "k-4", yuva, zarf: { ...GORUNUM_ZARFI.zarf, imza: undefined } }, "gecersiz_mesaj");
   ek(yukari, "al azami 101", { v: 1, type: "al", kutu_id: kutuId, sonra_sira: 0, azami: 101 }, "gecersiz_mesaj");
   ek(yukari, "geri_al istek_id boşluklu", { v: 1, type: "geri_al", istek_id: "g 1" }, "gecersiz_mesaj");
+  const koyHam = JSON.stringify({ v: 1, type: "koy", istek_id: "k-5", yuva, zarf: GORUNUM_ZARFI.zarf });
+  const zOlusma = String(GORUNUM_ZARFI.zarf.olusma_ms);
+  ek(yukari, "koy: zarfın olusma_ms'i kesir yazımıyla", koyHam.replace(`"olusma_ms":${zOlusma}`, `"olusma_ms":${zOlusma}.0`), "gecersiz_mesaj");
+  ek(yukari, "al sonra_sira -0", `{"v":1,"type":"al","kutu_id":null,"sonra_sira":-0}`, "gecersiz_mesaj");
+  ek(yukari, "al v 1.0", `{"v":1.0,"type":"al","kutu_id":null,"sonra_sira":0}`, "gecersiz_mesaj");
+  ek(yukari, "hello yinelenen anahtar", `{"v":1,"type":"hello","type":"hello","device_id":"${vk.device_id}","client_nonce":"${vk.client_nonce}"}`, "gecersiz_mesaj");
   ek(yukari, "auth_response kart bozuk", { v: 1, type: "auth_response", signature: imzaCihaz, kart: { ...IPAD.kart, bag_id: TELEFON.bag_id }, bag_imza: bagImza }, "gecersiz_mesaj");
 
   const ogeler = [
@@ -633,6 +728,14 @@ function vestiyerDosyasi(): J {
   ek(asagi, "welcome kutu_id null", { v: 1, type: "welcome", kutu_id: null, son_sira: 0, server_time_ms: SIMDI, kota: { azami_bayt: 1, kullanilan_bayt: 0, azami_zarf: 1 } }, "gecersiz_mesaj");
   ek(asagi, "error başka kanalın kodu", { v: 1, type: "error", code: "kapali" }, "gecersiz_mesaj");
   ek(asagi, "v 2", { v: 2, type: "haber", son_sira: 6 }, "protokol_uyumsuz");
+  ek(asagi, "haber son_sira üs yazımıyla", `{"v":1,"type":"haber","son_sira":6e0}`, "gecersiz_mesaj");
+  // Derinlik çerçevenin bütününde sayılır: kutu (1) → zarflar (2) → öge (3) → zarf (4) → zarfın içi.
+  const kutuDerin = (k: number) =>
+    JSON.stringify({ v: 1, type: "kutu", kutu_id: kutuId, zarflar: [{ sira: 5, yuva, konma_ms: SIMDI, zarf: { x: "D" } }], son_sira: 5, devami: false }).replace(`"D"`, `${"[".repeat(k)}${"]".repeat(k)}`);
+  const D = S.TURNE_SINIRLARI.JSON_DERINLIK;
+  ek(asagi, `kutu: zarfın içiyle çerçeve derinliği ${D} (sınır; zarfı alıcı ayrıca reddeder)`, kutuDerin(D - 4));
+  ek(asagi, `kutu: çerçeve derinliği ${D + 1} (bütün çerçeve geçersiz)`, kutuDerin(D - 3), "gecersiz_mesaj");
+  ek(asagi, "kutu: zarfta eşsiz vekil (bütün çerçeve geçersiz)", JSON.stringify({ v: 1, type: "kutu", kutu_id: kutuId, zarflar: [{ sira: 5, yuva, konma_ms: SIMDI, zarf: { x: "V" } }], son_sira: 5, devami: false }).replace(`"V"`, `"\\ud800"`), "gecersiz_mesaj");
 
   return {
     surum: S.VESTIYER_SURUMU,
@@ -667,7 +770,7 @@ export function vektorleriUret(): Record<string, string> {
     "turne-zarf.json": yaz({
       surum: S.TURNE_SURUMU,
       aciklama:
-        "Tam zarflar → açılmış içerik ya da hata kodu. Her örnek adlandırılmış bağlamla (alıcının kimliği, güvendiği kartlar, bekleyen tanışmaları, şimdi) ve isteğe bağlı 'gorulen' (bu gönderenden işlenmiş zarf_id'ler) ile açılır; 'bekleyen_tanismalar' verilmişse bağlamınkinin yerine geçer. " +
+        "Tam zarflar → açılmış içerik ya da hata kodu. Her örnek adlandırılmış bağlamla (alıcının kimliği, güvendiği kartlar, bekleyen tanışmaları, şimdi) ve isteğe bağlı 'gorulen' (bu gönderenden işlenmiş zarf_id'ler) ile açılır; 'bekleyen_tanismalar' ya da 'guvenilenler' verilmişse bağlamınkinin yerine geçer. Bağlamdaki kartlar doğrulanmadan kullanılır (bir örnek bilerek geçersiz kartla çarpışma taklit eder). Bekleyen tanışma şimdi ≤ son + 5 dk iken canlıdır. " +
         UYARI,
       baglamlar: BAGLAMLAR,
       ornekler: zarflar,

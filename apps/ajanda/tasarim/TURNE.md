@@ -562,7 +562,7 @@ yazar. iPad yatay ve dikey çalışır (`project.yml` iPad yönleri).
 | Bağlandı | Kenar notu (Kalam) "bağlandı"; satır: "{etiket} · telefon · bağlandı {tarih}" |
 | Hatalar | Süre doldu: "Bu kodun süresi doldu; telefonda yenisini aç." · Saat: "Telefonun ve iPad'in saati uyuşmuyor." · Başka PC: "Telefon başka bir PC'ye bağlı. İkisi aynı PC'ye eşleşmeli." · Bozuk ya da tanınmayan kod: "Bu bir Ajanda bağlama kodu değil." · Yeni sürüm kodu: "Bu kodu okumak için uygulamayı güncelle." · Kendi kodu: "Bu kod bu cihazın kendi kodu." · PC'ye ulaşılamıyor: "PC'ye ulaşılamıyor; bağ PC açılınca tamamlanır." · Yanıt gelmedi: "Telefondan yanıt gelmedi. Telefonda kod ekranı açık mıydı?" |
 
-Bağlı cihaz satırının menüsü: "Güvenlik kodu" (sekiz hane, iki ekranda karşılaştırılır), "Telefondan yeniden iste"
+Bağlı cihaz satırının menüsü: "Güvenlik kodu" (sekiz hane, iki ekranda karşılaştırılır; bağla birlikte saklanan girdilerden yeniden hesaplanır, VESTIYER.md §4), "Telefondan yeniden iste"
 (`tazele_iste`), "Bağı kaldır" (onay: "Bu telefondan gelen Kulis ve Ezber sayfaları bu iPad'den silinecek.").
 
 ### 8.2 Kulis (salt okunur)
@@ -606,7 +606,7 @@ Bağlı cihaz satırının menüsü: "Güvenlik kodu" (sekiz hane, iki ekranda k
   okut." ve geri sayım (10 dk). `tanisma` gelince: "{etiket} bağlanmak istiyor. iPad'de görünen kod 1234 5678 mi?"
   [Evet] [Hayır] (en çok 15 dk). Evet: "{etiket} bağlandı." ve sayfalar yollanır; Hayır ya da süre dolması: `ayrilma`,
   QR yenilenir.
-- Cihaz menüsü: "Güvenlik kodu", "Neler gider" (Ezber türleri tek tek, §11 soru 2), "Bu cihazı çıkar".
+- Cihaz menüsü: "Güvenlik kodu" (bağla saklanan rol, `tid` ve `n`'den yeniden hesaplanır; yedeğe girmez, VESTIYER.md §4), "Neler gider" (Ezber türleri tek tek, §11 soru 2), "Bu cihazı çıkar".
 - Kulis kaynaklarında yeni grup "Bağlı cihazların" ve §7.1 cümlesi.
 
 ## 9. iOS geliştiricisi için sözleşme
@@ -720,7 +720,8 @@ Katılanın adımları:
    (`qr_tanimsiz`); `v` (`qr_surum`); katı alanlar (`qr_tanimsiz`); `son` < şimdi − 5 dk (`qr_suresi_doldu`);
    `son` > şimdi + 15 dk (`qr_saat_uyusmuyor`: "Telefonun ve iPad'in saati uyuşmuyor."); `pc` kendi PC parmak izi
    değil (`qr_baska_pc`); **sonra** kart (§9.3, `kart_gecersiz`); `kart.bag_id` kendi `bag_id`'si (`kendi_karti`).
-2. Kullanıcıya tanıtanın etiketini gösterip onaylat ("{etiket} ile bağlan?"); güvenlik kodu bu anda **yoktur**.
+2. Kullanıcıya tanıtanın etiketini gösterip onaylat ("{etiket} ile bağlan?"); güvenlik kodu bu anda **yoktur**. Onay
+   anında `son` < şimdi − 5 dk denetimi yeniden yapılır (tutmazsa `qr_suresi_doldu`, hiçbir şey yollanmaz).
 3. Onayda: tanıtanın kartını güvenilenlere **`bekliyor`** durumunda, `tid`'iyle yaz (§9.8); `kanit` hesapla;
    `tanisma` içeriğini tanıtana zarfla yolla (§9.6, kalıcı giden kuyruk).
 4. `tanisma_tamam{tid, n}` gelince bağ kurulur (`bagli`), `sir` silinir; güvenlik kodu (§9.3) gösterilir: "Telefonda
@@ -734,7 +735,8 @@ Katılanın adımları:
 tanitan_bag_id + "\n" + katilan_bag_id`))).
 
 Tanıtanın adımları (telefon; iPad'in bilmesi için): `tanisma` zarfını açar; içindeki kartı doğrular, `kart.bag_id`
-zarfın `gonderen`'ine eşit mi, zarf imzası bu kartla tutuyor mu, `tid` bekleyen ve `son`'u geçmemiş mi, `kanit`
+zarfın `gonderen`'ine eşit mi, zarf imzası bu kartla tutuyor mu, `tid` canlı mı (kendi saatiyle şimdi ≤ `son` + 5 dk:
+katılanın QR payıyla aynı pay, yoksa son anda okunan QR'ın `tanisma`'sı düşerdi; VESTIYER.md §5), `kanit`
 tutuyor mu bakar. Hepsi tutarsa `tid`'i **tüketir**, katılanı `bagli` ama **onaylanmamış** yazar, 16 rastgele baytlık
 `n` ile `tanisma_tamam{tid, n}` yollar ve kodu gösterir: "{etiket} bağlanmak istiyor. iPad'de görünen kod 1234 5678
 mi?" [Evet] [Hayır]. **Yalnız Evet'ten sonra** bütün görünümleri ve bir `dizin` yollar; Hayır ya da 15 dk yanıt yoksa
@@ -986,7 +988,8 @@ Yukarı çerçeve en çok 512 KiB (aşan `mesaj_cok_buyuk`).
 
 **Servisin sınırları:** alıcı başına teslim edilmemiş en çok 2 000 zarf ve 32 MiB, bunun içinde aynı gönderenden en
 çok 1 000 zarf ve 16 MiB (tek bir cihaz bir alıcının kutusunu doldurup telefonun zarflarını düşüremesin); teslim edilmeyen zarf 30 gün sonra
-silinir; `koy` bağlantı başına dakikada 60. Cihazın ajanda eşleşmesi kaldırılınca (`eren eslestir --ajanda --kaldir`)
+silinir; `koy` cihaz başına dakikada 60 (yeniden bağlanmak sıfırlamaz; denetim sırası, aynı `zarf_id`'nin yeniden
+yollanması ve bağ kimliği yenilenince eski kutunun silinmesi VESTIYER.md §10'da). Cihazın ajanda eşleşmesi kaldırılınca (`eren eslestir --ajanda --kaldir`)
 eşlemesi ve kutusu silinir. Depo `<veri kökü>\vestiyer\`'dedir, `eren.db`'ye girmez **[Ö]**. Yolu bilmeyen (eski)
 servis yükseltmeyi HTTP 404 ile reddeder: "PC'deki servis bu özelliği henüz tanımıyor."
 
