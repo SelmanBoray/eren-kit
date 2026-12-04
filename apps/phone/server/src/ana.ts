@@ -37,6 +37,7 @@ import { kulisKur } from "./kulis.ts";
 import { medyaIsleyiciKur } from "./medya-isle.ts";
 import { medyaKur } from "./medya.ts";
 import { OZET_KLASORU, ozetDeposuKur } from "./ozet-depo.ts";
+import { VESTIYER_KLASORU, vestiyerDeposuKur } from "./vestiyer-depo.ts";
 import { planlarKur } from "./planlar.ts";
 import { sohbetlerKur } from "./sohbetler.ts";
 import { takvimKur } from "./takvim.ts";
@@ -67,6 +68,8 @@ import type {
   Ortam,
   OzetDeposu,
   OzetDiski,
+  VestiyerDeposu,
+  VestiyerDiski,
   PlanYoneticisi,
   SaatPortu,
   SohbetYoneticisi,
@@ -150,6 +153,11 @@ export interface ServisGirdisi {
    * `/ozet` dinlenir; verilmezse ikisi de yoktur (testler ve eski çağıranlar değişmez).
    */
   ozetDiski?: OzetDiski;
+  /**
+   * Turne T2: vestiyer deposunun diski (`giris` `<veri kökü>\vestiyer` ile kurar). Verilirse depo kurulur ve
+   * `/vestiyer` dinlenir; verilmezse ikisi de yoktur (testler ve eski çağıranlar değişmez).
+   */
+  vestiyerDiski?: VestiyerDiski;
 }
 
 export interface Servis {
@@ -178,6 +186,8 @@ export interface Servis {
   medya: MedyaYoneticisi | null;
   /** Ezber Z11: özet deposu; `ServisGirdisi.ozetDiski` yoksa `null`. Gateway yalnız kanal yüzünü görür. */
   ozet: OzetDeposu | null;
+  /** Turne T2: vestiyer deposu; `ServisGirdisi.vestiyerDiski` yoksa `null`. Gateway yalnız kanal yüzünü görür. */
+  vestiyer: VestiyerDeposu | null;
   baslat(): Promise<void>;
   kapat(): Promise<void>;
 }
@@ -274,6 +284,7 @@ export function servisKur({
   medya: medyaSecenegi,
   gozlem,
   ozetDiski,
+  vestiyerDiski,
 }: ServisGirdisi): Servis {
   const { saat, zamanlayici, rastgele, dosya, surec, sistem, ws, boru, http, anahtar, transkript } = dunya;
   const gunluk = gunlukYap(dunya);
@@ -441,6 +452,22 @@ export function servisKur({
             return k !== null && ozetKapsamdaMi(k.kapsam ?? ESKI_CIHAZ_KAPSAMI);
           },
         });
+  // Turne T2: vestiyer deposu (kör posta kutusu). Eşleşmesi kalkan cihazın eşlemesi ve kutusu silinir; depo hatası
+  // silme sayılmaz (atar → eşleşmiş sayılır). Asistan, araç ve konuşma modüllerine verilmez.
+  const vestiyer: VestiyerDeposu | null =
+    vestiyerDiski === undefined
+      ? null
+      : vestiyerDeposuKur({
+          disk: vestiyerDiski,
+          saat,
+          zamanlayici,
+          rastgele,
+          gunluk,
+          eslesmisMi: (id) => {
+            const k = depo.kapsamliCihazGetir(id);
+            return k !== null && (k.kapsam ?? ESKI_CIHAZ_KAPSAMI) === "ajanda";
+          },
+        });
   const gateway = gatewayKur({
     ayar,
     depo,
@@ -472,6 +499,18 @@ export function servisKur({
         ozetYaz: (id: string, gun: string, govde: Parameters<OzetDeposu["ozetYaz"]>[2]) => ozet.ozetYaz(id, gun, govde),
         notlar: (id: string, sonra: number, azami: number) => ozet.notlar(id, sonra, azami),
         sil: (id: string) => ozet.sil(id),
+      },
+    }),
+    // Turne T2: `/vestiyer` yalnız kanal yüzünü görür (bakım ve kapanış `ana`'da).
+    ...(vestiyer !== null && {
+      vestiyer: {
+        baglan: (id: string, bag: string) => vestiyer.baglan(id, bag),
+        eslemeGecerliMi: (id: string, bag: string) => vestiyer.eslemeGecerliMi(id, bag),
+        sonSira: (bag: string) => vestiyer.sonSira(bag),
+        koy: (...a: Parameters<VestiyerDeposu["koy"]>) => vestiyer.koy(...a),
+        al: (...a: Parameters<VestiyerDeposu["al"]>) => vestiyer.al(...a),
+        geriAl: (...a: Parameters<VestiyerDeposu["geriAl"]>) => vestiyer.geriAl(...a),
+        eslesmeYokla: () => vestiyer.eslesmeYokla(),
       },
     }),
   });
@@ -518,6 +557,7 @@ export function servisKur({
     ajandaEkleri,
     medya,
     ozet,
+    vestiyer,
 
     async baslat() {
       const adimlar: ReadonlyArray<() => unknown> = [
@@ -557,6 +597,8 @@ export function servisKur({
         () => medya?.baslat(),
         // Ezber Z11: ilk bakım (yarım silme, artık, saklama, eşleşmesi kalkan cihaz) `/ozet` açılmadan biter.
         () => ozet?.baslat(),
+        // Turne T2: yükleme ve ilk bakım (30 gün, eşleşmesi kalkan cihazın kutusu) `/vestiyer` açılmadan biter.
+        () => vestiyer?.baslat(),
         () => gateway.baslat(),
         // Ana oturum jetonlarını siler, örnekleri kurar ve kurtarır, açılış sırasıyla uyandırır (süreç
         // açılışı arkada sürer). `ana` bunları ayrıca yapmaz.
@@ -596,6 +638,7 @@ export function servisKur({
           ["ajandaEkleri", () => ajandaEkleri?.kapat()],
           // `gateway`'den sonra (bağlantılar kapandı), `depo`'dan önce (bakım depoyu okur).
           ["ozet", () => ozet?.kapat()],
+          ["vestiyer", () => vestiyer?.kapat()],
           // `gateway`'den sonra: kapanan yönetici `media_*`'ya `reddedildi{medya_yok}` döner, telefon bunu
           // kalıcı ret sayar; bağlantılar önce kapanmalı. `depo`'dan önce. Bekleme sınırlıdır (yukarıdaki not).
           ["medya", () => medyaKapat()],
@@ -704,6 +747,8 @@ const giris = async (): Promise<void> => {
       gozlem: kulis.gozlem,
       // Ezber Z11: özet deposu veri kökünün altında (kökün izni alt klasöre geçer).
       ozetDiski: ozetDiskiKur(win32.join(kok, OZET_KLASORU)),
+      // Turne T2: vestiyer deposu da veri kökünün altında, `eren.db`'nin dışında (aynı disk portu kuralları).
+      vestiyerDiski: ozetDiskiKur(win32.join(kok, VESTIYER_KLASORU)),
     });
     let kapaniyor = false;
     // Sinyal ve IPC aynı nazik yolu kullanır: 30 sn sınırı, kapanış sonrası `exit(0)`, takılırsa `exit(1)`.
