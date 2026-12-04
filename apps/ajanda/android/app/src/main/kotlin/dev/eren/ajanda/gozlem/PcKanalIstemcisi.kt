@@ -388,8 +388,11 @@ class PcKanalIstemcisi(
         degistir { it.eslesmeyeGore(es.deviceId, parmakIzi(pcAnahtari)) }
         val bitis = System.nanoTime() + ayarlar.toplamSureMs * 1_000_000
         // Sürüm pazarlığı (GOZLEM.md "Sürümler"): önce en yeni sürüm; servis onu kimlikten önce reddederse (eski
-        // servis) bir alt sürümle yeni bağlantı. Kimlikten sonraki hiçbir hata sürüm düşürmez.
-        val surumler = GozlemKanali.SURUMLER.sortedDescending()
+        // servis) bir alt sürümle yeni bağlantı. Kimlikten sonraki hiçbir hata sürüm düşürmez. Ret kimliksizdir (yoldaki
+        // biri de yollayabilir): bu PC'yle (aynı açık anahtar) kimlikli bir bağlantıda konuşulmuş sürümün altına hiç
+        // inilmez; o zaman ret "servis eski" olarak kalır, kuyruk bekler, imleç ve kayıtlar yerinde durur.
+        val enAz = oku().servisSurumu ?: GozlemKanali.ILK_SURUM
+        val surumler = GozlemKanali.SURUMLER.filter { it >= enAz }.sortedDescending()
         for ((i, surum) in surumler.withIndex()) {
             val sonDeneme = i == surumler.lastIndex
             val b = Baglanti(bitis, surum)
@@ -521,7 +524,9 @@ class PcKanalIstemcisi(
     /** Parçanın kayıtlarını, sonra imleci yazar (ikisi de diske inerek). Araya yerel silme girdiyse yazmaz. */
     private fun imleciYaz(basNesil: Long, gunluk: String?, imlec: Long, kayitlar: List<UzakKayit>): Int = synchronized(hal) {
         if (oku().nesil != basNesil) throw Kesildi()
-        val yeni = defter.yaz(kayitlar)
+        // Saklama sınırının dışındaki site ve arama kaydı bilerek atılır ama teslim alınmış sayılır (PcDefteri.saklanirMi).
+        val simdi = saat()
+        val yeni = defter.yaz(kayitlar.filter { PcDefteri.saklanirMi(it, simdi) })
         val son = kayitlar.filter { PcDefteri.pcKaydiMi(it) }.maxOfOrNull { PcDefteri.bitis(it) }
         degistir { h -> h.copy(gunlukId = gunluk, imlec = imlec, sonVeriMs = maxOf(h.sonVeriMs ?: Long.MIN_VALUE, son ?: Long.MIN_VALUE).takeIf { it != Long.MIN_VALUE }) }
         yeni

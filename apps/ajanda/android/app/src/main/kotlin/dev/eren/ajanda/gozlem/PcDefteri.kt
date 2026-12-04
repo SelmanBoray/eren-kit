@@ -91,6 +91,22 @@ class PcDefteri(private val depo: GozlemDeposu) {
         /** Video ve müzik adlarının saklama süresi (`GozlemToplayici.MEDYA_AD_SAKLAMA_GUN` ile aynı söz). */
         const val AD_SAKLAMA_GUN = 90L
 
+        /** Site ve arama kaydının an'ı telefon saatinden en çok bu kadar ileride olabilir (PC 24 saati aşanı yazmaz). */
+        const val ILERI_PAYI_MS = 86_400_000L
+
+        /**
+         * Kayıt telefona yazılır mı ([telefonMs]: telefon saati). Budama gün kovasını telefon saatiyle siler; anı
+         * ileride olan satır sözün süresini aşardı (PC saati bir an ileri atladıysa, servis bozuksa). Bu yüzden:
+         * - `pc_arama`: an `[telefonMs - 90 gün, telefonMs + 1 gün]` dışındaysa yazılmaz (eskisi zaten budanacaktı);
+         * - `pc_ziyaret`: son an `telefonMs + 1 gün`'den ilerideyse yazılmaz.
+         * Öteki kayıtlar olduğu gibi. Yazılmayan kayıt yine teslim alınmış sayılır (imleç geçer): bilerek atılmıştır.
+         */
+        fun saklanirMi(k: UzakKayit, telefonMs: Long): Boolean = when (k) {
+            is PcAramasi -> k.anMs <= telefonMs + ILERI_PAYI_MS && k.anMs >= telefonMs - AD_SAKLAMA_GUN * 86_400_000L
+            is PcZiyareti -> k.sonMs <= telefonMs + ILERI_PAYI_MS
+            else -> true
+        }
+
         /** PC kaynağının kaydı mı (`gozlemKaydiKaynagi` = `pc`): PC'nin son verisi ve "durmuş" hesabı bunlarla. */
         fun pcKaydiMi(k: UzakKayit) = k is PcDilimi || k is PcHali || k is PcCommit
 

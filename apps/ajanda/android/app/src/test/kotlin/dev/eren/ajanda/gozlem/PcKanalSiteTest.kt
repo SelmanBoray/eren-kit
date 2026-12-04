@@ -215,7 +215,9 @@ class PcKanalSiteTest {
             assertEquals(emptyList<UzakKayit>(), hepsi(ist))
             assertEquals(0L, PcKanalKaydi.oku(depo).imlec)
         }
-        // Sürüm 1 bağlantısında yeni tipler şemaya uymaz.
+        // Sürüm 1 bağlantısında yeni tipler şemaya uymaz. Yukarıdaki bağlantılar sürüm 2'de kimlik buldu: bu PC'ye
+        // karşı artık sürüm 1'e düşülmez (PcKanalSurumSertlikTest); sürüm 1 bağlantısını kurmak için o bilgi silinir.
+        depo.tabloYaz(PcKanalKaydi.TABLO, PcKanalKaydi.oku(depo).copy(servisSurumu = null).tablo())
         servis.hamIsteYaniti = null
         servis.surumler = setOf(1L)
         servis.hamIsteYaniti = """{"v":1,"type":"parca","gunluk_id":"0f1e2d3c4b5a6978","kayitlar":[{"tip":"pc_arama","sira":1,"an_ms":1,"motor":"google","sorgu":"x"}],"son_sira":1,"devami":false}"""
