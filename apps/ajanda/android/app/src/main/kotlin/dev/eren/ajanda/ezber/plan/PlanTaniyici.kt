@@ -216,10 +216,7 @@ class PlanTaniyici(
         val gerekce = c.zamanEngelleri.toMutableSet()
 
         if (c.teklif) {
-            if (!c.ortak) return TekKarar(null, emptySet(), false)
-            // "derse sen gidiyor musun": soru karşı tarafın kendi eylemini soruyor, ortak plan önermiyor.
-            val davet = Isaret.ONERI in i || Isaret.DAVET_SORUSU in i || Isaret.ZAMAN_SORUSU in i
-            if (Isaret.BASKA_EYLEM in i && !davet) return TekKarar(null, emptySet(), false)
+            if (!ortakTeklif(c)) return TekKarar(null, emptySet(), false)
             gerekce += Gerekce.TEKLIF_ONAYSIZ
             if (Isaret.KOSUL in i) gerekce += Gerekce.KOSUL
             return when {
@@ -250,6 +247,17 @@ class PlanTaniyici(
             }
         }
         return TekKarar(null, emptySet(), false)
+    }
+
+    /**
+     * İleti ortak bir buluşma öneriyor ya da soruyor mu ("yarın kahve içelim mi?"), zamanı olsun olmasın: [karar]'ın
+     * teklif kolunun koşulu. "derse sen gidiyor musun" teklif değildir: karşı tarafın kendi eylemini soruyor.
+     */
+    internal fun ortakTeklif(c: IletiCozumu): Boolean {
+        if (c.engelli || c.ret || !c.teklif || !c.ortak) return false
+        val i = c.isaretler
+        val davet = Isaret.ONERI in i || Isaret.DAVET_SORUSU in i || Isaret.ZAMAN_SORUSU in i
+        return Isaret.BASKA_EYLEM !in i || davet
     }
 
     /**

@@ -22,6 +22,7 @@ import dev.eren.ajanda.gozlem.PlanOkumasi
 import dev.eren.ajanda.gozlem.SahteOtomatikCekirdek
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -99,6 +100,35 @@ class PlanBildirimiTest {
         assertEquals(listOf("k2"), idler(ekranda(Bildirimler.EKLENEN_ID)!!, 0))
         b.planSatirlariniKaldir(listOf("k2"), null)
         assertNull(ekranda(Bildirimler.EKLENEN_ID))
+    }
+
+    /**
+     * Bildirimin kendi defteri ([Bildirimler.EKLENEN_DOSYA]: tarih, saat, konuşmanın adıyla başlık) özelliğin öteki
+     * tablolarıyla birlikte silinir: "Mesajlardaki planlar"ı kapatmak ve bildirim kaynağının silinmesi ("Kulis geçmişini
+     * sil" dahil). Ekrandaki "Plana ekledim" bildirimi de kalkar.
+     */
+    @Test
+    fun defterKapatinVeGecmisSilinceSilinir() {
+        val tercih = u.getSharedPreferences(Bildirimler.EKLENEN_DOSYA, Context.MODE_PRIVATE)
+        fun defterdeAdVar() = tercih.all.values.any { "Kurgu" in it.toString() }
+
+        MesajPlanlari.ac(u, true)
+        Bildirimler(u).planEklendi("k1", "Cuma 15:00 · Kurgu ile kahve")
+        assertTrue(defterdeAdVar())
+        MesajPlanlari.ac(u, false)
+        assertFalse("kapatınca defter silinir", defterdeAdVar())
+        assertNull("kapatınca bildirim kalkar", ekranda(Bildirimler.EKLENEN_ID))
+
+        MesajPlanlari.ac(u, true)
+        Bildirimler(u).planEklendi("k2", "Cumartesi 20:00 · Kurgu ile yemek")
+        assertTrue(defterdeAdVar())
+        Gozlem.motor(u).kaynagiSil(dev.eren.ajanda.gozlem.Kaynak.BILDIRIM)
+        assertFalse("geçmiş silinince defter silinir", defterdeAdVar())
+        assertNull("geçmiş silinince bildirim kalkar", ekranda(Bildirimler.EKLENEN_ID))
+
+        // Sonraki ekleme yalnız kendi satırını gösterir (silinen satır dönmez).
+        Bildirimler(u).planEklendi("k3", "Pazar 10:00 · Kurgu ile kahvaltı")
+        assertEquals(listOf("k3"), idler(ekranda(Bildirimler.EKLENEN_ID)!!, 0))
     }
 
     /**

@@ -387,7 +387,10 @@ Bir plan ancak şu üç yoldan biriyle **kesin** sayılır (kendiliğinden eklem
   değil, yazarın yargısı; kuşkuda fiş) başlangıç saatleridir ve dakikayla birlikte okunur: 07–16, 07:00 ile 16:00
   arasıdır; "4.30da iş" (16:30) aralığın dışındadır, fiş kalır.
   Konuşmada bekleyen bir teklif varken gelen bildirim o teklife cevap olabilir ("yarın 3te kahve içelim mi?" /
-  "yarın 3te iş var" bir özürdür): kesinleşmez, en çok fiştir (gerekçe `TEKLIFE_CEVAP`).
+  "yarın 3te iş var" bir özürdür): kesinleşmez, en çok fiştir (gerekçe `TEKLIFE_CEVAP`). Saatsiz bir buluşma teklifi
+  ya da sorusu ("yarın kahve içelim mi?", "yarın akşam görüşelim mi?") bekleyen teklif doğurmaz ama aynı kural için
+  24 saat hatırlanır: ardından gelen "yarın 9da iş var" da kesinleşmez. Saklanan yalnız konuşma, teklif eden taraf
+  ve andır (`plan-adaylar`, `saatsiz:` ön ekli satır); ileti metni ve zaman ifadesi saklanmaz.
 
   | Olay | Olağan başlangıç | Parçasız saat okuması |
   |---|---|---|
@@ -829,10 +832,14 @@ yerini alır ("Bir mesaj bildiriminden kendiliğinden ekledim.", "Geri al"); ger
   "eklerim … tek dokunuşla geri alırsın", kullanıcı kapattıysa, kip kendini durdurduysa ya da servis eskiyse "öneri
   olarak gösteririm, sen eklersen ajandana girer" (`MesajPlanDurumu.kendiliginden`). Kullanıcının seçimi anahtar
   kapanınca da kalır, açma bilgisi açınca olacak olanı söyler: servisin güncelliği anahtar kapalıyken de sorulur, eski
-  serviste ilk açılışta da "eklerim" denmez. Kip başka yerde değişince (Ezber'in anahtarı, kendini durdurma) satır
-  ekranda kalmışsa hemen tazelenir. "Kapatınca bekleyen öneriler ve eklenen planların
+  serviste ilk açılışta da "eklerim" denmez; plan durumu okunmadıysa ya da okunamadıysa kip bilinmez, açma bilgisi
+  "eklerim" demez (`MesajPlanMetni.bilgiKendiliginden`). Kip başka yerde değişince (Ezber'in anahtarı, kendini
+  durdurma) satır ekranda kalmışsa hemen tazelenir. "Kapatınca bekleyen öneriler ve eklenen planların
   listesi silinir; ajandadaki kayıtlar kalır." "Kulis geçmişini sil" dökümü "kendiliğinden eklenen planların listesi"ni
-  sayar (eski "ölçüm sayacı" yerine).
+  sayar (eski "ölçüm sayacı" yerine). Kapatmak da bildirim kaynağının silinmesi de ("Kulis geçmişini sil" dahil)
+  "Plana ekledim" bildiriminin kendi defterini (`eklenen_bildirimi` tercih dosyası: tarih, saat, konuşmanın adıyla
+  başlık) siler ve ekrandaki bildirimi kaldırır; o dosya yedeğe ve cihazdan cihaza aktarıma girmez
+  (`kulis_veri_kurallari.xml`).
 - "Kulis geçmişini sil" onayına eklenen satırlar (hepsi işaretli gelir): "Konum geçmişi", "Bildirim sayıları",
   "Site ve arama geçmişi", "Eren'e giden özetler ve notlar (PC'de)".
 

@@ -23,16 +23,29 @@ class PlanTakipcisi(
     private val bekleyenler = mutableMapOf<String, BekleyenTeklif>()
     private val kesinler = mutableMapOf<String, MutableList<KesinPlan>>()
 
+    /**
+     * Saatsiz teklifler: konuşmada son [BEKLEME_SURESI] içinde saatsiz bir buluşma teklifi ya da sorusu geçti ("yarın
+     * kahve içelim mi?"). Bekleyen teklif doğurmaz (onaylanacak an yok); yalnız ardından bildirilen olayın bir özür
+     * olabileceğini söyler ([Gerekce.TEKLIFE_CEVAP]). Seçeneksiz [BekleyenTeklif]: konuşma, teklif eden ve an; metin yok.
+     */
+    private val saatsizler = mutableMapOf<String, BekleyenTeklif>()
+
     private class KesinPlan(val an: Instant, val yerel: LocalDateTime)
 
     init {
-        baslangic.forEach { bekleyenler[it.konusmaKimligi] = it }
+        baslangic.forEach { if (it.secenekler.isEmpty()) saatsizler[it.konusmaKimligi] = it else bekleyenler[it.konusmaKimligi] = it }
     }
 
     /** Saklanmak üzere bekleyen teklifler (süresi dolanlar atılır). */
     fun bekleyenTeklifler(simdi: Instant = saat.instant()): List<BekleyenTeklif> {
         temizle(simdi)
         return bekleyenler.values.sortedBy { it.teklifAni }
+    }
+
+    /** Saklanmak üzere saatsiz teklifler (seçeneksiz; süresi dolanlar atılır). [baslangic]'a geri verilir. */
+    fun saatsizTeklifler(simdi: Instant = saat.instant()): List<BekleyenTeklif> {
+        temizle(simdi)
+        return saatsizler.values.sortedBy { it.teklifAni }
     }
 
     fun isle(konusma: Konusma, ileti: Ileti): List<PlanBulgusu> {
@@ -71,15 +84,26 @@ class PlanTakipcisi(
             return cikti
         }
 
+        // Saatsiz buluşma teklifi ya da sorusu ("yarın kahve içelim mi?"): bekleyen teklif doğmaz ama ardından gelen
+        // bildirim ona cevap olabilir. Bu iletinin kendisi değil, ondan önceki saatsiz teklif sayılır.
+        val saatsiz = saatsizler[konusma.kimlik]
+        if (c.secenekler.isEmpty() && taniyici.ortakTeklif(c)) {
+            saatsizler[konusma.kimlik] = BekleyenTeklif(
+                konusmaKimligi = konusma.kimlik, secenekler = emptyList(), etkinlik = null, yerTuru = null, ifade = "",
+                teklifEden = ileti.gonderen, teklifAni = ileti.an, kesinlesemez = true, engeller = emptySet(),
+            )
+        }
+
         val k = taniyici.karar(c, konusma.grup && !grupKesinOlabilir)
         if (k.sinif == null) {
             // Ortak plan yok; belki karşı taraf bir olay bildiriyor. Teklif olmaz (bekleyen teklife dokunmaz); birebirde
             // açık anlı bildirim kesindir (onay yolu yok), aynı an yinelenirse ikinci kez çıkmaz. Konuşmada bekleyen bir
-            // teklif varken bildirilen olay o teklife cevap olabilir ("yarın 3te kahve?" / "yarın 3te iş var" bir özürdür):
-            // kesinleşmez, en çok fiş olur ([Gerekce.TEKLIFE_CEVAP]).
+            // teklif ya da son 24 saatte saatsiz bir teklif varken bildirilen olay o teklife cevap olabilir ("yarın 3te
+            // kahve?" ya da "yarın kahve içelim mi?" / "yarın 9da iş var" bir özürdür): kesinleşmez, en çok fiş olur
+            // ([Gerekce.TEKLIFE_CEVAP]).
             val b = taniyici.bildirimKarari(c, konusma.grup, ileti.gonderen) ?: return cikti
             val an = b.an
-            if (bekleyen != null) {
+            if (bekleyen != null || saatsiz != null) {
                 val secenekler = if (b.sinif == PlanSinifi.KESIN && an != null) listOf(an) else c.secenekler
                 cikti += bulgu(PlanSinifi.FIS, null, konusma, secenekler, c, ileti, null, b.gerekceler + Gerekce.TEKLIFE_CEVAP, c.bildirilen)
                 return cikti
@@ -200,6 +224,7 @@ class PlanTakipcisi(
             Duration.between(b.teklifAni, simdi) > BEKLEME_SURESI ||
                 b.secenekler.all { !it.atZone(taniyici.saatDilimi).toInstant().isAfter(simdi) }
         }
+        saatsizler.values.removeAll { Duration.between(it.teklifAni, simdi) > BEKLEME_SURESI }
         kesinler.values.forEach { l -> l.removeAll { !it.an.plus(Duration.ofHours(1)).isAfter(simdi) } }
         kesinler.values.removeAll { it.isEmpty() }
     }

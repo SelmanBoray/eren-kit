@@ -106,6 +106,12 @@ object MesajPlanMetni {
     fun aciklama(kendiliginden: Boolean) = if (kendiliginden) ACIKLAMA else ACIKLAMA_ONERI
 
     fun bilgi(kendiliginden: Boolean) = if (kendiliginden) BILGI else BILGI_ONERI
+
+    /**
+     * Açma bilgisi kendiliğinden eklemeyi söylesin mi. [plan] `null`: durum okunmadı ya da okunamadı; kip bilinmez,
+     * bilgi "eklerim" sözü vermez (öneri der).
+     */
+    fun bilgiKendiliginden(plan: MesajPlanDurumu?): Boolean = plan?.kendiliginden == true
     const val AC = "Aç"
     const val SIMDI_DEGIL = "Şimdi değil"
 

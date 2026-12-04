@@ -46,6 +46,23 @@ class MesajPlanDefteriTest {
         assertEquals(1, d.fisler(ms).size)
     }
 
+    /**
+     * Saatsiz teklif ("yarın kahve içelim mi?") bağlam yeniden kurulsa da (süreç yeniden başladı) hatırlanır: ardından
+     * bildirilen olay kesinleşmez. Saklanan satır yalnız konuşmayı, teklif edeni ve anı taşır; ileti metni yok.
+     */
+    @Test
+    fun saatsizTeklifSaklanirArdindakiBildirimKesinlesmez() {
+        oku("yarın kahve içelim mi?" to GonderenTuru.BEN)
+        val satir = depo.tablo(MesajPlanDefteri.ADAYLAR).entries.single()
+        assertTrue(satir.key.startsWith(MesajPlanDefteri.SAATSIZ_ON_EKI))
+        assertFalse("metin saklanmaz", "kahve" in satir.value || "içelim" in satir.value)
+        oku("yarın 9da iş var" to GonderenTuru.KARSI)
+        val f = d.fisler(ms).single { it.bildirim }
+        assertFalse(f.kesin)
+        assertFalse(f.otomatikUygun)
+        assertTrue(dev.eren.ajanda.ezber.plan.Gerekce.TEKLIFE_CEVAP in f.gerekceler)
+    }
+
     @Test
     fun degilDenenYenidenDogmazGeriAlinincaSayacDuzelir() {
         val o = oku("tamam yarın 15:00'te kahve, görüşürüz" to GonderenTuru.KARSI)

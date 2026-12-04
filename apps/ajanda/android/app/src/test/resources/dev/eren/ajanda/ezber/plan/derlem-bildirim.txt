@@ -484,6 +484,35 @@ K: yarın 3te kahve içelim mi?
 B: yarın 3te iş var
 => FIS
 
+# Saatsiz teklif ya da buluşma sorusu (bekleyen teklif doğmaz) ardından bildirilen olay da bir özürdür.
+
+== b106
+B: yarın kahve içelim mi?
+K: yarın 9da iş var
+=> FIS
+
+== b107
+B: yarın akşam görüşelim mi?
+K: yarın 9da iş var
+=> FIS
+
+== b108
+B: yarın kahve içelim mi?
+K +30: yarın sabah 10'da toplantı var
+=> FIS
+
+== b109
+B: cumartesi buluşalım mı?
+K: cumartesi 11de ders var
+=> FIS
+
+# Önceki ileti teklif değilse bildirilen olay yine kendiliğinden eklenir.
+
+== b110
+B: nasılsın?
+K: yarın 9da iş var
+=> KESIN 2026-12-04 09:00
+
 # --- Grup: bütün gruba söylenen olay (FIS) ---
 # Grup adı ve üye adları uydurmadır. K ve K2 grubun iki ayrı üyesidir.
 

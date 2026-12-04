@@ -257,6 +257,43 @@ class BildirimKarariTest {
     }
 
     /**
+     * Saatsiz teklife cevap: kullanıcı "yarın kahve içelim mi?" ya da "yarın akşam görüşelim mi?" diye sordu (saat yok,
+     * bekleyen teklif doğmaz), karşı taraf "yarın 9da iş var" dedi. Bu da bir özürdür: kesinleşmez, en çok fiş
+     * (TEKLIFE_CEVAP). Teklif yokken, başka konuşmadaysa ya da 24 saatten eskiyse aynı ileti yine kesindir.
+     */
+    @Test
+    fun saatsizTeklifeCevapKesinlesmez() {
+        for ((teklif, cevap) in listOf(
+            "yarın kahve içelim mi?" to "yarın 9da iş var",
+            "yarın akşam görüşelim mi?" to "yarın 9da iş var",
+            "yarın kahve içelim mi?" to "yarın sabah 10'da toplantı var",
+        )) {
+            val t = PlanTakipcisi()
+            t.isle(deniz, Ileti(teklif, t0, GonderenTuru.BEN))
+            assertTrue("saatsiz teklif bekleyen teklif doğurmaz", t.bekleyenTeklifler(t0).isEmpty())
+            val kayit = t.saatsizTeklifler(t0)
+            assertEquals(teklif, listOf(""), kayit.map { it.ifade })
+            val l = t.isle(deniz, Ileti(cevap, t0.plusSeconds(120), GonderenTuru.KARSI))
+            assertTrue("$teklif / $cevap: $l", l.isNotEmpty() && l.all { it.sinif == PlanSinifi.FIS && Gerekce.TEKLIFE_CEVAP in it.gerekceler })
+            assertTrue(cevap, l.none(OtomatikUygunluk::uygun))
+            // Saklanıp geri yüklenen bağlam (süreç yeniden başladı) da aynı sonucu verir.
+            val geri = PlanTakipcisi(baslangic = kayit).isle(deniz, Ileti(cevap, t0.plusSeconds(120), GonderenTuru.KARSI))
+            assertTrue("$teklif / $cevap (geri yüklenen): $geri", geri.isNotEmpty() && geri.all { it.sinif == PlanSinifi.FIS })
+        }
+        // Teklif yokken kabul örneği kendiliğinden eklenir: yarın 09:00.
+        val yok = PlanTakipcisi()
+        assertEquals(listOf(an(4, 9)), yok.isle(deniz, Ileti("yarın 9da iş var", t0, GonderenTuru.KARSI)).single { it.sinif == PlanSinifi.KESIN }.secenekler)
+        // Teklif başka bir konuşmadaysa cevap sayılmaz.
+        val baska = PlanTakipcisi()
+        baska.isle(Konusma("k2", "Ece", grup = false), Ileti("yarın kahve içelim mi?", t0, GonderenTuru.BEN))
+        assertEquals(PlanSinifi.KESIN, baska.isle(deniz, Ileti("yarın 9da iş var", t0.plusSeconds(120), GonderenTuru.KARSI)).single().sinif)
+        // Teklifin üstünden 24 saatten çok geçtiyse cevap sayılmaz.
+        val eski = PlanTakipcisi()
+        eski.isle(deniz, Ileti("bugün kahve içelim mi?", t0.minusSeconds(25 * 3600L), GonderenTuru.BEN))
+        assertEquals(PlanSinifi.KESIN, eski.isle(deniz, Ileti("yarın 9da iş var", t0, GonderenTuru.KARSI)).single().sinif)
+    }
+
+    /**
      * Olağan aralık bir başlangıç saati aralığıdır (§4.3): son saatin ötesindeki dakikalı okuma dışarıdadır (16:30 iş
      * aralığı 07-16'nın dışında), ilk saatin öncesi de. Kuşkuda fiş.
      */

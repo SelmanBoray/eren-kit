@@ -476,7 +476,7 @@ internal fun KulisinKaynaklari(
                 planAyarla(true)
             },
             onVazgec = { durum.planBilgiAcik = false },
-            kendiliginden = durum.plan?.kendiliginden ?: true,
+            kendiliginden = MesajPlanMetni.bilgiKendiliginden(durum.plan),
         )
     }
 

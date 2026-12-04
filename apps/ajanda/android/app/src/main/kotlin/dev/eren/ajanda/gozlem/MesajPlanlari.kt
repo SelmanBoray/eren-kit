@@ -29,6 +29,7 @@ import java.time.ZoneId
  * - `bildirim-plan-tuz`: parmak izi ve konuşma kimliği için rastgele tuz.
  * - `bildirim-plan-izler`: işlenmiş iletilerin parmak izi (HMAC; metin değil), [IZ_SAKLAMA_MS].
  * - `bildirim-plan-adaylar`: yanıt bekleyen teklifler, yapılandırılmış (an, etkinlik sözcüğü, zaman ifadesi), 24 saat.
+ *   Saatsiz teklifin satırı (`saatsiz:` ön ekli) yalnız konuşmayı, teklif edeni ve anı taşır (ifade ve etkinlik yok).
  * - `bildirim-plan-fisler`: bekleyen fişler (konuşmanın adı, şablon başlık, zaman ifadesi, seçenekler); zamanı geçince.
  * - `bildirim-plan-kararlar`: "Ekle" ve "Değil" denen fişlerin anahtarı (konuşma kimliği ve an), [KARAR_SAKLAMA_MS].
  * - `bildirim-plan-otomatik`: otomatik kipin türetilmiş hâli (kendini durdurduğu an);
@@ -110,6 +111,9 @@ class MesajPlanDefteri(private val depo: GozlemDeposu) {
         const val OTOMATIK = "bildirim-plan-otomatik"
         const val EKLENENLER = "bildirim-plan-eklenenler"
         val VERI_TABLOLARI = listOf(TUZ, IZLER, ADAYLAR, FISLER, KARARLAR, OTOMATIK, EKLENENLER, ESKI_OLCUM)
+
+        /** [ADAYLAR]'da saatsiz teklifin anahtarının ön eki (aynı konuşmanın saatli teklifinden ayrı satır). */
+        const val SAATSIZ_ON_EKI = "saatsiz:"
 
         /**
          * [KARARLAR]'daki karar kodları: `e` "Ekle", `d` "Değil" (ve kendiliğinden eklenenin geri alınması: geri alınan
@@ -195,7 +199,14 @@ class MesajPlanDefteri(private val depo: GozlemDeposu) {
     fun kaydet(b: PlanBaglami, o: PlanOkumasi?, simdiMs: Long): Int = synchronized(KILIT) {
         if (!acikMi()) return 0
         depo.tabloYaz(IZLER, b.gorulen.filterValues { simdiMs - it < IZ_SAKLAMA_MS }.mapValues { it.value.toString() })
-        depo.tabloYaz(ADAYLAR, b.takipci.bekleyenTeklifler(Instant.ofEpochMilli(simdiMs)).associate { it.konusmaKimligi to teklifKodla(it) })
+        // Saatsiz teklif (seçeneksiz; konuşma, teklif eden, an) aynı tabloda kendi anahtarıyla: aynı konuşmanın saatli
+        // bekleyen teklifini ezmez. Okurken ikisi de [PlanTakipcisi]'nin başlangıcına gider; seçeneğe göre ayrılır.
+        val an = Instant.ofEpochMilli(simdiMs)
+        depo.tabloYaz(
+            ADAYLAR,
+            b.takipci.bekleyenTeklifler(an).associate { it.konusmaKimligi to teklifKodla(it) } +
+                b.takipci.saatsizTeklifler(an).associate { SAATSIZ_ON_EKI + it.konusmaKimligi to teklifKodla(it) },
+        )
         if (o == null || o.adaylar.isEmpty()) return 0
         val kararlar = depo.tablo(KARARLAR)
         val fisler = LinkedHashMap(depo.tablo(FISLER))
@@ -467,9 +478,11 @@ object MesajPlanlari {
         OtomatikEkleme.isle(c, b, o)
     }
 
+    /** Anahtar; kapanınca tablolarla birlikte "Plana ekledim" bildiriminin defteri ve ekrandaki bildirimi de gider. */
     fun ac(c: Context, acik: Boolean) {
         bellek = null
         defter(c).ac(acik)
+        if (!acik) dev.eren.ajanda.alarm.Bildirimler.eklenenleriSil(c)
     }
 
     /** Uygulamayı dışlar ya da geri alır; bağlam bir sonraki bildirimde yeni listeyle kurulur. */

@@ -7,7 +7,9 @@
   aktarım buna bakmaz, o yüzden kural açıkça yazılır. Ezber'in deposu (işaretler, son hesap, unutma özetleri) da
   noBackupFilesDir altındadır (ezber/); tercih dosyası değildir, burada satırı yoktur. Bildirim sayıları ve konuşma
   adları (EZBER.md §3.2) da gözlem deposundadır (gozlem/bildirim, gozlem/bildirim-gun, gozlem/tablolar/bildirim-*):
-  tercih dosyası eklemez, burada satırı yoktur.
+  tercih dosyası eklemez, burada satırı yoktur. Bir istisna: "Plana ekledim" bildiriminin defteri (eklenen_bildirimi;
+  tarih, saat, konuşmanın adıyla başlık, EZBER.md §4.6) olağan shared_prefs'tedir; özelliğin öteki depoları gibi
+  telefondan çıkmaz (KulisGizlilikTest bunu da sınar).
 
   Yalnız dışarıda bırakma var (include yok): ajandanın öteki verisinin aktarımı eskisi gibidir.
   Kulis'e yeni bir tercih dosyası eklenince buraya da eklenir (KulisGizlilikTest bunu sınar).
@@ -18,6 +20,7 @@
         <exclude domain="sharedpref" path="kulis_damgalar.xml" />
         <exclude domain="sharedpref" path="ajanda_kulis.xml" />
         <exclude domain="sharedpref" path="kulis_kaynak.xml" />
+        <exclude domain="sharedpref" path="eklenen_bildirimi.xml" />
         <!-- Turne bağ kimliği (anahtar adları, kutu kaydı, sayaç, yuva tuzu) ve ileride bağ durumu ve giden kuyruk:
              noBackupFilesDir/turne/ zaten yedek dışıdır; VESTIYER.md §2 "Yedek" gereği açıkça da yazılır. -->
         <exclude domain="root" path="no_backup/turne/" />
@@ -27,6 +30,7 @@
         <exclude domain="sharedpref" path="kulis_damgalar.xml" />
         <exclude domain="sharedpref" path="ajanda_kulis.xml" />
         <exclude domain="sharedpref" path="kulis_kaynak.xml" />
+        <exclude domain="sharedpref" path="eklenen_bildirimi.xml" />
         <exclude domain="root" path="no_backup/turne/" />
     </device-transfer>
 </data-extraction-rules>

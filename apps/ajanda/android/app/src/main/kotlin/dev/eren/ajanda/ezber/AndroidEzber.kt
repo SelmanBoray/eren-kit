@@ -81,7 +81,15 @@ object Ezber {
     /** Gözlem motorundan: [k]'nin verisi silindi; Ezber'in deposundan o kaynağa dayananlar hemen silinir. Hatayı yutar. */
     fun kaynakSilindi(context: Context, k: Kaynak) {
         // Plan tabloları bildirim kaynağıyla silindi; bellekteki bağlam (bekleyen teklifler, izler, tuz) da bırakılır.
-        if (k == Kaynak.BILDIRIM) dev.eren.ajanda.gozlem.MesajPlanlari.bellegiBirak()
+        // "Plana ekledim" bildiriminin defteri (tarih, saat, konuşmanın adı) ve ekrandaki bildirimi de tablolarla gider.
+        if (k == Kaynak.BILDIRIM) {
+            dev.eren.ajanda.gozlem.MesajPlanlari.bellegiBirak()
+            try {
+                dev.eren.ajanda.alarm.Bildirimler.eklenenleriSil(context)
+            } catch (e: Exception) {
+                Log.w(ETIKET, "Eklenen bildirimi defteri silinemedi (${e.javaClass.simpleName})")
+            }
+        }
         try {
             motor(context).kaynakSilindi(k)
         } catch (e: Exception) {

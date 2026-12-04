@@ -438,6 +438,19 @@ class Bildirimler(
         /** Toplu bildirimin defterini ve gönderimini sıralar (dinleyici iş parçacığı ve eylem alıcısı yarışmasın). */
         private val EKLENEN_KILIT = Any()
 
+        /**
+         * "Mesajlardaki planlar" kapanınca ya da bildirim kaynağının verisi silinince ("Kulis geçmişini sil" dahil),
+         * özelliğin öteki tablolarıyla birlikte: defterin satırları (tarih, saat, konuşmanın adıyla başlık) silinir,
+         * ekrandaki "Plana ekledim", soru ve bilgi bildirimleri kalkar. Yalnız gösterim sırası ([EklenenDefteri.nesil];
+         * sayı, kişisel değil) kalır: eski niyetlerin istek kodları yeni gösterimle karışmasın.
+         */
+        fun eklenenleriSil(context: Context): Unit = synchronized(EKLENEN_KILIT) {
+            val t = context.getSharedPreferences(EKLENEN_DOSYA, Context.MODE_PRIVATE)
+            t.edit().remove("satirlar").remove("son_ms").commit()
+            val nm = context.getSystemService(NotificationManager::class.java) ?: return@synchronized
+            for (no in listOf(EKLENEN_ID, SORU_ID, BILGI_ID)) nm.cancel(ETIKET_EKLENEN, no)
+        }
+
         /** Kanalı ilk eklemede kurar (tekrar çağrı zararsız; kullanıcının değiştirdiği önem korunur). */
         fun eklenenKanaliniKur(context: Context) {
             val nm = context.getSystemService(NotificationManager::class.java) ?: return

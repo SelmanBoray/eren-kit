@@ -59,4 +59,18 @@ class KulisGizlilikTest {
             assertEquals(0, (kural.getElementsByTagName(bolum).item(0) as Element).getElementsByTagName("include").length)
         }
     }
+
+    /**
+     * "Plana ekledim" bildiriminin defteri (EZBER.md §4.6; tarih, saat, konuşmanın adıyla başlık) özelliğin öteki
+     * depoları gibi (noBackupFilesDir) yedeğe ve cihazdan cihaza aktarıma girmez.
+     */
+    @Test
+    fun eklenenBildirimiDefteriYedeginVeAktariminDisinda() {
+        val uygulama = belge(File(kok, "AndroidManifest.xml")).getElementsByTagName("application").item(0) as Element
+        val kural = belge(File(kok, "res/xml/" + uygulama.getAttributeNS(android, "dataExtractionRules").removePrefix("@xml/") + ".xml"))
+        val dosya = dev.eren.ajanda.alarm.Bildirimler.EKLENEN_DOSYA + ".xml"
+        for (bolum in listOf("cloud-backup", "device-transfer")) {
+            assertTrue("$bolum dışında bırakılmalı: $dosya", dosya in haricler(kural, bolum))
+        }
+    }
 }
