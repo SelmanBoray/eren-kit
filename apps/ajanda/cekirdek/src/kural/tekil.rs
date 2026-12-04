@@ -28,6 +28,11 @@ pub fn ajanda_tekil_anahtari(
     format!("t1:{}", sha256_hex(kanonik_json(&govde).as_bytes()))
 }
 
+/// Bildirim eklemesinin tekil anahtarı (servis: kapsam `bildirim`, `bolge` girmez; bildirim yolunda yasaktır).
+pub fn ajanda_bildirim_tekil_anahtari(tur: KayitTuru, baslik: &str, zaman: Option<&AjandaZamani>) -> String {
+    ajanda_tekil_anahtari(crate::model::bildirim::AJANDA_BILDIRIM_TEKIL_KAPSAMI, tur, baslik, zaman, None)
+}
+
 /// Emirde açık eşe yansıyan alanlar: verilmişse `aciklama`, `hatirlatmalar`; eş `an` ve girdi `an`
 /// ise ve `sure_dk` farklıysa eşin zamanı yeni süreyle (eşin `ifade`'si korunur).
 pub fn ajanda_es_degisikligi(

@@ -433,6 +433,21 @@ impl Cekirdek {
         self.calistir(|m, o, e| m.ekle(o, e, govde, girdi_yolu))
     }
 
+    /// Bildirimden tanınan kesin plan ne olur (`ajandaBildirimKipi`): `Ekle` ise `ekle(govde, GirdiYolu::Bildirim)`
+    /// çağrılır (onaylı kayıt), `Fis` ise plan öneri fişi olarak sunulur (kayıt doğmaz). Yerel kipte hep `Ekle`;
+    /// bağlı kipte bilinen son `welcome.yetenekler` `bildirim_yolu` içeriyorsa `Ekle`. Bildirim eklemesinin
+    /// hataları: dar kalıp `GecersizGirdi { alan: yol }`, eş `GecersizGirdi { alan: "bildirim_esi" }`
+    /// (`motor/bildirim.rs`). Kuyruktaki ekleme yeteneksiz bağlantıda ret listesine `kural: bildirim_yolu` düşer.
+    pub fn bildirim_kipi(&self) -> Result<crate::model::BildirimKipi, CekirdekHatasi> {
+        self.calistir(|m, _, _| m.bildirim_kipi())
+    }
+
+    /// Gövdenin bildirim eşi var mı (aynı tekil anahtarlı görünen kayıt, her halde: açık, bitmiş, iptal,
+    /// silinmiş). Doğruysa `ekle(govde, Bildirim)` `bildirim_esi` ile reddedilir; plan yeniden önerilmez.
+    pub fn bildirim_esi_var(&self, govde: KayitGovdesi) -> Result<bool, CekirdekHatasi> {
+        self.calistir(|m, _, _| m.bildirim_esi_var(&govdeyi_hazirla(govde)?))
+    }
+
     /// Formun kaydı. `temel`: formun açıldığı hal; verilirse yalnız kullanıcının o halden değiştirdiği
     /// alanlar gider (PC'nin bu arada yaptığı değişiklik öteki alanlarda korunur). `None`: gövdenin tamamı
     /// istenen haldir (ret listesinden "düzelt"), görünen halle farkı gider.

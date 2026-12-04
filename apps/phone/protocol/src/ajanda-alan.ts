@@ -369,8 +369,10 @@ export const AjandaYetenekAdi = z.string().max(AJANDA_SINIRLARI.YETENEK_ADI).reg
  * Bilinen yetenek adları (ASCII sırasıyla). Doğrulama değildir: liste açıktır. `liste_birlesimi`: servis
  * `guncelle`'nin liste alanlarını tabana göre birleştirir (`ajanda-liste.ts`; vektörü
  * `ajanda-liste-birlesimi.json` `yetenek`, `ajanda-v3.json` `yetenekler`'e; Rust karşılığı `kural/liste.rs`'tedir).
+ * `bildirim_yolu`: `ekle` `girdi_yolu:"bildirim"` taşıyabilir ve `bildirim` kökeni uyarlanmadan gider
+ * (`ajanda-bildirim.ts`; Rust karşılığı `model/bildirim.rs`).
  */
-export const AJANDA_YETENEKLERI = ["ek_yedegi", "eslesme_birak", "ice_aktar", "liste_birlesimi"] as const;
+export const AJANDA_YETENEKLERI = ["bildirim_yolu", "ek_yedegi", "eslesme_birak", "ice_aktar", "liste_birlesimi"] as const;
 
 /** Yetenek listesi: kesin artan ASCII sırası (tekil ve kanonik), en çok `YETENEK_ADET`. */
 export const AjandaYetenekler = z

@@ -215,6 +215,7 @@ object EkranMetinleri {
         KaynakYolu.SOHBET_ARACI -> if (y.turKokeni == TurKokeni.INSAN) "Asistan (isteğinizle)" else "Asistan (kendiliğinden)"
         KaynakYolu.PC_ARACI -> "Bilgisayardaki oturum"
         KaynakYolu.ARKA_PLAN -> "Otomatik"
+        KaynakYolu.BILDIRIM -> "Mesaj bildiriminden"
     }
 
     private val ALAN_ADLARI = mapOf(

@@ -13,6 +13,7 @@ export * from "./kopru.ts";
 export * from "./cozumle.ts";
 export * from "./ajanda-zaman.ts";
 export * from "./ajanda-alan.ts";
+export * from "./ajanda-bildirim.ts";
 export * from "./ajanda-liste.ts";
 export * from "./ajanda.ts";
 export * from "./ajanda-arac.ts";

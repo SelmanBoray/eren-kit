@@ -1,5 +1,6 @@
 package dev.eren.ajanda.gozlem
 
+import dev.eren.ajanda.ezber.EzberGirdisi
 import dev.eren.ajanda.ezber.EzberGozlem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -12,9 +13,12 @@ import java.io.File
 /**
  * Arama sorgusu ve alan adı başka özelliğe sızmaz (EZBER.md §3.4, §11): okuyarak değil, işaret metniyle sınanır.
  * Aynı PC günü bir kez siteler ve aramalarla, bir kez onlarsız çekilir; gözlem motorunun bütün çıktıları (Kulis,
- * gün, geçmiş, içgörüler, Ezber'in girdisi) ikisinde aynıdır ve hiçbirinin metninde işaret yoktur. Diskte işaretli
- * sorgu yalnız `pc-ad` defterinde, işaretli alan yalnız `pc` defterinde durur; telefonun yolladığı hiçbir çerçevede
- * ikisi de yoktur. Silince diskte ikisi de kalmaz.
+ * gün, geçmiş, içgörüler) ikisinde aynıdır ve hiçbirinin metninde işaret yoktur. Ezber'in girdisinde işaretler yalnız
+ * kendi yollarındadır: sorgu yalnız `EzberGunu.aramalar`'da sözcük olarak (`ilgi.arama`), alan yalnız
+ * `EzberGunu.siteler`'de (`ilgi.site`); bu iki alan ve onların kapsamı (PC: "siteler okunuyordu") çıkarılınca iki
+ * girdi aynıdır ve sorgu girdinin metnine hiç düşmez. Diskte işaretli sorgu yalnız `pc-ad` defterinde, işaretli alan
+ * yalnız `pc` defterinde durur; telefonun yolladığı hiçbir çerçevede ikisi de yoktur. Silince diskte ikisi de kalmaz.
+ * (Ezber maddesinden sonrası: `EzberAramaSizintiTest`.)
  */
 class PcAramaSizintiTest {
     @get:Rule
@@ -74,9 +78,17 @@ class PcAramaSizintiTest {
         val a = ciktilar(mIle)
         assertEquals(ciktilar(mSiz), a)
         for (c in a) assertFalse(c.toString(), isaretVar(c.toString()))
-        val ezber = EzberGozlem.girdi(mIle).toString()
-        assertFalse(isaretVar(ezber))
-        assertEquals(EzberGozlem.girdi(mSiz).toString(), ezber)
+        val ezberIle = EzberGozlem.girdi(mIle)
+        val ezberSiz = EzberGozlem.girdi(mSiz)
+        fun sade(g: EzberGirdisi) = g.copy(gunler = g.gunler.map { it.copy(kapsam = it.kapsam - Kaynak.PC, siteler = emptyMap(), aramalar = null) })
+        assertEquals(sade(ezberSiz), sade(ezberIle))
+        assertFalse(isaretVar(sade(ezberIle).toString()))
+        assertFalse("sorgu girdinin metnine düşmez", SORGU_ISARETI in ezberIle.toString())
+        // İşaretler gerçekten kendi yollarına ulaştı (sınama boş değil): sorgu sözcük olarak, alan site olarak.
+        assertTrue(ezberIle.gunler.any { g -> g.aramalar?.sozcukler?.get(SORGU_ISARETI) == 2 })
+        assertTrue(ezberIle.gunler.any { "$ALAN_ISARETI.example" in it.siteler })
+        // Siteler okunmayan kurulumda PC kapsamı da yok: bilgisayar kullanımı Ezber'e bir şey öğretmez.
+        assertTrue(ezberSiz.gunler.none { Kaynak.PC in it.kapsam || it.aramalar != null || it.siteler.isNotEmpty() })
 
         // Telefonun yolladığı hiçbir çerçeve.
         for (m in ile.servis.gelenler) assertFalse(m, isaretVar(m))

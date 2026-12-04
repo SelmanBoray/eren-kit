@@ -212,7 +212,7 @@ class GozlemMotoru(
             onbellegiBosalt()
             if (k == Kaynak.MEDYA) medyayiYenidenEsle()
         }
-        // PC dahil her kaynak için bir kez (Ezber'in PC'ye dayanan maddesi yok; orada etkisizdir).
+        // PC dahil her kaynak için bir kez (Ezber'in `ilgi.site` ve `ilgi.arama` maddeleri PC'ye dayanır).
         try {
             kaynakSilinince?.invoke(k)
         } catch (e: Exception) {

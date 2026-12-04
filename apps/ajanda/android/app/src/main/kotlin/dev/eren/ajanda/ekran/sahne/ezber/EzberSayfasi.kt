@@ -290,7 +290,7 @@ private fun MaddeGruplari(d: EzberDurumu, eylemler: EzberEylemleri) {
             val hepsi = g.name in tumu
             val gorunen = if (hepsi) maddeler else maddeler.take(GRUPTA_EN_COK)
             for (m in gorunen) {
-                MaddeSatiri(m, acik = acik == m.anahtar, onAcKapa = { acik = if (acik == m.anahtar) null else m.anahtar }, eylemler = eylemler)
+                MaddeSatiri(m, acik = acik == m.satirKimligi, onAcKapa = { acik = if (acik == m.satirKimligi) null else m.satirKimligi }, eylemler = eylemler)
             }
             if (maddeler.size > GRUPTA_EN_COK) {
                 MetinBaglantisi(
@@ -348,7 +348,7 @@ private fun Eskiler(eskiler: List<Madde>, eylemler: EzberEylemleri) {
         }
         if (acikMi) {
             for (m in eskiler) {
-                MaddeSatiri(m, acik = acik == m.anahtar, onAcKapa = { acik = if (acik == m.anahtar) null else m.anahtar }, eylemler = eylemler)
+                MaddeSatiri(m, acik = acik == m.satirKimligi, onAcKapa = { acik = if (acik == m.satirKimligi) null else m.satirKimligi }, eylemler = eylemler)
             }
         }
     }

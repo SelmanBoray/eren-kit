@@ -54,7 +54,7 @@ use crate::kopru::tipler::{CalismaKipi, GecisNedeni, GecisOzeti, GecmisSayfasi, 
 use crate::model::sinirlar::ajanda::{GECMIS_SAYFA, KAYIT_ADET};
 use crate::model::{
     AjandaGecmisGirdisi, AjandaIslem, AjandaKaydi, AjandaParca, AjandaRetNedeni, AjandaYazar, AjandaZamani, Alan,
-    GirdiYolu, Hatirlatma, KayitDurumu, KaynakYolu, KuyrukRetNedeni, OrnekDurumu, TurKokeni, V3Alanlari, V3Degisikligi,
+    GirdiYolu, Hatirlatma, KayitDurumu, KaynakYolu, KuyrukRetNedeni, OrnekDurumu, V3Alanlari, V3Degisikligi,
     ajanda_bolge_yeri_degisir_mi,
 };
 
@@ -277,7 +277,7 @@ impl Motor {
         let yazan = yazar(&islem);
         let yazar = AjandaYazar {
             yol: yazan.yol,
-            tur_kokeni: TurKokeni::Insan,
+            tur_kokeni: yazan.tur_kokeni,
             device_id: Some(b.device_id.clone()),
             sohbet_id: None,
             oturum_id: None,
@@ -347,8 +347,16 @@ pub(super) fn kuyruga_islemler(temel: Option<&AjandaKaydi>, k: &AjandaKaydi, ger
     let t = match temel {
         None if k.silindi => return l,
         None => {
-            let girdi_yolu = if k.kaynak.yol == KaynakYolu::SesliNot { GirdiYolu::SesliNot } else { GirdiYolu::Elle };
-            l.push((AjandaIslem::Ekle { kayit_id: kayit_id(), govde: kayittan_govde(k), v3: k.v3.clone(), girdi_yolu }, k.olusturma_ms));
+            let govde = kayittan_govde(k);
+            // Bildirim kaydı kökeniyle gider (kullanıcı yazmış gibi değil; servisin eş kuralına girer). Yeteneksiz
+            // serviste kuyruk kapısı onu ret listesine koyar (`kural: bildirim_yolu`). Dar kalıbın dışına yalnız
+            // kullanıcının düzenlemesi çıkarabilir: öyle kayıt artık onundur, `elle` gider (`docs/AJANDA.md`).
+            let girdi_yolu = match k.kaynak.yol {
+                KaynakYolu::SesliNot => GirdiYolu::SesliNot,
+                KaynakYolu::Bildirim if crate::model::ajanda_bildirim_ihlalleri(&govde, &k.v3).is_empty() => GirdiYolu::Bildirim,
+                _ => GirdiYolu::Elle,
+            };
+            l.push((AjandaIslem::Ekle { kayit_id: kayit_id(), govde, v3: k.v3.clone(), girdi_yolu }, k.olusturma_ms));
             &bos
         }
         Some(t) if t.silindi && k.silindi => return l,
@@ -1345,7 +1353,7 @@ fn sayi(n: i64) -> i32 {
 #[cfg(test)]
 mod testler {
     use super::*;
-    use crate::model::AjandaOrnegi;
+    use crate::model::{AjandaOrnegi, TurKokeni};
     use serde_json::json;
 
     fn kayit(degistir: impl FnOnce(&mut serde_json::Value)) -> AjandaKaydi {

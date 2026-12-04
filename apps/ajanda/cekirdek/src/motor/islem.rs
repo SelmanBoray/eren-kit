@@ -249,6 +249,9 @@ impl Motor {
     /// `ekle`, v3 alanlarıyla (`ret_duzelt`; `v3` kurallardan geçmiş olmalı).
     fn ekle_v3(&mut self, o: &Ortam, e: &mut Etkiler, govde: KayitGovdesi, v3: V3Alanlari, girdi_yolu: GirdiYolu) -> Result<String, CekirdekHatasi> {
         let govde = govdeyi_hazirla(govde)?;
+        if girdi_yolu == GirdiYolu::Bildirim {
+            self.bildirim_eklemesini_denetle(&govde, &v3)?;
+        }
         // Güvenli rastgelede çakışma beklenmez; yine de var olan kimlik asla yeniden verilmez.
         let mut kayit_id = Motor::yeni_kimlik(o, "k_")?;
         while self.depo.gorunen_ham(&kayit_id)?.is_some()
@@ -414,6 +417,10 @@ impl Motor {
             None => {
                 let taban = mevcut.map(|k| k.v3).unwrap_or_default();
                 let (v3, girdi_yolu) = match (islem, kayit_hali) {
+                    // Düzeltme kullanıcının formudur: reddedilen bildirim eklemesini kaydetmek onun emridir (`elle`;
+                    // `docs/AJANDA.md` "Bildirim yolu"). Bildirim yoluyla yeniden gitseydi dar kalıba bağlanır,
+                    // yeteneksiz serviste aynı kapıdan ret listesine geri düşerdi.
+                    (Some(AjandaIslem::Ekle { v3, girdi_yolu: GirdiYolu::Bildirim, .. }), _) => (v3, GirdiYolu::Elle),
                     (Some(AjandaIslem::Ekle { v3, girdi_yolu, .. }), _) => (v3, girdi_yolu),
                     (Some(AjandaIslem::Guncelle { degisiklik, .. }), _) => (v3_uygula(&taban, &degisiklik.v3), GirdiYolu::Elle),
                     (_, Some(h)) => (h.v3, GirdiYolu::Elle),

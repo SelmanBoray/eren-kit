@@ -103,6 +103,13 @@ class EzberSayfasiGoruntuTest {
     @Config(qualifiers = UZUN)
     @Test fun doluAzalt() = dolu().let { (k, h) -> ciz("ezber_dolu_azalt", h, k.simdi, hareket = SahneHareket.Azaltilmis, sonra = 0) }
 
+    /** Bilgisayarın siteleri ve aramaları: site açık yazılır, arama sözcüğü örtülü ("Sözcüğü göster"). */
+    @Config(qualifiers = UZUN)
+    @Test fun bilgisayarAcik() = EzberSayfaOrnekleri.bilgisayarli().let { (k, d) -> ciz("ezber_bilgisayar", EzberSayfaHali.Hazir(d), k.simdi) }
+
+    @Config(qualifiers = UZUN_KOYU)
+    @Test fun bilgisayarKoyu() = EzberSayfaOrnekleri.bilgisayarli().let { (k, d) -> ciz("ezber_bilgisayar_koyu", EzberSayfaHali.Hazir(d), k.simdi, koyu = true) }
+
     /** Madde açıldı: çetele (kurşunlar tutmayan haftalar) ve dört eylem; "Doğru" işaretli maddede "kaldır". */
     @Config(qualifiers = UZUN)
     @Test

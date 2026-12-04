@@ -516,7 +516,7 @@ pub fn v3_alan_kurallari(bolge: bool, bolge_konumu: bool, varis: bool) -> Result
 // Yetenekler
 
 /// Bilinen yetenek adları (`AJANDA_YETENEKLERI`, ASCII sırasıyla). Doğrulama değildir: liste açıktır.
-pub const AJANDA_YETENEKLERI: [&str; 4] = ["ek_yedegi", "eslesme_birak", "ice_aktar", "liste_birlesimi"];
+pub const AJANDA_YETENEKLERI: [&str; 5] = ["bildirim_yolu", "ek_yedegi", "eslesme_birak", "ice_aktar", "liste_birlesimi"];
 
 /// `AjandaYetenekler`: en çok `YETENEK_ADET` ad (`^[a-z][a-z0-9_]{1,31}$`), kesin artan ASCII sırası.
 pub fn yetenekler_oku(v: &Value, yol: &str) -> Sonuc<Vec<String>> {

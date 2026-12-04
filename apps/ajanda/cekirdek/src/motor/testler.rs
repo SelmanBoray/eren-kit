@@ -307,7 +307,8 @@ fn welcome_yetenekleri_baglantida_saklanir() {
     let (r, e) = d.calistir(|m, o, e| m.baglanti_acildi(o, e));
     r.unwrap();
     let Ok(AjandaYukari::Hello { yetenekler, .. }) = ajanda_yukari_coz(&e.gonderilecek[0]) else { panic!("hello") };
-    assert_eq!(yetenekler, Some(vec!["liste_birlesimi".to_string()]), "v3 hello yetenek listesini yollar");
+    let istenen = vec!["bildirim_yolu".to_string(), "liste_birlesimi".to_string()];
+    assert_eq!(yetenekler, Some(istenen), "v3 hello yetenek listesini yollar");
     d.kopar();
     d.el_sikis();
     let y = vec!["ek_yedegi".to_string()];

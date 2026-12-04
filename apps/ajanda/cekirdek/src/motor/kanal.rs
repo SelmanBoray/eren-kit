@@ -171,7 +171,8 @@ pub(crate) const YUKARI_DENEME_MS: i64 = 60 * 60 * 1000;
 /// (`kural::liste`); kesişimde değilse bağlı kipte liste değişikliği kapalıdır (`liste_kapisi`). `ek_yedegi`
 /// ek yükleme ve indirme (`ek_*` çerçeveleri) yazılınca eklenir, öncesinde değil (servis yeteneği yalnız
 /// istenince kesişime koyar). Test sabitler.
-pub(crate) const ISTEMCI_YETENEKLERI: [&str; 1] = [AJANDA_LISTE_YETENEGI];
+/// `bildirim_yolu`: telefon `bildirim` kökenini tanır ve bildirim eklemesini yollayabilir (`motor/bildirim.rs`).
+pub(crate) const ISTEMCI_YETENEKLERI: [&str; 2] = [crate::model::bildirim::AJANDA_BILDIRIM_YETENEGI, AJANDA_LISTE_YETENEGI];
 
 /// `meta` anahtarı: sunucu kopyasının dolduğu en düşük bağlantı sürümü (tam telafinin sonunda o bağlantının
 /// sürümü; alt sürümlü bağlantının `welcome`'unda o sürüm). Yoksa 2 sayılır: v3 öncesi kurulumun kopyası v2
@@ -242,7 +243,7 @@ fn liste_bol(islem: &AjandaIslem) -> SurumBolumu {
 }
 
 /// Bilinen servis yetenekleri (`SERVIS_YETENEKLERI`); yoksa ya da okunamıyorsa `None` (bilinmiyor).
-fn servis_yetenekleri(d: &crate::depo::Depo) -> Result<Option<Vec<String>>, CekirdekHatasi> {
+pub(super) fn servis_yetenekleri(d: &crate::depo::Depo) -> Result<Option<Vec<String>>, CekirdekHatasi> {
     Ok(d.meta_oku(SERVIS_YETENEKLERI)?.and_then(|m| serde_json::from_str::<Vec<String>>(&m).ok()))
 }
 
@@ -1518,6 +1519,16 @@ impl Motor {
                 self.ret_listesine_tasi(o, e, &bas, KuyrukRetNedeni::GecersizIslem, None)?;
                 continue 'bastan;
             };
+            // Bildirim eklemesi `bildirim_yolu`'nu konuşmayan bağlantıya (eski servis, v2) yollanmaz: servis onu
+            // kalıcı `gecersiz_islem` ile reddederdi. Gövdesiyle ret listesine `kural: bildirim_yolu` olarak düşer
+            // (uygulama öneri fişine çevirir; `motor/bildirim.rs`).
+            if matches!(&islem, AjandaIslem::Ekle { girdi_yolu: crate::model::GirdiYolu::Bildirim, .. })
+                && !self.kanal_yetenegi(crate::model::bildirim::AJANDA_BILDIRIM_YETENEGI)
+            {
+                let kural = crate::model::bildirim::AJANDA_BILDIRIM_YETENEGI;
+                self.ret_listesine_tasi(o, e, &bas, KuyrukRetNedeni::GecersizIslem, Some(kural))?;
+                continue 'bastan;
+            }
             let bolum = match olcu {
                 Some(olcu) => olcu.bol(&islem),
                 None => islem.surume_bol(surum),
@@ -2261,7 +2272,7 @@ mod testler {
     #[test]
     fn istemci_yetenekleri_liste_birlesimi_ek_yedegi_ek_yuklemeyle_gelir() {
         // Ek yükleme/indirme (`ek_*`) yazılmadan `ek_yedegi` istenmez; eklenince bu test güncellenir.
-        assert_eq!(ISTEMCI_YETENEKLERI, ["liste_birlesimi"]);
+        assert_eq!(ISTEMCI_YETENEKLERI, ["bildirim_yolu", "liste_birlesimi"]);
         assert!(!ISTEMCI_YETENEKLERI.contains(&"ek_yedegi"));
         assert!(ISTEMCI_YETENEKLERI.iter().all(|y| AJANDA_YETENEKLERI.contains(y)), "adlar sözleşmede");
         assert!(AJANDA_YETENEKLERI.contains(&"ek_yedegi"), "ad sözleşmede");

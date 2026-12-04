@@ -31,6 +31,10 @@ object EzberMetni {
     const val YANLIS = "Yanlış"
     const val DUZELT = "Düzelt"
     const val UNUT = "Unut"
+
+    /** Arama sözcüğü taşıyan maddede sözcük yalnız istenince açılır (Kulis'teki "Aramaları göster" gibi). */
+    const val SOZCUGU_GOSTER = "Sözcüğü göster"
+    const val SOZCUGU_GIZLE = "Sözcüğü gizle"
     const val GERI_AL = "Geri al"
     const val GERI_GETIR = "Geri getir"
     const val GIZLE = "Gizle"

@@ -53,10 +53,21 @@ object EzberHesabi {
     const val TAM_KAPSAM = 0.99
 
     /**
-     * Ezber'in baktığı kaynaklar: PC'ye dayanan madde yok; PC'nin gözlendiği günler "öğreniyor" sayacına ve kaynak
-     * birikimine girmez (yalnız PC'si olan günler öğrenmeyi bitirmesin).
+     * Ezber'in baktığı kaynaklar. [Kaynak.PC] Ezber'de "bilgisayarın siteleri ve aramaları"dır (`ilgi.site`,
+     * `ilgi.arama`): girdide PC kapsamı yalnız siteler okunurken vardır (`PcIlgiGirdisi`), bu yüzden yalnız bilgisayar
+     * kullanımı gözlenen gün "öğreniyor" sayacını ve PC birikimini ilerletmez.
      */
-    val KAYNAKLAR: List<Kaynak> = Kaynak.entries.filter { it != Kaynak.PC }
+    val KAYNAKLAR: List<Kaynak> = Kaynak.entries.toList()
+
+    /**
+     * [MaddeTuru.hassas] maddenin (arama sözcüğü) ömrü: telefondaki sorguların saklama süresi (`PcDefteri.AD_SAKLAMA_GUN`).
+     * Dayanağı bugünden bu kadar gün öncesine uzanan hassas madde gösterilmez, sonraki hesapta da çıkmaz (girdide o
+     * günün aramaları bilinmez).
+     */
+    const val HASSAS_OMUR_GUN = dev.eren.ajanda.gozlem.PcDefteri.AD_SAKLAMA_GUN
+
+    /** Hassas maddenin dayanağının en eski geçerli günü ([bugun]'den [HASSAS_OMUR_GUN] gün içi). */
+    fun hassasBasi(bugun: LocalDate): LocalDate = bugun.minusDays(HASSAS_OMUR_GUN - 1)
 
     /**
      * @property ilkGun son geçişe uzanan koşunun ilk günü (bkz. nesne belgesi).

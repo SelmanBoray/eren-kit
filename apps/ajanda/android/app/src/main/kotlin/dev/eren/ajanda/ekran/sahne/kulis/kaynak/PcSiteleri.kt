@@ -244,10 +244,11 @@ fun PcSiteleriBolumu(baglam: KulisYuvaBaglami) {
 
 /**
  * Çizildiği sürece etkinliğin penceresine `FLAG_SECURE` koyar (ekran görüntüsü, ekran kaydı ve son uygulamalar
- * önizlemesi boş kalır). Aynı pencerede birden çok açık liste olabilir (komşu günler): bayrak sonuncusu kalkınca kalkar.
+ * önizlemesi boş kalır). Aynı pencerede birden çok açık liste olabilir (komşu günler; Ezber sayfasında açılan arama
+ * sözcüğü de bunu kullanır): bayrak sonuncusu kalkınca kalkar.
  */
 @Composable
-private fun EkranGoruntusuKapali() {
+internal fun EkranGoruntusuKapali() {
     val gorunum = LocalView.current
     DisposableEffect(gorunum) {
         val pencere = gorunum.context.etkinlik()?.window
