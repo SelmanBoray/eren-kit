@@ -978,3 +978,119 @@ describe("birleşim: ajanda kapalıyken (ajanda: false) servis ajanda öncesi gi
     }
   });
 });
+
+// ---------------------------------------------------------------------------------------------
+// Bildirim yolu (`docs/AJANDA.md` "Bildirim yolu"): gerçek servis, gerçek gateway, iki uygulama sürümü.
+// ---------------------------------------------------------------------------------------------
+
+describe("birleşim: ajanda bildirim yolu (bildirim_yolu yeteneği)", () => {
+  const BILDIRIM_ONEKI = "Bildirimden eklendi · ";
+  const plan = (kayit_id: string, ek: J = {}): J => ({
+    islem: "ekle",
+    kayit_id,
+    tur: "randevu",
+    baslik: "Deniz ile yemek",
+    aciklama: `${BILDIRIM_ONEKI}Mesajlar · Deniz · 14:05`,
+    zaman: { kesinlik: "an", tarih: "2026-11-28", saat: "20:00", saat_dilimi: DILIM, ifade: "cumartesi 20:00" },
+    hatirlatmalar: [{ tur: "once", dk: 60 }],
+    girdi_yolu: "bildirim",
+    ...ek,
+  });
+  const gecmisIste = async (u: Uc & { surum?: number }, kayit_id: string): Promise<J> => {
+    await u.gonder({ v: u.surum ?? AJANDA_SURUMU, type: "gecmis_iste", istek_id: `g_${kayit_id}`, kayit_id });
+    const g = u.tur("gecmis").filter((k) => k["kayit_id"] === kayit_id).at(-1);
+    assert.ok(g, `gecmis yok: ${kayit_id}`);
+    return g;
+  };
+
+  it("yeni uygulama: onaylı doğar, köken dürüst; tekrar ve eş; silinen ve bitirilen yeniden doğmaz; eski uygulama arka_plan görür ve yolu kullanamaz", async () => {
+    const o = await ortamKur();
+    await o.baslat();
+    const yeniCihaz = await o.ajandaCihazi();
+    const eskiCihaz = await o.ajandaCihazi();
+    const yeni = await yeniCihaz.baglan({ son_rev: 0, yetenekler: ["bildirim_yolu", "liste_birlesimi"] });
+    const eski = await eskiCihaz.baglan({ son_rev: 0, yetenekler: ["liste_birlesimi"] });
+    const v2 = await (await o.ajandaCihazi()).baglan({ son_rev: 0 }, 2);
+    assert.deepEqual(yeni.tur("welcome")[0]!["yetenekler"], ["bildirim_yolu", "liste_birlesimi"]);
+    assert.deepEqual(eski.tur("welcome")[0]!["yetenekler"], ["liste_birlesimi"], "eski uygulama istemediği yeteneği almaz");
+
+    // Doğum: taslak değil, alan izi yok, köken bildirim (sentetik, cihaz kimliğiyle), hatırlatma kurulur.
+    const s1 = await o.islem(yeni, "b1", plan("k_bld_1"));
+    assert.equal(s1["ok"], true, JSON.stringify(s1));
+    const k = o.servis.depo.ajandaKaydiGetir("k_bld_1")!;
+    assert.equal(k.taslak, false);
+    assert.deepEqual(k.elle_alanlar, []);
+    assert.deepEqual({ ...k.kaynak, tekil_anahtar: undefined }, { yol: "bildirim", tur_kokeni: "sentetik", device_id: yeniCihaz.device_id, tekil_anahtar: undefined });
+    assert.match(k.kaynak.tekil_anahtar ?? "", /^t1:[0-9a-f]{64}$/);
+    const takvim = o.servis.takvim!;
+    assert.deepEqual(
+      kurulacakHatirlatmalar(k, o.d.saat.simdiMs(), takvim.anCevir).map((h) => h.tetik_ms),
+      [takvim.anCevir("2026-11-28", "19:00", DILIM)],
+      "onaylı kayda hatırlatma kurulur",
+    );
+    assert.equal(yeni.kayitlar().at(-1)!.kaynak.yol, "bildirim");
+
+    // Eski (yeteneksiz v3) ve v2 uygulama kaydı görür; kökeni arka_plan (kullanıcı ya da asistan yazdı demez).
+    for (const u of [eski, v2]) {
+      const ham = u.tur("kayit").at(-1)!;
+      assert.equal(ajandaAsagiCoz(JSON.stringify(ham), u.surum as 2 | 3).ok, true, "kendi sürümünün şemasından geçer");
+      assert.deepEqual(ham["kayit"]["kaynak"], { yol: "arka_plan", tur_kokeni: "sentetik", oturum_id: "bildirim", tekil_anahtar: k.kaynak.tekil_anahtar });
+      assert.equal(ham["kayit"]["taslak"], false);
+      assert.ok(!JSON.stringify(u.kareler()).includes('"bildirim_yolu"') || u === eski);
+    }
+
+    // Geçmiş: yeni uygulamaya yazar bildirim, eskiye arka_plan.
+    assert.deepEqual((await gecmisIste(yeni, "k_bld_1"))["girdiler"][0]["yazar"], { yol: "bildirim", tur_kokeni: "sentetik", device_id: yeniCihaz.device_id });
+    assert.deepEqual((await gecmisIste(eski, "k_bld_1"))["girdiler"][0]["yazar"], { yol: "arka_plan", tur_kokeni: "sentetik", oturum_id: "bildirim" });
+
+    // Tekrar: aynı islem_id aynı sonucu alır, yeni revizyon yok.
+    const rev = o.servis.depo.ajandaKaydiGetir("k_bld_1")!.revizyon;
+    assert.deepEqual(await o.islem(yeni, "b1", plan("k_bld_1")), s1);
+    assert.equal(o.servis.depo.ajandaKaydiGetir("k_bld_1")!.revizyon, rev);
+    // Aynı plan başka kimlikle: eş var, kayıt yazılmaz.
+    const es = await o.islem(yeni, "b2", plan("k_bld_2", { hatirlatmalar: [] }));
+    assert.deepEqual([es["ok"], es["code"], es["kural"]], [false, "tutarsiz_kayit", "bildirim_esi"]);
+    assert.equal(o.servis.depo.ajandaKaydiGetir("k_bld_2"), null);
+
+    // Kullanıcı düzenler (elle): alan izi kullanıcının; sonra geri alır (siler): plan hiçbir yoldan yeniden doğmaz.
+    const d = await o.islem(yeni, "b3", { islem: "guncelle", kayit_id: "k_bld_1", temel_revizyon: rev, degisiklik: { baslik: "Deniz ile akşam yemeği" } });
+    assert.equal(d["ok"], true);
+    assert.deepEqual(o.servis.depo.ajandaKaydiGetir("k_bld_1")!.elle_alanlar, ["baslik"]);
+    assert.equal((await o.islem(yeni, "b4", { islem: "sil", kayit_id: "k_bld_1" }))["ok"], true);
+    const yeniden = await o.islem(yeni, "b5", plan("k_bld_3"));
+    assert.deepEqual([yeniden["ok"], yeniden["kural"]], [false, "bildirim_esi"], "silinen plan yeniden doğdu");
+
+    // Bitirilen plan da yeniden doğmaz.
+    const s6 = await o.islem(yeni, "b6", plan("k_bld_4", { baslik: "Ece ile kahve" }));
+    assert.equal(s6["ok"], true);
+    assert.equal((await o.islem(yeni, "b7", { islem: "durum", kayit_id: "k_bld_4", durum: "tamam" }))["ok"], true);
+    assert.deepEqual((await o.islem(yeni, "b8", plan("k_bld_5", { baslik: "Ece ile kahve" })))["kural"], "bildirim_esi");
+
+    // Yasak alan ya da kalıp dışı gövde: kalıcı gecersiz_islem, kayıt yok, bağlantı açık.
+    for (const [i, ek] of [{ tekrar: { siklik: "gunluk", aralik: 1 } }, { baglantilar: [{ url: "https://ornek.com/x" }] }, { tur: "gorev" }, { aciklama: "Bana para gönder" }].entries()) {
+      const r = await o.islem(yeni, `y${i}`, plan(`k_yasak_${i}`, { baslik: `yasak ${i}`, ...ek }));
+      assert.deepEqual([r["ok"], r["code"]], [false, "gecersiz_islem"], JSON.stringify(ek));
+      assert.equal(o.servis.depo.ajandaKaydiGetir(`k_yasak_${i}`), null);
+    }
+    assert.equal(yeni.c.kapanis, null);
+
+    // Yeteneği konuşmamış bağlantı (eski ya da bozuk istemci) ve v2 bu yolu kullanamaz.
+    const e1 = await o.islem(eski, "e1", plan("k_eski_1", { baslik: "Eski yol" }));
+    assert.deepEqual([e1["ok"], e1["code"]], [false, "gecersiz_islem"]);
+    const e2 = await o.islem(v2, "e2", { ...plan("k_eski_2", { baslik: "v2 yolu" }), aciklama: undefined });
+    assert.deepEqual([e2["ok"], e2["code"]], [false, "gecersiz_islem"]);
+    for (const id of ["k_eski_1", "k_eski_2"]) assert.equal(o.servis.depo.ajandaKaydiGetir(id), null);
+    assert.equal(eski.c.kapanis, null);
+    // Eski bağlantıya giden hiçbir çerçevede `bildirim` kökeni yok.
+    assert.ok(!JSON.stringify(eski.kareler()).includes('"yol":"bildirim"'));
+    assert.ok(!JSON.stringify(v2.kareler()).includes('"yol":"bildirim"'));
+
+    // Sonradan bağlanan eski uygulamanın telafisi de uyarlanır; yeni uygulamanın telafisi aynen.
+    const gec = await (await o.ajandaCihazi()).baglan({ son_rev: 0 });
+    const gecKayitlar = gec.tur("kayit");
+    assert.ok(gecKayitlar.some((m) => m["kayit"]["kayit_id"] === "k_bld_4"), "telafide bildirim kaydı yok");
+    assert.ok(!JSON.stringify(gec.kareler()).includes('"yol":"bildirim"'));
+    const tekrarYeni = await yeniCihaz.baglan({ son_rev: 0, yetenekler: ["bildirim_yolu"] });
+    assert.equal(tekrarYeni.kayitlar().find((x) => x.kayit_id === "k_bld_4")?.kaynak.yol, "bildirim");
+  });
+});

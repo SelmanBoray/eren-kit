@@ -36,6 +36,8 @@ import {
   AJANDA_SURUMLERI,
   AJANDA_SURUMU,
   ajandaAsagiSurume,
+  ajandaAsagiYetenege,
+  AJANDA_BILDIRIM_YETENEGI,
   ajandaKimlikImzaMetni,
   ajandaSurumuMu,
   ajandaYetenekKesisimi,
@@ -222,7 +224,9 @@ export const ajandaKanaliKur = (d: AjandaKanaliBagimliliklari): AjandaKanali => 
    * çıkmaz, `false`; günlüğe yalnız tür, sürüm ve alan yolları yazılır (değer değil). Bağlantıya dokunmaz.
    */
   const cerceveYaz = (g: Baglanti, m: AjandaAsagi, v: AjandaSurumNo): boolean => {
-    const u = ajandaAsagiSurume(m, v);
+    // Önce yetenek: `bildirim_yolu` konuşmayan bağlantı (eski istemci, v2) `bildirim` kökenini görmez.
+    const yetenekler = g.asama.ad === "ajandada" ? g.asama.oturum.yetenekler : [];
+    const u = ajandaAsagiSurume(ajandaAsagiYetenege(m, yetenekler), v);
     if (!u.ok) {
       gunluk.hata("gateway", "asagi_uyarlama_hatasi", { kanal: "ajanda", type: m.type, v, code: u.kod, yollar: u.yollar.join(",") });
       return false;
@@ -469,6 +473,13 @@ export const ajandaKanaliKur = (d: AjandaKanaliBagimliliklari): AjandaKanali => 
 
   // Geçici ret (`ic_hata`) tekrarsızlık kaydına yazılmaz: uygulama aynı `islem_id` ile yeniden yollar.
   const islemAl = (g: Baglanti, o: Oturum, m: IslemMesaji): void => {
+    // `girdi_yolu:"bildirim"` yalnız `bildirim_yolu` konuşulan bağlantıda geçerli bir işlemdir; öteki
+    // bağlantıda gövdesi geçersiz işlem gibi kalıcı `gecersiz_islem` (tekrarsızlık kaydıyla). Uygulama
+    // yeteneği görmeden bu yolu kullanmaz (`ajandaBildirimKipi`): bu yalnız bozuk ya da eski istemciye karşı kapı.
+    if (m.islem.islem === "ekle" && m.islem.girdi_yolu === "bildirim" && !o.yetenekler.includes(AJANDA_BILDIRIM_YETENEGI)) {
+      gunluk.bilgi("gateway", "bildirim_yolu_yeteneksiz", { device_id: o.device_id });
+      return gecersizIslemAl(g, o, m.islem_id);
+    }
     let s: AjandaIslemSonucuGovdesi;
     try {
       s = ajanda.islemUygula(o.device_id, m.islem_id, m.islem);

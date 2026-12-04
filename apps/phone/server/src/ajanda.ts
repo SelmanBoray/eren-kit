@@ -1,6 +1,9 @@
 import {
   AJANDA_ALANLARI,
   AJANDA_AZAMI_CERCEVE,
+  AJANDA_BILDIRIM_ES_KURALI,
+  AJANDA_BILDIRIM_TEKIL_KAPSAMI,
+  AJANDA_BILDIRIM_YETENEGI,
   AJANDA_LISTE_YETENEGI,
   type AjandaAlani,
   AJANDA_SINIRLARI,
@@ -12,6 +15,8 @@ import {
   AjandaYetenekler,
   ajandaDegisikligiUygula,
   ajandaOrnekDurumuUygula,
+  ajandaTekilAnahtari,
+  ajandaTekilKarari,
   ajandaTelafiTamMi,
   type KayitDurumu,
   SINIRLAR,
@@ -48,6 +53,13 @@ import type { AjandaFabrikasi, AjandaGecmisSayfasi, AjandaIslemSonucuGovdesi } f
  * alanları (`durum` hariç; `hatirlatmalar` ekranda hep verilir) `elle_alanlar`'a girer. Elle ekleme
  * otomatik ekleme değildir: tekil anahtar almaz, tekilleştirilmez.
  *
+ * Bildirim yolu (`girdi_yolu:"bildirim"`, `docs/AJANDA.md` "Bildirim yolu"): telefonun kendiliğinden eklemesi.
+ * Emir değildir: yazar `{yol:"bildirim", tur_kokeni:"sentetik", device_id}`, `elle_alanlar` boş doğar,
+ * tekil anahtar alır (kapsam `bildirim`) ve aynı anahtarlı her eş (açık, bitmiş, iptal, silinmiş) eklemeyi
+ * engeller: `tutarsiz_kayit` + `kural:"bildirim_esi"`, kayıt yazılmaz. Tek istisna taslak doğmamasıdır.
+ * Gövdenin dar kalıbı şemadadır (`ajandaBildirimIhlalleri`); yalnız `ekle` bu yolu taşır, sonraki her
+ * işlem `elle`'dir. Bağlantının yeteneği gateway'de denetlenir.
+ *
  * Sürüm 3 alanları (`simge`, `bolge`, `bolge_konumu`, `varis`, `baglantilar`, `ekler`) öteki alanlar gibi
  * işlenir: kurallar (kaldırma `null`'ı, bölge başka yere değişince konumun düşmesi, `elle_alanlar`,
  * korunan alanlar) `ajandaDegisikligiUygula`'dadır, geçmiş parçası `fark`/`dogumParcasi` ile
@@ -74,9 +86,10 @@ import type { AjandaFabrikasi, AjandaGecmisSayfasi, AjandaIslemSonucuGovdesi } f
 /**
  * Servisin bugün sunduğu yetenekler (`ana` bağlar; `ek_yedegi` ek saklama modülüyle `ana`'da eklenir).
  * Yetenek yalnız davranışı uygulandığında eklenir; hiçbiri asistan motoruna bağlı değildir.
- * `liste_birlesimi`: `guncelle`'nin liste alanları tabana göre birleşir.
+ * `liste_birlesimi`: `guncelle`'nin liste alanları tabana göre birleşir. `bildirim_yolu`: `ekle`
+ * `girdi_yolu:"bildirim"` kabul eder ve `bildirim` kökeni o bağlantıya uyarlanmadan gider.
  */
-export const AJANDA_SUNULAN_YETENEKLER: readonly string[] = [AJANDA_LISTE_YETENEGI];
+export const AJANDA_SUNULAN_YETENEKLER: readonly string[] = [AJANDA_BILDIRIM_YETENEGI, AJANDA_LISTE_YETENEGI];
 
 type Sonuc = AjandaIslemSonucuGovdesi;
 
@@ -134,6 +147,15 @@ export const ajandaKur: AjandaFabrikasi = (b) => {
     if (depo.ajandaKaydiGetir(kayit_id) !== null) return { ok: false, kayit_id, code: "kimlik_cakisiyor" };
     if (!dilimlerBilinir(takvim, islem.zaman, islem.hatirlatmalar)) return { ok: false, kayit_id, code: "saat_dilimi_bilinmiyor" };
     if (depo.ajandaKayitSayisi() >= AJANDA_SINIRLARI.KAYIT_ADET) return { ok: false, kayit_id, code: "kayit_siniri" };
+    const bildirim = islem.girdi_yolu === "bildirim";
+    let tekil_anahtar: string | undefined;
+    if (bildirim) {
+      // Emir olmayan otomasyon kolu: her eş engeller (geri alınan ya da bitirilen plan yeniden doğmaz).
+      tekil_anahtar = ajandaTekilAnahtari({ kapsam: AJANDA_BILDIRIM_TEKIL_KAPSAMI, tur: islem.tur, baslik: islem.baslik, zaman: islem.zaman });
+      if (ajandaTekilKarari(depo.ajandaTekilEsler(tekil_anahtar), yazar).karar !== "ekle") {
+        return { ok: false, kayit_id, code: "tutarsiz_kayit", kural: AJANDA_BILDIRIM_ES_KURALI };
+      }
+    }
     const yeni: YeniHal = {
       kayit_id,
       tur: islem.tur,
@@ -143,8 +165,11 @@ export const ajandaKur: AjandaFabrikasi = (b) => {
       durum: "acik",
       taslak: false,
       silindi: false,
-      elle_alanlar: verilenAlanlar(islem),
-      kaynak: { yol: islem.girdi_yolu, tur_kokeni: "insan", device_id },
+      // Bildirim yolu emir değildir: alan izi bırakmaz; taslak da doğmaz (tek istisna).
+      elle_alanlar: bildirim ? [] : verilenAlanlar(islem),
+      kaynak: bildirim
+        ? { yol: "bildirim", tur_kokeni: "sentetik", device_id, tekil_anahtar: tekil_anahtar! }
+        : { yol: islem.girdi_yolu, tur_kokeni: "insan", device_id },
       olusturma_ms: simdi,
     };
     if (islem.aciklama !== undefined) yeni.aciklama = islem.aciklama;
@@ -197,7 +222,8 @@ export const ajandaKur: AjandaFabrikasi = (b) => {
     const p = AjandaIslem.safeParse(ham);
     if (!p.success) return { ok: false, code: "gecersiz_islem" };
     const islem = p.data;
-    const yazar: AjandaYazar = { yol: islem.islem === "ekle" ? islem.girdi_yolu : "elle", tur_kokeni: "insan", device_id };
+    const yol = islem.islem === "ekle" ? islem.girdi_yolu : "elle";
+    const yazar: AjandaYazar = { yol, tur_kokeni: yol === "bildirim" ? "sentetik" : "insan", device_id };
     if (islem.islem === "ekle") return ekle(islem, yazar, device_id, simdi);
 
     const k = depo.ajandaKaydiGetir(islem.kayit_id);

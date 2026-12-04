@@ -16,12 +16,14 @@ import {
   AJANDA_GOVDE_SEMALARI,
   AjandaAsagi,
   ajandaAsagiSurume,
+  ajandaAracKaydi,
   ajandaAsagiYetenege,
   ajandaBildirimIhlalleri,
   ajandaBildirimKipi,
   type AjandaBildirimBaglami,
   AjandaDegisiklik,
   ajandaDegisikligiUygula,
+  ajandaKaydiSatiri,
   AjandaKaydi,
   AjandaKaynagi,
   ajandaTekilKarari,
@@ -144,4 +146,14 @@ test("kullanıcı emri, tekil karar ve alan koruması", () => {
     assert.deepEqual(r.korunan, o.beklenen.korunan, o.ad);
     assert.deepEqual(r.kayit.elle_alanlar, o.beklenen.elle_alanlar, o.ad);
   }
+});
+
+test("asistanın gördüğü satır kökeni dürüst söyler: kaynak=bildirim, alan izi yok, metin kaçışlı", () => {
+  const o = v.asagi_uyarlama.find((x) => x.yetenekler.includes(AJANDA_BILDIRIM_YETENEGI))!;
+  const k = AjandaKaydi.parse((o.girdi as { kayit: unknown }).kayit);
+  const satir = ajandaKaydiSatiri(ajandaAracKaydi(k));
+  assert.match(satir, / kaynak=bildirim$/);
+  assert.ok(!satir.includes(" elle="), satir);
+  assert.ok(!satir.includes(" taslak"), satir);
+  assert.ok(satir.includes(`aciklama="${AJANDA_BILDIRIM_ACIKLAMA_ONEKI}`), satir);
 });
