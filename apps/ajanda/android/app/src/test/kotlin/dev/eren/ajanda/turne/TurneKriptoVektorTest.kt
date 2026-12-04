@@ -36,12 +36,17 @@ class TurneKriptoVektorTest {
 
     @Test
     fun noktalar() {
-        for (o in liste(v, "noktalar")) assertEquals(o["ad"] as String, o["gecerli"], TurneP256.noktaGecerliMi(b64(o["nokta"])))
+        val l = liste(v, "noktalar")
+        for (o in l) assertEquals(o["ad"] as String, o["gecerli"], TurneP256.noktaGecerliMi(b64(o["nokta"])))
+        assertEquals(4, l.size)
+        assertTrue("hem geçerli hem geçersiz nokta", l.any { it["gecerli"] == true } && l.any { it["gecerli"] == false })
     }
 
     @Test
     fun bagIdVePc() {
-        for (o in liste(v, "bag_id")) assertEquals(o["bag_id"], Kodlama.bagId(b64(o["imza_acik"])))
+        val l = liste(v, "bag_id")
+        for (o in l) assertEquals(o["bag_id"], Kodlama.bagId(b64(o["imza_acik"])))
+        assertEquals(5, l.size)
         val pc = v["pc"] as Map<String, Any?>
         assertEquals(pc["parmak_izi"], Kodlama.bagId(b64(pc["pc_spki"])))
     }
@@ -125,7 +130,12 @@ class TurneKriptoVektorTest {
     fun hpkeAcilmaz() {
         val l = liste(v, "hpke_acilmaz")
         for (o in l) {
-            val kutu = TurneVektor.SayanKutu(JcaKutuAnahtari(TurneP256.ozelAnahtar(hex(o["skRm"])), TurneP256.yeniCift().second))
+            // Alıcının gerçek kutu açığı (kem_context'e girer). Rastgele bir açıkla her örnek yanlış nedenle düşerdi:
+            // olumsuz sınama boşa geçerdi. Aynı skRm'li geçerli `hpke` örneği bu kutuyla açılmalı (olumlu denetim).
+            val esi = liste(v, "hpke").first { it["skRm"] == o["skRm"] }
+            val kutu = TurneVektor.SayanKutu(JcaKutuAnahtari(TurneP256.ozelAnahtar(hex(o["skRm"])), hex(esi["pkRm"])))
+            assertNotNull("${o["ad"]}: olumlu denetim", Hpke.ac(kutu, hex(esi["enc"]), hex(esi["info"]), hex(esi["aad"]), hex(esi["ct"])))
+            kutu.cagri = 0
             assertNull(o["ad"] as String, Hpke.ac(kutu, hex(o["enc"]), hex(o["info"]), hex(o["aad"]), hex(o["ct"])))
             // Eğri dışı nokta özel anahtara hiç ulaşmaz.
             if (!TurneP256.noktaGecerliMi(hex(o["enc"]))) assertEquals(o["ad"] as String, 0, kutu.cagri)
@@ -228,6 +238,7 @@ class TurneKriptoVektorTest {
             )
             assertEquals(o["metin"], metin)
         }
+        assertEquals(listOf(2, 1, 1), listOf("kart", "zarf_info", "zarf_imza").map { (m[it] as List<*>).size })
     }
 
     @Test
