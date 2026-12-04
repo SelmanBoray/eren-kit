@@ -84,10 +84,38 @@ internal class BagDeposu(private val dizin: File) {
     private val indeks = File(dizin, "baglar.json")
     private val kuyrukDizini = File(dizin, "kuyruk")
 
+    /** Bu örneğin son okuduğu ya da yazdığı indeks baytları ([denetle]). */
+    private var bilinen: ByteArray? = null
+
+    @Volatile
+    private var catisti = false
+
+    /** İndeksi bu örnekten başkası (ikinci örnek, ikinci süreç, uygulamanın başka bir yeri) değiştirdi. */
+    class Catisma : IOException("bağ deposu başka bir yazıcıca değiştirildi") {
+        override fun fillInStackTrace(): Throwable = this
+    }
+
     fun zarfDosyasi(zarfId: String) = File(kuyrukDizini, "$zarfId.json")
+
+    /**
+     * İndeks bu örneğin bıraktığı gibi mi. Değilse bu örneğin bellekteki hâli eskimiştir (ör. başka bir örnek bir bağı
+     * kaldırdı): yazması bağı diriltir, mühürlemesi kaldırılmış karta sayfa kapatır. Bir kez tutmazsa örnek kalıcı
+     * olarak [Catisma] atar (yeniden açılmalı). Süreç içi tek örnek `:app`'tedir; bu denetim onun ikinci savunmasıdır
+     * (denetim ile yazma arası süreçler arası kilit değildir).
+     */
+    fun denetle() {
+        if (catisti) throw Catisma()
+        val simdiki = if (indeks.exists()) indeks.readBytes() else null
+        if (!(simdiki contentEquals bilinen)) {
+            catisti = true
+            throw Catisma()
+        }
+    }
 
     /** Okur; yoksa, bozuksa ya da başka kimliğinse her şeyi silip boş hâl döndürür. */
     fun ac(kimlik: String): DepoHali {
+        catisti = false
+        bilinen = null
         val h = try {
             oku()?.takeIf { it.kimlik == kimlik }
         } catch (_: IOException) {
@@ -111,6 +139,7 @@ internal class BagDeposu(private val dizin: File) {
     fun sifirla() {
         kuyrukDizini.listFiles()?.forEach { it.delete() }
         indeks.delete()
+        bilinen = null
     }
 
     fun zarfYaz(zarfId: String, metin: String) = atomikYaz(zarfDosyasi(zarfId), Kodlama.utf8(metin))
@@ -129,7 +158,13 @@ internal class BagDeposu(private val dizin: File) {
         zarfDosyasi(zarfId).delete()
     }
 
-    fun yaz(h: DepoHali) = atomikYaz(indeks, Kodlama.utf8(TurneJson.yaz(json(h))))
+    /** Önce [denetle]: eskimiş bir örnek indeksi ezmez. */
+    fun yaz(h: DepoHali) {
+        denetle()
+        val bayt = Kodlama.utf8(TurneJson.yaz(json(h)))
+        atomikYaz(indeks, bayt)
+        bilinen = bayt
+    }
 
     // ------------------------------------------------------------------------------------------------
     // Biçim
@@ -195,7 +230,9 @@ internal class BagDeposu(private val dizin: File) {
 
     private fun oku(): DepoHali? {
         if (!indeks.isFile || indeks.length() > AZAMI_INDEKS) return null
-        val metin = Kodlama.utf8Coz(indeks.readBytes()) ?: return null
+        val bayt = indeks.readBytes()
+        bilinen = bayt
+        val metin = Kodlama.utf8Coz(bayt) ?: return null
         return try {
             hal(TurneJson.oku(metin) as? JNesne ?: return null)
         } catch (_: Bozuk) {

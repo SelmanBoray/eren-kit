@@ -13,6 +13,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.io.IOException
 import java.net.ServerSocket
 import java.security.KeyPairGenerator
 import java.security.ProviderException
@@ -152,9 +153,9 @@ class VestiyerUctanUcaTest {
 
     private val dizin get() = File(klasor.root, "telefon/turne")
 
-    private fun telefon(kanca: (String) -> Unit = {}) = TurneBaglari(
+    private fun telefon(kanca: (String) -> Unit = {}, azamiIslenmis: Int = TurneBaglari.AZAMI_ISLENMIS) = TurneBaglari(
         KimlikDeposu(File(dizin, "kimlik.json"), kasa, SecureRandom()) { saat }, dizin, eslesme, OkHttpVestiyerSoketAcici(5_000),
-        SecureRandom(), { saat }, "Telefon", kanca,
+        SecureRandom(), { saat }, "Telefon", kanca, azamiIslenmis,
     )
 
     private fun tablet(ad: String = "tablet") = SahteTablet(File(klasor.root, ad), servis) { saat }
@@ -555,5 +556,149 @@ class VestiyerUctanUcaTest {
         tamam(t.esitle())
         assertTrue(t.baglar().isEmpty())
         assertEquals(1, t.sayaclar()["gonderen_tanimsiz"])
+    }
+
+    // --------------------------------------------------------------------------------------------
+    // Bağımsız inceleme: regresyon sınamaları
+    // --------------------------------------------------------------------------------------------
+
+    private fun indeksiDuzenle(degistir: (JNesne) -> Unit) {
+        val f = File(dizin, "baglar.json")
+        val n = TurneJson.oku(f.readText()) as JNesne
+        degistir(n)
+        f.writeText(TurneJson.yaz(n))
+    }
+
+    private fun tekBag(n: JNesne) = (n["baglar"] as JDizi).ogeler.single() as JNesne
+
+    private fun onayBekleyen(t: TurneBaglari, tb: SahteTablet): TanismaBaslatma.Qr {
+        val qr = t.tanismaBaslat() as TanismaBaslatma.Qr
+        tb.qrOku(qr.metin, pcIzi)
+        tamam(t.esitle())
+        assertEquals(BagDurumu.ONAY_BEKLIYOR, t.baglar().single().durum)
+        return qr
+    }
+
+    /** Onaylı ama ele geçmiş tablet: sınırsız işlenmiş kaydı indeksi şişirir (zarf başına tam yazma, 8 MiB'ta silinme). */
+    @Test
+    fun islenmisKaydiGondereniBasinaSinirli() {
+        val t = telefon(azamiIslenmis = 8)
+        val tb = tablet()
+        bagla(t, tb)
+        repeat(20) { tb.yolla("gorunum_sil", "hepsi" to JMantik(true)) }
+        assertEquals(20, tamam(t.esitle()).alinan)
+        val isl = (TurneJson.oku(File(dizin, "baglar.json").readText()) as JNesne)["islenmis"] as JNesne
+        assertTrue("${(isl[tb.bagId] as JNesne).alanlar.size}", (isl[tb.bagId] as JNesne).alanlar.size <= 8)
+        // En yenisi hâlâ yinelenen sayılır.
+        servis.hamKoy(t.kendiKarti.bagId, tb.sonYuva!!, TurneJson.oku(tb.sonZarf!!) as JNesne)
+        tamam(t.esitle())
+        assertEquals(1, t.sayaclar()["yinelenen"])
+    }
+
+    /** 29. günde `ayrilma` yeniden kapatılırken süreç ölürse eski zarf dosyası indeksten önce silinmiş olmamalı. */
+    @Test
+    fun ayrilmaYenidenKapatilirkenCokmeNiyetiKaybetmez() {
+        val t = telefon()
+        val tb = tablet()
+        bagla(t, tb)
+        eslesme.portYerine = kapaliPort()
+        assertTrue(t.bagiKaldir(tb.bagId))
+        saat += 30 * TurneBaglari.GUN_MS
+        val t2 = telefon(cokme("muhurlendi"))
+        coker { t2.esitle() }
+        val t3 = telefon()
+        assertEquals(1, kuyrukDosyalari().size)
+        eslesme.portYerine = null
+        tamam(t3.esitle())
+        tb.oku()
+        assertTrue(tb.alinanlar.last() is Icerik.Ayrilma)
+        assertNull(tb.durum.gonderenler[t3.kendiKarti.bagId])
+    }
+
+    /** Düzenlenmiş `baglar.json`: onay bekleyen bağ "onaylı" görünmez (gönderme kapısı zaten tutuyordu). */
+    @Test
+    fun elleDuzenlenmisDepoOnaySaymaz() {
+        val t = telefon()
+        val tb = tablet()
+        onayBekleyen(t, tb)
+        indeksiDuzenle { tekBag(it).alanlar["durum"] = JMetin("onayli") }
+        val t2 = telefon()
+        assertTrue(t2.baglar().none { it.durum == BagDurumu.ONAYLI })
+        assertEquals(0, t2.sayfaKoy(gorunum()))
+    }
+
+    /** Onaylı bağın gösterilen güvenlik kodu mühürlü onay kaydından gelir, düzenlenebilir girdilerden değil. */
+    @Test
+    fun onayliBaginGuvenlikKoduDosyadanDegismez() {
+        val t = telefon()
+        val tb = tablet()
+        bagla(t, tb)
+        val kod = t.baglar().single().guvenlikKodu.kod
+        indeksiDuzenle { (tekBag(it)["girdiler"] as JNesne).alanlar["n"] = JMetin(Kodlama.base64Yaz(ByteArray(16))) }
+        val t2 = telefon()
+        assertEquals(BagDurumu.ONAYLI, t2.baglar().single().durum)
+        assertEquals(kod, t2.baglar().single().guvenlikKodu.kod)
+    }
+
+    /** Zarf açılırken QR iptal edilirse (açma bağlamı iptalden önce alınmış) tanışma kabul edilmez. */
+    @Test
+    fun acilirkenIptalEdilenTanismaKabulEdilmez() {
+        val t = telefon()
+        val tb = tablet()
+        val qr = t.tanismaBaslat() as TanismaBaslatma.Qr
+        tb.qrOku(qr.metin, pcIzi)
+        val k = servis.bekleyenler(t.kendiKarti.bagId).single()
+        val r = ZarfAcici.ac(TurneJson.yaz(k.zarf), t.acmaBaglami(t.kimlik)) as AcmaSonucu.Acildi
+        t.tanismayiIptal(qr.tid)
+        t.gelenIsle(t.kimlik, r, "0011223344556677", k.sira)
+        assertTrue(t.baglar().isEmpty())
+        assertFalse(File(dizin, "baglar.json").readText().contains(tb.bagId))
+    }
+
+    /** Saat bir gün geri giderse onay bekleyen bağ asılı kalmaz (onaylanamaz da): kalkar, `ayrilma` gider. */
+    @Test
+    fun saatGeriGidinceBekleyenOnayAsiliKalmaz() {
+        val t = telefon()
+        val tb = tablet()
+        onayBekleyen(t, tb)
+        saat -= TurneBaglari.GUN_MS
+        tamam(t.esitle())
+        assertTrue(t.baglar().isEmpty())
+    }
+
+    /** `alici_bilinmiyor`'dan sonra saat geri giderse zarf (ör. `ayrilma`) 7 gün dolmadan düşmez. */
+    @Test
+    fun saatGeriGidinceBilinmeyenAliciZarfiDusmez() {
+        val t = telefon()
+        val tb = tablet()
+        bagla(t, tb)
+        servis.tabletSil(tb.bagId)
+        t.sayfaKoy(gorunum())
+        tamam(t.esitle())
+        assertEquals(1, t.baglar().single().bekleyenZarf)
+        saat -= 2 * TurneBaglari.GUN_MS
+        servis.saat += 61_000
+        t.esitle()
+        assertEquals(1, t.baglar().single().bekleyenZarf)
+        assertNull(t.sayaclar()["dusen_alici_bilinmiyor"])
+    }
+
+    /** Aynı depoyu açmış iki örnek: eskisi kaldırılmış bağa sayfa kapatamaz ve bağı diskte diriltemez. */
+    @Test
+    fun ikiOrnekKaldirilanBagiDiriltemez() {
+        val t1 = telefon()
+        val tb = tablet()
+        bagla(t1, tb)
+        val t2 = telefon()
+        assertTrue(t2.bagiKaldir(tb.bagId))
+        val once = kuyrukDosyalari()
+        try {
+            t1.sayfaKoy(gorunum())
+            fail("eski örnek yazmamalı")
+        } catch (_: IOException) {
+        }
+        assertEquals(once, kuyrukDosyalari())
+        assertEquals(EsitlemeSonucu.YerelHata, t1.esitle())
+        assertTrue(telefon().baglar().isEmpty())
     }
 }

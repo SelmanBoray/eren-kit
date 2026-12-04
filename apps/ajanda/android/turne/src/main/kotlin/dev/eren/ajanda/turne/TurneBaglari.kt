@@ -132,12 +132,17 @@ class TurneBaglari internal constructor(
     private val etiket: String?,
     /** Yalnız test: adlandırılmış noktalarda süreç ölümünü taklit eder (atar). */
     internal val kanca: (String) -> Unit = {},
+    /** Gönderen başına tutulan işlenmiş `zarf_id` sayısı (en eskisi düşer); yalnız test küçültür. */
+    private val azamiIslenmis: Int = AZAMI_ISLENMIS,
 ) {
     private val kilit = Any()
     private val oturumKilidi = Any()
     private val depo = BagDeposu(dizin)
     private val dinleyiciler = CopyOnWriteArrayList<(TurneOlayi) -> Unit>()
     private val olaylar = ArrayList<TurneOlayi>()
+
+    /** Kuyruktan çıkan zarfların dosyaları: indeks yazıldıktan sonra silinir ([kaydet]). */
+    private val silinecek = ArrayList<String>()
     private val sayaclarM = linkedMapOf<String, Int>()
     private val koyZamanlari = ArrayDeque<Long>()
     private val tanimsizZamanlari = ArrayDeque<Long>()
@@ -147,6 +152,10 @@ class TurneBaglari internal constructor(
         private set
     private var hal: DepoHali = depo.ac(kimlik.bagId)
     private var gonderici: TurneGonderici = kimlik.gonderici(rastgele, saat)
+
+    init {
+        islem { kayitlariDogrula() }
+    }
 
     @Volatile
     private var ardisikHata = 0
@@ -269,6 +278,7 @@ class TurneBaglari internal constructor(
         kimlik = kimlikDeposu.sifirla(etiket)
         gonderici = kimlik.gonderici(rastgele, saat)
         hal.tanismalar.forEach { it.sil() }
+        silinecek.clear()
         hal = depo.ac(kimlik.bagId)
         ardisikHata = 0
     }
@@ -416,8 +426,9 @@ class TurneBaglari internal constructor(
                 olaylar += TurneOlayi.Degisti
             }
             "alici_bilinmiyor" -> {
-                val ilk = o.bilinmiyorMs ?: simdi.also { o.bilinmiyorMs = it }
-                if (simdi - ilk >= 7 * GUN_MS || simdi < ilk - GUN_MS) {
+                // Saat geri gittiyse 7 gün yeniden başlar (eskiden hemen düşerdi: ör. kaldırılan bağın `ayrilma`'sı).
+                val ilk = o.bilinmiyorMs?.takeIf { it <= simdi } ?: simdi.also { o.bilinmiyorMs = it }
+                if (simdi - ilk >= 7 * GUN_MS) {
                     kuyruktanCikar(o)
                     say("dusen_alici_bilinmiyor")
                 } else {
@@ -475,13 +486,17 @@ class TurneBaglari internal constructor(
         val simdi = saat()
         val tk = a.tanisma
         if (tk != null) {
+            // Açma bağlamı kilit dışında alındı: o arada QR iptal edilmiş ya da süresi dolmuş olabilir (§5).
+            val canli = hal.tanismalar.any { it.tid == tk.bekleyen.tid && it.bekleyen().canliMi(simdi) }
             hal.tanismalar.filter { it.tid == tk.bekleyen.tid }.forEach {
                 hal.tanismalar.remove(it)
                 it.sil()
             }
             tk.bekleyen.sil()
-            val katilan = Tanisma.kabulEt(a, k.bagId, simdi, rastgele)
-            if (katilan != null) {
+            val katilan = if (canli) Tanisma.kabulEt(a, k.bagId, simdi, rastgele) else null
+            if (katilan == null) {
+                say(AcmaHatasi.TANISMA_GECERSIZ.kod)
+            } else {
                 hal.baglar[katilan.kart.bagId]?.let { kaldirIc(it, ayrilmaYolla = false, geriAl = false) }
                 kuyruktanAliciyiCikar(katilan.kart.bagId)
                 val b = BagKaydi(
@@ -516,7 +531,13 @@ class TurneBaglari internal constructor(
                 }
             }
         }
-        hal.islenmis.getOrPut(a.gonderen) { linkedMapOf() }[a.zarfId] = a.olusmaMs
+        // Yalnız hâlâ bağlı gönderen için (kaldırılan bağın kimliği işlenmiş kayıtta yeniden doğmaz); gönderen başına
+        // sınırlı, en eskisi düşer.
+        if (a.gonderen in hal.baglar) {
+            val m = hal.islenmis.getOrPut(a.gonderen) { linkedMapOf() }
+            m[a.zarfId] = a.olusmaMs
+            while (m.size > azamiIslenmis) m.remove(m.entries.minBy { it.value }.key)
+        }
         hal.kutuId = kutuId
         hal.imlec = sira
         kaydet()
@@ -529,6 +550,7 @@ class TurneBaglari internal constructor(
 
     private inline fun <T> islem(blok: () -> T): T {
         val (sonuc, giden) = synchronized(kilit) {
+            depo.denetle()
             val s = blok()
             s to ArrayList(olaylar).also { olaylar.clear() }
         }
@@ -541,9 +563,39 @@ class TurneBaglari internal constructor(
         return sonuc
     }
 
+    /** İndeks, sonra kuyruktan çıkan zarf dosyaları: arada ölen süreç dosyası olan bir öğeyi düşürmez (yetim silinir). */
     private fun kaydet() {
         depo.yaz(hal)
+        silinecek.forEach(depo::zarfSil)
+        silinecek.clear()
         olaylar += TurneOlayi.Degisti
+    }
+
+    /**
+     * Açılışta diskten gelen bağları denetler (dosya düz metindir; uygulamanın başka bir yeri, geri yükleme ya da
+     * hata onu bozmuş olabilir): onay bekleyen yerel mührünü, onaylı mührü doğrulanan onay kaydını taşımalı. Tutmayan
+     * bağ kaldırılır (`ayrilma` gider); onaylı bağın gösterilen güvenlik kodu kayıttaki (mühürlü) girdilerden gelir.
+     * Gönderme kapısı bundan bağımsızdır ([OnayliAlici.yukle] her sayfada); bu ekranın yalan söylememesi içindir.
+     */
+    private fun kayitlariDogrula() {
+        var degisti = false
+        for (b in hal.baglar.values.toList()) {
+            val gecerli = when (b.durum) {
+                BagDurumu.ONAY_BEKLIYOR -> b.onay == null && onaysizKatilan(b) != null
+                BagDurumu.ONAYLI -> b.bekleyenMuhur == null && OnayliAlici.yukle(kimlik, b.kart, b.onay)?.girdiler?.let { g ->
+                    if (b.girdiler.rol != g.rol || b.girdiler.tid != g.tid || b.girdiler.n != g.n) {
+                        b.girdiler = g
+                        degisti = true
+                    }
+                } != null
+            }
+            if (!gecerli) {
+                kaldirIc(b, ayrilmaYolla = true)
+                say("depo_bag_gecersiz")
+                degisti = true
+            }
+        }
+        if (degisti) kaydet()
     }
 
     private fun onaylilar(hedef: String?): List<BagKaydi> =
@@ -567,7 +619,7 @@ class TurneBaglari internal constructor(
 
     private fun kuyruktanCikar(o: KuyrukOgesi) {
         hal.kuyruk.remove(o)
-        o.zarfId?.let(depo::zarfSil)
+        o.zarfId?.let(silinecek::add)
     }
 
     private fun kuyruktanAliciyiCikar(alici: String) {
@@ -614,7 +666,9 @@ class TurneBaglari internal constructor(
         val once = hal.tanismalar.size + hal.baglar.size + hal.kuyruk.size + hal.bekleme.size + hal.islenmis.values.sumOf { it.size }
         budaTanismalar(simdi)
         for (b in hal.baglar.values.toList()) {
-            if (b.durum == BagDurumu.ONAY_BEKLIYOR && simdi > b.kabulMs + Turne.ONAY_BEKLEME_MS) {
+            // Saat kabulden 15 dk'dan çok geri gittiyse de: onay penceresi bilinemez, bağ onaylanamazken asılı kalırdı.
+            val disinda = simdi > b.kabulMs + Turne.ONAY_BEKLEME_MS || simdi < b.kabulMs - Turne.ONAY_BEKLEME_MS
+            if (b.durum == BagDurumu.ONAY_BEKLIYOR && disinda) {
                 kaldirIc(b, ayrilmaYolla = true)
                 olaylar += TurneOlayi.BagKalkti(b.kart.bagId, false)
             }
@@ -652,6 +706,14 @@ class TurneBaglari internal constructor(
         internal const val GUN_MS = 24 * SAAT_MS
         internal const val AZAMI_TANISMA = 8
         internal const val TANIMSIZ_DAKIKA = 20
+
+        /**
+         * Gönderen başına işlenmiş `zarf_id` sınırı. Tekrarlara karşı asıl koruma `sira`'dır (§6.7 son paragraf); bu
+         * kayıt ikinci savunmadır. Dürüst bir tabletin telefona 31 günde yolladığı (`tazele_iste` saatte en çok bir,
+         * `yetenek`) bunun altında kalır; sınırsız kayıt ele geçmiş bir tabletin indeksi şişirmesine (zarf başına tam
+         * yazma, [BagDeposu.AZAMI_INDEKS]'te bütün deponun silinmesi) yol açardı.
+         */
+        internal const val AZAMI_ISLENMIS = 2048
 
         /** Alıcı başına yerel kuyruk sınırı: vestiyerin gönderen alt kotasıyla (1 000 zarf, 16 MiB) aynı. */
         const val AZAMI_KUYRUK_ADET = 1000
