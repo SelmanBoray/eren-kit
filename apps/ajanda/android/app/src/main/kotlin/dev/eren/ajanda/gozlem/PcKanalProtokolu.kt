@@ -12,9 +12,21 @@ import java.math.BigDecimal
  * desenle denetlenir. Gözlem verisini taşıyacak bir alan türde yoktur (`PcKanalMahremiyetTest` yapıdan sabitler).
  */
 
-/** Kanalın sürümü ve sınırları (`GOZLEM_SURUMU`, `GOZLEM_SINIRLARI`, `GOZLEM_AZAMI_CERCEVE`). */
+/**
+ * Kanalın sürümü ve sınırları (`GOZLEM_SURUMU`, `GOZLEM_SINIRLARI`, `GOZLEM_AZAMI_CERCEVE`).
+ *
+ * Sürümler (GOZLEM.md "Sürümler"): istemci 1 ve 2'yi konuşur, en yenisi [SURUM]. Bağlantının sürümü `hello`'nun
+ * `v`'sidir ve bağlantı boyunca sabittir; çözücü ve denetçi `baglanti` verilince yalnız o sürümü kabul eder.
+ */
 object GozlemKanali {
-    const val SURUM = 1L
+    /** En yeni sürüm: istemci önce bununla bağlanır (`PcKanalIstemcisi`; eski servise karşı 1'e düşer). */
+    const val SURUM = 2L
+
+    /** İlk sürüm (K4). Siteler ve aramalar (Z10) taşımaz. */
+    const val ILK_SURUM = 1L
+
+    /** Konuşulan sürümler (`GOZLEM_SURUMLERI`). */
+    val SURUMLER: List<Long> = listOf(1L, 2L)
     const val YOL = "/gozlem"
     const val IMZA_ONEKI = "eren-gozlem-auth-v1"
 
@@ -32,6 +44,18 @@ object GozlemKanali {
     internal val BASE64 = Regex("^[A-Za-z0-9+/]+={0,2}$")
     internal val TUR = Regex("^[a-z_]{1,32}$")
     internal val COMMIT = Regex("^[0-9a-f]{7,64}$")
+
+    /** `GOZLEM_ALAN_DESENI` (v2): kayıt edilebilir alan adı, küçük harf ASCII, uluslararası ad punycode. */
+    internal val ALAN = Regex("^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{1,59})$")
+
+    /** `GozlemAramaMotoru` (v2). */
+    internal val MOTOR = Regex("^[a-z0-9_]{1,32}$")
+
+    /** Arama sorgusu (v2): tek satır, denetim karakteri yok (`\p{Cc}\p{Zl}\p{Zp}`). Biçim karakteri (yön işareti) geçer. */
+    internal val SORGU = Regex("^[^\\p{Cc}\\p{Zl}\\p{Zp}]+$")
+
+    /** Bir ziyaret kaydının en çok tekrar sayısı (`AZAMI_ZIYARET_ADEDI`). */
+    const val AZAMI_ZIYARET_ADEDI = 100_000L
 
     /** İmza rolü: imza metninin ikinci satırı. */
     enum class Rol(val kod: String) { TELEFON("telefon"), PC("pc") }
@@ -181,6 +205,43 @@ data class HesapKaynakHali(val kaynak: HesapKaynagi, override val anMs: Long, va
         .apply { bitisMs?.let { put("bitis_ms", it) } }
 }
 
+/**
+ * Bilgisayardaki tarayıcıda [alan]'a `[anMs, sonMs]` içinde [adet] ziyaret (v2, Z10; GOZLEM.md "Siteler ve
+ * aramalar"). Aralık süre değildir: sitede geçen zaman söylenemez; gün sayımı ve ziyaret sayısı için. [alan] şemanın
+ * desenindeki ASCII alan adıdır (uluslararası ad `xn--` biçiminde kalır; ekranda çözülmez: benzer harfli taklit ad
+ * gerçeğinin kılığına giremez).
+ */
+data class PcZiyareti(override val anMs: Long, val sonMs: Long, val alan: String, val adet: Long) : UzakKayit {
+    override val tip get() = "pc_ziyaret"
+    override fun alanlar(): Map<String, Any> = linkedMapOf("tip" to tip, "an_ms" to anMs, "son_ms" to sonMs, "alan" to alan, "adet" to adet)
+}
+
+/** Arama motoru (`pc_arama.motor`); bilinmeyen kod "diğer" okunur. [ad] ekranda motorun kendi adıdır. */
+enum class AramaMotoru(val kod: String, val ad: String) {
+    GOOGLE("google", "Google"), BING("bing", "Bing"), DUCKDUCKGO("duckduckgo", "DuckDuckGo"), YANDEX("yandex", "Yandex"),
+    YAHOO("yahoo", "Yahoo"), ECOSIA("ecosia", "Ecosia"), BRAVE("brave", "Brave"), STARTPAGE("startpage", "Startpage"),
+    YOUTUBE("youtube", "YouTube"), DIGER("", "başka bir arama motoru");
+
+    companion object {
+        fun koddan(k: String): AramaMotoru = entries.firstOrNull { it.kod == k && it != DIGER } ?: DIGER
+    }
+}
+
+/**
+ * Bilgisayardaki tarayıcıda tanınan bir arama motorunda yapılan arama (v2, Z10). [sorgu] kullanıcının yazdığı
+ * metindir: uygulamanın en hassas verisi. Telefonda yalnız 90 günlük defterde durur (`PcDefteri`), asistana giden
+ * hiçbir şeye girmez; ekranda yalnız kullanıcı isteyince görünür ([PcAramasi] `toString`'i de onu yazmaz: günlüğe
+ * ya da hata metnine kaza ile düşmesin).
+ */
+class PcAramasi(override val anMs: Long, val motor: String, val sorgu: String) : UzakKayit {
+    override val tip get() = "pc_arama"
+    val motorTuru: AramaMotoru get() = AramaMotoru.koddan(motor)
+    override fun alanlar(): Map<String, Any> = linkedMapOf("tip" to tip, "an_ms" to anMs, "motor" to motor, "sorgu" to sorgu)
+    override fun equals(other: Any?) = other is PcAramasi && other.anMs == anMs && other.motor == motor && other.sorgu == sorgu
+    override fun hashCode() = (anMs.hashCode() * 31 + motor.hashCode()) * 31 + sorgu.hashCode()
+    override fun toString() = "PcAramasi(anMs=$anMs, motor=$motor, sorgu=<${sorgu.length}>)"
+}
+
 /** Parçadaki kayıt ve PC günlüğündeki sırası. */
 data class SiraliKayit(val sira: Long, val kayit: UzakKayit)
 
@@ -207,8 +268,11 @@ enum class GozlemKanalHatasi(val kod: String) {
     }
 }
 
-/** Kaynağın PC'deki anahtarı (`KaynakHali`). [kaynak]: `pc`, `steam` ya da `psn`. */
-data class UzakKaynakHali(val kaynak: String, val acik: Boolean, val basliklar: Boolean? = null)
+/**
+ * Kaynağın PC'deki anahtarı (`KaynakHali`). [kaynak]: `pc`, `steam` ya da `psn`. [siteler]: "siteler ve aramalar"
+ * (yalnız v2 bağlantısında gelir; `null` bilinmiyor).
+ */
+data class UzakKaynakHali(val kaynak: String, val acik: Boolean, val basliklar: Boolean? = null, val siteler: Boolean? = null)
 
 sealed interface AsagiCerceve {
     data class AuthChallenge(val serverNonce: String, val serverSignature: String) : AsagiCerceve
@@ -280,20 +344,24 @@ internal class Alanlar(private val m: Map<String, Any?>, izinli: Set<String>) {
 object GozlemCozucu {
     private val ZARF = setOf("v", "type")
 
-    /** Boyut, JSON, sürüm (sayı olan `v` 1 değilse şemadan önce [CozumHatasi.PROTOKOL_UYUMSUZ]), şema. */
-    fun asagi(ham: String): Cozum<AsagiCerceve> = zarf(ham, GozlemKanali.AZAMI_ASAGI) { tur, m ->
+    /**
+     * Boyut, JSON, sürüm, şema. [baglanti] verilmişse çerçeve o sürüme sabitlenmiş bağlantıdadır: sayı olan `v`
+     * başkaysa şemadan önce [CozumHatasi.PROTOKOL_UYUMSUZ]; verilmemişse ilk çerçeve gibi [GozlemKanali.SURUMLER]'den
+     * biri olmalı. Şema çerçevenin kendi `v`'sininkidir (`v:1`'de `siteler` ve `pc_ziyaret` yoktur).
+     */
+    fun asagi(ham: String, baglanti: Long? = null): Cozum<AsagiCerceve> = zarf(ham, GozlemKanali.AZAMI_ASAGI, baglanti) { tur, m, v ->
         when (tur) {
             "auth_challenge" -> Alanlar(m, ZARF + setOf("server_nonce", "server_signature")).let {
                 AsagiCerceve.AuthChallenge(nonce(it, "server_nonce"), imza(it, "server_signature"))
             }
             "welcome" -> Alanlar(m, ZARF + setOf("gunluk_id", "son_sira", "server_time_ms", "kaynaklar")).let {
-                AsagiCerceve.Welcome(gunlukId(it), it.sayi("son_sira"), it.sayi("server_time_ms"), kaynaklar(it))
+                AsagiCerceve.Welcome(gunlukId(it), it.sayi("son_sira"), it.sayi("server_time_ms"), kaynaklar(it, v))
             }
-            "parca" -> parca(Alanlar(m, ZARF + setOf("gunluk_id", "kayitlar", "son_sira", "devami")))
+            "parca" -> parca(Alanlar(m, ZARF + setOf("gunluk_id", "kayitlar", "son_sira", "devami")), v)
             "tamam" -> Alanlar(m, ZARF + setOf("islem", "kaynaklar")).let {
                 val islem = it.metin("islem")
                 if (islem != "ayar" && islem != "sil") throw SemaHatasi()
-                AsagiCerceve.Tamam(islem, kaynaklar(it))
+                AsagiCerceve.Tamam(islem, kaynaklar(it, v))
             }
             "error" -> Alanlar(m, ZARF + setOf("code")).let {
                 AsagiCerceve.Hata(GozlemKanalHatasi.koddan(it.metin("code")) ?: throw SemaHatasi())
@@ -303,10 +371,11 @@ object GozlemCozucu {
     }
 
     /**
-     * Ortak zarf: [sinir] (UTF-16 birimi), JSON, sayı olan `v`, sonra `v` = 1 ve bilinen `type` ile [govde].
-     * Yukarı denetçi ([GozlemYukariDenetci]) de bunu kullanır.
+     * Ortak zarf: [sinir] (UTF-16 birimi), JSON, sayı olan `v` kabul edilenlerden değilse (bağlantınınki ya da
+     * [GozlemKanali.SURUMLER]) [CozumHatasi.PROTOKOL_UYUMSUZ], tam sayı `v` yoksa geçersiz; sonra bilinen `type` ile
+     * [govde] (`v` ile). Yukarı denetçi ([GozlemYukariDenetci]) de bunu kullanır.
      */
-    internal fun <T> zarf(ham: String, sinir: Int, govde: (String, Map<String, Any?>) -> T): Cozum<T> {
+    internal fun <T> zarf(ham: String, sinir: Int, baglanti: Long?, govde: (String, Map<String, Any?>, Long) -> T): Cozum<T> {
         if (ham.length > sinir) return Cozum.Hatali(CozumHatasi.MESAJ_COK_BUYUK)
         val deger = try {
             KanalJson.oku(ham)
@@ -315,12 +384,13 @@ object GozlemCozucu {
         }
         val m = (deger as? Map<*, *>)?.let { d -> d.entries.associate { (k, v) -> k as String to v } }
             ?: return Cozum.Hatali(CozumHatasi.GECERSIZ_MESAJ)
+        val kabul = baglanti?.let { listOf(it) } ?: GozlemKanali.SURUMLER
         val v = m["v"]
-        if (v is Number && !(v is Long && v == GozlemKanali.SURUM)) return Cozum.Hatali(CozumHatasi.PROTOKOL_UYUMSUZ)
-        if (v != GozlemKanali.SURUM) return Cozum.Hatali(CozumHatasi.GECERSIZ_MESAJ)
+        if (v is Number && !(v is Long && v in kabul)) return Cozum.Hatali(CozumHatasi.PROTOKOL_UYUMSUZ)
+        if (v !is Long) return Cozum.Hatali(CozumHatasi.GECERSIZ_MESAJ)
         val tur = m["type"] as? String ?: return Cozum.Hatali(CozumHatasi.GECERSIZ_MESAJ)
         return try {
-            Cozum.Tamam(govde(tur, m))
+            Cozum.Tamam(govde(tur, m, v))
         } catch (_: SemaHatasi) {
             Cozum.Hatali(CozumHatasi.GECERSIZ_MESAJ)
         }
@@ -330,16 +400,16 @@ object GozlemCozucu {
     private fun imza(a: Alanlar, ad: String) = a.metin(ad, 256, 1, GozlemKanali.BASE64)
     private fun gunlukId(a: Alanlar): String? = if (a.bosOlabilir("gunluk_id")) null else a.metin("gunluk_id", desen = GozlemKanali.GUNLUK_ID)
 
-    private fun kaynaklar(a: Alanlar): List<UzakKaynakHali> = a.liste("kaynaklar", GozlemKanali.KAYNAK_ADET).map { o ->
-        val k = Alanlar(nesne(o), setOf("kaynak", "acik", "basliklar"))
+    private fun kaynaklar(a: Alanlar, v: Long): List<UzakKaynakHali> = a.liste("kaynaklar", GozlemKanali.KAYNAK_ADET).map { o ->
+        val k = Alanlar(nesne(o), if (v >= 2) setOf("kaynak", "acik", "basliklar", "siteler") else setOf("kaynak", "acik", "basliklar"))
         val kaynak = k.metin("kaynak")
         if (kaynak != "pc" && kaynak != "steam" && kaynak != "psn") throw SemaHatasi()
-        UzakKaynakHali(kaynak, k.mantik("acik"), k.mantikYaDa("basliklar"))
+        UzakKaynakHali(kaynak, k.mantik("acik"), k.mantikYaDa("basliklar"), k.mantikYaDa("siteler"))
     }
 
-    private fun parca(a: Alanlar): AsagiCerceve.Parca {
+    private fun parca(a: Alanlar, v: Long): AsagiCerceve.Parca {
         val gunluk = gunlukId(a)
-        val kayitlar = a.liste("kayitlar", GozlemKanali.PARCA_ADET).map { kayit(nesne(it), siraVar = true) }
+        val kayitlar = a.liste("kayitlar", GozlemKanali.PARCA_ADET).map { kayit(nesne(it), siraVar = true, surum = v) }
         val sonSira = a.sayi("son_sira")
         val devami = a.mantik("devami")
         var onceki = -1L
@@ -356,8 +426,10 @@ object GozlemCozucu {
 
     /**
      * Bir kayıt (`GozlemKaydi`). [siraVar] yanlışsa `sira` alanı beklenmez (defterdeki kimlik JSON'u) ve sıra -1'dir.
+     * [surum]: kaydın geldiği bağlantının sürümü; `pc_ziyaret` ve `pc_arama` yalnız 2 ve üstünde (defterdeki kimlik
+     * en yeni sürümle okunur).
      */
-    internal fun kayit(m: Map<String, Any?>, siraVar: Boolean): SiraliKayit {
+    internal fun kayit(m: Map<String, Any?>, siraVar: Boolean, surum: Long = GozlemKanali.SURUM): SiraliKayit {
         val tip = m["tip"] as? String ?: throw SemaHatasi()
         val ortak = if (siraVar) setOf("tip", "sira") else setOf("tip")
         val M = GozlemKanali.METIN
@@ -390,6 +462,13 @@ object GozlemCozucu {
             "kaynak_hali" -> a("kaynak", "an_ms", "hal", "bitis_ms").let {
                 it to HesapKaynakHali(hesap(it), it.sayi("an_ms"), HesapHalTuru.koddan(it.metin("hal")) ?: throw SemaHatasi(), it.sayiYaDa("bitis_ms"))
             }
+            "pc_ziyaret" -> if (surum < 2) throw SemaHatasi() else a("an_ms", "son_ms", "alan", "adet").let {
+                it to PcZiyareti(it.sayi("an_ms"), it.sayi("son_ms"), it.metin("alan", desen = GozlemKanali.ALAN), it.sayi("adet", 1, GozlemKanali.AZAMI_ZIYARET_ADEDI))
+                    .also { z -> if (z.anMs > z.sonMs) throw SemaHatasi() }
+            }
+            "pc_arama" -> if (surum < 2) throw SemaHatasi() else a("an_ms", "motor", "sorgu").let {
+                it to PcAramasi(it.sayi("an_ms"), it.metin("motor", desen = GozlemKanali.MOTOR), it.metin("sorgu", M, 1, GozlemKanali.SORGU))
+            }
             else -> throw SemaHatasi()
         }
         return SiraliKayit(if (siraVar) alan.sayi("sira") else -1, kayit)
@@ -421,7 +500,12 @@ sealed class YukariCerceve {
     abstract val tur: String
     protected abstract fun govde(m: LinkedHashMap<String, Any?>)
 
-    fun yaz(): String = KanalJson.yaz(linkedMapOf<String, Any?>("v" to GozlemKanali.SURUM, "type" to tur).also { govde(it) })
+    /** Bağlantının sürümüyle ([surum]; GOZLEM.md: telefonun her çerçevesi `hello`'nun `v`'sini taşır). */
+    fun yaz(surum: Long = GozlemKanali.ILK_SURUM): String {
+        require(surum in GozlemKanali.SURUMLER) { "sürüm" }
+        require((this as? Ayar)?.siteler == null || surum >= 2) { "siteler yalnız sürüm 2'de" }
+        return KanalJson.yaz(linkedMapOf<String, Any?>("v" to surum, "type" to tur).also { govde(it) })
+    }
 
     class Hello(val deviceId: String, val clientNonce: String) : YukariCerceve() {
         init {
@@ -463,13 +547,14 @@ sealed class YukariCerceve {
         }
     }
 
-    /** PC kaynağının anahtarı; [basliklar] `null` ise PC'deki değer kalır. */
-    class Ayar(val acik: Boolean, val basliklar: Boolean? = null) : YukariCerceve() {
+    /** PC kaynağının anahtarı; [basliklar] ya da [siteler] (yalnız v2) `null` ise PC'deki değer kalır. */
+    class Ayar(val acik: Boolean, val basliklar: Boolean? = null, val siteler: Boolean? = null) : YukariCerceve() {
         override val tur get() = "ayar"
         override fun govde(m: LinkedHashMap<String, Any?>) {
             m["kaynak"] = "pc"
             m["acik"] = acik
             basliklar?.let { m["basliklar"] = it }
+            siteler?.let { m["siteler"] = it }
         }
     }
 
@@ -489,8 +574,8 @@ sealed class YukariCerceve {
 object GozlemYukariDenetci {
     private val ZARF = setOf("v", "type")
 
-    /** Döner: çerçevenin `type`'ı ya da ret kodu. */
-    fun denetle(ham: String): Cozum<String> = GozlemCozucu.zarf(ham, GozlemKanali.AZAMI_YUKARI) { tur, m ->
+    /** Döner: çerçevenin `type`'ı ya da ret kodu. [baglanti]: bağlantının sabit sürümü (`null`: ilk çerçeve). */
+    fun denetle(ham: String, baglanti: Long? = null): Cozum<String> = GozlemCozucu.zarf(ham, GozlemKanali.AZAMI_YUKARI, baglanti) { tur, m, v ->
         when (tur) {
             "hello" -> Alanlar(m, ZARF + setOf("device_id", "client_nonce")).let {
                 it.metin("device_id", desen = GozlemKanali.OPAK_ID)
@@ -502,10 +587,11 @@ object GozlemYukariDenetci {
                 it.sayi("sonra_sira")
                 it.sayiYaDa("azami", 1, GozlemKanali.PARCA_ADET.toLong())
             }
-            "ayar" -> Alanlar(m, ZARF + setOf("kaynak", "acik", "basliklar")).let {
+            "ayar" -> Alanlar(m, ZARF + setOf("kaynak", "acik", "basliklar") + (if (v >= 2) setOf("siteler") else emptySet())).let {
                 if (it.metin("kaynak") != "pc") throw SemaHatasi()
                 it.mantik("acik")
                 it.mantikYaDa("basliklar")
+                it.mantikYaDa("siteler")
             }
             "sil" -> Alanlar(m, ZARF + setOf("kaynak")).let {
                 if (it.metinYaDa("kaynak").let { k -> k != null && k != "pc" }) throw SemaHatasi()

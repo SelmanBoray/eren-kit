@@ -8,7 +8,7 @@ import javax.crypto.spec.SecretKeySpec
  * Turne sözleşmesinin sabitleri (`apps/phone/docs/VESTIYER.md`; başvuru şeması `protocol/src/turne.ts`).
  * Bayt sınırları çözülmüş ikili ya da UTF-8, metin sınırları UTF-16 birimidir.
  */
-object Turne {
+internal object Turne {
     const val SURUM = 1L
 
     const val ONEK_KART = "eren-turne-kart-v1"
@@ -49,7 +49,7 @@ object Turne {
 }
 
 /** Katı kodlama yardımcıları (§1). Hiçbiri istisna atmaz: geçersiz girdi `null`/`false`'tur. */
-object Kodlama {
+internal object Kodlama {
     private const val ALFABE = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
     private val DEGER = IntArray(128) { -1 }.also { d -> ALFABE.forEachIndexed { i, c -> d[c.code] = i } }
 

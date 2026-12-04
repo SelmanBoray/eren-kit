@@ -16,3 +16,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "ajanda"
 include(":app")
+// Turne ayrı modül: onay kapısının `internal` kurucuları ancak modül sınırında koruma sağlar.
+include(":turne")

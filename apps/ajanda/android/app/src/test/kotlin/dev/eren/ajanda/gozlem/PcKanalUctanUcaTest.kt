@@ -84,7 +84,9 @@ class PcKanalUctanUcaTest {
         servis.kopmaParcadan = null
         servis.gelenler.clear()
         val yeni = istemci(azami = 100) // süreç yeniden başladı: imleç depodan
-        assertEquals(CekmeSonucu.Tamam(150, 3, true), yeni.cek())
+        // Sürüm 2 bağlantısının ilk iste'si teslim noktasını (100) aşıyor: PC oradan okur, onaylamaz (GOZLEM.md
+        // "Sürümler"): yarım kalan parça bir kez daha gelir (fazladan bir parça), kimlikle tekilleşir.
+        assertEquals(CekmeSonucu.Tamam(150, 4, true), yeni.cek())
         assertEquals(200L, isteler().first()["sonra_sira"])
         assertEquals(350, hepsi(yeni).size)
         assertEquals(350L, servis.teslim)
@@ -236,7 +238,9 @@ class PcKanalUctanUcaTest {
             servis.helloHatasi = kod
             servis.gelenler.clear()
             assertEquals(kod.name, CekmeSonucu.Basarisiz(b.first), ist.cek())
-            assertEquals(kod.name, listOf("hello"), turler())
+            // `protokol_uyumsuz` kimlikten önce: istemci bir alt sürümle bir kez daha dener (GOZLEM.md "Sürümler").
+            val hellolar = if (kod == GozlemKanalHatasi.PROTOKOL_UYUMSUZ) listOf("hello", "hello") else listOf("hello")
+            assertEquals(kod.name, hellolar, turler())
             assertEquals(kod.name, b.second, ist.durum().ozet)
             assertEquals(kod.name, b.first, ist.durum().sonHata)
         }
@@ -279,13 +283,18 @@ class PcKanalUctanUcaTest {
         servis.kapanisKodu1002 = true
         assertEquals(CekmeSonucu.Basarisiz(PcKanalHatasi.SERVIS_ESKI), istemci().cek())
         servis.kapanisKodu1002 = false
-        servis.hamIsteYaniti = """{"v":2,"type":"welcome","gunluk_id":"0f1e2d3c4b5a6978","son_sira":0,"server_time_ms":1,"kaynaklar":[]}"""
+        servis.hamIsteYaniti = """{"v":3,"type":"welcome","gunluk_id":"0f1e2d3c4b5a6978","son_sira":0,"server_time_ms":1,"kaynaklar":[]}"""
         assertEquals(CekmeSonucu.Basarisiz(PcKanalHatasi.UYGULAMA_ESKI), istemci().cek())
-        servis.hamIsteYaniti = """{"v":1,"type":"parca","gunluk_id":"0f1e2d3c4b5a6978","kayitlar":[{"tip":"ekran","sira":41}],"son_sira":41,"devami":false}"""
+        servis.hamIsteYaniti = """{"v":2,"type":"parca","gunluk_id":"0f1e2d3c4b5a6978","kayitlar":[{"tip":"ekran","sira":41}],"son_sira":41,"devami":false}"""
         assertEquals(CekmeSonucu.Basarisiz(PcKanalHatasi.PROTOKOL_HATASI), istemci().cek())
         assertEquals(1008, servis.kapanislar.last())
         // Aynı imleci yankılayan "devamı var" parçası sonsuz döngü değil, hata.
-        servis.hamIsteYaniti = """{"v":1,"type":"parca","gunluk_id":"0f1e2d3c4b5a6978","kayitlar":[],"son_sira":0,"devami":true}"""
+        servis.hamIsteYaniti = """{"v":2,"type":"parca","gunluk_id":"0f1e2d3c4b5a6978","kayitlar":[],"son_sira":0,"devami":true}"""
+        assertEquals(CekmeSonucu.Basarisiz(PcKanalHatasi.PROTOKOL_HATASI), istemci().cek())
+        // Bağlantının sürümünden başka `v` (sürüm 2 bağlantısında `v:1` parça): sürüm uyuşmazlığı.
+        servis.hamIsteYaniti = """{"v":1,"type":"parca","gunluk_id":"0f1e2d3c4b5a6978","kayitlar":[],"son_sira":0,"devami":false}"""
+        assertEquals(CekmeSonucu.Basarisiz(PcKanalHatasi.UYGULAMA_ESKI), istemci().cek())
+        servis.hamIsteYaniti = """{"v":2,"type":"parca","gunluk_id":"0f1e2d3c4b5a6978","kayitlar":[],"son_sira":0,"devami":true}"""
         assertEquals(CekmeSonucu.Basarisiz(PcKanalHatasi.PROTOKOL_HATASI), istemci().cek())
         servis.hamIsteYaniti = null
         servis.susIste = true

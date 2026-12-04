@@ -16,7 +16,8 @@ class TurneJsonTest {
         assertNull("ASCII olmayan onaltılık kaçış", TurneJson.oku("\"\\u００41\""))
         assertNull("sonda fazlalık", TurneJson.oku("{} {}"))
         assertNull("kesik", TurneJson.oku("{\"a\":"))
-        assertNotNull(TurneJson.oku(" {\"a\":[true,false,null,-1.5e3,\"\\u00e7\\ud83d\\ude00\"]} "))
+        assertNotNull(TurneJson.oku(" {\"a\":[true,false,null,-15,\"\\u00e7\\ud83d\\ude00\"]} "))
+        assertNull("kesir ve üs (§1)", TurneJson.oku(" {\"a\":[true,false,null,-1.5e3]} "))
         assertNotNull(TurneJson.oku("[".repeat(TurneJson.AZAMI_DERINLIK) + "]".repeat(TurneJson.AZAMI_DERINLIK)))
         assertNull("derinlik", TurneJson.oku("[".repeat(TurneJson.AZAMI_DERINLIK + 1) + "]".repeat(TurneJson.AZAMI_DERINLIK + 1)))
         assertNull("çok derin (yığın taşmaz)", TurneJson.oku("[".repeat(200_000)))
@@ -24,7 +25,8 @@ class TurneJsonTest {
 
     @Test
     fun tamSayilar() {
-        fun t(s: String) = (TurneJson.oku(s) as JSayi).tamSayi()
+        // Kesir, üs, -0 ve sınır dışı yazımı okuyucu zaten reddeder (§1); okunan sayıda alan aralığı 0..2^53−1.
+        fun t(s: String) = (TurneJson.oku(s) as? JSayi)?.tamSayi()
         assertEquals(0L, t("0"))
         assertEquals(Turne.AZAMI_SAYI, t("9007199254740991"))
         assertNull(t("9007199254740992"))
@@ -33,6 +35,41 @@ class TurneJsonTest {
         assertNull(t("-0"))
         assertNull(t("-1"))
         assertNull(t("9".repeat(5000)))
+    }
+
+    /** §1 "JSON metni kuralları" ve başvurudaki `turneJsonDenetle` örnekleri: geçerli mi (true) geçersiz mi (false). */
+    @Test
+    fun jsonMetniKurallari() {
+        val ornekler = listOf(
+            "{\"a\":0,\"b\":-1,\"c\":9007199254740991,\"d\":-9007199254740991}" to true,
+            " \t\r\n{ \"a\" : [ 1 , 2 ] }\n" to true,
+            "{\"a\":\"\\ud83d\\ude00\\u00e7\\n\\/\"}" to true,
+            "{\"a\":1.0}" to false,
+            "{\"a\":1e0}" to false,
+            "{\"a\":1E+0}" to false,
+            "{\"a\":-0}" to false,
+            "{\"a\":9007199254740992}" to false,
+            "{\"a\":-9007199254740992}" to false,
+            "{\"a\":00000000000000001}" to false,
+            "{\"a\":01}" to false,
+            "{\"a\":\"\\ud800\"}" to false,
+            "{\"\\udfff\":1}" to false,
+            "{\"a\":\"\\ud800x\"}" to false,
+            "{\"a\":\"\ud800\"}" to false,
+            "{\"a\":1,\"a\":2}" to false,
+            "{\"a\":1,\"\\u0061\":1}" to false,
+            "{\"a\":{\"a\":1},\"b\":{\"a\":1}}" to true,
+            "[".repeat(32) + "]".repeat(32) to true,
+            "[".repeat(33) + "]".repeat(33) to false,
+            "\uFEFF{}" to false,
+            "{\"a\":1} {}" to false,
+            "{\"a\":\"\u0001\"}" to false,
+            "{\"a\":\"\\x41\"}" to false,
+            "{'a':1}" to false,
+        )
+        for ((m, gecerli) in ornekler) assertEquals(m, gecerli, TurneJson.oku(m) != null)
+        assertEquals(25, ornekler.size)
+        assertEquals(32, TurneJson.AZAMI_DERINLIK)
     }
 
     @Test

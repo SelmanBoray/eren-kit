@@ -2,7 +2,7 @@ import { z } from "zod";
 import { cozumle, type CozumSonucu } from "./cozumle.ts";
 import { HATA_KODLARI } from "./hatalar.ts";
 import { Imza, Nonce, OpakId } from "./temel.ts";
-import { BagId, Hex16, TurneKart, TurneImza, TurneMs, TurneZarf } from "./turne.ts";
+import { BagId, Hex16, TurneKart, TurneImza, TurneMs, TurneZarf, turneJsonDenetle } from "./turne.ts";
 
 /**
  * `/vestiyer` kanalı (Turne aşama 1): PC'nin kör posta kutusu. Bağlı cihazlar birbirine şifreli zarf (`turne.ts`)
@@ -28,12 +28,17 @@ export const VESTIYER_SINIRLARI = {
   BEKLEYEN_BAYT: 32 * 1024 * 1024,
   /** Teslim edilmemiş zarfın en uzun saklanma süresi. */
   SAKLAMA_MS: 30 * 24 * 60 * 60 * 1000,
-  /** Bağlantı başına dakikada en çok `koy`. */
+  /**
+   * Cihaz başına (bağlantı değil: yeniden bağlanmak sayacı sıfırlamaz) kayan bir dakikada en çok `koy`. Başka bir
+   * nedenle reddedilen `koy` da sayılır; `cok_sik` ile reddedilen sayılmaz.
+   */
   KOY_DAKIKA: 60,
   /** `haber` en sık bu aralıkla. */
   HABER_ARALIGI_MS: 2000,
-  /** Servisin bağlantı başına kabul ettiği en çok bekleyen çerçeve. */
+  /** Servisin bağlantı başına kabul ettiği en çok bekleyen (yanıtı yollanmamış) çerçeve; fazlası `gecersiz_mesaj` ile kapatır. */
   BEKLEYEN_CERCEVE: 4,
+  /** Servisin gönderim tamponunda istemcinin okumadığı en çok bayt (iki aşağı çerçeve); aşılınca `gecersiz_mesaj` ile kapatır. */
+  OKUNMAMIS_BAYT: 4 * 1024 * 1024,
   /** Kimlik bu süre içinde bitmeli. */
   KIMLIK_MS: 10_000,
 } as const;
@@ -155,9 +160,18 @@ export const VestiyerAsagi = z.discriminatedUnion("type", [
 ]);
 export type VestiyerAsagi = z.infer<typeof VestiyerAsagi>;
 
-/** Yukarı çerçeve çözücüsü: boyut, JSON, sürüm (`protokol_uyumsuz`), şema (`gecersiz_mesaj`). Hiç atmaz. */
+/**
+ * Boyut (`mesaj_cok_buyuk`), Turne JSON metni kuralları (`turneJsonDenetle`: sayı yazımı, eşsiz vekil, derinlik,
+ * yinelenen anahtar; `gecersiz_mesaj`), sonra `cozumle`'nin sürüm ve şema denetimi. Hiç atmaz.
+ */
+function vestiyerCozumle<S extends z.ZodType>(sema: S, ham: string, sinir: number): CozumSonucu<z.infer<S>> {
+  if (ham.length <= sinir && turneJsonDenetle(ham) !== undefined) return { ok: false, kod: "gecersiz_mesaj", yollar: [] };
+  return cozumle(sema, ham, sinir, VESTIYER_SURUMU);
+}
+
+/** Yukarı çerçeve çözücüsü: boyut, JSON metni, sürüm (`protokol_uyumsuz`), şema (`gecersiz_mesaj`). Hiç atmaz. */
 export const vestiyerYukariCoz = (ham: string): CozumSonucu<VestiyerYukari> =>
-  cozumle(VestiyerYukari, ham, VESTIYER_AZAMI_CERCEVE.YUKARI, VESTIYER_SURUMU);
+  vestiyerCozumle(VestiyerYukari, ham, VESTIYER_AZAMI_CERCEVE.YUKARI);
 /** Aşağı çerçeve çözücüsü (istemci). */
 export const vestiyerAsagiCoz = (ham: string): CozumSonucu<VestiyerAsagi> =>
-  cozumle(VestiyerAsagi, ham, VESTIYER_AZAMI_CERCEVE.ASAGI, VESTIYER_SURUMU);
+  vestiyerCozumle(VestiyerAsagi, ham, VESTIYER_AZAMI_CERCEVE.ASAGI);

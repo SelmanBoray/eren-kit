@@ -156,6 +156,15 @@ export function senaryolar(k: Kimlikler, tid: string, tanisma: J): J[] {
       [k.ipad, basit("yetenek", 5, { semalar: ["kulis-gun-1"] }), "yok_sayildi"],
     ], { [k.ipad]: durum(3, { semalar: [6, ["kulis-gun-2", "ezber-1"]] }) }),
 
+    // Bağlıyken geçerli tanisma (yeniden tanışma) durumu ilk tanışmadaki gibi kurar: görünümler, dizin ve şema listesi dahil.
+    s("yeniden tanışma durumu sıfırlar, şema listesini yeniler", "telefon", {
+      [k.ipad]: durum(3, { dizin: [7, { [A]: 5 }], son_sira: { [A]: 5 }, gorunumler: { [A]: 5 }, semalar: [6, ["kulis-gun-2"]] }),
+    }, [
+      [k.ipad, { ...tanisma, sira: 10 }, "uygulandi"],
+      [k.ipad, basit("yetenek", 9, { semalar: ["ezber-1"] }), "yok_sayildi"],
+      [k.ipad, gor(8, A), "yok_sayildi"],
+    ], { [k.ipad]: durum(10, { semalar: [10, tanisma.semalar as string[]] }) }),
+
     s("iki telefon birbirinden bağımsız", "ipad", { [T]: durum(0), [k.ikinci_telefon]: durum(0) }, [
       [T, gor(5, A), "uygulandi"],
       [k.ikinci_telefon, gor(3, A), "uygulandi"],

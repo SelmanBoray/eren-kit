@@ -4,6 +4,7 @@ import android.annotation.TargetApi
 import android.content.Context
 import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import java.security.GeneralSecurityException
 import java.security.KeyPairGenerator
@@ -15,6 +16,37 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+
+/**
+ * Uygulamanın bağ kimliğine tek girişi: cihazdaki kimlik deposu. Kasa ([KeystoreAnahtarKasasi]) ve
+ * [KimlikDeposu]'nun kurucusu modül içidir; uygulama başka bir kasa ya da dosyayla kimlik kuramaz.
+ */
+object KeystoreKasasi {
+    /** Cihazdaki depo: kimlik dosyası `noBackupFilesDir/turne/kimlik.json`. */
+    fun depo(context: Context, rastgele: SecureRandom = SecureRandom(), saat: () -> Long = System::currentTimeMillis): KimlikDeposu =
+        KimlikDeposu(KimlikDeposu.dosyasi(context.noBackupFilesDir), KeystoreAnahtarKasasi(), rastgele, saat)
+}
+
+/**
+ * Kutu anahtarının kendisi yok (Keystore kaydı silinmiş): kalıcı arıza, kimlik kaybolmuştur (§6.7). Geçici bir Keystore
+ * hatasından ayrılsın diye ayrı tür; [kutuArizasiKaliciMi] tanır.
+ */
+internal class KutuAnahtariKayip(mesaj: String) : GeneralSecurityException(mesaj)
+
+/**
+ * Zarf açarken kutu anahtarı işleminin düşmesi kalıcı mı (§6.7): anahtar kalıcı olarak geçersiz
+ * (`KeyPermanentlyInvalidatedException`) ya da yok ([KutuAnahtariKayip]), neden zincirinin herhangi bir yerinde.
+ * Değilse geçicidir (cihaz ilk kilit açılışından önce, Keystore meşgul): zarf tüketilmeden yeniden denenir.
+ */
+internal fun kutuArizasiKaliciMi(e: Throwable): Boolean {
+    var t: Throwable? = e
+    var adim = 0
+    while (t != null && adim++ < 16) {
+        if (t is KeyPermanentlyInvalidatedException || t is KutuAnahtariKayip) return true
+        t = t.cause
+    }
+    return false
+}
 
 /**
  * Android Keystore kasası. Yalnız cihazda çalışır (JVM testinde Keystore yoktur); saf mantık [KimlikDeposu] ve
@@ -30,7 +62,7 @@ import javax.crypto.spec.GCMParameterSpec
  * - Kullanıcı doğrulaması istenmez (saatlik iş ekran kilitliyken çalışır); StrongBox istenmez (bkz. cihaz listesi).
  * - Takma ad yoksa `null`; Keystore'un başka bir hatası istisnadır (kimlik habersizce yeniden üretilmesin).
  */
-class KeystoreKasasi : AnahtarKasasi {
+internal class KeystoreAnahtarKasasi : AnahtarKasasi {
     private fun ks(): KeyStore = KeyStore.getInstance(SAGLAYICI).apply { load(null) }
 
     override fun adlar(): List<String> = ks().aliases().toList().filter { it.startsWith(AnahtarKasasi.ONEK) }
@@ -108,7 +140,7 @@ class KeystoreKasasi : AnahtarKasasi {
         for (a in listOf(ad, ad + SARMA_EKI)) if (k.containsAlias(a)) k.deleteEntry(a)
     }
 
-    override fun toString() = "KeystoreKasasi"
+    override fun toString() = "KeystoreAnahtarKasasi"
 
     /** Keystore AES-256-GCM sarıcı: çıktı `iv (12) ‖ şifreli ‖ etiket`, takma ad AAD'dir. */
     private inner class KeystoreSarici(private val ad: String, yeni: Boolean) : Sarici {
@@ -130,7 +162,7 @@ class KeystoreKasasi : AnahtarKasasi {
         }
 
         private fun anahtar(): SecretKey =
-            ks().getKey(anahtarAdi, null) as? SecretKey ?: throw GeneralSecurityException("sarma anahtarı yok")
+            ks().getKey(anahtarAdi, null) as? SecretKey ?: throw KutuAnahtariKayip("sarma anahtarı yok")
 
         override fun sar(acik: ByteArray): ByteArray {
             val c = Cipher.getInstance("AES/GCM/NoPadding")
@@ -153,12 +185,8 @@ class KeystoreKasasi : AnahtarKasasi {
         override fun toString() = "KeystoreSarici"
     }
 
-    companion object {
-        private const val SAGLAYICI = "AndroidKeyStore"
-        private const val SARMA_EKI = ".sarma"
-
-        /** Cihazdaki depo: kimlik dosyası `noBackupFilesDir/turne/kimlik.json`. */
-        fun depo(context: Context, rastgele: SecureRandom = SecureRandom(), saat: () -> Long = System::currentTimeMillis) =
-            KimlikDeposu(KimlikDeposu.dosyasi(context.noBackupFilesDir), KeystoreKasasi(), rastgele, saat)
+    private companion object {
+        const val SAGLAYICI = "AndroidKeyStore"
+        const val SARMA_EKI = ".sarma"
     }
 }

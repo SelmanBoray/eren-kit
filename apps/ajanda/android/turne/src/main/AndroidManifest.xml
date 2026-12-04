@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Turne izin ya da bileşen eklemez. Kimlik dosyalarının yedek dışı kuralları uygulamanın
+     kulis_veri_kurallari.xml'inde (no_backup/turne/). -->
+<manifest />

@@ -25,7 +25,7 @@ class JMetin(val deger: String) : JDeger() {
     override fun toString() = "JMetin(${deger.length})"
 }
 
-/** Sayı, yazıldığı biçimde (JSON dilbilgisine uyduğu denetlenmiş). */
+/** Sayı, yazıldığı biçimde (§1 kural 2: `-?(0|[1-9][0-9]*)`, |x| ≤ 2^53−1; okuyucu denetler). */
 class JSayi(val yazim: String) : JDeger() {
     /** Sözleşmenin tam sayısı (§1): kesir ve üs yok, işaret yok, baştaki sıfır yok, 0..2^53−1. Değilse `null`. */
     fun tamSayi(): Long? {
@@ -51,13 +51,20 @@ object JBos : JDeger() {
 }
 
 /**
- * Katı JSON okuyucu/yazıcı (RFC 8259). Başvurudaki `JSON.parse`'tan üç farkı vardır, üçü de yalnız reddeder:
- * aynı adlı iki üye (§1: "ayrıştırıcısı bunu görebilen alıcı reddeder"), [AZAMI_DERINLIK]'ten derin iç içelik
- * (yığın taşmasına karşı) ve eşsiz vekil taşıyan metin (`"\ud800"`; §1 metin alanında zaten yasak, burada belgenin
- * her yerinde: okunan her değer yeniden yazılabilir). Girdi boyu çağıranın sınırıdır; okuyucu doğrusal zamanda çalışır.
+ * Katı JSON okuyucu/yazıcı (RFC 8259) ve §1'in "JSON metni kuralları"nın ham metin denetimi: Turne'nin her JSON metni
+ * (QR, zarf, içerik `J`) yalnız bundan geçerek okunur; uymayan metin bütünüyle geçersizdir (`null`), bilinmeyen alanlar
+ * ve hoşgörülü gövdeler dahil. Kurallar:
+ * 1. RFC 8259 dilbilgisi, tek değer; belirteçler arasında yalnız ` `, `	`, `
+`, `` boşluğu.
+ * 2. Her sayı `-?(0|[1-9][0-9]*)`: kesir, üs ve `-0` yok; mutlak değer ≤ 2^53−1 ([Turne.AZAMI_SAYI]).
+ * 3. Her metin (anahtarlar dahil) kaçışlar çözüldükten sonra iyi biçimli UTF-16: eşsiz vekil yok.
+ * 4. En çok [AZAMI_DERINLIK] iç içe kap (en dıştaki 1).
+ * 5. Bir nesnede aynı adlı iki üye yok; adlar kaçışlar çözüldükten sonra karşılaştırılır.
+ * Hata kodu belge türüne göredir (zarf `yapi_bozuk`, içerik `icerik_gecersiz`, QR `qr_tanimsiz`): çağıranın işi.
+ * Girdi boyu çağıranın sınırıdır; okuyucu doğrusal zamanda çalışır.
  */
 object TurneJson {
-    const val AZAMI_DERINLIK = 64
+    const val AZAMI_DERINLIK = 32
 
     /** Geçersizse `null`. */
     fun oku(metin: String): JDeger? = try {
@@ -239,26 +246,23 @@ object TurneJson {
             }
         }
 
+        /** §1 kural 2: `-?(0|[1-9][0-9]*)`, |x| ≤ 2^53−1; kesir, üs ve `-0` geçersiz (değeri tam sayı olsa da). */
         private fun sayi(): JSayi {
             val bas = i
-            if (s[i] == '-') i++
+            val eksi = s[i] == '-'
+            if (eksi) i++
+            val rakamBas = i
             if (i < s.length && s[i] == '0') {
                 i++
             } else {
                 if (i >= s.length || s[i] !in '1'..'9') throw Gecersiz()
                 while (i < s.length && s[i] in '0'..'9') i++
             }
-            if (i < s.length && s[i] == '.') {
-                i++
-                if (i >= s.length || s[i] !in '0'..'9') throw Gecersiz()
-                while (i < s.length && s[i] in '0'..'9') i++
-            }
-            if (i < s.length && (s[i] == 'e' || s[i] == 'E')) {
-                i++
-                if (i < s.length && (s[i] == '+' || s[i] == '-')) i++
-                if (i >= s.length || s[i] !in '0'..'9') throw Gecersiz()
-                while (i < s.length && s[i] in '0'..'9') i++
-            }
+            if (i < s.length && (s[i] == '.' || s[i] == 'e' || s[i] == 'E')) throw Gecersiz()
+            val rakamlar = i - rakamBas
+            if (rakamlar > 16) throw Gecersiz()
+            val mutlak = s.substring(rakamBas, i).toLong()
+            if (mutlak > Turne.AZAMI_SAYI || (eksi && mutlak == 0L)) throw Gecersiz()
             return JSayi(s.substring(bas, i))
         }
     }

@@ -56,7 +56,7 @@ export type ZarfBaglami = {
   kendi: { bag_id: string; kutu_ozel: string };
   /** Güvenilen kartlar (bağlı ya da tanışma yanıtı beklenen). */
   guvenilenler: TurneKart[];
-  /** Bu cihazın tanıtan olarak beklediği tanışmalar (`son` dahil geçerli). */
+  /** Bu cihazın tanıtan olarak tuttuğu tanışmalar; `simdi_ms ≤ son + QR_PAYI_MS` olanlar canlıdır, ötekiler yok sayılır. */
   bekleyen_tanismalar: { tid: string; sir: string; son: number }[];
 };
 export type Gorulen = { gonderen: string; zarf_id: string }[];
@@ -74,11 +74,13 @@ export function zarfAc(ham: string, b: ZarfBaglami, gorulen: Gorulen): AcmaSonuc
   const sifreli = base64Coz(z.sifreli)!;
   const imzaMetni = utf8Bayt(zarfImzaMetni(z, hex(sha256(sifreli))));
   const kart = b.guvenilenler.find((k) => k.bag_id === z.gonderen);
+  // Süresi geçmiş tanışma hiç yokmuş gibidir (silinmiş olsun olmasın); sınır dahil canlıdır.
+  const canli = b.bekleyen_tanismalar.filter((t) => b.simdi_ms <= t.son + TURNE_ZAMAN.QR_PAYI_MS);
 
   if (kart !== undefined) {
     if (!dogrula(base64Coz(kart.imza_acik)!, imzaMetni, base64Coz(z.imza)!)) return hata("imza_gecersiz");
     if (gorulen.some((g) => g.gonderen === z.gonderen && g.zarf_id === z.zarf_id)) return hata("yinelenen");
-  } else if (b.bekleyen_tanismalar.length === 0) {
+  } else if (canli.length === 0) {
     return hata("gonderen_tanimsiz");
   }
 
@@ -94,10 +96,11 @@ export function zarfAc(ham: string, b: ZarfBaglami, gorulen: Gorulen): AcmaSonuc
   if (icerik.tur === "tanisma") {
     const tk = icerik.kart;
     if (!kartGecerliMi(tk)) return hata("kart_gecersiz");
-    if (tk.bag_id !== z.gonderen) return hata("tanisma_gecersiz");
+    // Güvenilen gönderende kartın imza açığı güvenilen kartınkiyle bayt bayt aynı olmalı (128 bitlik bag_id tek başına yetmez).
+    if (tk.bag_id !== z.gonderen || (kart !== undefined && tk.imza_acik !== kart.imza_acik)) return hata("tanisma_gecersiz");
     if (kart === undefined && !dogrula(base64Coz(tk.imza_acik)!, imzaMetni, base64Coz(z.imza)!)) return hata("imza_gecersiz");
-    const t = b.bekleyen_tanismalar.find((x) => x.tid === icerik.tid);
-    if (t === undefined || b.simdi_ms > t.son) return hata("tanisma_gecersiz");
+    const t = canli.find((x) => x.tid === icerik.tid);
+    if (t === undefined) return hata("tanisma_gecersiz");
     if (icerik.kanit !== kanitHesapla(t.sir, t.tid, b.kendi.bag_id, z.gonderen)) return hata("tanisma_gecersiz");
   }
   return { ok: true, icerik };
