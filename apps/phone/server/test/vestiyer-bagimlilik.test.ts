@@ -121,10 +121,15 @@ const ihlaller = (servis: ReadonlyMap<string, string>, protokol: ReadonlyMap<str
     }
     const c = kod.get(y) ?? "";
     if (KRIPTO_ILKELI.test(c)) sonuc.push(`${y}: kripto ilkeli`);
-    if (/\b(?:require|createRequire|eval)\s*\(|\bnew\s+Function\b|\bimport\s*\(/.test(c)) sonuc.push(`${y}: dinamik aktarma`);
+    // Aktarmasız yollar da: `process.getBuiltinModule("node:crypto")`, küresel `crypto` (WebCrypto), `globalThis[...]`.
+    if (/\b(?:require|createRequire|eval)\s*\(|\bnew\s+Function\b|\bFunction\s*\(|\bimport\s*\(|\bgetBuiltinModule\b|\bprocess\b|\bglobalThis\b|\bcrypto\b/.test(c)) {
+      sonuc.push(`${y}: dinamik aktarma ya da küresel modül`);
+    }
     if (/protocol\/test|referans/.test(c)) sonuc.push(`${y}: başvuru kriptosu`);
-    // 6. Günlük çağrısının argümanlarında zarfın alanı ya da gövdesi yok.
-    for (const g of c.matchAll(/\bgunluk\.(?:bilgi|uyari|hata)\(([^;]*?)\);/gs)) {
+    // 6. Günlük yalnız doğrudan çağrılır (takma ad, köşeli erişim ya da argüman olarak geçirme denetimi atlatırdı) ve
+    //    çağrının argümanlarında zarfın alanı ya da gövdesi yok (argümandaki `;` denetimi bitirmez).
+    if (/=\s*gunluk\b|\bgunluk\s*\[|\bgunluk\.(?!(?:bilgi|uyari|hata)\()|[(,]\s*gunluk\s*[,)]/.test(c)) sonuc.push(`${y}: günlük dolaylı kullanılıyor`);
+    for (const g of c.matchAll(/\bgunluk\.(?:bilgi|uyari|hata)\(([\s\S]*?)\);/g)) {
       if (/\b(?:m\.zarf|s\.mesaj|c\.zarf|zarf\.|metin|ham\b|sifreli|\.enc\b|\.imza\b|kart\b|yuva|bag_imza|signature)/.test(g[1] ?? "")) sonuc.push(`${y}: günlükte zarf alanı: ${(g[1] ?? "").slice(0, 80)}`);
     }
   }
@@ -206,6 +211,19 @@ describe("vestiyer bağımlılık denetimi kendini sınar", () => {
   });
   it("günlüğe zarf alanı yazan çağrı yakalanır", () => {
     yakalanir(ile("gateway-vestiyer.ts", 'gunluk.bilgi("gateway", "x", { s: m.zarf.sifreli });'));
+    // Argümandaki `;` eski desende denetimi atlatıyordu.
+    yakalanir(ile("gateway-vestiyer.ts", 'gunluk.bilgi("gateway", "a;b", { s: m.zarf.sifreli });'));
+  });
+  it("günlüğün takma adla, köşeli erişimle ya da argüman olarak kullanılması yakalanır", () => {
+    yakalanir(ile("gateway-vestiyer.ts", 'const g2 = gunluk; g2.bilgi("gateway", "x", { s: m.zarf });'));
+    yakalanir(ile("vestiyer-depo.ts", 'gunluk["bilgi"](MODUL, "x", { z: s.mesaj });'));
+    yakalanir(ile("vestiyer-depo.ts", "yaz(gunluk, s.mesaj);"));
+  });
+  it("aktarmasız kripto erişimi yakalanır (getBuiltinModule, küresel crypto, globalThis, Function)", () => {
+    yakalanir(ile("vestiyer-depo.ts", 'const c = process.getBuiltinModule("node:crypto");'));
+    yakalanir(ile("vestiyer-imza.ts", "const k = crypto.getRandomValues(new Uint8Array(8));"));
+    yakalanir(ile("gateway-vestiyer.ts", 'const x = globalThis["cry" + "pto"];'));
+    yakalanir(ile("gateway-vestiyer.ts", 'const f = Function("return this")();'));
   });
 });
 
