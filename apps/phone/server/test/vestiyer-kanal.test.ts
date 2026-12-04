@@ -111,6 +111,8 @@ async function kur(sec: { vestiyer?: false | ((y: VestiyerKanalYuzu) => Vestiyer
     eslesmisMi: (id) => depo.kapsamliCihazGetir(id)?.kapsam === "ajanda",
   });
   const yuz = sec.vestiyer === false ? undefined : sec.vestiyer === undefined ? vestiyer : sec.vestiyer(vestiyer);
+  /** Gateway'in duvar saati geri alınabilir (sahte saat geri gitmez): `simdiMs` = sahte saat − `geri.ms`. */
+  const geri = { ms: 0 };
   const b = {
     ayar: { wsPort: 47821, sureler: { komutPayiMs: 15000 }, servis: { surum: "abc123def456", baslangic_ms: T0 } },
     depo,
@@ -125,7 +127,7 @@ async function kur(sec: { vestiyer?: false | ((y: VestiyerKanalYuzu) => Vestiyer
     ws,
     anahtar,
     rastgele: sahteRastgele(),
-    saat: zaman.saat,
+    saat: { simdiMs: () => zaman.saat.simdiMs() - geri.ms },
     zamanlayici: zaman.zamanlayici,
     veriyolu,
     gunluk,
@@ -174,7 +176,7 @@ async function kur(sec: { vestiyer?: false | ((y: VestiyerKanalYuzu) => Vestiyer
     await bosalt();
     return ist.yanitlar()[0] as Msg;
   };
-  return { zaman, gunluk, depo, ws, anahtar, gw, vestiyer, disk, ac, sinama, giris, istek };
+  return { zaman, gunluk, depo, ws, anahtar, gw, vestiyer, disk, ac, sinama, giris, istek, geri };
 }
 
 const kapanis = (ist: Ist) => ist.b.kapanis;
@@ -361,6 +363,32 @@ describe("vestiyer: akış ve düşmanca istemci", () => {
     assert.equal((await o.istek(tel, { v: 1, type: "koy", istek_id: "yeni", yuva: "e".repeat(32), zarf: z })).code, "cok_sik");
     o.zaman.ilerlet(60_000);
     assert.equal((await o.istek(tel, { v: 1, type: "koy", istek_id: "sonra", yuva: "e".repeat(32), zarf: z })).ok, true);
+  });
+
+  it("saat geri giderse koy penceresi tıkanmaz: kayan pencere geçmişteki anları sayar, gelecektekileri değil", async () => {
+    const o = await kur();
+    await o.giris("ipad", IPAD_K, IPAD);
+    const tel = await o.giris("tel", TEL_K, TEL);
+    const z = zarfKur(TEL, IPAD);
+    const koy = (istek_id: string) => o.istek(tel, { v: 1, type: "koy", istek_id, yuva: "e".repeat(32), zarf: z });
+    for (let i = 0; i < VESTIYER_SINIRLARI.KOY_DAKIKA; i++) assert.equal((await koy(`k${i}`)).ok, true);
+    assert.equal((await koy("fazla")).code, "cok_sik");
+    o.geri.ms = 60 * 60 * 1000; // duvar saati bir saat geri alındı (NTP, elle)
+    o.zaman.ilerlet(61_000);
+    assert.equal((await koy("sonra")).ok, true, "bir saat boyunca cok_sik olmamalı");
+  });
+
+  it("saat geri giderse haber gecikmez: en çok 2 s içinde gelir", async () => {
+    const o = await kur();
+    const ipad = await o.giris("ipad", IPAD_K, IPAD);
+    const tel = await o.giris("tel", TEL_K, TEL);
+    o.zaman.ilerlet(5_000);
+    o.geri.ms = 60 * 60 * 1000;
+    const once = ipad.haberler().length;
+    assert.equal((await o.istek(tel, { v: 1, type: "koy", istek_id: "h1", yuva: "e".repeat(32), zarf: zarfKur(TEL, IPAD) })).ok, true);
+    o.zaman.ilerlet(VESTIYER_SINIRLARI.HABER_ARALIGI_MS);
+    await bosalt();
+    assert.equal(ipad.haberler().length, once + 1, "haber bir saat ertelenmemeli");
   });
 
   it("yanıtı beklemeden 5 çerçeve: sırada en çok 4, fazlası gecersiz_mesaj ile kapanır", async () => {
