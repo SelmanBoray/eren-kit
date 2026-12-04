@@ -80,6 +80,8 @@ object Ezber {
 
     /** Gözlem motorundan: [k]'nin verisi silindi; Ezber'in deposundan o kaynağa dayananlar hemen silinir. Hatayı yutar. */
     fun kaynakSilindi(context: Context, k: Kaynak) {
+        // Plan tabloları bildirim kaynağıyla silindi; bellekteki bağlam (bekleyen teklifler, izler, tuz) da bırakılır.
+        if (k == Kaynak.BILDIRIM) dev.eren.ajanda.gozlem.MesajPlanlari.bellegiBirak()
         try {
             motor(context).kaynakSilindi(k)
         } catch (e: Exception) {

@@ -177,14 +177,19 @@ class PlanTaniyici(
         return TekKarar(null, emptySet(), false)
     }
 
+    /**
+     * Yalnız zaman aralıklarının kendisi, sırayla ve tek boşlukla (§4.8): aralıkların arasındaki sözcükler (yer, kişi,
+     * başka söz) ifadeye girmez. Eskiden ilk ve son aralığın arası bütünüyle alınıyordu ("yarın Kızılay'da 3'te").
+     */
     private fun ifadeKes(ham: String, araliklar: List<Aralik>): String {
         if (araliklar.isEmpty()) return ""
-        val bas = araliklar.minOf { it.bas }
-        val son = araliklar.maxOf { it.son }
-        val butun = ham.substring(bas, son).trim()
-        if (butun.length <= IFADE_SINIRI) return butun
-        return araliklar.sortedBy { it.bas }.joinToString(" ") { ham.substring(it.bas, it.son).trim() }
-            .take(IFADE_SINIRI).trim()
+        val birlesik = ArrayList<IntArray>()
+        for (a in araliklar.sortedBy { it.bas }) {
+            val son = birlesik.lastOrNull()
+            if (son != null && a.bas <= son[1]) son[1] = maxOf(son[1], a.son) else birlesik.add(intArrayOf(a.bas, a.son))
+        }
+        return birlesik.joinToString(" ") { ham.substring(it[0], it[1]).trim() }
+            .replace(Regex("\\s+"), " ").take(IFADE_SINIRI).trim()
     }
 
     companion object {
