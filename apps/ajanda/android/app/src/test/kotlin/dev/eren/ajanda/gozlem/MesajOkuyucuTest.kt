@@ -129,6 +129,64 @@ class MesajOkuyucuTest {
         assertTrue("metne giden ad okuyucu dışında:\n" + ihlal.joinToString("\n"), ihlal.isEmpty())
     }
 
+    /**
+     * Kural 5'in boşlukları (bağımsız inceleme): metne ek alan anahtarı ve yasak tip olmadan da ulaşılır;
+     * `NotificationCompat.getContentText`, `Notification.Builder.recoverBuilder(..).getExtras()`, `actions` dizisi,
+     * `RemoteViews` alanları, `writeToParcel`/`clone` ile kopya. Bunlar okuyucu dışında hiçbir sınıfta geçmez.
+     * Ayrıca yabancı bildirime dokunan sınıflar sabittir: `Notification` ya da `StatusBarNotification` tipini anan her
+     * sınıf [BILDIRIM_TIPINI_ANANLAR]'da; yeni bir sınıfın bildirim nesnesi alması bu listeyi değiştirmeyi gerektirir.
+     */
+    @Test
+    fun metneGidenDolayliYollarYalnizOkuyucuda() {
+        val hepsi = SinifDosyasi.uygulama(MesajOkuyucu::class.java)
+        val ihlal = ArrayList<String>()
+        val ananlar = sortedSetOf<String>()
+        for (s in hepsi) {
+            if (s.ad == okuyucu) continue
+            ihlal += dolayliYollar(s)
+            if (bildirimTipiniAnar(s)) ananlar += s.ad.substringBefore('$')
+        }
+        assertTrue("metne giden dolaylı yol okuyucu dışında:\n" + ihlal.joinToString("\n"), ihlal.isEmpty())
+        assertEquals("bildirim tipini anan sınıflar değişti; yeni sınıfın metne dokunmadığını gösterin", BILDIRIM_TIPINI_ANANLAR, ananlar)
+    }
+
+    /** Sınama boşa geçmiyor: aynı denetim, metni dolaylı okuyan uydurma bir sınıfı yakalar. */
+    @Test
+    fun dolayliYolDenetimiYakalar() {
+        val s = SinifDosyasi(SinifDosyasi.derlenmisler(DolayliOkuyanOrnek::class.java).getValue("MesajOkuyucuTest\$DolayliOkuyanOrnek.class"))
+        assertEquals(2, dolayliYollar(s).size)
+        assertTrue(bildirimTipiniAnar(s))
+    }
+
+    /** Yalnız bu sınamanın girdisi; uygulamada yoktur. */
+    private class DolayliOkuyanOrnek {
+        fun metin(n: android.app.Notification): CharSequence? = androidx.core.app.NotificationCompat.getContentText(n)
+        fun eylemler(n: android.app.Notification): Int = n.actions?.size ?: 0
+    }
+
+    private fun bildirimTipiniAnar(s: SinifDosyasi) =
+        s.utf8.any { "android/app/Notification;" in it || it == "android/app/Notification" || "android/service/notification/StatusBarNotification" in it }
+
+    private fun dolayliYollar(s: SinifDosyasi): List<String> {
+        val yasak = setOf(
+            "android/app/Notification" to "actions", "android/app/Notification" to "publicVersion",
+            "android/app/Notification" to "contentView", "android/app/Notification" to "bigContentView",
+            "android/app/Notification" to "headsUpContentView", "android/app/Notification" to "tickerView",
+            "android/app/Notification" to "largeIcon", "android/app/Notification" to "getLargeIcon",
+            "android/app/Notification" to "writeToParcel", "android/app/Notification" to "clone",
+            "android/app/Notification" to "getSettingsText",
+            "android/app/Notification\$Builder" to "recoverBuilder", "android/app/Notification\$Builder" to "getExtras",
+            "androidx/core/app/NotificationCompat" to "getContentTitle", "androidx/core/app/NotificationCompat" to "getContentText",
+            "androidx/core/app/NotificationCompat" to "getContentInfo", "androidx/core/app/NotificationCompat" to "getSubText",
+            "androidx/core/app/NotificationCompat" to "getAction", "androidx/core/app/NotificationCompat" to "getInvisibleActions",
+            "androidx/core/app/NotificationCompat\$Builder" to "getExtras",
+            "android/service/notification/StatusBarNotification" to "clone",
+            "android/service/notification/StatusBarNotification" to "writeToParcel",
+            "android/os/Bundle" to "keySet", "android/os/BaseBundle" to "keySet",
+        )
+        return s.uyeler.filter { (it.sahip to it.ad) in yasak }.map { "${s.ad}: $it" }
+    }
+
     @Test
     fun saklayanlarGirdiyiGormezTaniyiciDisariDokunmaz() {
         val hepsi = SinifDosyasi.uygulama(MesajOkuyucu::class.java)
@@ -172,6 +230,14 @@ class MesajOkuyucuTest {
     }
 
     private companion object {
+        /** `Notification` ya da `StatusBarNotification` tipini anan sınıflar (iç sınıflar dış sınıfın adıyla). */
+        val BILDIRIM_TIPINI_ANANLAR: Set<String> = sortedSetOf(
+            // Uygulamanın kendi bildirimlerini kurar ve yalnız kendi etkin bildirimlerini okur (kural 5'teki istisna).
+            "dev/eren/ajanda/alarm/Bildirimler",
+            // Dinleyici: kendi izin listesi BildirimDinleyiciTest'te; nesneyi yalnız MesajOkuyucu.oku'ya verir.
+            "dev/eren/ajanda/gozlem/BildirimDinleyici",
+        )
+
         /** `MesajOkuyucu`'nun başvurabileceği her üye (sahip.adTanım). Eklemek sözü değiştirmektir. */
         val OKUYUCU_IZINLI: Set<String> = setOf(
             "dev/eren/ajanda/gozlem/MesajKapisi.acikMi()Z",
