@@ -686,8 +686,8 @@ sınar. Yeniden üretmek: `apps/phone/protocol` içinde `node test/turne/uret.ts
   §8). **Bütün** zarfları (ya da bütün `dizin`'leri) düşürürse iPad son eşitlemedeki hâli gösterir ve "Son eşitleme: …
   önce" der; telefondaki bir "unut" o zamana dek iPad'e ulaşmamış olabilir. Telefon bunu bilemez (alındı bildirimi
   yoktur). Önceki bir bağın zarflarını yeni bağa sokamaz (`taban`). Zarf üretemez, değiştiremez, açamaz.
-- **Tanışma:** QR yüz yüze okunur, PC `sir`'ı görmez. QR'ın fotoğrafını çeken ve vestiyere zarf koyabilen biri 10
-  dakika içinde iPad'den önce `tanisma` yollayabilir; telefon ona yalnız `tanisma_tamam` yollar, kullanıcı telefonda
+- **Tanışma:** QR yüz yüze okunur, PC `sir`'ı görmez. QR'ın fotoğrafını çeken ve vestiyere zarf koyabilen biri tanışma
+  canlıyken iPad'den önce `tanisma` yollayabilir; telefon ona yalnız `tanisma_tamam` yollar, kullanıcı telefonda
   kodu iPad'dekiyle karşılaştırıp reddeder (§5). Kullanıcı karşılaştırmadan "Evet" derse saldırgan bağlanır: korunma
   bu karşılaştırmadır. Eski bir QR'ı iPad'e okutmak bir şey kazandırmaz (`tid` tüketilmiş ya da süresi geçmiştir).
   Canlı pencere tanıtanın saatiyle `son` + 5 dk'dır (§5): QR fotoğrafı en çok 15 dakika işe yarar.
