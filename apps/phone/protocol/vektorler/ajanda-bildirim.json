@@ -764,6 +764,259 @@
    "yol": "baglantilar"
   },
   {
+   "ad": "boş bağlantı listesi (iki taraf da en az bir öğe ister; modelde boş liste yokluktur)",
+   "islem": {
+    "islem": "ekle",
+    "kayit_id": "k_bld01",
+    "tur": "randevu",
+    "baslik": "Deniz ile yemek",
+    "aciklama": "Bildirimden eklendi · Mesajlar · Deniz · 14:05",
+    "zaman": {
+     "kesinlik": "an",
+     "tarih": "2026-12-12",
+     "saat": "20:00",
+     "saat_dilimi": "Europe/Istanbul",
+     "ifade": "cumartesi 20:00"
+    },
+    "hatirlatmalar": [
+     {
+      "tur": "once",
+      "dk": 60
+     }
+    ],
+    "girdi_yolu": "bildirim",
+    "baglantilar": []
+   },
+   "gecerli": false,
+   "yol": "baglantilar"
+  },
+  {
+   "ad": "boş ek listesi",
+   "islem": {
+    "islem": "ekle",
+    "kayit_id": "k_bld01",
+    "tur": "randevu",
+    "baslik": "Deniz ile yemek",
+    "aciklama": "Bildirimden eklendi · Mesajlar · Deniz · 14:05",
+    "zaman": {
+     "kesinlik": "an",
+     "tarih": "2026-12-12",
+     "saat": "20:00",
+     "saat_dilimi": "Europe/Istanbul",
+     "ifade": "cumartesi 20:00"
+    },
+    "hatirlatmalar": [
+     {
+      "tur": "once",
+      "dk": 60
+     }
+    ],
+    "girdi_yolu": "bildirim",
+    "ekler": []
+   },
+   "gecerli": false,
+   "yol": "ekler"
+  },
+  {
+   "ad": "ek yasak",
+   "islem": {
+    "islem": "ekle",
+    "kayit_id": "k_bld01",
+    "tur": "randevu",
+    "baslik": "Deniz ile yemek",
+    "aciklama": "Bildirimden eklendi · Mesajlar · Deniz · 14:05",
+    "zaman": {
+     "kesinlik": "an",
+     "tarih": "2026-12-12",
+     "saat": "20:00",
+     "saat_dilimi": "Europe/Istanbul",
+     "ifade": "cumartesi 20:00"
+    },
+    "hatirlatmalar": [
+     {
+      "tur": "once",
+      "dk": 60
+     }
+    ],
+    "girdi_yolu": "bildirim",
+    "ekler": [
+     {
+      "ek_id": "ek_A",
+      "mime": "image/jpeg",
+      "bayt": 1001,
+      "ozet": "559aead08264d5795d3909718cdd05abd49572e84fe55590eef31a88a08fdffd",
+      "olusturma_ms": 1795606200000
+     }
+    ]
+   },
+   "gecerli": false,
+   "yol": "ekler"
+  },
+  {
+   "ad": "varış yasak (bölgeyle; ilk ihlal bölge)",
+   "islem": {
+    "islem": "ekle",
+    "kayit_id": "k_bld01",
+    "tur": "randevu",
+    "baslik": "Deniz ile yemek",
+    "aciklama": "Bildirimden eklendi · Mesajlar · Deniz · 14:05",
+    "zaman": {
+     "kesinlik": "an",
+     "tarih": "2026-12-12",
+     "saat": "20:00",
+     "saat_dilimi": "Europe/Istanbul",
+     "ifade": "cumartesi 20:00"
+    },
+    "hatirlatmalar": [
+     {
+      "tur": "once",
+      "dk": 60
+     }
+    ],
+    "girdi_yolu": "bildirim",
+    "bolge": "ev",
+    "varis": {}
+   },
+   "gecerli": false,
+   "yol": "bolge"
+  },
+  {
+   "ad": "bölge konumu yasak (bölgeyle; ilk ihlal bölge)",
+   "islem": {
+    "islem": "ekle",
+    "kayit_id": "k_bld01",
+    "tur": "randevu",
+    "baslik": "Deniz ile yemek",
+    "aciklama": "Bildirimden eklendi · Mesajlar · Deniz · 14:05",
+    "zaman": {
+     "kesinlik": "an",
+     "tarih": "2026-12-12",
+     "saat": "20:00",
+     "saat_dilimi": "Europe/Istanbul",
+     "ifade": "cumartesi 20:00"
+    },
+    "hatirlatmalar": [
+     {
+      "tur": "once",
+      "dk": 60
+     }
+    ],
+    "girdi_yolu": "bildirim",
+    "bolge": "ev",
+    "bolge_konumu": {
+     "enlem_e6": 41000002,
+     "boylam_e6": 29000002,
+     "yaricap_m": 150
+    }
+   },
+   "gecerli": false,
+   "yol": "bolge"
+  },
+  {
+   "ad": "açıklamada satır ayırıcı (U+2028)",
+   "islem": {
+    "islem": "ekle",
+    "kayit_id": "k_bld01",
+    "tur": "randevu",
+    "baslik": "Deniz ile yemek",
+    "aciklama": "Bildirimden eklendi · Mesajlar · Deniz Yarın beni ara · 14:05",
+    "zaman": {
+     "kesinlik": "an",
+     "tarih": "2026-12-12",
+     "saat": "20:00",
+     "saat_dilimi": "Europe/Istanbul",
+     "ifade": "cumartesi 20:00"
+    },
+    "hatirlatmalar": [
+     {
+      "tur": "once",
+      "dk": 60
+     }
+    ],
+    "girdi_yolu": "bildirim"
+   },
+   "gecerli": false,
+   "yol": "aciklama"
+  },
+  {
+   "ad": "açıklamada yön denetimi karakteri (U+202E)",
+   "islem": {
+    "islem": "ekle",
+    "kayit_id": "k_bld01",
+    "tur": "randevu",
+    "baslik": "Deniz ile yemek",
+    "aciklama": "Bildirimden eklendi · Mesajlar · ‮Deniz · 14:05",
+    "zaman": {
+     "kesinlik": "an",
+     "tarih": "2026-12-12",
+     "saat": "20:00",
+     "saat_dilimi": "Europe/Istanbul",
+     "ifade": "cumartesi 20:00"
+    },
+    "hatirlatmalar": [
+     {
+      "tur": "once",
+      "dk": 60
+     }
+    ],
+    "girdi_yolu": "bildirim"
+   },
+   "gecerli": false,
+   "yol": "aciklama"
+  },
+  {
+   "ad": "başlıkta sıfır genişlikli boşluk",
+   "islem": {
+    "islem": "ekle",
+    "kayit_id": "k_bld01",
+    "tur": "randevu",
+    "baslik": "Deniz ile​ yemek",
+    "aciklama": "Bildirimden eklendi · Mesajlar · Deniz · 14:05",
+    "zaman": {
+     "kesinlik": "an",
+     "tarih": "2026-12-12",
+     "saat": "20:00",
+     "saat_dilimi": "Europe/Istanbul",
+     "ifade": "cumartesi 20:00"
+    },
+    "hatirlatmalar": [
+     {
+      "tur": "once",
+      "dk": 60
+     }
+    ],
+    "girdi_yolu": "bildirim"
+   },
+   "gecerli": false,
+   "yol": "baslik"
+  },
+  {
+   "ad": "boş zaman ifadesi",
+   "islem": {
+    "islem": "ekle",
+    "kayit_id": "k_bld01",
+    "tur": "randevu",
+    "baslik": "Deniz ile yemek",
+    "aciklama": "Bildirimden eklendi · Mesajlar · Deniz · 14:05",
+    "zaman": {
+     "kesinlik": "an",
+     "tarih": "2026-12-12",
+     "saat": "20:00",
+     "saat_dilimi": "Europe/Istanbul",
+     "ifade": ""
+    },
+    "hatirlatmalar": [
+     {
+      "tur": "once",
+      "dk": 60
+     }
+    ],
+    "girdi_yolu": "bildirim"
+   },
+   "gecerli": false,
+   "yol": "zaman.ifade"
+  },
+  {
    "ad": "kaynak alanı işlemde yok (katı şema)",
    "islem": {
     "islem": "ekle",
