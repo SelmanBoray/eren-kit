@@ -70,7 +70,7 @@ interface EzberUretici {
 
 object EzberUreticileri {
     /** Z1'in üreticileri: var olan kaynaklardan. */
-    val VARSAYILAN: List<EzberUretici> = listOf(RutinIsUretici, IlgiMedyaUretici, RitimUretici, DegisimUretici)
+    val VARSAYILAN: List<EzberUretici> = listOf(RutinIsUretici, IlgiMedyaUretici, RitimUretici, DegisimUretici, KonusmaUretici)
 }
 
 private val TR = Locale.forLanguageTag("tr")

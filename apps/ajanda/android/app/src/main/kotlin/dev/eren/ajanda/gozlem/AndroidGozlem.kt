@@ -77,6 +77,7 @@ object Gozlem {
             sarj = AndroidSarjOkuyucu(u),
             ajanda = CekirdekAjandaOkuyucu({ CekirdekYuzu.Gercek(CekirdekErisimi.al(u)) }, { ZoneId.systemDefault() }),
             medya = AndroidMedyaOkuyucu(u),
+            bildirim = AndroidBildirimOkuyucu(u),
         )
         return GozlemMotoru(DosyaGozlemDeposu(File(u.noBackupFilesDir, DIZIN)), kaynaklar, saat).also { m ->
             // Kaynak açılıp kapanınca saatlik iş yeniden değerlendirilir (hiçbiri çalışmıyorsa iş iptal edilir).
@@ -161,6 +162,7 @@ object Gozlem {
     fun izinNiyeti(kaynak: Kaynak): Intent? = when (kaynak) {
         Kaynak.EKRAN -> Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
         Kaynak.MEDYA -> Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+        Kaynak.BILDIRIM -> Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
         else -> null
     }
 

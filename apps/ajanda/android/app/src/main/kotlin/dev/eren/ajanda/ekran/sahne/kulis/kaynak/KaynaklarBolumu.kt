@@ -350,6 +350,7 @@ internal fun KulisinKaynaklari(
             onVazgec = { if (!durum.mesgul) durum.onayAcik = false },
             medya = KaynakHesap.medyaVar(durum.kaynaklar),
             pc = pc?.eslesti == true,
+            bildirim = KaynakHesap.bildirimVar(durum.kaynaklar),
         )
     }
 

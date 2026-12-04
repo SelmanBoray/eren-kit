@@ -131,6 +131,27 @@
                 android:value="ongoing|conversations|alerting|silent" />
         </service>
 
+        <!-- Ezber: bildirim sayıları (EZBER.md §3.2). Çalan medyanınkinden ayrı bileşen: kendi izin satırı ve kendi testi
+             (BildirimDinleyiciTest). Yalnız paket, an, kategori, bayraklar ve sistemin konuşma kısayolunun kimliği ve adı
+             okunur; bildirim metni okunmaz. Süren bildirimler sayılmadığı için sisteme hiç yollatılmaz (Android 12+).
+             Kaynak varsayılan kapalıdır: izin verilse de kullanıcı Kulis'te açana dek hiçbir şey yazılmaz. -->
+        <service
+            android:name=".gozlem.BildirimDinleyici"
+            android:exported="true"
+            android:label="Ajanda: bildirim sayıları"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.service.notification.default_filter_types"
+                android:value="conversations|alerting|silent" />
+            <meta-data
+                android:name="android.service.notification.disabled_filter_types"
+                android:value="ongoing" />
+        </service>
+
         <!-- Photo Picker geri taşıması: eski Android'de Play hizmetleri, androidx.activity PickMultipleVisualMedia
              için fotoğraf seçici modülünü kendiliğinden kurabilsin (developer.android.com "Photo picker"). -->
         <service

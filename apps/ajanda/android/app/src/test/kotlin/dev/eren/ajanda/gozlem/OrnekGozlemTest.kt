@@ -25,7 +25,9 @@ class OrnekGozlemTest {
         assertNull(k.icgoruler.ogreniyor)
         assertTrue(k.icgoruler.metin, k.icgoruler.icgoruler.isNotEmpty())
         // Çalan medya varsayılan örnekte yoktur (OrnekMedya.YOK): öteki dört kaynak çalışır.
-        assertTrue(k.kaynaklar.filter { it.kaynak != Kaynak.MEDYA }.all { it.calisiyor })
+        assertTrue(k.kaynaklar.filter { it.kaynak != Kaynak.MEDYA && it.kaynak != Kaynak.BILDIRIM }.all { it.calisiyor })
+        // Bildirim sayıları örnekte yoktur (okuyucusuz yapı): satırı çizilmez.
+        assertEquals(IzinDurumu.CIHAZDA_YOK, k.kaynaklar.first { it.kaynak == Kaynak.BILDIRIM }.izin)
         assertEquals(IzinDurumu.CIHAZDA_YOK, k.kaynaklar.first { it.kaynak == Kaynak.MEDYA }.izin)
         // Halkanın her dakikası cevaplanır.
         for (dk in 0 until 24 * 60 step 7) {

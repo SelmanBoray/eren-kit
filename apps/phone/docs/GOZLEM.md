@@ -1,7 +1,8 @@
 # Gözlem kanalı (`/gozlem`): sözleşme
 
 Eşleşmiş ajanda uygulaması (telefon) PC'nin Kulis gözlem günlüğünü (PC kullanımı: öndeki uygulama dilimleri, PC
-hâlleri; sürüm 2'den: tarayıcı geçmişinden site ziyaretleri ve aramalar) bu yoldan çeker. Bu belge istemciyi servis kodunu okumadan yazmaya yeter. Tasarım ve gerekçe:
+hâlleri; sürüm 2'den: tarayıcı geçmişinden site ziyaretleri ve aramalar, bugünkü telefon sürüm 1'de olduğu için
+henüz değil, aşağıda "Sürümler") bu yoldan çeker. Bu belge istemciyi servis kodunu okumadan yazmaya yeter. Tasarım ve gerekçe:
 `apps/ajanda/tasarim/KULIS-KAYNAKLAR.md` §5.2-§5.3. Şemalar: `apps/phone/protocol/src/gozlem.ts`. Vektörler:
 `apps/phone/protocol/vektorler/gozlem-mesaj.json` (biçim aşağıda "Vektörler").
 
@@ -20,11 +21,12 @@ hâlleri; sürüm 2'den: tarayıcı geçmişinden site ziyaretleri ve aramalar) 
 ## Bağlantı ve kimlik
 
 1. Telefon bağlanır ve 10 saniye içinde kimliğini bitirir; bitmezse `error{zaman_asimi}` + kapanış.
-2. ↑ `hello{v:2, type:"hello", device_id, client_nonce}`. `v` bağlantının sürümünü sabitler (1 ya da 2).
-3. ↓ `auth_challenge{v:2, type:"auth_challenge", server_nonce, server_signature}`. Telefon `server_signature`'ı
+2. ↑ `hello{v, type:"hello", device_id, client_nonce}`. `v` bağlantının sürümünü sabitler (1 ya da 2; bugünkü Kotlin
+   istemcisi 1 yollar, aşağıda "Sürümler").
+3. ↓ `auth_challenge{v, type:"auth_challenge", server_nonce, server_signature}`. Telefon `server_signature`'ı
    PC'nin açık anahtarıyla `rol = "pc"` metni üzerinde doğrular; tutmazsa bağlantıyı kapatır.
-4. ↑ `auth_response{v:2, type:"auth_response", signature}`: `rol = "telefon"` metninin imzası.
-5. ↓ `welcome{v:2, type:"welcome", gunluk_id, son_sira, server_time_ms, kaynaklar}`.
+4. ↑ `auth_response{v, type:"auth_response", signature}`: `rol = "telefon"` metninin imzası.
+5. ↓ `welcome{v, type:"welcome", gunluk_id, son_sira, server_time_ms, kaynaklar}`.
 
 İmza metni (`gozlemKimlikImzaMetni`): aşağıdaki yedi satır tek `\n` ile birleşir, sonda satır sonu yoktur; imzalanan
 bayt dizisi metnin UTF-8 hâlidir; imza ECDSA P-256 + SHA-256, DER, standart base64.
@@ -85,7 +87,11 @@ geçmez.
   Aynı bağlantının sonraki istekleri olağan onaydır. Olağan akışta oturum boş parçayı getiren `iste` ile bittiği için
   sonraki oturumun imleci teslim noktasındadır, yeniden yollanan olmaz; oturum ortada kesildiyse en çok yarım kalan
   parça yeniden gelir.
-- Kotlin istemcisi yalnız sürüm 2'yi konuşur; vektör dosyası iki sürümü de içerir (aşağıda "Vektörler").
+- **Bugün iki taraf:** servis 1 ve 2'yi kabul eder (`GOZLEM_SURUMLERI`), en yenisi 2'dir. Kotlin istemcisi yalnız
+  sürüm **1**'i konuşur (`PcKanalProtokolu.kt`, `GozlemKanali.SURUM = 1`): `pc_ziyaret`, `pc_arama` ve `siteler`
+  yalnız servis tarafında yazılıdır, telefon onları ne çözer ne yollar. Bu yüzden bugünkü telefon yukarıdaki "eski
+  istemci" yolundadır; site ve arama kayıtları PC'de bekler, istemci sürüm 2'ye geçince baştan çekmeden gelir. Vektör
+  dosyası iki sürümü de içerir (aşağıda "Vektörler").
 
 ## Çerçeveler
 
@@ -332,9 +338,11 @@ henüz desteklemiyor" diye gösterir ve PC kaynaklarını "PC ile eşleşmedi" y
 - `asagi[]`, `yukari[]`: `{ad, ham, gecerli, tur?, kod?, baglanti?}`; `ham` çerçevenin kendisi, `gecerli` ise `tur`
   beklenen `type`, değilse `kod` beklenen hata (`gecersiz_mesaj`, `protokol_uyumsuz`, `mesaj_cok_buyuk`). `baglanti`
   verilmişse çözücü o sürüme sabitlenmiş bağlantıdaymış gibi çözer; verilmemişse ilk çerçeve gibi (1 ya da 2). Sürüm 1
-  örnekleri değişmeden durur (eski istemcinin sözleşmesi); sürüm 2 örneklerinin adı `v2 ` ile başlar. Yalnız sürüm 2
-  konuşan istemci `v:1` örneklerini `protokol_uyumsuz` saymalıdır (bağlantısı 2'ye sabittir); `baglanti` alanı
-  olmayan `v:1` örneklerini atlayabilir. Biçim
+  örnekleri değişmeden durur (eski istemcinin sözleşmesi); sürüm 2 örneklerinin adı `v2 ` ile başlar. Tek sürüm
+  konuşan istemci (bugünkü Kotlin istemcisi: sürüm 1) `baglanti`'sı kendi sürümü olmayan örnekleri atlar; `baglanti`
+  alanı olmayan ve `v`'si servisin kabul ettiği başka bir sürüm olan örnekleri (bugün `v:2` örnekleri) geçerli ya da
+  geçersiz fark etmeksizin `protokol_uyumsuz` sayar (bağlantısı kendi sürümüne sabittir); gerisini olduğu gibi sınar
+  (`PcKanalVektorTest.kt`). Biçim
   `cihaz-mesaj.json` ile aynı. Her mesaj türü ve her kayıt tipi için geçerli örnek; yukarıda veri taşımaya çalışan
   çerçevelerin (kayıt, başlık, serbest metin, zaman aralığı, aşağı türleri) hepsi geçersiz örnekte.
 - `imza.metinler[]`: `{girdi, metin}` iki rol için; `imza.ornek`: `{acik_anahtar (SPKI DER base64), metin, imza}`

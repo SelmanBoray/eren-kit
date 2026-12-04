@@ -384,7 +384,8 @@ class EzberMotoru(
     private fun nesne(anahtar: String): Nesne {
         val h = depo.tablo(SON)[anahtar]?.let { coz(anahtar, it) }
         val tur = h?.tutan?.tur ?: turu(anahtar)
-        val ad = if (tur == MaddeTuru.ILGI_MEDYA) anahtar.substringAfter(':') else h?.tutan?.nesneAdi
+        // Konuşmada nesne kimliktir (`konusma:k_…`; ad ham veride ayrı tabloda durur).
+        val ad = if (tur == MaddeTuru.ILGI_MEDYA || tur == MaddeTuru.KONUSMA) anahtar.substringAfter(':') else h?.tutan?.nesneAdi
         return Nesne(tur, ad, h?.tutan?.kaynak, h != null)
     }
 
