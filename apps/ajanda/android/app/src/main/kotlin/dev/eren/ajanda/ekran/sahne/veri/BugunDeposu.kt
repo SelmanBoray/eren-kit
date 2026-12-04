@@ -52,6 +52,8 @@ class BugunDeposu(
      * ([GecisKaynagi.etkinliktenKur]); testler sahtesini burada verir.
      */
     gecisKaynagi: GecisKaynagi? = null,
+    /** Kendiliğinden eklenen planın Ayrıntı'dan geri alınması; `null`: Köken satırı "Geri al" sunmaz. */
+    kokenGeriAlma: KokenGeriAlma? = null,
 ) : KayitIslemleri {
     private val _model = MutableStateFlow(BugunModeli.yukleniyor(saat().toLocalDate()).copy(bitenleriGizle = bitenleriGizle))
     val model: StateFlow<BugunModeli> = _model.asStateFlow()
@@ -100,7 +102,7 @@ class BugunDeposu(
     // Kardeşler
     // ---------------------------------------------------------------------------------------------
 
-    private val ortam = DepoOrtami(yuz, saat, calistirici, anaya, tostKanali, { gizle }, ::bitenleriGizle)
+    private val ortam = DepoOrtami(yuz, saat, calistirici, anaya, tostKanali, { gizle }, ::bitenleriGizle, kokenGeriAlma)
     private val kardesler = CopyOnWriteArrayList<KardesDepo<*>>()
 
     /** Takvim sekmesinin deposu: ilk istendiğinde kurulur, sonra gözlemciden ve yaşam döngüsünden pay alır. */

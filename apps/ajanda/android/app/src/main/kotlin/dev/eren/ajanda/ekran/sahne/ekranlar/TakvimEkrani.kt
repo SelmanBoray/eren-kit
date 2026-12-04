@@ -466,6 +466,7 @@ private fun TakvimKarti(k: BugunKaydi, h: BugunHareketleri, onKayit: (BugunKaydi
         modifier = modifier.ayrintiyaBagli(k.paylasimKimligi, sekil),
         bitti = k.hal == LevhaHali.BITTI,
         isaret = if (k.gecti && k.hal == LevhaHali.ACIK) "Geçti" else null,
+        elNotu = k.elNotu(if (k.gecti && k.hal == LevhaHali.ACIK) "Geçti" else null),
         yikama = h.yikama[k.anahtar] ?: 0f,
         patlama = h.patlama[k.anahtar] ?: 0f,
         kilitli = kilitli,

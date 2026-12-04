@@ -92,11 +92,29 @@ fun EzberKatmanCizimi(
     // Plan fişleri (Z5): kapı fiş veriyorsa ve çağıran kendi fiş yuvasını vermediyse.
     val fd = kapi.fisler?.let { fk -> remember(kapi) { PlanFisDenetleyici(fk, kapi.okumaBaglami, kapsam, d.tost) } }
     if (fd != null) LaunchedEffect(fd) { fd.oku() }
+    // Kendiliğinden ekleme (Z7): "Son eklenenler", anahtar ve geri almanın sorusu. Durum okunurken eski servisin retleri
+    // fişe döner: fişler ardından yeniden okunur. Fiş "Ekle"si ölçümü ilerletir: bölüm yeniden okunur.
+    val od = kapi.otomatik?.let { ok -> remember(kapi) { OtomatikDenetleyici(ok, kapi.okumaBaglami, kapsam, d.tost) } }
+    if (od != null) {
+        LaunchedEffect(od) {
+            fd?.degisti = od::tazele
+            od.yukle()
+            fd?.oku()
+        }
+    }
+    // Ölçüm satırı otomatik bölüm varken onun altında (EZBER.md §8.4), yoksa fişlerin altında.
+    val olcumFiste = od == null
     // Fiş de ölçüm satırı da yoksa yuva boş kalır: boş bölümün yeri (40 dp) de çizilmez (EZBER.md §8.2).
-    val yuva = if (fd != null && yuvalar.fisler == null && planFisleriGorunur(fd.fisler, fd.olcum)) {
-        yuvalar.copy(fisler = { PlanFisleriBolumu(fd) })
+    var yuva = if (fd != null && yuvalar.fisler == null && planFisleriGorunur(fd.fisler, fd.olcum, olcumFiste)) {
+        yuvalar.copy(fisler = { PlanFisleriBolumu(fd, olcumFiste) })
     } else {
         yuvalar
+    }
+    if (od != null && yuva.sonEklenenler == null && sonEklenenlerGorunur(od.eklenenler, od.durum, od.duyuru)) {
+        yuva = yuva.copy(sonEklenenler = { SonEklenenlerBolumu(od) })
+    }
+    if (od != null && yuva.ayarlar == null && od.durum != null) {
+        yuva = yuva.copy(ayarlar = { OtomatikAnahtarSatiri(od) })
     }
     DurumCubugu(acik)
 
@@ -142,7 +160,10 @@ fun EzberKatmanCizimi(
             yuvalar = yuva,
         )
     }
-    if (acik) EzberPenceresiniCiz(d)
+    if (acik) {
+        EzberPenceresiniCiz(d)
+        if (od != null) OtomatikSoruPenceresi(od)
+    }
 }
 
 /** Açıkken durum çubuğu simgeleri kâğıda göre; kapanınca (ya da katman giderken) önceki hâl. */

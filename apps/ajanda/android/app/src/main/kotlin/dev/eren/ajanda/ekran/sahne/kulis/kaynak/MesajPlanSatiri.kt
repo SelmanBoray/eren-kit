@@ -44,10 +44,11 @@ import dev.eren.ajanda.gozlem.Kaynak
 
 /**
  * Satırın gördüğü. [izin]: bildirim erişimi var; [bekleyen]: Ezber'de bekleyen fiş; okunamadıysa `null`;
- * [dislanan]: mesajları okunmayan uygulama sayısı.
+ * [dislanan]: mesajları okunmayan uygulama sayısı; [servisGuncelDegil]: otomatik ekleme açık ama bağlı PC servisi
+ * `bildirim` yolunu bilmiyor, planlar fiş olarak sunuluyor (EZBER.md §4.7).
  */
 @Immutable
-data class MesajPlanDurumu(val izin: Boolean, val acik: Boolean, val bekleyen: Int?, val dislanan: Int = 0)
+data class MesajPlanDurumu(val izin: Boolean, val acik: Boolean, val bekleyen: Int?, val dislanan: Int = 0, val servisGuncelDegil: Boolean = false)
 
 /** Dışlama listesinin bir satırı. [ad]: uygulamanın görünen adı; bilinmiyorsa `null` (paket adı gösterilir). */
 @Immutable
@@ -72,6 +73,9 @@ object MesajPlanMetni {
     const val IZIN_GEREKLI = "Önce bildirim erişimi gerekiyor; izni “Bildirimler” satırından verirsin."
     const val KAPALI = "Kapalı; mesajların okunmuyor."
     const val KAPANINCA = "Kapatınca bekleyen öneriler ve ölçüm silinir; eklediğin kayıtlar kalır."
+
+    /** EZBER.md §4.7: eski servis `bildirim` yolunu bilmiyor; kendiliğinden ekleme fiş kipine düştü. */
+    const val SERVIS_ESKI = dev.eren.ajanda.gozlem.OtomatikMetni.SERVIS_ESKI + "."
     const val BILGI =
         "Mesajlaşma bildirimlerini telefonda okuyup plan arayacağım. Metin saklanmaz ve telefondan çıkmaz; bulduğum planı konuşmanın adıyla öneri olarak gösteririm, sen eklersen ajandana girer."
     const val AC = "Aç"
@@ -103,6 +107,7 @@ object MesajPlanMetni {
         acik = d.izin && d.acik,
         durum = when {
             !d.izin -> IZIN_GEREKLI
+            d.acik && d.servisGuncelDegil -> acik(d.bekleyen) + " " + SERVIS_ESKI + " " + KAPANINCA
             d.acik -> acik(d.bekleyen) + " " + KAPANINCA
             else -> KAPALI
         },

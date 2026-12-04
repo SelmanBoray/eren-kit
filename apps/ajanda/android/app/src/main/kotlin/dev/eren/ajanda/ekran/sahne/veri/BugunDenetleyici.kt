@@ -444,7 +444,7 @@ class BugunDenetleyici(private val c: CekirdekYuzu, private val saat: () -> Zone
         gonderim: Liste.Gonderim,
         durumMetni: String?,
         iptal: Boolean = false,
-    ): BugunKaydi = KayitKurucu.kur(g, anahtar, zaman, hal, gecti, ornekTarihi, gonderim, durumMetni, iptal)
+    ): BugunKaydi = KayitKurucu.kur(g, anahtar, zaman, hal, gecti, ornekTarihi, gonderim, durumMetni, iptal, saat().toInstant().toEpochMilli())
 
     // ---------------------------------------------------------------------------------------------
     // İşlemler: çekirdek önce yerelde uygular; ekran gözlemciyle yenilenir.

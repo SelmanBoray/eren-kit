@@ -51,7 +51,15 @@ data class BugunKaydi(
      * telefonda bekliyor, servis güncellenince eşitlenecek.
      */
     val ertelenen: Boolean = false,
+    /**
+     * Kendiliğinden eklendi ve "bildirimden" Kalam notu hâlâ geçerli ([KokenNotu.kartta]: dokunulmamış, 7 günden genç).
+     * Kartta yalnız durum işareti ("Geçti") yoksa görünür.
+     */
+    val bildirimden: Boolean = false,
 ) {
+    /** Kartın Kalam notu: "bildirimden"; durum işareti varsa ([isaret] dolu) not yok (kart başına tek not). */
+    fun elNotu(isaret: String?): String? = if (bildirimden && isaret == null) KokenNotu.NOT else null
+
     /** [ornekTarihi]'nin günü (ayrıntı hedefi bununla açılır: `Hedef.Ayrinti(kayitId, ornekGunu)`). */
     val ornekGunu: LocalDate? get() = ornekTarihi?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
 
@@ -268,6 +276,7 @@ object Gorunus {
         if (k.gecti) append(", saati geçti")
         if (k.tekrar) append(", tekrarlıyor")
         if (k.asistan) append(", asistan ekledi")
+        if (k.bildirimden) append(", ").append(KokenNotu.OKUNUS)
         if (k.ekSayisi > 0) append(", ").append(k.ekSayisi).append(" fotoğraf eki")
         k.bekleyen?.let { append(", ").append(it) }
         if (k.ertelenen) append(", ").append(ERTELENEN_OKUNUSU)

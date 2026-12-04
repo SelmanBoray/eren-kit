@@ -27,6 +27,8 @@ class DepoOrtami internal constructor(
     val bitenleriGizle: () -> Boolean,
     /** Seçimi değiştirir (Bugün deposu yazar, kalıcıdır ve bütün kardeşlere dağıtır). */
     val bitenleriGizleDegistir: (Boolean) -> Unit,
+    /** Ayrıntı'daki Köken satırının "Geri al"ı (EZBER.md §4.6); `null`: satır geri almayı sunmaz. */
+    val kokenGeriAlma: KokenGeriAlma? = null,
 ) {
     /**
      * [is_]'i arka iş parçacığında çalıştırır; hata tost olur. İş parçacığı işi reddederse (kapanıyor) iş hiç

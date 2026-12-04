@@ -741,6 +741,18 @@ Bölüm başlıkları `etiket` 600 `kursun` (`DEFTER.md` §4.3). Boş bölüm ba
 "geri alındı". Bölümün altında ölçüm satırı (§4.4): "Otomatik ekleme ölçülüyor: 20 plandan 12'si" ya da "Otomatik
 ekleme açık · son 30 günde {n} plan, {k}'si geri alındı".
 
+Teslim edilen (Z7 ekran; `ekran/sahne/ezber/SonEklenenler.kt`): ölçüm satırı yalnız burada (fişlerin altından taşındı);
+durmuş ya da kapalı kipte satır yok. Bölüm "Mesajlardaki planlar" kapalıyken hiç yok; satırı, ölçüm satırı ve duyurusu
+yoksa da yok. Kapı açılınca bir kezlik cümle (§4.4) bölümün başında Kalam not kâğıdıdır ("Tamam"); okunur okunmaz
+gösterildi sayılır. Kendini durdurmanın cümlesi anahtarın altında kalıcıdır. Geri almada kullanıcı kaydı değiştirmişse
+onay penceresi: "Plan kaldırılsın mı?" / "Bu planı değiştirmiştin. Yine de kaldırayım mı?" / "Vazgeç" · "Kaldır".
+"Otomatik ekleme" anahtarı yalnız "Ezberin ayarları"ndadır (§8.2.7): yalnız kip açıkken açık; ölçülürken açmak kapıyı
+atlar, durmuşken açmak yeniden açar; altındaki cümle dört kipi söyler, açıkken eski serviste §4.7'nin cümlesini.
+Yazı ölçeği ≥ 1.5'te satırın sütunları alt alta iner. Kart notu ve Köken satırı kayıttan karar verir (`bildirim` yolu,
+`elle_alanlar` boş, `olusturma_ms` 7 günden genç; eklenenler defteri okunmaz): "Kulis geçmişini sil"den sonra da kalır.
+Boyalı kartta not takımın yazı rengindedir (`kursun` boyalı zeminde 4.5:1'i tutmaz). Ayrıntı'da Köken satırı "Ekleyen"in
+yerini alır ("Bir mesaj bildiriminden kendiliğinden ekledim.", "Geri al"); geri alınca ayrıntı kapanır, tost "Geri aldım: …".
+
 ### 8.5 Öğrendiklerim
 
 - Madde satırı (`CizgiliSayfa`): cümle Ysabeau `govde` `murekkep`, altında `kucuk` `kursun` dayanak ("6 haftanın
@@ -773,6 +785,10 @@ ekleme açık · son 30 günde {n} plan, {k}'si geri alındı".
   dili; Sahne'nin `ekranlar/IzinAni.kt`'si geri almada eski görünüşüne döndü, örnek alınmaz): Kalam 20 sp tek not ve iki düğme. Yerler: "Nerelerde zaman geçirdiğini öğrenmem için konumuna, uygulama
   kapalıyken de, bakmam gerekiyor. Konumun bu telefondan çıkmaz." / "Devam" · "Şimdi değil". Planlar: §4.8'in
   cümlesi / "Aç" · "Şimdi değil".
+- Teslim edilen (Z7 ekran): otomatik ekleme açıkken bağlı servis `bildirim` yolunu bilmiyorsa "Mesajlardaki planlar"
+  satırının durumu "Açık; … PC servisi güncel değil; planlar şimdilik onayına sunuluyor. Kapatınca …" der (§4.7).
+  Satırın açıklaması ve bilgilendirmesi henüz "öneri olarak gösteririm" der (ölçülürken doğru; tablodaki "eklerim"
+  cümlesine geçiş açık iş).
 - "Kulis geçmişini sil" onayına eklenen satırlar (hepsi işaretli gelir): "Konum geçmişi", "Bildirim sayıları",
   "Site ve arama geçmişi", "Eren'e giden özetler ve notlar (PC'de)".
 

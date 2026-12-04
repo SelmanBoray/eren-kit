@@ -122,6 +122,9 @@ import dev.eren.ajanda.ekran.sahne.veri.AyrintiModeli
 import dev.eren.ajanda.ekran.sahne.veri.AyrintiOzeti
 import dev.eren.ajanda.ekran.sahne.veri.BugunKaydi
 import dev.eren.ajanda.ekran.sahne.veri.Gorunus
+import dev.eren.ajanda.ekran.sahne.veri.KokenNotu
+import dev.eren.ajanda.gozlem.GeriAlmaDurumu
+import dev.eren.ajanda.gozlem.OtomatikMetni
 import dev.eren.ajanda.ekran.sahne.veri.LevhaHali
 import dev.eren.ajanda.ekran.sahne.veri.paylasimKimligi
 import kotlinx.coroutines.CoroutineScope
@@ -234,6 +237,26 @@ fun AyrintiEkrani(
         kapat()
     }
 
+    // Köken satırının "Geri al"ı (EZBER.md §4.6): geri alınınca ayrıntı kapanır (kayıt silindi, tost söyler);
+    // kullanıcı kaydı değiştirmişse önce sorulur ve onaylanınca zorla geri alınır.
+    var kokenSor by remember(kayitId, ornekMetni) { mutableStateOf(false) }
+    val kokenGeriAl: (Boolean) -> Unit = geri@{ zorla ->
+        val d = depo ?: return@geri
+        if (kapaniyor || mesgul) return@geri
+        mesgul = true
+        d.kokenGeriAl(kayitId, zorla) { durum ->
+            mesgul = false
+            when (durum) {
+                GeriAlmaDurumu.DEGISTIRILMIS -> kokenSor = true
+                GeriAlmaDurumu.GERI_ALINDI -> {
+                    kapaniyor = true
+                    kapat()
+                }
+                else -> Unit
+            }
+        }
+    }
+
     val onEylem: (AyrintiEylemi) -> Unit = eylem@{ e ->
         if (e == AyrintiEylemi.DUZENLE) {
             onDuzenle(kayitId)
@@ -289,6 +312,12 @@ fun AyrintiEkrani(
         onFotografEkle = onFotografEkle,
         onErtelenenAt = onErtelenenAt,
         tost = tost,
+        onKokenGeriAl = if (depo?.kokenGeriAlinabilir == true) ({ kokenGeriAl(false) }) else null,
+        kokenSor = kokenSor,
+        onKokenSoru = { kaldir ->
+            kokenSor = false
+            if (kaldir) kokenGeriAl(true)
+        },
     )
 }
 
@@ -436,6 +465,9 @@ internal fun AyrintiSahnesi(
     onFotografEkle: () -> Unit = {},
     onErtelenenAt: () -> Unit = {},
     tost: TostDurumu = remember { TostDurumu() },
+    onKokenGeriAl: (() -> Unit)? = null,
+    kokenSor: Boolean = false,
+    onKokenSoru: (kaldir: Boolean) -> Unit = {},
 ) {
     val hareket = Sahne.hareket
     val renk = Sahne.renk
@@ -497,7 +529,10 @@ internal fun AyrintiSahnesi(
         }
         val sonBloklar: List<Blok> = buildList {
             if (model.durum == AyrintiDurumu.HAZIR) {
-                model.ekleyen?.let { k -> add(Blok("ekleyen") { m -> EkleyenBolumu(k, model.bekleyen, m) }) }
+                model.ekleyen?.let { k ->
+                    val geriAl = onKokenGeriAl?.takeIf { k.koken && !model.silindi && !model.taslak && !kilitli }
+                    add(Blok("ekleyen") { m -> EkleyenBolumu(k, model.bekleyen, m, geriAl) })
+                }
                 if (!model.taslak && !model.silindi) add(Blok("gecmis") { m -> GecmisBolumu(model.gecmis, onGecmis, m) })
                 if (onIptal != null || onSil != null) add(Blok("ikincil") { m -> IkincilEylemler(model, onIptal, onSil, m) })
             }
@@ -657,6 +692,16 @@ internal fun AyrintiSahnesi(
             evet = "At",
             onEvet = { retAtSor = null; onRetAt(id) },
             onHayir = { retAtSor = null },
+        )
+    }
+    if (kokenSor) {
+        // EZBER.md §4.6 adım 4: kullanıcı kaydı değiştirdiyse geri alma önce sorar.
+        Onay(
+            baslik = KokenNotu.SORU_BASLIK,
+            metin = OtomatikMetni.DEGISTIRMISTIN,
+            evet = KokenNotu.KALDIR,
+            onEvet = { onKokenSoru(true) },
+            onHayir = { onKokenSoru(false) },
         )
     }
     if (ertelenenSor) {

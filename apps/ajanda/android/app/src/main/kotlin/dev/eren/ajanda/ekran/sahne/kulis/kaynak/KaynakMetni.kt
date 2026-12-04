@@ -67,8 +67,10 @@ object KaynakMetni {
 
     /**
      * "Mesajlardaki planlar" açıkken bildirim kaynağıyla silinen tablolar (`MesajPlanDefteri.VERI_TABLOLARI`): fişler,
-     * yanıt bekleyen teklifler, kararlar, ölçüm sayacı, işlenmiş iletilerin parmak izleri ve onların tuzu. Ayar
-     * (anahtar, dışlanan uygulamalar) kalır.
+     * yanıt bekleyen teklifler, kararlar, ölçüm sayacı, işlenmiş iletilerin parmak izleri ve onların tuzu; Z7'den beri
+     * otomatik kipin hâli (kapının açılışı, kendini durdurma, bekleyen duyuru) ve kendiliğinden eklenenlerin defteri
+     * ("Son eklenenler"; ajandadaki kayıtların kendisi kalır). Ayar (anahtar, otomatik ekleme seçimi, dışlanan
+     * uygulamalar) kalır. Görünen cümle bu son iki tabloyu ayrıca saymaz ("Ekle ve Değil kararların" içinde kalır).
      */
     const val SILINECEKLER_PLAN_PARCASI =
         "mesajlardan çıkan öneriler, yanıt bekleyen planlar, Ekle ve Değil kararların, ölçüm sayacı ve okunan iletilerin parmak izleri"

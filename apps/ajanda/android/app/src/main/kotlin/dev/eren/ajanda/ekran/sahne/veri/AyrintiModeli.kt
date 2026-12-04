@@ -64,9 +64,12 @@ data class AyrintiBaglantisi(
     val okunus: String get() = listOfNotNull(ad, tur.ad.lowercase(TR), alan?.takeIf { it != ad }).joinToString(", ")
 }
 
-/** Kaydın kaynağı (eski ayrıntıdaki "kaynak kartı"; PC oturumu, asistan, elle) ve alıntısı. */
+/**
+ * Kaydın kaynağı (eski ayrıntıdaki "kaynak kartı"; PC oturumu, asistan, elle) ve alıntısı. [koken]: mesaj bildiriminden
+ * kendiliğinden eklendi (EZBER.md §4.6): bölüm "Köken" adını alır ve silinmemiş kayıtta "Geri al" sunar.
+ */
 @Immutable
-data class AyrintiEkleyen(val metin: String, val alinti: String?, val eklendi: String, val otomatik: Boolean)
+data class AyrintiEkleyen(val metin: String, val alinti: String?, val eklendi: String, val otomatik: Boolean, val koken: Boolean = false)
 
 /** Ret listesinde bu kayda ait girdi: PC'ye gönderilemeyen değişiklik. */
 @Immutable
@@ -259,10 +262,11 @@ internal object AyrintiKurucu {
             varisPenceresi = v3.varis?.pencere?.let { "${it.bas}–${it.bit} arası" },
             bolge = v3.bolge?.trim()?.takeIf { it.isNotEmpty() },
             ekleyen = AyrintiEkleyen(
-                metin = Liste.kaynakMetni(k.kaynak),
+                metin = if (KokenNotu.bildirimden(k.kaynak)) KokenNotu.METIN else Liste.kaynakMetni(k.kaynak),
                 alinti = k.kaynak.alinti?.trim()?.takeIf { it.isNotEmpty() },
                 eklendi = "Eklendi: " + EkranMetinleri.goreliAn(k.olusturmaMs, simdi.toInstant().toEpochMilli(), simdi.zone),
                 otomatik = Liste.otomatikMi(k.kaynak),
+                koken = KokenNotu.bildirimden(k.kaynak),
             ),
             retler = retler.filter { it.kayitId == k.kayitId }.map { r ->
                 AyrintiReti(

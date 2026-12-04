@@ -38,6 +38,8 @@ class EzberKapisi(
     val saat: () -> ZonedDateTime = { ZonedDateTime.now() },
     /** Plan fişleri (EZBER.md §8.3, Z5); `null`: fiş bölümü yok (testler, önizleme). */
     val fisler: PlanFisKapisi? = null,
+    /** Kendiliğinden ekleme (EZBER.md §8.4, Z7): "Son eklenenler" ve anahtar; `null`: ikisi de yok. */
+    val otomatik: OtomatikKapisi? = null,
 ) {
     private val kilit = Any()
     private var okumaNo = 0L
@@ -86,7 +88,10 @@ class EzberKapisi(
 
         /** Uygulamanın kapısı: süreç başına tek motor ([Ezber.motor]), okuma `Dispatchers.IO`, hesap `Ezber.yurutucu`. */
         fun android(context: Context): EzberKapisi =
-            EzberKapisi(Ezber.motor(context), Dispatchers.IO, Ezber.yurutucu.asCoroutineDispatcher(), fisler = AndroidPlanFisKapisi(context))
+            EzberKapisi(
+                Ezber.motor(context), Dispatchers.IO, Ezber.yurutucu.asCoroutineDispatcher(),
+                fisler = AndroidPlanFisKapisi(context), otomatik = AndroidOtomatikKapisi(context),
+            )
     }
 }
 

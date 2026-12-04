@@ -112,6 +112,8 @@ class SahneEtkinligi : ComponentActivity() {
             },
             bitenleriGizle = tercih.getBoolean("bitenleri_gizle", false),
             bitenleriGizleYaz = { tercih.edit().putBoolean("bitenleri_gizle", it).apply() },
+            // Ayrıntı'daki Köken satırının "Geri al"ı (EZBER.md §4.6): motorun geri alması (ölçüm, kendini durdurma, bildirim).
+            kokenGeriAlma = { id, zorla -> dev.eren.ajanda.gozlem.OtomatikEkleme.geriAl(uygulama, id, zorla) },
         )
 
         /** Yeni kayıt ve düzenleme formunun çekirdek işleri: Bugün'le aynı tek iş parçacığı, tost ve geri alma. */

@@ -59,8 +59,10 @@ import kotlin.coroutines.CoroutineContext
 
 /*
  * Ezber sayfasının plan fişleri (EZBER.md §8.3; Z5 "Bildirimden fiş"). Fiş bir öneridir: "Ekle" kaydı kullanıcının
- * emriyle (`elle`) doğurur, "Değil" fişi kaldırır ve aynı planı 90 gün önermez. Kendiliğinden ekleme yoktur (Z7); yalnız
- * ölçüm kapısının sayacı ilerler.
+ * emriyle (`elle`) doğurur, "Değil" fişi kaldırır ve aynı planı 90 gün önermez. Kesin planın kendiliğinden eklenmesi
+ * (Z7) motordadır (`gozlem/KendiligindenEkleme.kt`); ekranı "Son eklenenler" ve "Otomatik ekleme" anahtarıdır
+ * ([SonEklenenlerBolumu], [OtomatikAnahtarSatiri]). Fiş "Ekle"si ölçüm kapısının sayacını ilerletir; ölçüm satırı
+ * otomatik bölüm varken orada çizilir ([PlanFisleriBolumu]'nun `olcumuGoster`'i).
  */
 
 /** Fişlerin motora açılan kapısı. Yöntemler eşzamanlıdır (dosya ve çekirdek): okuma bağlamında çağrılır. */
@@ -190,6 +192,9 @@ class PlanFisDenetleyici(
         private set
     var hepsi by mutableStateOf(false)
     val secimler = mutableStateMapOf<String, LocalDateTime>()
+
+    /** Her eylemden ve okumadan sonra (ana iş parçacığında): "Ekle" ölçümü ilerletir, otomatik bölüm yeniden okur. */
+    var degisti: () -> Unit = {}
     private val sira = Mutex()
 
     fun oku() = is_ {}
@@ -217,6 +222,7 @@ class PlanFisDenetleyici(
                     olcum = o
                 }
                 if (oldu) sonra() else hata()
+                degisti()
             }
         }
     }
@@ -226,13 +232,20 @@ class PlanFisDenetleyici(
 const val FIS_EN_COK = 3
 const val PLAN_FISI_ETIKETI = "plan_fisi"
 
-/** Bölümün çizecek bir şeyi var mı: fiş ya da ölçüm satırı. Yoksa sayfa yuvayı hiç vermez (boş bölümün yeri de yok). */
-fun planFisleriGorunur(fisler: List<PlanFisi>, olcum: PlanOlcumu): Boolean = fisler.isNotEmpty() || PlanFisMetni.olcum(olcum) != null
+/**
+ * Bölümün çizecek bir şeyi var mı: fiş ya da ([olcumuGoster] ise) ölçüm satırı. Yoksa sayfa yuvayı hiç vermez (boş
+ * bölümün yeri de yok).
+ */
+fun planFisleriGorunur(fisler: List<PlanFisi>, olcum: PlanOlcumu, olcumuGoster: Boolean = true): Boolean =
+    fisler.isNotEmpty() || (olcumuGoster && PlanFisMetni.olcum(olcum) != null)
 
-/** Bölüm: başlık, fişler, "Tümü", ölçüm satırı. Fiş ve ölçüm yoksa hiçbir şey çizmez. */
+/**
+ * Bölüm: başlık, fişler, "Tümü", ölçüm satırı. Fiş ve ölçüm yoksa hiçbir şey çizmez. [olcumuGoster] yanlışsa ölçüm
+ * satırı burada değil "Son eklenenler"in altında çizilir (EZBER.md §8.4; Z7).
+ */
 @Composable
-fun PlanFisleriBolumu(d: PlanFisDenetleyici) {
-    PlanFisleriCizimi(d.fisler, d.olcum, d.secimler, d.hepsi, { d.hepsi = true }, d::sec, d::ekle, d::degil)
+fun PlanFisleriBolumu(d: PlanFisDenetleyici, olcumuGoster: Boolean = true) {
+    PlanFisleriCizimi(d.fisler, if (olcumuGoster) d.olcum else PlanOlcumu(0, 0), d.secimler, d.hepsi, { d.hepsi = true }, d::sec, d::ekle, d::degil)
 }
 
 @Composable

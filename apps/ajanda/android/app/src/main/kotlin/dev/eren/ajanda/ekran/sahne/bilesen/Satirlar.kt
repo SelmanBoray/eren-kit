@@ -54,6 +54,7 @@ fun KompaktSatir(
     isaret: String? = null,
     kilitli: Boolean = false,
     cekilebilir: Boolean = onTamamla != null,
+    elNotu: String? = null,
     aciklama: String? = null,
     erisim: (SemanticsPropertyReceiver.() -> Unit)? = null,
 ) {
@@ -93,10 +94,11 @@ fun KompaktSatir(
                     renk = if (tamam) renkler.soluk else renkler.murekkep,
                     satirSiniri = 2,
                 )
-                if (alt != null || isaret != null) {
+                if (alt != null || isaret != null || elNotu != null) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (alt != null) Metin(alt, stil = Sahne.yazi.levhaAlt, renk = renkler.soluk, satirSiniri = 1, modifier = Modifier.weight(1f, fill = false))
-                        if (isaret != null) Isaret(isaret, renkler.murekkep)
+                        // Kart başına tek not: durum işareti varsa Kalam notu çizilmez.
+                        if (isaret != null) Isaret(isaret, renkler.murekkep) else if (elNotu != null) ElNotu(elNotu, renkler.soluk)
                     }
                 }
             }

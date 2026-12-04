@@ -263,6 +263,7 @@ class TakvimSahneDenetleyici(private val c: CekirdekYuzu, private val saat: () -
             gonderim = gonderim,
             durumMetni = KayitKurucu.durumMetni(o.durum),
             iptal = o.durum == KayitDurumu.IPTAL,
+            simdiMs = simdi.toInstant().toEpochMilli(),
         )
         // Tekrarlı kaydın örnek tarihi yoksa (olmamalı: takvim örnekleri tarihli) seri korunur.
         return if (kayit.tekrar && kayit.ornekTarihi == null) kayit.copy(tamamlanabilir = false) else kayit

@@ -15,6 +15,8 @@ import dev.eren.ajanda.ekran.GeriAlma
 import dev.eren.ajanda.ekran.IslemSonucu
 import dev.eren.ajanda.ekran.KayitFormu
 import dev.eren.ajanda.ekran.Liste
+import dev.eren.ajanda.gozlem.GeriAlmaDurumu
+import dev.eren.ajanda.gozlem.OtomatikMetni
 import java.time.LocalDate
 import java.time.ZonedDateTime
 
@@ -246,6 +248,38 @@ class AyrintiDeposu internal constructor(ortam: DepoOrtami) :
     /** Ret listesindeki girdiyi atar (geri alınamaz; ekran önce sorar). */
     fun retAt(islemId: String, bitince: () -> Unit = {}) =
         islem(bitince, Degisim(emptyList(), false, true, false, false, emptyList())) { AyrintiIslemleri.retAt(c, islemId) }
+
+    /** Köken satırı "Geri al" sunabilir mi (uygulamada evet; testte ve önizlemede kapı verilmezse hayır). */
+    val kokenGeriAlinabilir: Boolean get() = ortam.kokenGeriAlma != null
+
+    /**
+     * Kendiliğinden eklenen planı geri alır (EZBER.md §4.6 adım 4; [KokenGeriAlma]). [zorla] yanlışken kullanıcı kaydı
+     * değiştirmişse hiçbir şey yapılmaz, [sonuc] [GeriAlmaDurumu.DEGISTIRILMIS] alır (ekran sorar, onaylanınca [zorla] ile
+     * yeniden çağırır). Geri alınınca tost "Geri aldım: …" (kip kendini durdurduysa onun cümlesi); geri yükleme tostu
+     * yok: geri alınan plan "Silinenler"den döner. [sonuc] ana iş parçacığında (`null`: hata, tostu çıktı).
+     */
+    fun kokenGeriAl(kayitId: String, zorla: Boolean, sonuc: (GeriAlmaDurumu?) -> Unit = {}) {
+        val g = ortam.kokenGeriAlma ?: return
+        ortam.arkada(reddedilirse = { ortam.anaya { sonuc(null) } }) {
+            val s = try {
+                g.geriAl(kayitId, zorla)
+            } catch (e: Exception) {
+                ortam.tost.goster(KokenNotu.GERI_ALINAMADI, null, hata = true)
+                ortam.anaya { sonuc(null) }
+                return@arkada
+            }
+            when (s.durum) {
+                GeriAlmaDurumu.GERI_ALINDI -> {
+                    runCatching { degisiklik(etki(kayitId)) }
+                    yayinla()
+                    ortam.tost.goster(if (s.kendiniDurdurdu) OtomatikMetni.DURDU else KokenNotu.geriAlindi(s.baslik), null)
+                }
+                GeriAlmaDurumu.ZATEN_YOK, GeriAlmaDurumu.BIZIM_DEGIL -> ortam.tost.goster(KokenNotu.ZATEN_YOK, null)
+                GeriAlmaDurumu.DEGISTIRILMIS -> Unit
+            }
+            ortam.anaya { sonuc(s.durum) }
+        }
+    }
 
     /** Değişiklik geçmişini ([onceRev]: daha eskisini) ister; yanıt gözlemciyle gelir. */
     fun gecmisIste(onceRev: Long? = null) = arkada {

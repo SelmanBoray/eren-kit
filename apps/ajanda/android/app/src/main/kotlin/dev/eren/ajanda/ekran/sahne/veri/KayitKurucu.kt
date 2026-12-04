@@ -35,6 +35,8 @@ internal object KayitKurucu {
         gonderim: Liste.Gonderim,
         durumMetni: String?,
         iptal: Boolean = false,
+        /** Verilirse "bildirimden" notu hesaplanır ([KokenNotu.kartta]); `null`: not yok (ayrıntı kapağı). */
+        simdiMs: Long? = null,
     ): BugunKaydi {
         val k = g.kayit
         val v3 = k.v3
@@ -55,10 +57,12 @@ internal object KayitKurucu {
             ornekTarihi = ornekTarihi,
             bekleyen = bekleyen,
             tekrar = k.tekrar != null,
-            asistan = Liste.otomatikMi(k.kaynak),
+            // Bildirimden doğan kayıt asistanın değil: okunuşu "bildirimden eklendi" der.
+            asistan = Liste.otomatikMi(k.kaynak) && !KokenNotu.bildirimden(k.kaynak),
             iptal = iptal,
             ekSayisi = ekSayisi,
             ertelenen = g.ertelenen,
+            bildirimden = simdiMs != null && hal == LevhaHali.ACIK && KokenNotu.kartta(k, simdiMs),
         )
         val aciklama = buildString {
             append(k.baslik)

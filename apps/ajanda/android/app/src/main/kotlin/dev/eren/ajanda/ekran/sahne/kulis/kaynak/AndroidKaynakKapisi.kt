@@ -197,7 +197,12 @@ internal class AndroidKaynakKapisi(
         val izin = Gozlem.motor(u).kaynaklar().firstOrNull { it.kaynak == Kaynak.BILDIRIM }?.izin == dev.eren.ajanda.gozlem.IzinDurumu.VAR
         val defter = dev.eren.ajanda.gozlem.MesajPlanDefteri(Gozlem.motor(u).depo)
         val acik = defter.acikMi()
-        MesajPlanDurumu(izin, acik, if (acik) runCatching { defter.fisler(System.currentTimeMillis()).size }.getOrNull() else null, defter.dislanan().size)
+        // Kip açıkken çekirdeğe servisin `bildirim` yolunu bilip bilmediği sorulur (EZBER.md §4.7); okunamazsa söylenmez.
+        val eski = acik && runCatching { dev.eren.ajanda.gozlem.OtomatikEkleme.durum(u).servisGuncelDegil }.getOrDefault(false)
+        MesajPlanDurumu(
+            izin, acik, if (acik) runCatching { defter.fisler(System.currentTimeMillis()).size }.getOrNull() else null, defter.dislanan().size,
+            servisGuncelDegil = eski,
+        )
     }
 
     override suspend fun planAc(acik: Boolean) {

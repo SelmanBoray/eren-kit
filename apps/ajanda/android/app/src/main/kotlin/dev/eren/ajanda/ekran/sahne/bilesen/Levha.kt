@@ -24,6 +24,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.Paint
@@ -102,6 +103,8 @@ typealias LevhaCizimYuvasi = @Composable BoxScope.(LevhaCizimi) -> Unit
  *   [boyama] 0'dan 1'e sürülür.
  * - [bitti]: renkleri solar (takvim ve tarihsizlerde; Bugün'de biten levha hap'a dönüşür).
  * - [isaret]: başlığın üstünde küçük çerçeveli işaret ("Geçti"); renk taşımaz, solmaz.
+ * - [elNotu]: başlığın üstünde Kalam kenar notu ("bildirimden", EZBER.md §4.6); kart başına tek not: [isaret] varsa
+ *   çizilmez. Okunuşu [aciklama] taşır.
  * - [yikama]: tamamlama hareketinin yıkama bandı (0..1; §5.2). 0 ve 1'de görünmez.
  * - [patlama]: çizimdeki köpüklerin tamamlanma patlaması (0..1; §5.2); köpüksüz çizimde etkisiz.
  * - [kilitli]: hareket sürerken dokunmaya kapalı (§5.2 [A]).
@@ -127,6 +130,7 @@ fun Levha(
     taslak: Boolean = false,
     bitti: Boolean = false,
     isaret: String? = null,
+    elNotu: String? = null,
     boyama: Boyama = if (taslak) Boyama.KARAKALEM else Boyama.BOYALI,
     yikama: Float = 0f,
     patlama: Float = 0f,
@@ -208,7 +212,11 @@ fun Levha(
                     .then(ic),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                if (isaret != null) Isaret(isaret, yaziRengi, Modifier.padding(bottom = 4.dp))
+                if (isaret != null) {
+                    Isaret(isaret, yaziRengi, Modifier.padding(bottom = 4.dp))
+                } else if (elNotu != null) {
+                    ElNotu(elNotu, yaziRengi)
+                }
                 Metin(baslik, stil = stil, satirSiniri = 3)
                 if (altSatir != null) {
                     // Tam opak: levha takımlarının hepsi tam opaklıkta ≥ 4.5:1 (SAHNE.md §10.1); %88'de domates 4.28'e düşer.
@@ -260,6 +268,22 @@ fun Levha(
     cizim = figur?.let { f -> { d: LevhaCizimi -> LevhaFiguru(f, d.takim, d.boyama, Modifier.fillMaxSize()) } },
     modifier = modifier, kayitId = kayitId, taslak = taslak, bitti = bitti, kose = kose,
 )
+
+/**
+ * Kartın Kalam kenar notu ("bildirimden"; EZBER.md §4.6, `DEFTER.md` §3.2): kalemle düşülmüş gibi −3° eğik. Rengi
+ * çizildiği yüzeyin yazı rengi (boyalı levhada takımın yazısı: `kursun` boyalı zeminde 4.5:1'i tutmaz). Dekoratif okunuş
+ * kartın açıklamasındadır.
+ */
+@Composable
+fun ElNotu(yazi: String, renk: Color, modifier: Modifier = Modifier) {
+    Metin(
+        yazi,
+        stil = Sahne.kulisYazi.elNotuKucuk,
+        renk = renk,
+        satirSiniri = 1,
+        modifier = modifier.graphicsLayer { rotationZ = -3f; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f) },
+    )
+}
 
 /** Levha üstündeki küçük çerçeveli işaret ("Geçti"). Rengi levhanın yazı rengi; anlamı metinde. */
 @Composable

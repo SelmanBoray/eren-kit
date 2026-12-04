@@ -42,6 +42,8 @@ import dev.eren.ajanda.ekran.sahne.tema.Simgeler
 import dev.eren.ajanda.ekran.sahne.tema.YaziRengi
 import dev.eren.ajanda.ekran.sahne.veri.AyrintiBaglantisi
 import dev.eren.ajanda.ekran.sahne.veri.AyrintiEkleyen
+import dev.eren.ajanda.ekran.sahne.veri.KokenNotu
+import androidx.compose.ui.platform.testTag
 import dev.eren.ajanda.ekran.sahne.veri.AyrintiGecmisi
 import dev.eren.ajanda.ekran.sahne.veri.AyrintiModeli
 import dev.eren.ajanda.ekran.sahne.veri.AyrintiReti
@@ -196,11 +198,15 @@ internal fun BosSayfa(yazi: String, modifier: Modifier = Modifier) {
     Metin(yazi, stil = Sahne.yazi.govde, renk = Sahne.renk.soluk, modifier = modifier.padding(vertical = 18.dp))
 }
 
-/** Kaydın kaynağı ("Ekleyen", Tabela'dan): elle, asistan, PC oturumu; alıntı, ekleniş zamanı ve gönderim durumu. */
+/**
+ * Kaydın kaynağı ("Ekleyen", Tabela'dan): elle, asistan, PC oturumu; alıntı, ekleniş zamanı ve gönderim durumu.
+ * Kendiliğinden eklenen planda ([AyrintiEkleyen.koken]) bölüm "Köken" adını alır ve [onGeriAl] verilmişse altında "Geri al"
+ * (EZBER.md §4.6 adım 3–4). Köken satırı kartın "bildirimden" notu düşse de kalır.
+ */
 @Composable
-internal fun EkleyenBolumu(e: AyrintiEkleyen, bekleyen: String?, modifier: Modifier = Modifier) {
-    Column(modifier) {
-        BolumBasligi("Ekleyen")
+internal fun EkleyenBolumu(e: AyrintiEkleyen, bekleyen: String?, modifier: Modifier = Modifier, onGeriAl: (() -> Unit)? = null) {
+    Column(modifier.then(if (e.koken) Modifier.testTag(AYRINTI_KOKEN) else Modifier)) {
+        BolumBasligi(if (e.koken) KokenNotu.BASLIK else "Ekleyen")
         Metin(e.metin, stil = Sahne.yazi.govde)
         e.alinti?.let {
             Row(Modifier.padding(top = 10.dp)) {
@@ -212,8 +218,17 @@ internal fun EkleyenBolumu(e: AyrintiEkleyen, bekleyen: String?, modifier: Modif
             listOfNotNull(e.eklendi, bekleyen).joinToString(" · "),
             stil = Sahne.yazi.kucuk, renk = Sahne.renk.soluk, modifier = Modifier.padding(top = 8.dp),
         )
+        if (e.koken && onGeriAl != null) {
+            Box(Modifier.padding(top = 12.dp)) {
+                HapDugme(KokenNotu.GERI_AL, onClick = onGeriAl, dolu = false, modifier = Modifier.testTag(AYRINTI_KOKEN_GERI_AL))
+            }
+        }
     }
 }
+
+/** Köken satırının ve "Geri al"ının test etiketleri. */
+const val AYRINTI_KOKEN = "ayrinti_koken"
+const val AYRINTI_KOKEN_GERI_AL = "ayrinti_koken_geri_al"
 
 /** Yüzey kartı (ertelenen işaret, ret girdisi): `s-yuz`, köşe 20, solda simge. */
 @Composable

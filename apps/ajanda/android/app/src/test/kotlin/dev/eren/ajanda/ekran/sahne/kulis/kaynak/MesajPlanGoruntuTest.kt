@@ -177,6 +177,28 @@ class MesajPlanGoruntuTest {
         satiriYakala("mesaj_plan_acik_bekleyen_koyu")
     }
 
+    /** EZBER.md §4.7: otomatik ekleme açık ama PC servisi `bildirim` yolunu bilmiyor; satır bunu söyler. */
+    private val servisEski = acikDolu.copy(servisGuncelDegil = true)
+
+    @Test
+    fun servisGuncelDegil() {
+        kaynaklar(SahtePlanKapisi(servisEski))
+        kural.onNodeWithText(
+            "Açık; Ezber'de 2 öneri bekliyor. PC servisi güncel değil; planlar şimdilik onayına sunuluyor. " + MesajPlanMetni.KAPANINCA,
+        ).assertExists()
+        anahtar().assertIsOn()
+        satiriYakala("mesaj_plan_servis_eski")
+        // Kapalı kaynakta söylenmez.
+        assertEquals(MesajPlanMetni.KAPALI, MesajPlanMetni.satir(servisEski.copy(acik = false)).durum)
+    }
+
+    @Config(qualifiers = UZUN_KOYU)
+    @Test
+    fun servisGuncelDegilKoyu() {
+        kaynaklar(SahtePlanKapisi(servisEski), koyu = true)
+        satiriYakala("mesaj_plan_servis_eski_koyu")
+    }
+
     /** Anahtar önce bilgilendirmeyi açar; "Aç" kapıya gider, satır açık olur. */
     @OptIn(ExperimentalRoborazziApi::class)
     @Test
