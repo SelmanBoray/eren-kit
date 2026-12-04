@@ -49,5 +49,7 @@ tasks.withType<Test>().configureEach {
 }
 
 dependencies {
+    // `/vestiyer` istemcisinin WebSocket'i (`:app` ile aynı katalog sürümü; yeni bağımlılık değil).
+    implementation(libs.okhttp)
     testImplementation(libs.junit)
 }
