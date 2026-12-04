@@ -34,6 +34,7 @@ import {
   zamanCekirdegi,
   zamanKurallari,
 } from "./ajanda-zaman.ts";
+import { AJANDA_BILDIRIM_ESKI_OTURUMU, AJANDA_BILDIRIM_YETENEGI, ajandaBildirimIhlalleri } from "./ajanda-bildirim.ts";
 import { type CozumSonucu, semaylaDenetle, surumluCozumle } from "./cozumle.ts";
 import { HataKodu } from "./hatalar.ts";
 import { kanonikJson, sha256Hex, utf8Bayt } from "./kanonik.ts";
@@ -226,14 +227,22 @@ export const OrnekDurumu = z.enum(ORNEK_DURUMLARI);
 /**
  * Kaydın doğduğu (ya da değişikliğin geldiği) yol. Üretenler: `sohbet_araci` (telefondaki sohbetin ana
  * oturumu), `pc_araci` (PC'deki normal Claude Code oturumları, `ajanda-pc.ts`) ve `elle` (ajanda
- * uygulaması). Sonraki dilimlerin yolları (`arka_plan`, `sesli_not`) şimdiden listededir.
+ * uygulaması). Sonraki dilimlerin yolları (`arka_plan`, `sesli_not`) şimdiden listededir. `bildirim`:
+ * telefonun bir mesaj bildiriminde tanıdığı planı kendiliğinden eklemesi (`ajanda-bildirim.ts`); yalnız
+ * `bildirim_yolu` yeteneğini konuşan bağlantıda görünür (`ajandaAsagiYetenege`).
  */
-export const KAYNAK_YOLLARI = ["sohbet_araci", "pc_araci", "arka_plan", "sesli_not", "elle"] as const;
+export const KAYNAK_YOLLARI = ["sohbet_araci", "pc_araci", "arka_plan", "sesli_not", "elle", "bildirim"] as const;
 export const KaynakYolu = z.enum(KAYNAK_YOLLARI);
 export type KaynakYolu = z.infer<typeof KaynakYolu>;
 
 /** İnsan elinden (uygulama) gelen yollar; geri kalanı otomasyondur (alan izi: `kullaniciEmriMi`). */
 export const INSAN_YOLLARI = ["elle", "sesli_not"] as const satisfies readonly KaynakYolu[];
+
+/**
+ * Telefonun `ekle`'sinin `girdi_yolu` olabilen yollar (v3): insan yolları ve `bildirim`. `device_id` yalnız
+ * bu yollarda geçerlidir (kaydı telefon doğurmuştur). `bildirim` insan yolu değildir (`otomasyonMu`).
+ */
+export const CIHAZ_YOLLARI = [...INSAN_YOLLARI, "bildirim"] as const satisfies readonly KaynakYolu[];
 
 export function otomasyonMu(yol: KaynakYolu): boolean {
   return !(INSAN_YOLLARI as readonly string[]).includes(yol);
@@ -299,6 +308,8 @@ export const AjandaAlinti = ajandaSatiri(1, AJANDA_SINIRLARI.ALINTI);
  * - `elle`, `sesli_not`: `device_id` zorunlu, `tur_kokeni` `insan`, sohbet alanları yok.
  * - `sohbet_araci`: `sohbet_id` zorunlu; `kaynak_msg_id` turu başlatan insan mesajı (sentetik turda yok).
  * - `arka_plan`: `sohbet_id` ya da `oturum_id`. `pc_araci`: `oturum_id` zorunlu.
+ * - `bildirim`: `device_id` zorunlu, `tur_kokeni` `sentetik`; `sohbet_id`, `oturum_id`, `kaynak_msg_id`
+ *   ve `alinti` yasak (alıntı başkasının sözü olurdu). `tekil_anahtar` servis/yerel yazar koyar.
  * - `alinti`: kaydı doğuran insan sözünden kısa parça; servis yalnız turun insan mesajında birebir
  *   geçiyorsa saklar.
  */
@@ -322,8 +333,15 @@ export const AjandaKaynagi = z
       if (k.sohbet_id !== undefined || k.oturum_id !== undefined || k.kaynak_msg_id !== undefined) {
         hata("yol", "insan yolunda sohbet ve oturum alanı yok");
       }
+    } else if (k.yol === "bildirim") {
+      if (k.device_id === undefined) hata("device_id", "bildirim yolunda device_id zorunlu");
+      if (k.tur_kokeni !== "sentetik") hata("tur_kokeni", "bildirim yolu sentetiktir");
+      if (k.sohbet_id !== undefined || k.oturum_id !== undefined || k.kaynak_msg_id !== undefined) {
+        hata("yol", "bildirim yolunda sohbet ve oturum alanı yok");
+      }
+      if (k.alinti !== undefined) hata("alinti", "bildirim yolunda alıntı yok");
     } else if (k.device_id !== undefined) {
-      hata("device_id", "device_id yalnız insan yolunda");
+      hata("device_id", "device_id yalnız telefon yollarında");
     }
     if (k.yol === "sohbet_araci" && k.sohbet_id === undefined) hata("sohbet_id", "sohbet_araci sohbet_id ister");
     if (k.yol === "pc_araci" && k.oturum_id === undefined) hata("oturum_id", "pc_araci oturum_id ister");
@@ -380,9 +398,11 @@ const V3_DEGISIKLIK_ALANLARI = {
  * kurallar (`kayitKurallari`, `v3AlanKurallari`) bütün sürümlerde aynı işlevdir, yeni alan yoksa boş geçer.
  */
 const SURUM_GOVDE_EKLERI = {
-  2: { govde: {}, degisiklik: {} },
-  3: { govde: V3_GOVDE_ALANLARI, degisiklik: V3_DEGISIKLIK_ALANLARI },
-} as const satisfies { [V in AjandaSurumNo]: { govde: z.ZodRawShape; degisiklik: z.ZodRawShape } };
+  2: { govde: {}, degisiklik: {}, girdi_yollari: INSAN_YOLLARI },
+  3: { govde: V3_GOVDE_ALANLARI, degisiklik: V3_DEGISIKLIK_ALANLARI, girdi_yollari: CIHAZ_YOLLARI },
+} as const satisfies {
+  [V in AjandaSurumNo]: { govde: z.ZodRawShape; degisiklik: z.ZodRawShape; girdi_yollari: readonly [KaynakYolu, ...KaynakYolu[]] };
+};
 
 /** Kayıt kurallarının baktığı alanlar (her sürümün kaydı buna uyar). */
 type KayitKuralGirdisi = {
@@ -432,7 +452,7 @@ export const AJANDA_ISLEMLERI = ["ekle", "guncelle", "durum", "onayla", "sil", "
  */
 function ajandaGovdeSemalari<A extends readonly [string, ...string[]], G extends z.ZodRawShape, D extends z.ZodRawShape>(
   alanlar: A,
-  ek: { govde: G; degisiklik: D },
+  ek: { govde: G; degisiklik: D; girdi_yollari: readonly [KaynakYolu, ...KaynakYolu[]] },
 ) {
   const AlanListesi = alanListesi(alanlar);
 
@@ -490,12 +510,18 @@ function ajandaGovdeSemalari<A extends readonly [string, ...string[]], G extends
         kayit_id: KayitId,
         ...GOVDE_ALANLARI,
         ...ek.govde,
-        girdi_yolu: z.enum(INSAN_YOLLARI),
+        /** v2: `elle` | `sesli_not`; v3: ayrıca `bildirim` (dar kalıp: `ajandaBildirimIhlalleri`). */
+        girdi_yolu: z.enum(ek.girdi_yollari),
       })
       .superRefine((g, ctx) => {
         const girdi = g as Parameters<typeof zamanKurallari>[0] & Parameters<typeof v3AlanKurallari>[0];
         zamanKurallari(girdi, ctx);
         v3AlanKurallari(girdi, ctx);
+        if ((g as { girdi_yolu?: unknown }).girdi_yolu === "bildirim") {
+          for (const i of ajandaBildirimIhlalleri(g as unknown as Parameters<typeof ajandaBildirimIhlalleri>[0])) {
+            ctx.addIssue({ code: "custom", path: i.yol.split("."), message: i.neden });
+          }
+        }
       }),
     /**
      * `temel_revizyon`: kullanıcının düzenlediği hal. Reddetmez (tekil alanlarda varış sırası kazanır), geçmişe
@@ -999,6 +1025,34 @@ const ASAGI_UYARLAMALARI: { [V in AjandaSurumNo]: (m: AjandaAsagi) => Record<str
   2: v3tenV2ye,
   3: (m) => m,
 };
+
+/**
+ * Yeteneğe göre aşağı uyarlama (`ajandaAsagiSurume`'den önce). Bağlantı `bildirim_yolu`'nu konuşmadıysa
+ * (`welcome.yetenekler`'de yok; v2 bağlantı hiç konuşmaz) `bildirim` kökeni bu istemcinin bildiği bir köke
+ * çevrilir: kaydın `kaynak`'ı `{yol:"arka_plan", tur_kokeni:"sentetik", oturum_id:"bildirim"[, tekil_anahtar]}`,
+ * geçmiş yazarı `{yol:"arka_plan", tur_kokeni:"sentetik", oturum_id:"bildirim"}`; `device_id` düşer. Eski
+ * istemci kaydı "otomatik" gösterir: kullanıcı ya da asistan yazdı demez. Kayıt düşmez, taslak olmaz.
+ * Konuşan bağlantıda ve `bildirim` kökeni taşımayan çerçevede kimliktir (aynı nesne döner). Girdi değişmez.
+ */
+export function ajandaAsagiYetenege(m: AjandaAsagi, yetenekler: readonly string[]): AjandaAsagi {
+  if (yetenekler.includes(AJANDA_BILDIRIM_YETENEGI)) return m;
+  const eskiYazar = (y: AjandaYazar): AjandaYazar =>
+    y.yol === "bildirim" ? { yol: "arka_plan", tur_kokeni: "sentetik", oturum_id: AJANDA_BILDIRIM_ESKI_OTURUMU } : y;
+  if (m.type === "kayit" && m.kayit.kaynak.yol === "bildirim") {
+    const k = m.kayit.kaynak;
+    const kaynak: AjandaKaynagi = {
+      yol: "arka_plan",
+      tur_kokeni: "sentetik",
+      oturum_id: AJANDA_BILDIRIM_ESKI_OTURUMU,
+      ...(k.tekil_anahtar !== undefined && { tekil_anahtar: k.tekil_anahtar }),
+    };
+    return { ...m, kayit: { ...m.kayit, kaynak } };
+  }
+  if (m.type === "gecmis" && m.girdiler.some((g) => g.yazar.yol === "bildirim")) {
+    return { ...m, girdiler: m.girdiler.map((g) => (g.yazar.yol === "bildirim" ? { ...g, yazar: eskiYazar(g.yazar) } : g)) };
+  }
+  return m;
+}
 
 /**
  * Servisin yollayacağı çerçeveyi bağlantı sürümüne uyarlar ve o sürümün şemasıyla denetler. Servis
