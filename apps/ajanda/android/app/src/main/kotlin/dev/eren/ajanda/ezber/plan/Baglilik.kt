@@ -135,6 +135,32 @@ internal object BaglilikOkuyucu {
 
     private val SOZCUK = Regex("[a-z0-9']+|\\?")
 
+    /** Bildirimin tek yüklemi: varlık ya da gelecek ("iş var", "toplantı olacak"). Geçmiş ve duyulan ("varmış") yok. */
+    private val BILDIRIM_YUKLEMI = setOf("var", "olacak", "olcak", "olucak", "olacaktir")
+    /** Olayın kimin olduğunu söyleyen zamirler: konuşanın ("benim", "bende"), ortak ("bizim") ya da başkasının. */
+    private val SAHIP_ZAMIRI = setOf("benim", "bende", "bizim", "bizde", "onun", "onda", "onlarin", "onlarda")
+
+    /**
+     * Bildirilen olay (§4.2 "bildirim"): iletide tek bir varlık ya da gelecek yüklemi var, hemen önündeki sözcük
+     * bildirilen olay sözlüğünde ([Sozluk.bildirilen]: yalın ya da ikinci kişi iyeliği) ve iletide başka yüklem
+     * (başka eylem) ya da sahiplik zamiri yok. Döner: olay; değilse `null`. Soru, ret, koşul, şaka, aktarma, geçmiş ve
+     * gizli içerik karar adımında elenir; burada yalnız cümlenin biçimine bakılır.
+     */
+    fun bildirilen(m: HazirMetin): Etkinlik? {
+        val sozcukler = SOZCUK.findAll(m.duz).map { it.value.replace("'", "") }.filter { it.isNotEmpty() && it != "?" }.toList()
+        val yuklemler = sozcukler.indices.filter { sozcukler[it] in BILDIRIM_YUKLEMI }
+        val y = yuklemler.singleOrNull() ?: return null
+        if (y == 0) return null
+        val olay = Sozluk.bildirilen(sozcukler[y - 1]) ?: return null
+        for ((i, s) in sozcukler.withIndex()) {
+            if (i == y || s.any { it.isDigit() }) continue
+            if (s in SAHIP_ZAMIRI) return null
+            val eylem = s in BASKA_EYLEM || BASKA_EYLEM_EKI.matches(s)
+            if (eylem && s !in ONAY_GUCLU && s !in ONAY_ZAYIF && s !in BASKA_EYLEM_DEGIL) return null
+        }
+        return olay
+    }
+
     fun oku(m: HazirMetin): Set<Isaret> {
         val duz = m.duz
         val isaret = mutableSetOf<Isaret>()
@@ -183,7 +209,9 @@ internal object BaglilikOkuyucu {
             if (s in SORU_EKI || BITISIK_SORU.matches(s)) isaret += Isaret.SORU
             if (s in RET || RET_KOKU.matches(s) || (RET_OLUMSUZ.matches(s) && s !in RET_DEGIL)) isaret += Isaret.RET
             if (s in KOSUL || KOSUL_EKI.matches(s)) isaret += Isaret.KOSUL
-            if (s in GECMIS || (GECMIS_EKI.matches(s) && s !in GECMIS_DEGIL && s !in ONAY_GUCLU && s !in ONAY_ZAYIF)) {
+            // "nöbetin", "toplantınız", "etüdün": iyelikli ad, geçmiş eki değil (bildirilen olay sözlüğü).
+            val ad = Sozluk.bildirilen(s) != null
+            if (s in GECMIS || (GECMIS_EKI.matches(s) && s !in GECMIS_DEGIL && s !in ONAY_GUCLU && s !in ONAY_ZAYIF && !ad)) {
                 isaret += Isaret.GECMIS
             }
             if (s in AKTARMA) isaret += Isaret.AKTARMA

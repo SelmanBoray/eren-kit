@@ -50,6 +50,12 @@
    "tur": "tamam"
   },
   {
+   "ad": "tamam yeniden_dene",
+   "ham": "{\"v\":1,\"type\":\"tamam\",\"islem\":\"yeniden_dene\",\"acik\":true}",
+   "gecerli": true,
+   "tur": "tamam"
+  },
+  {
    "ad": "error kapali",
    "ham": "{\"v\":1,\"type\":\"error\",\"code\":\"kapali\"}",
    "gecerli": true,
@@ -170,6 +176,18 @@
    "ham": "{\"v\":1,\"type\":\"sil\"}",
    "gecerli": true,
    "tur": "sil"
+  },
+  {
+   "ad": "yeniden_dene",
+   "ham": "{\"v\":1,\"type\":\"yeniden_dene\"}",
+   "gecerli": true,
+   "tur": "yeniden_dene"
+  },
+  {
+   "ad": "yeniden_dene alanli",
+   "ham": "{\"v\":1,\"type\":\"yeniden_dene\",\"hemen\":true}",
+   "gecerli": false,
+   "kod": "gecersiz_mesaj"
   },
   {
    "ad": "hello v 2",

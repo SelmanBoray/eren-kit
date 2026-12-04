@@ -2486,6 +2486,71 @@ export interface OzetKanalYuzu {
   notlar(device_id: string, sonra_sira: number, azami: number): Promise<OzetNotOkumasi>;
   /** Bu cihazın özetlerini ve notlarını siler (dosyalar gider); anahtar değişmez. Tekrarı zararsız. */
   sil(device_id: string): Promise<OzetCihazHali>;
+  /** Z12: durmuş okumayı açar (ardışık hata 0, hâl `hazir`); okumayı başlatmaz. Tekrarı zararsız. */
+  yenidenDene(device_id: string): Promise<OzetCihazHali>;
+}
+
+/** Z12 okuma ayarı (`ayar.local.json`; `docs/OZET.md` "Okuma işi"). */
+export interface OzetOkumaAyari {
+  /** Okumanın en erken yerel saati, günün dakikası (varsayılan 300 = 05:00). */
+  readonly baslangicDk: number;
+  /** Aylık en çok okuma denemesi (varsayılan 31). */
+  readonly aySiniri: number;
+  /** Model adı ya da takma adı (varsayılan servisin tanıdığı en ucuz: `haiku`). */
+  readonly model: string;
+}
+
+/** Okumaya giren veri (depo kurar; `ozet-okuma.ts` isteme çevirir). Hepsi şemadan geçmiş, sınırlı. */
+export interface OzetOkumaVerisi {
+  readonly gun: string;
+  readonly govde: OzetGovdesi;
+  /** Son 14 günün (okunan gün dahil) taze Ezber anahtarları, yeniden eskiye, tekil. */
+  readonly gecmis_anahtarlar: readonly { readonly gun: string; readonly anahtarlar: readonly string[] }[];
+  /** Kullanıcının `yanlis` dediği anahtarlar (14 gün), tekil. */
+  readonly yanlis: readonly string[];
+  /** Eren'in son 20 notu, eskiden yeniye. */
+  readonly son_notlar: readonly { readonly tur: "not" | "oneri"; readonly metin: string }[];
+}
+
+/** `okumaBaslat` sonucu. `basla`: deneme diske yazıldı (sayaçlar arttı), `oturum` ile `okumaBitir` çağrılmalı. */
+export type OzetOkumaBaslangici =
+  | { readonly tur: "basla"; readonly oturum: string; readonly veri: OzetOkumaVerisi }
+  | { readonly tur: "yok"; readonly neden: OzetOkumaAtlamaNedeni };
+
+export type OzetOkumaAtlamaNedeni =
+  | "kapali"
+  | "ozet_yok"
+  | "yeni_ozet_yok"
+  | "ayni_ozet"
+  | "bugun_okundu"
+  | "saat_erken"
+  | "hata_beklemesi"
+  | "durdu"
+  | "ay_siniri"
+  | "suruyor";
+
+/** `okumaBitir` girdisi: başarıda en çok 5 temiz not; hatada kısa kod (içerik yok). */
+export type OzetOkumaSonucu =
+  | { readonly ok: true; readonly notlar: readonly OzetNotGirdisi[] }
+  | { readonly ok: false; readonly neden: string };
+
+/**
+ * Okuma işinin süreç portu (gerçeği `dis-dunya.ts` `okumaCalistiricisiKur`; testlerde sahte). Girdi YALNIZ stdin'den
+ * gider (komut satırına özet girmez); stdout satır satır `satir`'a verilir ve diske yazılmaz; stderr yalnız sayılır.
+ * `satir` `"durdur"` derse ya da süre, satır (1 MiB) veya toplam (8 MiB) sınırı aşılırsa süreç ağacı öldürülür.
+ */
+export interface OkumaCalistiricisi {
+  calistir(istek: {
+    readonly exe: string;
+    readonly argv: readonly string[];
+    readonly cwd: string;
+    readonly ortam: Readonly<Record<string, string>>;
+    readonly girdi: string;
+    readonly zamanAsimiMs: number;
+    readonly satir: (s: string) => "devam" | "durdur";
+    /** Tetiklenince süreç ağacı öldürülür (`neden: "durduruldu"`). */
+    readonly iptal?: AbortSignal;
+  }): Promise<{ readonly cikisKodu: number | null; readonly neden: "bitti" | "zaman_asimi" | "durduruldu" | "tasma" | "baslamadi" }>;
 }
 
 /** Özet deposunun tamamı (`ozet-depo.ts`). Kanal yalnız `OzetKanalYuzu`'nu görür; `ana` gerisini yönetir. */
@@ -2499,6 +2564,22 @@ export interface OzetDeposu extends OzetKanalYuzu {
   ozetOku(device_id: string, gun: string): Promise<OzetGovdesi | null>;
   /** Cihazın bütün özet alanını (durum dahil) siler: eşleşme kaldırılınca. */
   cihazSil(device_id: string): Promise<void>;
+  /**
+   * Z12: okuma kararını verir ve başlıyorsa denemeyi (oturum kimliği, sayaçlar) okuma başlamadan diske yazar.
+   * Bütün maliyet kuralları buradadır (`docs/OZET.md` "Okuma işi"). `yerel`: PC'nin yerel günü ve dakikası.
+   */
+  okumaBaslat(device_id: string, oturum: string, yerel: { readonly gun: string; readonly dk: number }): Promise<OzetOkumaBaslangici>;
+  /** Z12: denemeyi kapatır. Oturum artık durumdaki değilse (arada `sil`, kapatma) notlar atılır. Döküm silmesi denenir. */
+  okumaBitir(device_id: string, oturum: string, sonuc: OzetOkumaSonucu): Promise<{ readonly yazilan: number }>;
+  /** Z12: açılışta yarım kalmış denemeleri hata sayar, oturum dökümlerini silmeyi dener. Hiç atmaz. */
+  okumaKurtar(): Promise<void>;
+  /** Z12: okuma adayı cihazlar (anahtarı açık alanlar). */
+  acikCihazlar(): Promise<readonly string[]>;
+  /**
+   * Z12 `eren ozet sil`: bütün alanlarda `sil` (özetler, notlar, okuma oturumlarının dökümleri; yarım deneme
+   * kapanır). `hepsi` ise `durum.json` dahil bütün alanlar gider. Silinen alan sayısı.
+   */
+  tumunuSil(hepsi: boolean): Promise<number>;
   /**
    * Bakım: yarım silmeleri bitirir, `.yaziliyor` artıklarını, saklama süresi dolan özetleri, eşleşmesi kalkmış
    * cihazların alanını ve durumu okunamayan alanları siler. Hiç atmaz.

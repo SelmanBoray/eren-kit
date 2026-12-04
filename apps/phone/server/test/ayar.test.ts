@@ -405,6 +405,20 @@ describe("ayar: eksik ve bozuk dosyalar", () => {
     assert.equal(h.message, "ayar.local.json: ajanda_arac_v3s bilinmeyen alan");
   });
 
+  it("Ezber Z12 okuma ayarları tanınır (açılabilir); varsayılan kapalı; aralık dışı ayar hatasıdır", async () => {
+    const okuma = async (y: Record<string, unknown>): Promise<unknown> => ((await kur(hazir(y))) as unknown as { ozetOkuma: unknown }).ozetOkuma;
+    assert.deepEqual(await okuma({}), { acik: false, baslangicDk: 300, aySiniri: 31, model: "haiku" });
+    assert.deepEqual(await okuma({ ozet_okuma: true, ozet_okuma_saat: 6, ozet_okuma_ay_siniri: 10, ozet_okuma_modeli: "haiku" }), {
+      acik: true,
+      baslangicDk: 360,
+      aySiniri: 10,
+      model: "haiku",
+    });
+    for (const y of [{ ozet_okuma: "true" }, { ozet_okuma_saat: 24 }, { ozet_okuma_ay_siniri: 0 }, { ozet_okuma_ay_siniri: 32 }]) {
+      assert.ok((await hataAl(() => kur(hazir(y)))) instanceof AyarHatasi, JSON.stringify(y));
+    }
+  });
+
   it("dosya portu okuma hatası başlangıçta yayılır", async () => {
     const k = hazir();
     k.dosya.hataVer("oku", new Error("disk"));
