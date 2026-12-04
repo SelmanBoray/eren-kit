@@ -323,6 +323,12 @@ export const OzetNotlarIste = ozetMesaj("notlar_iste", {
 });
 /** Bu cihazın PC'deki özetlerini ve notlarını siler; anahtarı değiştirmez. */
 export const OzetSil = ozetMesaj("sil", {});
+/**
+ * Z12: okuma işi üç ardışık hatayla durduysa (`welcome.okuma` `durdu`) yeniden açar (EZBER.md §5.8 "Yeniden dene").
+ * Hata sayacını sıfırlar; okumayı hemen başlatmaz, işin bir sonraki yoklamasında (en çok 10 dk) koşullar yine
+ * denetlenir (yeni özet, aylık sınır). Durmamış işte zararsızdır.
+ */
+export const OzetYenidenDene = ozetMesaj("yeniden_dene", {});
 
 export const OzetAuthChallenge = ozetMesaj("auth_challenge", { server_nonce: Nonce, server_signature: Imza });
 export const OZET_OKUMA_DURUMLARI = ["hazir", "durdu", "ay_siniri"] as const;
@@ -361,8 +367,8 @@ export const OzetNotlar = ozetMesaj("notlar", {
     onceki = k.sira;
   }
 });
-/** `ayar` ya da `sil` uygulandı; `acik` PC'deki güncel anahtar. */
-export const OzetTamam = ozetMesaj("tamam", { islem: z.enum(["ayar", "sil"]), acik: z.boolean() });
+/** `ayar`, `sil` ya da `yeniden_dene` uygulandı; `acik` PC'deki güncel anahtar. */
+export const OzetTamam = ozetMesaj("tamam", { islem: z.enum(["ayar", "sil", "yeniden_dene"]), acik: z.boolean() });
 /** Ret; ardından bağlantı kapanır. */
 export const OzetError = ozetMesaj("error", { code: OzetKanalHatasi });
 
@@ -374,8 +380,9 @@ export const OZET_YUKARI_SEMALARI = {
   ozet: OzetOzet,
   notlar_iste: OzetNotlarIste,
   sil: OzetSil,
+  yeniden_dene: OzetYenidenDene,
 } as const;
-export const OzetYukari = z.discriminatedUnion("type", [OzetHello, OzetAuthResponse, OzetAyar, OzetOzet, OzetNotlarIste, OzetSil]);
+export const OzetYukari = z.discriminatedUnion("type", [OzetHello, OzetAuthResponse, OzetAyar, OzetOzet, OzetNotlarIste, OzetSil, OzetYenidenDene]);
 export type OzetYukari = z.infer<typeof OzetYukari>;
 export const OzetAsagi = z.discriminatedUnion("type", [OzetAuthChallenge, OzetWelcome, OzetAlindi, OzetNotlar, OzetTamam, OzetError]);
 export type OzetAsagi = z.infer<typeof OzetAsagi>;
