@@ -42,30 +42,62 @@ object AramaSozcukleri {
         "what", "why", "where", "when", "with", "by", "at", "from", "vs", "ıs", "ın",
     )
 
+    /**
+     * Sözcükleri boşlukla ayrılmayan yazılar: oradaki harf dizisi bir sözcük değil, çoğu zaman bütün sorgudur.
+     * Böyle dizgi sözcük sayılmaz (sorgunun kendisi "sözcük" diye gösterilmesin).
+     */
+    private val BOSLUKSUZ = setOf(
+        Character.UnicodeScript.HAN, Character.UnicodeScript.HIRAGANA, Character.UnicodeScript.KATAKANA,
+        Character.UnicodeScript.THAI, Character.UnicodeScript.LAO, Character.UnicodeScript.KHMER,
+        Character.UnicodeScript.MYANMAR, Character.UnicodeScript.TIBETAN,
+    )
+
+    /**
+     * Ayrıca: iki ayrı yazının harfini taşıyan dizgi (ör. Latin içinde Kiril "а") atılır; ekranda başka bir sözcüğün
+     * taklidi olur ve kimsenin yazdığı bir sözcük değildir. Rakam ve birleşen işaretler yazı saymaz.
+     */
     fun sozcukler(sorgu: String): Set<String> {
         val n = Normalizer.normalize(sorgu, Normalizer.Form.NFC).lowercase(TR)
         val sonuc = LinkedHashSet<String>()
         val sb = StringBuilder()
+        var yazi: Character.UnicodeScript? = null
+        var gecersiz = false
         fun bitir() {
             if (sb.isEmpty()) return
             val s = sb.toString()
             sb.setLength(0)
-            if (s.length < EN_KISA || s.length > EN_UZUN || s.all { it.isDigit() } || s in DURAK) return
+            val atla = gecersiz
+            yazi = null
+            gecersiz = false
+            if (atla || s.length < EN_KISA || s.length > EN_UZUN || s.all { it.isDigit() } || s in DURAK) return
             sonuc.add(s)
         }
         var i = 0
         while (i < n.length) {
             val cp = n.codePointAt(i)
-            if (Character.isLetterOrDigit(cp)) sb.appendCodePoint(cp) else bitir()
+            if (Character.isLetterOrDigit(cp)) {
+                sb.appendCodePoint(cp)
+                val y = Character.UnicodeScript.of(cp)
+                if (y != Character.UnicodeScript.COMMON && y != Character.UnicodeScript.INHERITED) {
+                    if (y in BOSLUKSUZ || (yazi != null && yazi != y)) gecersiz = true
+                    yazi = y
+                }
+            } else {
+                bitir()
+            }
             i += Character.charCount(cp)
         }
         bitir()
         return sonuc
     }
 
-    /** Alan adının anahtarı: küçük harf, sondaki nokta ve baştaki `www.` atılır, yalnız şemanın karakterleri. */
-    fun alan(a: String): String = a.trim().lowercase(Locale.ROOT).trimEnd('.').removePrefix("www.")
-        .filter { it in 'a'..'z' || it in '0'..'9' || it == '.' || it == '-' }.take(253)
+    /**
+     * Alan adının anahtarı: küçük harf, yalnız şemanın karakterleri (önce süzülür: görünmez karakter `www.`'yi
+     * saklayamaz), sondaki nokta ve baştaki `www.` atılır.
+     */
+    fun alan(a: String): String = a.lowercase(Locale.ROOT)
+        .filter { it in 'a'..'z' || it in '0'..'9' || it == '.' || it == '-' }
+        .trimEnd('.').removePrefix("www.").take(253)
 }
 
 /** PC defterinin site ve arama kayıtlarından Ezber günlerine (saf; `EzberGozlem.girdi`). */
@@ -102,11 +134,14 @@ object PcIlgiGirdisi {
             m.toMap()
         }
         val gununAramalari = aramalar.groupBy { it.tarih }
+        val kayitli = tarihler.toHashSet()
         return gunler.map { g ->
             val t = g.tarih
             if (t.isBefore(bas) || t.isAfter(son)) return@map if (Kaynak.PC in g.kapsam) g.copy(kapsam = g.kapsam - Kaynak.PC) else g
             var k = pcKapsam[t] ?: 0.0
-            if (t == bas || (!acik && t == son)) k = minOf(k, KENAR_KAPSAM)
+            // Kenar gün ve hiç kaydı olmayan gün: anahtarın geçmişi tutulmuyor, o gün okunduğu bilinmez (arada
+            // kapanıp açılmış olabilir). Bakılan gün sayılır ama "tam gözlendi" sayılmaz: sayı "en az" olur.
+            if (t == bas || (!acik && t == son) || t !in kayitli) k = minOf(k, KENAR_KAPSAM)
             val a = if (t.isBefore(aramaBasi)) {
                 null
             } else {
@@ -201,6 +236,9 @@ object IlgiAramaUretici : EzberUretici {
     const val EN_AZ_GUN = 3
     const val EN_COK_SOZCUK = 3
 
+    /** `degerler` anahtarı: sözcüğün pencerede geçtiği son gün (ISO tarih). */
+    const val SON_GORULME = "sonGorulme"
+
     override val turler = setOf(MaddeTuru.ILGI_ARAMA)
     override val geriBakisGun = EzberHesabi.GERI_BAKIS_GUN
     override val pencereGun = PENCERE_GUN + 1
@@ -227,12 +265,17 @@ object IlgiAramaUretici : EzberUretici {
             val g = cetele.count { it }
             if (g < EN_AZ_GUN) continue
             val enCok = tam && i == 0 && n > (sira.getOrNull(1)?.value ?: 0)
+            // Sözcüğün geçtiği son gün: "Yanlış" işareti (sözcüğün özeti) bu günün aramasından uzun yaşamaz.
+            val sonGorulme: LocalDate = bunlar.zip(cetele).last { it.second }.first.tarih
             sonuc += Tutan(
                 anahtar = anahtar(s),
                 tur = MaddeTuru.ILGI_ARAMA,
                 kaynak = Kaynak.PC,
                 dayanak = Dayanak(bunlar.size, g, DayanakBirimi.GUN, bunlar.first().tarih, son),
-                degerler = mapOf("sozcuk" to s, "n" to n.toString(), "g" to g.toString(), "enCok" to if (enCok) "1" else "0", "tam" to if (tam) "1" else "0"),
+                degerler = mapOf(
+                    "sozcuk" to s, "n" to n.toString(), "g" to g.toString(), "enCok" to if (enCok) "1" else "0", "tam" to if (tam) "1" else "0",
+                    SON_GORULME to sonGorulme.toString(),
+                ),
                 cetele = cetele,
             )
         }

@@ -137,7 +137,17 @@ data class Madde(
      * Ekranın satır kimliği (açık satır, test etiketi): hassas türde anahtarın özeti (anahtar sözcüğü taşır; ekranın
      * kaydedilen hâline ve erişilebilirlik ağacına girmesin), öteki türlerde anahtarın kendisi.
      */
-    val satirKimligi: String get() = if (tur.hassas) "h:" + EzberMotoru.ozet(anahtar).take(16) else anahtar
+    val satirKimligi: String get() = if (tur.hassas) "h:" + EzberMotoru.ozet(SATIR_TUZU + anahtar).take(16) else anahtar
+
+    companion object {
+        /**
+         * Satır kimliğinin süreç başına rastgele tuzu: kimlik ekranın kaydedilen hâline (`rememberSaveable`, süreç
+         * dışına çıkar) ve test etiketine girer; tuzsuz özet sözcüğü tahmin edene doğrulatırdı. Süreç ölünce açık
+         * satır eşleşmez, kapalı açılır (istenen).
+         */
+        private val SATIR_TUZU: String = java.security.SecureRandom().let { r -> ByteArray(16).also(r::nextBytes) }
+            .joinToString("") { "%02x".format(it) } + "\u0000"
+    }
 
     /** Hassas maddede günlüğe ve hata iletisine sözcük düşmesin ([dev.eren.ajanda.gozlem.PcAramasi] gibi). */
     override fun toString(): String = if (!tur.hassas) {
@@ -169,13 +179,26 @@ data class EzberDurumu(
     val ogreniyor: EzberOgrenme?,
 ) {
     fun grup(g: MaddeGrubu): List<Madde> = maddeler.filter { it.tur.grup == g }
+
+    /**
+     * Telefondan çıkabilecek maddeler (EZBER.md §5.2 günlük özetin "Ezber" satırı, asistan, bildirim, pencere öğesi,
+     * gün anlatısı): taze maddeler, [MaddeTuru.hassas] türler **hiçbir koşulda** hariç. Sayfa dışındaki her okuyucu
+     * maddeleri yalnız buradan almalıdır; "Yanlış" işaretleri (özet) de hassas türde dışarı çıkmaz.
+     */
+    fun telefondanCikabilir(): List<Madde> = maddeler.filter { it.hal == MaddeHali.TAZE && !it.tur.hassas }
 }
 
 /**
  * "Unut"un onay penceresi ve sonucu. [hamSatir]: maddenin nesnesine ait silinen (ya da silinecek) ham satır sayısı;
- * nesnenin ayrı ham verisi yoksa 0. [metin] pencerenin cümlesi (sayıyla).
+ * nesnenin ayrı ham verisi yoksa 0. [metin] pencerenin cümlesi (sayıyla). `toString` hassas anahtarı yazmaz.
  */
-data class UnutOzeti(val anahtar: String, val hamSatir: Int, val metin: String)
+data class UnutOzeti(val anahtar: String, val hamSatir: Int, val metin: String) {
+    override fun toString(): String {
+        val tur = MaddeTuru.koddan(anahtar.substringBefore(':'))
+        val a = if (tur?.hassas == true) "<${tur.kod}>" else anahtar
+        return "UnutOzeti(anahtar=$a, hamSatir=$hamSatir, metin=$metin)"
+    }
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Girdi: gözlem motorunun günlerinden süzülmüş, Ezber'in baktığı kadarı

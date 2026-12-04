@@ -109,7 +109,9 @@ class PcIlgiTest {
         val g = PcIlgiGirdisi.ekle(gunler, siteler, aramalar, pc, acik = false, bugun = d(9), aramaBasi = d(4))
         assertNull(g[1].kapsam[Kaynak.PC])
         assertEquals(PcIlgiGirdisi.KENAR_KAPSAM, g[2].kapsam[Kaynak.PC]!!, 0.0)
-        assertEquals(1.0, g[4].kapsam[Kaynak.PC]!!, 0.0)
+        assertEquals(1.0, g[5].kapsam[Kaynak.PC]!!, 0.0)
+        // Aralığın içinde ama hiç kaydı yok: okunduğu bilinmez (anahtar arada kapanmış olabilir); bakılır, tam sayılmaz.
+        assertEquals(PcIlgiGirdisi.KENAR_KAPSAM, g[4].kapsam[Kaynak.PC]!!, 0.0)
         assertEquals(PcIlgiGirdisi.KENAR_KAPSAM, g[6].kapsam[Kaynak.PC]!!, 0.0)
         assertNull("anahtar kapalı: son kayıttan sonrası bilinmiyor", g[7].kapsam[Kaynak.PC])
         assertEquals(mapOf("example.com" to 3L), g[2].siteler)

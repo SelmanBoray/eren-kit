@@ -56,7 +56,11 @@ fun interface EzberHamVerisi {
  *   gösterilmez ve sonraki hesapta çıkmaz; "Yanlış" maddeyi diskten de siler ([yanlis]); bilgisayar verisinin
  *   silinmesi ("Kulis geçmişini sil" dahil) "Yanlış" işaretini de götürür; "Unut" sözcüğü taşıyan bütün sorguları
  *   siler (`EzberGozlem.HamVeri`). Hassas madde telefondan çıkmaz: günlük özete, bildirime, pencere öğesine, gün
- *   anlatısına girmez; sayfa sözcüğü yalnız kullanıcı isteyince açar.
+ *   anlatısına girmez (sayfa dışındaki okuyucu yalnız `EzberDurumu.telefondanCikabilir`'i okur); sayfa sözcüğü yalnız
+ *   kullanıcı isteyince açar. "Yanlış"ın anı sözcüğün geçtiği son gündür: tuzsuz özet o günün aramasından uzun
+ *   yaşamaz. Ömrü dolan hassas madde ve işaret [durum]'da da diskten silinir (günlük hesap beklenmez).
+ *   Bilinen açık: "Unut" telefondaki aramaları siler; günlük kimliği değişip PC baştan yollarsa ya da imleç geri
+ *   dönerse PC'deki kopyası (en çok 60 gün) yeniden gelir (`PcKanalIstemcisi`; yerel silmenin su çizgisi gerekir).
  * - "Unut" ve "Ezberi sil": aşağıda.
  *
  * ## Yeni sinyal nasıl eklenir (Z3, Z8, Z10 …)
@@ -113,14 +117,21 @@ class EzberMotoru(
         val simdiMs = simdi.toInstant().toEpochMilli()
         val hesapGunu = son["#hesap"]?.toLongOrNull()?.let { gun(it, simdi.zone) }
         val gorunen = ArrayList<Madde>()
+        val hassasSayi = HashMap<String, Int>()
+        val omruDolan = ArrayList<String>()
         for ((a, v) in son) {
             if (a.startsWith("#")) continue
             val h = coz(a, v) ?: continue
+            // Hassas madde (arama sözcüğü) sorgularının ömrünü aşmaz: dayanağı süresi dolan güne uzanıyorsa gösterilmez
+            // ve hesap beklenmeden diskten de silinir (aşağıda).
+            if (h.tutan.tur.hassas && h.tutan.dayanak.basGun.isBefore(EzberHesabi.hassasBasi(simdi.toLocalDate()))) {
+                omruDolan += a
+                continue
+            }
             if (h.tutan.tur in gizli) continue
             val kb = basi[h.tutan.kaynak]
             if (kb == null || kb.isAfter(h.tutan.dayanak.basGun)) continue
-            // Hassas madde (arama sözcüğü) sorgularının ömrünü aşmaz: dayanağı süresi dolan güne uzanıyorsa gösterilmez.
-            if (h.tutan.tur.hassas && h.tutan.dayanak.basGun.isBefore(EzberHesabi.hassasBasi(simdi.toLocalDate()))) continue
+            if (h.tutan.tur.hassas) hassasSayi[a] = h.tutan.degerler["n"]?.toIntOrNull() ?: 0
             val i = isaretler[ozet(a)]
             if (i != null && i.isaret == Isaret.YANLIS && simdiMs - i.ms < YANLIS_GUN * GUN_MS) continue
             val dogru = i != null && i.isaret == Isaret.DOGRU && dogruGecerli(i, h, simdi.zone)
@@ -129,6 +140,12 @@ class EzberMotoru(
             if (EzberSesi.yasakliSozVar(m.cumle) != null || EzberSesi.yasakliSozVar(m.dayanakMetni) != null) continue
             gorunen.add(m)
         }
+        hassasBuda(omruDolan, isaretler, simdiMs)
+        // Gizli sözcükler anahtar (alfabe) sırasıyla dizilmez: sıra sözcük hakkında bilgi verirdi. Yerlerinde kalırlar,
+        // kendi aralarında sayıya göre (eşitlikte özetle) dizilir.
+        val yerler = gorunen.indices.filter { gorunen[it].tur.hassas }
+        val dizili = yerler.map { gorunen[it] }.sortedWith(compareBy({ -(hassasSayi[it.anahtar] ?: 0) }, { ozet(it.anahtar) }))
+        for ((i, y) in yerler.withIndex()) gorunen[y] = dizili[i]
         val ogren = son["#ogren"]?.split(' ')?.mapNotNull { it.toIntOrNull() }?.takeIf { it.size == 2 }?.let { EzberOgrenme(it[0], it[1]) }
         return EzberDurumu(
             hesapMs = son["#hesap"]?.toLongOrNull(),
@@ -240,6 +257,23 @@ class EzberMotoru(
         if (kalan.size != t.size) depo.tabloYaz(ISARET, kalan)
     }
 
+    /**
+     * Ömrü dolan hassas maddeyi ([omruDolan]) son hesaptan ve ilk günlerden, süresi dolan hassas "Yanlış" işaretini
+     * işaret tablosundan siler: sözcük (ve özeti) diskte sorgunun ömründen uzun kalmaz, günlük hesabı beklemez.
+     * [durum] her okumada çağırır; yazım yalnız silinecek bir şey varsa olur. Kilit: `this`.
+     */
+    private fun hassasBuda(omruDolan: List<String>, isaretler: Map<String, IsaretKaydi>, simdiMs: Long) {
+        if (omruDolan.isNotEmpty()) {
+            for (tablo in listOf(SON, ILK)) {
+                val t = depo.tablo(tablo)
+                val kalan = t - omruDolan.toSet()
+                if (kalan.size != t.size) depo.tabloYaz(tablo, kalan)
+            }
+        }
+        val dolan = isaretler.filter { (_, i) -> i.tur?.hassas == true && i.isaret == Isaret.YANLIS && simdiMs - i.ms >= YANLIS_GUN * GUN_MS }.keys
+        if (dolan.isNotEmpty()) depo.tabloYaz(ISARET, depo.tablo(ISARET) - dolan)
+    }
+
     private fun sonHesapMs(): Long? = synchronized(this) { depo.tablo(SON)["#hesap"]?.toLongOrNull() }
 
     /** Sayfa açılınca: son hesap [bayatlikMs]'den eskiyse (ya da hiç yoksa) hesaplar; değilse eldekini döner. */
@@ -277,7 +311,12 @@ class EzberMotoru(
         if (turu(anahtar)?.hassas != true) return isaretYaz(anahtar, Isaret.YANLIS)
         val satir = depo.tablo(SON)[anahtar]
         val simdi = saat()
-        val ms = satir?.let { coz(anahtar, it) }?.let { minOf(simdi.toInstant().toEpochMilli(), it.tutan.dayanak.sonGun.atStartOfDay(simdi.zone).toInstant().toEpochMilli()) }
+        // İşaretin anı sözcüğün geçtiği son gündür (pencerenin sonu değil): özet, sözcüğü taşıyan son aramadan uzun yaşamaz.
+        val ms = satir?.let { coz(anahtar, it) }?.let { h ->
+            val gun = h.tutan.degerler[IlgiAramaUretici.SON_GORULME]?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                ?.takeIf { !it.isAfter(h.tutan.dayanak.sonGun) } ?: h.tutan.dayanak.sonGun
+            minOf(simdi.toInstant().toEpochMilli(), gun.atStartOfDay(simdi.zone).toInstant().toEpochMilli())
+        }
         isaretYaz(anahtar, Isaret.YANLIS, ms ?: simdi.toInstant().toEpochMilli())
         if (satir != null) geriAlinacak[anahtar] = satir
         for (tablo in listOf(SON, AD, ILK)) {

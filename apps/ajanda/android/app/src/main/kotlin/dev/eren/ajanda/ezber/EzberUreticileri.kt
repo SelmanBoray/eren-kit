@@ -27,7 +27,14 @@ data class Tutan(
     val degerler: Map<String, String>,
     val cetele: List<Boolean> = emptyList(),
     val nesneAdi: String? = null,
-)
+) {
+    /** [MaddeTuru.hassas] türde anahtar ve değerler (arama sözcüğü) yazılmaz: günlüğe ve hata iletisine düşmesin. */
+    override fun toString(): String = if (!tur.hassas) {
+        "Tutan(anahtar=$anahtar, tur=$tur, kaynak=$kaynak, dayanak=$dayanak, degerler=$degerler, cetele=$cetele, nesneAdi=$nesneAdi)"
+    } else {
+        "Tutan(anahtar=<${tur.kod}>, tur=$tur, kaynak=$kaynak, dayanak=$dayanak, degerler=<${degerler.size}>)"
+    }
+}
 
 /**
  * Bir sinyalden madde üreten kural kümesi. Yeni bir sinyal (yer, bildirim, site …) bunu uygular ve
