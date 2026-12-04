@@ -80,7 +80,7 @@ internal class AndroidKaynakKapisi(
     private val pencere: ((String) -> Unit)?,
     private val bekleyen: BekleyenIzin,
     private val yenile: () -> Unit,
-) : KaynakKapisi {
+) : KaynakKapisi, MesajPlanKapisi {
     private val u: Context = context.applicationContext
     private val tercih by lazy { u.getSharedPreferences(DOSYA, Context.MODE_PRIVATE) }
     private val motorIsi by lazy { Gozlem.yurutucu.asCoroutineDispatcher() }
@@ -192,6 +192,17 @@ internal class AndroidKaynakKapisi(
     }
 
     override fun kulisiYenile() = yenile()
+
+    override suspend fun planDurumu(): MesajPlanDurumu? = withContext(motorIsi) {
+        val izin = Gozlem.motor(u).kaynaklar().firstOrNull { it.kaynak == Kaynak.BILDIRIM }?.izin == dev.eren.ajanda.gozlem.IzinDurumu.VAR
+        val defter = dev.eren.ajanda.gozlem.MesajPlanDefteri(Gozlem.motor(u).depo)
+        val acik = defter.acikMi()
+        MesajPlanDurumu(izin, acik, if (acik) runCatching { defter.fisler(System.currentTimeMillis()).size }.getOrNull() else null)
+    }
+
+    override suspend fun planAc(acik: Boolean) {
+        withContext(motorIsi) { dev.eren.ajanda.gozlem.MesajPlanlari.ac(u, acik) }
+    }
 
     // Kanalın durumu ve isteği dosya okur/yazar, kısa sürer; çekme iş parçacığında değil (süren bir çekmenin ağını
     // beklemesin), G/Ç havuzunda.

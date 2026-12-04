@@ -84,6 +84,22 @@ internal class KaynakDurumu(ilk: KulisKaynaklari, reddedildi: Boolean) {
     var pc by mutableStateOf<PcDurumu?>(null)
     var pcOnayAcik by mutableStateOf(false)
 
+    /** "Mesajlardaki planlar" satırı (kapı [MesajPlanKapisi] ise); `null`: okunmadı, satır çizilmez. */
+    var plan by mutableStateOf<MesajPlanDurumu?>(null)
+    var planBilgiAcik by mutableStateOf(false)
+
+    suspend fun planTazele(kapi: KaynakKapisi) {
+        val k = kapi as? MesajPlanKapisi ?: return
+        val yeni = try {
+            k.planDurumu()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+        if (yeni != null) plan = yeni
+    }
+
     /** Bilgisayar satırını kanaldan yeniden okur; okunamazsa eldeki kalır. */
     suspend fun pcTazele(kapi: KaynakKapisi) {
         val yeni = try {
@@ -140,8 +156,10 @@ internal fun KulisinKaynaklari(
         kapsam.launch {
             durum.tazele(kapi)
             durum.pcTazele(kapi)
+            durum.planTazele(kapi)
         }
     }
+    LaunchedEffect(kapi) { durum.planTazele(kapi) }
     // Bilgisayar satırı: açılışta bir kez, sonra her çekmenin sonunda (ulaşılamadı, yeni veri, saat farkı).
     LaunchedEffect(kapi) { durum.pcTazele(kapi) }
     DisposableEffect(kapi) {
@@ -239,6 +257,27 @@ internal fun KulisinKaynaklari(
             durum.bildiri = if (basardi) KaynakMetni.SILINDI else KaynakMetni.SILINEMEDI
             if (basardi) durum.tazele(kapi, zorla = true)
             durum.pcTazele(kapi)
+            durum.planTazele(kapi)
+            durum.mesgul = false
+        }
+    }
+
+    /** "Mesajlardaki planlar": açmak bilgilendirmeden geçer; kapatmak hemen (saklananlar silinir). */
+    fun planAyarla(acik: Boolean) {
+        val k = kapi as? MesajPlanKapisi ?: return
+        val onceki = durum.plan ?: return
+        if (durum.mesgul) return
+        durum.plan = onceki.copy(acik = acik)
+        durum.mesgul = true
+        kapsam.launch {
+            try {
+                k.planAc(acik)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                durum.plan = onceki
+            }
+            durum.planTazele(kapi)
             durum.mesgul = false
         }
     }
@@ -293,7 +332,25 @@ internal fun KulisinKaynaklari(
             KaynakGrubuBasligi(PcMetni.TELEFON_GRUBU, Modifier.padding(bottom = 8.dp).testTag(KAYNAK_GRUBU_TELEFON))
         }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            satirlar.forEachIndexed { i, s -> Kart(s, i) }
+            satirlar.forEachIndexed { i, s ->
+                Kart(s, i)
+                val p = durum.plan
+                if (s.kaynak == Kaynak.BILDIRIM && p != null) {
+                    Box(Modifier.testTag(MESAJ_PLAN_SATIRI)) {
+                        KaynakKarti(
+                            satir = MesajPlanMetni.satir(p),
+                            sira = i,
+                            kademe = kademe,
+                            izniGeldi = false,
+                            mesgul = durum.mesgul,
+                            onAnahtar = { if (it) durum.planBilgiAcik = true else planAyarla(false) },
+                            onDenetim = {},
+                            onGeriAl = {},
+                            girisOynasin = false,
+                        )
+                    }
+                }
+            }
         }
         Spacer(Modifier.height(14.dp))
         Metin(if (pcSatiri != null) PcMetni.TELEFON_SOZU else KulisMetin.GIZLILIK, stil = y.kucuk, renk = r.kursun)
@@ -351,6 +408,16 @@ internal fun KulisinKaynaklari(
             medya = KaynakHesap.medyaVar(durum.kaynaklar),
             pc = pc?.eslesti == true,
             bildirim = KaynakHesap.bildirimVar(durum.kaynaklar),
+        )
+    }
+
+    if (durum.planBilgiAcik) {
+        MesajPlanBilgisi(
+            onAc = {
+                durum.planBilgiAcik = false
+                planAyarla(true)
+            },
+            onVazgec = { durum.planBilgiAcik = false },
         )
     }
 
