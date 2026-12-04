@@ -20,7 +20,11 @@ private val VARSAYILAN = KulisYuvalari(
     // §5.7 Kadro
     kadro = { dev.eren.ajanda.ekran.sahne.kulis.kadro.KadroBolumu(it) },
     // Repertuvar (KULIS-KAYNAKLAR.md §7.4; Kadro'dan sonra)
-    repertuvar = { dev.eren.ajanda.ekran.sahne.kulis.repertuvar.RepertuvarBolumu(it) },
+    repertuvar = {
+        dev.eren.ajanda.ekran.sahne.kulis.repertuvar.RepertuvarBolumu(it)
+        // Bilgisayarda siteler ve aramalar (EZBER.md §3.4; Z10)
+        dev.eren.ajanda.ekran.sahne.kulis.kaynak.PcSiteleriBolumu(it)
+    },
     // §5.8 Suflörün notları
     suflorunNotlari = { dev.eren.ajanda.ekran.sahne.kulis.notlar.SuflorunNotlariBolumu(it) },
     // §5.9 Rekorlar ve seriler

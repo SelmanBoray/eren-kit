@@ -85,6 +85,12 @@ interface KaynakKapisi {
      */
     suspend fun pcAyarla(acik: Boolean, basliklar: Boolean? = null) {}
 
+    /** Günün bilgisayar siteleri ve aramaları (`PcSiteleri.kt`); bölüm çizilmeyecekse `null`. */
+    suspend fun pcSiteGunu(tarih: java.time.LocalDate): PcSiteGunu? = null
+
+    /** "Siteler ve aramalar" anahtarı (istek kuyruğa girer, bilgisayara ilk bağlantıda gider). */
+    suspend fun pcSitelerAyarla(acik: Boolean) {}
+
     /** Eşleştirme ekranını açar; açamadıysa `false` (bölüm yolu sözle söyler). */
     fun eslestirmeyiAc(): Boolean = false
 
