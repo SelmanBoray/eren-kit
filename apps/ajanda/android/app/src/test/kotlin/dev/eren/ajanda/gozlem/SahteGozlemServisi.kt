@@ -84,6 +84,16 @@ class SahteGozlemServisi(private val cihazAcik: PublicKey, var cihazId: String =
         eski.forEach { yaz(it) }
     }
 
+    private var bastan = false
+
+    /**
+     * PC'nin sayacı telefonun imlecinin gerisinde kaldı (durum dosyası yedekten geri yüklendi): sıradaki `iste`
+     * kimliği tutsa da onaylanmaz, kayıtlar aynı sıralarıyla baştan gelir (GOZLEM.md "İmleç ve teslim"). Bir kez.
+     */
+    fun bastanYolla() {
+        bastan = true
+    }
+
     sealed interface Yanit {
         data class Metin(val m: String) : Yanit
         data class Kapat(val kod: Int) : Yanit
@@ -150,7 +160,8 @@ class SahteGozlemServisi(private val cihazAcik: PublicKey, var cihazId: String =
                     val sonra = m["sonra_sira"] as Long
                     val azami = (m["azami"] as Long?)?.toInt() ?: GozlemKanali.PARCA_ADET
                     // Kimlik tutmuyor ya da imleç PC'nin son sırasını aşıyor: onay yok, baştan (23aec49).
-                    val gecerli = id != null && id == gunlukId && sonra <= sonSira
+                    val gecerli = !bastan && id != null && id == gunlukId && sonra <= sonSira
+                    bastan = false
                     val enYeni = surum >= 2
                     val etkin = when {
                         !gecerli -> 0L

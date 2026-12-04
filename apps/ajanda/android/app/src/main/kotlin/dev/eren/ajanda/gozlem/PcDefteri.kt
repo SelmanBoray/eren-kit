@@ -17,6 +17,13 @@ package dev.eren.ajanda.gozlem
  *   kadar hassastır ve aynı 90 günlük budamaya, aynı saatlik iş güvencesine ([adVar]) girer. İkisi de PC kaynağının
  *   silmesiyle ([sil], her kapsamda) gider.
  *
+ * Silinen site ve arama geri gelmez (her silme yolunda: "Unut" ile tek alan adı ya da sözcük, "PC verisini sil",
+ * "Kulis geçmişini sil"): PC baştan yollasa da (günlük kimliği değişti, imleç geri döndü, PC'ye yeniden eşleşildi) daha
+ * önce teslim alınmış olabilecek bir site ya da arama kaydı, telefonun o PC'den teslim aldığı en yeni site ve arama
+ * anından ([PcKanalKaydi.siteUfkuMs]) yeni değilse yazılmaz. Böyle bir kayıt ya telefonda zaten durur (tekilleştirme
+ * onu yine yutardı) ya da bilerek silinmiştir; hangisi olduğuna bakılmaz, silinenin ne olduğu hiçbir yerde tutulmaz.
+ * Kesin yeni kayıt (aynı günlükte ufkun sırasından sonra) hiç süzülmez. Ayrıntı: [PcKanalKaydi.yenidenGelmisMi].
+ *
  * İki dilim yalnız adlarıyla ayrılıyorsa (aynı aralık, aynı uygulama) 400 günlük defterde tek dilimdir: süre bir
  * kez sayılır. PC bir pencere için aynı aralıkta iki ad yazmaz; bu yalnız bozuk günlükte olur.
  *
@@ -110,6 +117,9 @@ class PcDefteri(private val depo: GozlemDeposu) {
         /** PC kaynağının kaydı mı (`gozlemKaydiKaynagi` = `pc`): PC'nin son verisi ve "durmuş" hesabı bunlarla. */
         fun pcKaydiMi(k: UzakKayit) = k is PcDilimi || k is PcHali || k is PcCommit
 
+        /** Site ya da arama kaydı mı (v2): teslim ufkunun ([PcKanalKaydi.siteUfkuMs]) korduğu kayıtlar. */
+        fun siteVeyaAramaMi(k: UzakKayit) = k is PcZiyareti || k is PcAramasi
+
         /** Kaydın bittiği an (aralıksa sonu, anlıksa kendisi). */
         fun bitis(k: UzakKayit): Long = when (k) {
             is PcDilimi -> k.bitMs
@@ -148,6 +158,11 @@ data class PcAyari(val acik: Boolean, val basliklar: Boolean? = null, val sitele
  * @property pcSiteler PC'nin bildirdiği "siteler ve aramalar" anahtarı (yalnız v2 bağlantısı bildirir); `null`
  *   bilinmiyor.
  * @property servisSurumu son başarılı bağlantının sürümü (1: servis siteleri tanımıyor); `null` bilinmiyor.
+ * @property siteUfkuMs teslim ufku: bu PC'den telefona yazılmış en yeni site ya da arama kaydının anı (PC saati,
+ *   `an_ms`); `null` hiç gelmedi. Yalnız artar; yerel silme onu silmez (silinenin geri gelmemesi ona dayanır).
+ * @property ufukGunlugu, ufukSirasi bu günlükte bu sıradan sonraki kayıt kesin yenidir (telefon onu hiç görmedi).
+ *   Aynı günlükte her parçayla ilerler; günlük kimliği değişince yeni günlük ancak sonuna dek bir kez okununca
+ *   benimsenir (PC eski kayıtları yeni sıralarla baştan yollar: o geçişte hiçbir kayıt "kesin yeni" değildir).
  */
 data class PcKanalKaydi(
     val cihaz: String? = null,
@@ -171,7 +186,42 @@ data class PcKanalKaydi(
     val nesil: Long = 0,
     val pcSiteler: Boolean? = null,
     val servisSurumu: Long? = null,
+    val siteUfkuMs: Long? = null,
+    val ufukGunlugu: String? = null,
+    val ufukSirasi: Long = 0,
 ) {
+    /**
+     * [gunluk] günlüğünün [sira] sıralı kaydı daha önce teslim alınmış olabilir mi: aynı günlükte ufkun sırasından
+     * sonra değilse (imleç geri döndü, PC baştan yolladı, PC'ye yeniden eşleşildi) ya da günlük başkaysa (kimlik değişti).
+     */
+    fun yenidenGelmisMi(gunluk: String?, sira: Long): Boolean = !(gunluk != null && gunluk == ufukGunlugu && sira > ufukSirasi)
+
+    /**
+     * Site ya da arama kaydı yazılmadan atılır mı: daha önce teslim alınmış olabilir ve anı teslim ufkundan yeni
+     * değil. Böyle kayıt ya telefonda zaten durur ya da silinmiştir (silinen geri gelmez). Bedeli: PC'de sırası
+     * karışık yazılmış (ufuktan eski anlı) ve telefonun hiç görmediği kayıt yalnız baştan yollamada kaybolur.
+     */
+    fun atilirMi(gunluk: String?, k: SiraliKayit): Boolean {
+        val ufuk = siteUfkuMs ?: return false
+        return PcDefteri.siteVeyaAramaMi(k.kayit) && k.kayit.anMs <= ufuk && yenidenGelmisMi(gunluk, k.sira)
+    }
+
+    /**
+     * Parçanın kayıtları ([yazilan]: telefona yazılanlar) diske indikten sonraki ufuk. [bitti]: günlük sonuna dek
+     * okundu (boş ve devamsız parça).
+     */
+    fun ufukla(gunluk: String?, imlec: Long, yazilan: List<UzakKayit>, bitti: Boolean): PcKanalKaydi {
+        val son = yazilan.filter { PcDefteri.siteVeyaAramaMi(it) }.maxOfOrNull { it.anMs }
+        val ufuk = listOfNotNull(siteUfkuMs, son).maxOrNull()
+        return when {
+            // Korunacak bir şey yoktu: telefonun gördüğü her şey bu günlüğün bu sırasına dektir.
+            siteUfkuMs == null -> copy(siteUfkuMs = ufuk, ufukGunlugu = gunluk, ufukSirasi = imlec)
+            gunluk != null && gunluk == ufukGunlugu -> copy(siteUfkuMs = ufuk, ufukSirasi = maxOf(ufukSirasi, imlec))
+            bitti -> copy(siteUfkuMs = ufuk, ufukGunlugu = gunluk, ufukSirasi = imlec)
+            else -> copy(siteUfkuMs = ufuk)
+        }
+    }
+
     fun tablo(): Map<String, String> = buildMap {
         fun p(k: String, v: Any?) {
             if (v != null) put(k, v.toString())
@@ -184,6 +234,20 @@ data class PcKanalKaydi(
         p("ayar_acik", ayar?.acik); p("ayar_basliklar", ayar?.basliklar); p("ayar_no", ayarNo)
         p("sil", sil?.kod); p("sil_no", silNo); p("nesil", nesil)
         p("pc_siteler", pcSiteler); p("ayar_siteler", ayar?.siteler); p("servis_surumu", servisSurumu)
+        p("site_ufku", siteUfkuMs); p("ufuk_gunluk", ufukGunlugu); p("ufuk_sira", ufukSirasi)
+    }
+
+    /** Başka PC'ye geçerken bu PC'nin ufku ([PcUfukArsivi]); yeniden ona dönülünce geri yüklenir. */
+    fun ufukSatiri(): String? = siteUfkuMs?.let { "$it ${ufukGunlugu ?: "-"} $ufukSirasi" }
+
+    fun ufukSatirindan(s: String?): PcKanalKaydi {
+        val p = s?.split(' ')?.takeIf { it.size == 3 } ?: return this
+        val ufuk = p[0].toLongOrNull() ?: return this
+        return copy(
+            siteUfkuMs = ufuk,
+            ufukGunlugu = p[1].takeIf { GozlemKanali.GUNLUK_ID.matches(it) },
+            ufukSirasi = p[2].toLongOrNull()?.coerceIn(0, GozlemKanali.AZAMI_SAYI) ?: 0,
+        )
     }
 
     companion object {
@@ -218,7 +282,33 @@ data class PcKanalKaydi(
                 nesil = l("nesil") ?: 0,
                 pcSiteler = b("pc_siteler"),
                 servisSurumu = l("servis_surumu")?.takeIf { it in GozlemKanali.SURUMLER },
+                siteUfkuMs = l("site_ufku"),
+                ufukGunlugu = t["ufuk_gunluk"]?.takeIf { GozlemKanali.GUNLUK_ID.matches(it) },
+                ufukSirasi = l("ufuk_sira")?.coerceIn(0, GozlemKanali.AZAMI_SAYI) ?: 0,
             )
         }
+    }
+}
+
+/**
+ * Önceki PC'lerin teslim ufku (tablo `gozlem-pcufuk`; anahtar PC'nin parmak izi, değer [PcKanalKaydi.ufukSatiri]).
+ * Başka PC'ye eşleşince kanal hâli sıfırlanır ama ufuk burada kalır: aynı PC'ye dönülünce o PC'nin baştan yolladığı,
+ * telefonda silinmiş site ve aramalar geri gelmez (kuyruktaki `sil` başka PC'ye geçerken düşer). Yalnız an, günlük
+ * kimliği ve sıra tutulur; içerik yok. En çok [AZAMI] PC; fazlasında en eski ufuklu atılır.
+ */
+object PcUfukArsivi {
+    const val TABLO = "gozlem-pcufuk"
+    const val AZAMI = 8
+
+    fun al(depo: GozlemDeposu, parmak: String): String? = depo.tablo(TABLO)[parmak]
+
+    fun sakla(depo: GozlemDeposu, parmak: String, satir: String) {
+        val t = LinkedHashMap(depo.tablo(TABLO))
+        t[parmak] = satir
+        while (t.size > AZAMI) {
+            val eski = t.entries.filter { it.key != parmak }.minByOrNull { it.value.substringBefore(' ').toLongOrNull() ?: Long.MIN_VALUE }!!.key
+            t.remove(eski)
+        }
+        depo.tabloYaz(TABLO, t)
     }
 }

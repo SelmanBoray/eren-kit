@@ -247,6 +247,10 @@ class PcKanalIstemcisi(
      * Sıra: önce kuyruk (diske inerek), sonra telefondaki kopya. Arada süreç ölürse PC'deki silme kaybolmaz; yarım
      * kalan yerel silmeyi sonraki çekme tamamlar ([cekIc]: kuyrukta silme varken telefona PC kaydı yazılmaz, defterde
      * kalan her şey silinmesi istenmiş veridir).
+     *
+     * `sil` PC'ye hiç ulaşmasa da (kuyruk başka PC'ye eşleşince düşer, PC kayıtlarını yedekten geri yükler) silinen
+     * site ve aramalar geri gelmez: teslim ufku ([PcKanalKaydi.siteUfkuMs], [PcUfukArsivi]) silmeden bağımsızdır ve
+     * silinmez. Tek alan adını ya da sözcüğü silen "Unut" (`EzberGozlem.pcNesnesi`) da aynı ufka dayanır.
      */
     fun sil(kapsam: SilKapsami = SilKapsami.PC) {
         synchronized(hal) {
@@ -385,7 +389,12 @@ class PcKanalIstemcisi(
             null
         } ?: return CekmeSonucu.Basarisiz(PcKanalHatasi.ESLESMEDI)
         val pcAnahtari = es.pcAcikAnahtari ?: return CekmeSonucu.Basarisiz(PcKanalHatasi.PC_ANAHTARI_YOK)
-        degistir { it.eslesmeyeGore(es.deviceId, parmakIzi(pcAnahtari)) }
+        degistir { h ->
+            h.eslesmeyeGore(es.deviceId, parmakIzi(pcAnahtari)).also { y ->
+                // Başka PC: eskisinin teslim ufku arşive (hâl sıfırlanınca kaybolmasın), yenisininki arşivden.
+                if (y.nesil != h.nesil && h.pcAnahtari != null) h.ufukSatiri()?.let { PcUfukArsivi.sakla(depo, h.pcAnahtari, it) }
+            }.let { y -> if (y.nesil != h.nesil) y.ufukSatirindan(y.pcAnahtari?.let { PcUfukArsivi.al(depo, it) }) else y }
+        }
         val bitis = System.nanoTime() + ayarlar.toplamSureMs * 1_000_000
         // Sürüm pazarlığı (GOZLEM.md "Sürümler"): önce en yeni sürüm; servis onu kimlikten önce reddederse (eski
         // servis) bir alt sürümle yeni bağlantı. Kimlikten sonraki hiçbir hata sürüm düşürmez. Ret kimliksizdir (yoldaki
@@ -438,7 +447,8 @@ class PcKanalIstemcisi(
      *   silinen verinin geri gelmesine ya da kapatma isteğinin kaybolmasına yol açmaz), imleç geçerlidir.
      * - Başka PC: eski PC'nin kuyruğu ona gitmez (onun verisini silmek ya da kaynağını kapatmak yanlış olurdu) ve
      *   düşer; imleç ve PC'nin bildirdikleri sıfırlanır; telefondaki defter kalır (eski PC'den gelmiş kayıtlar
-     *   kullanıcının geçmişidir; "PC verisini sil" onları da siler).
+     *   kullanıcının geçmişidir; "PC verisini sil" onları da siler). Eski PC'nin teslim ufku [PcUfukArsivi]'ne
+     *   geçer, yeni PC'ninki (daha önce eşleşilmişse) oradan gelir.
      * - Anahtarı yazılmamış eski hâl (bu sürümden önce): `device_id`'ye bakılır (eski davranış; başka PC'ye yanlışlıkla
      *   silme yollamamak için temkinli taraf).
      */
@@ -500,7 +510,7 @@ class PcKanalIstemcisi(
         if (w.gunlukId != gunluk) {
             gunluk = w.gunlukId
             imlec = 0
-            imleciYaz(basNesil, gunluk, imlec, emptyList())
+            imleciYaz(basNesil, gunluk, imlec, emptyList(), bitti = false)
         }
         var yeni = 0
         var parca = 0
@@ -515,20 +525,29 @@ class PcKanalIstemcisi(
             // saklanır, yinelenen kayıtları kimlikle tekilleştirme yutar.
             if (ayniGunluk && p.kayitlar.isEmpty() && p.devami && p.sonSira == imlec) throw KanalHatasi(PcKanalHatasi.PROTOKOL_HATASI)
             gunluk = p.gunlukId
-            yeni += imleciYaz(basNesil, gunluk, p.sonSira, p.kayitlar.map { it.kayit })
+            yeni += imleciYaz(basNesil, gunluk, p.sonSira, p.kayitlar, bitti = p.kayitlar.isEmpty() && !p.devami)
             imlec = p.sonSira
             if (p.kayitlar.isEmpty() && !p.devami) return basarili(w, yeni, parca, bitti = true)
         }
     }
 
-    /** Parçanın kayıtlarını, sonra imleci yazar (ikisi de diske inerek). Araya yerel silme girdiyse yazmaz. */
-    private fun imleciYaz(basNesil: Long, gunluk: String?, imlec: Long, kayitlar: List<UzakKayit>): Int = synchronized(hal) {
-        if (oku().nesil != basNesil) throw Kesildi()
+    /**
+     * Parçanın kayıtlarını, sonra imleci ve teslim ufkunu yazar (ikisi de diske inerek). Araya yerel silme girdiyse
+     * yazmaz. Daha önce teslim alınmış olabilecek ve ufuktan yeni olmayan site ve arama kaydı yazılmaz
+     * ([PcKanalKaydi.atilirMi]: silinen geri gelmez); o da teslim alınmış sayılır.
+     */
+    private fun imleciYaz(basNesil: Long, gunluk: String?, imlec: Long, kayitlar: List<SiraliKayit>, bitti: Boolean): Int = synchronized(hal) {
+        val h0 = oku()
+        if (h0.nesil != basNesil) throw Kesildi()
         // Saklama sınırının dışındaki site ve arama kaydı bilerek atılır ama teslim alınmış sayılır (PcDefteri.saklanirMi).
         val simdi = saat()
-        val yeni = defter.yaz(kayitlar.filter { PcDefteri.saklanirMi(it, simdi) })
-        val son = kayitlar.filter { PcDefteri.pcKaydiMi(it) }.maxOfOrNull { PcDefteri.bitis(it) }
-        degistir { h -> h.copy(gunlukId = gunluk, imlec = imlec, sonVeriMs = maxOf(h.sonVeriMs ?: Long.MIN_VALUE, son ?: Long.MIN_VALUE).takeIf { it != Long.MIN_VALUE }) }
+        val yazilan = kayitlar.filter { !h0.atilirMi(gunluk, it) && PcDefteri.saklanirMi(it.kayit, simdi) }.map { it.kayit }
+        val yeni = defter.yaz(yazilan)
+        val son = kayitlar.map { it.kayit }.filter { PcDefteri.pcKaydiMi(it) }.maxOfOrNull { PcDefteri.bitis(it) }
+        degistir { h ->
+            h.copy(gunlukId = gunluk, imlec = imlec, sonVeriMs = maxOf(h.sonVeriMs ?: Long.MIN_VALUE, son ?: Long.MIN_VALUE).takeIf { it != Long.MIN_VALUE })
+                .ufukla(gunluk, imlec, yazilan, bitti)
+        }
         yeni
     }
 
