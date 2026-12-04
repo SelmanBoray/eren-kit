@@ -11,7 +11,7 @@ class GuvenlikKodu internal constructor(val kod: String) {
 
     companion object {
         /** Roller sabit (önce tanıtan); `n` `tanisma_tamam`'daki base64 metni. */
-        fun hesapla(tanitan: String, katilan: String, tid: String, n: String): GuvenlikKodu {
+        internal fun hesapla(tanitan: String, katilan: String, tid: String, n: String): GuvenlikKodu {
             val s = Kodlama.sha256(Kodlama.utf8(Kodlama.satirlar(Turne.ONEK_SAS, tanitan, katilan, tid, n)))
             val u = ((s[0].toLong() and 0xff) shl 24) or ((s[1].toLong() and 0xff) shl 16) or
                 ((s[2].toLong() and 0xff) shl 8) or (s[3].toLong() and 0xff)
@@ -20,7 +20,7 @@ class GuvenlikKodu internal constructor(val kod: String) {
     }
 }
 
-enum class QrHatasi(val kod: String) {
+internal enum class QrHatasi(val kod: String) {
     QR_TANIMSIZ("qr_tanimsiz"),
     QR_SURUM("qr_surum"),
     QR_SURESI_DOLDU("qr_suresi_doldu"),
@@ -30,7 +30,7 @@ enum class QrHatasi(val kod: String) {
     KENDI_KARTI("kendi_karti"),
 }
 
-sealed class QrSonucu {
+internal sealed class QrSonucu {
     /** Geçerli QR: güvenlik kodu burada YOKTUR (tanıtanın `n`'iyle `tanisma_tamam` gelince hesaplanır). */
     class Gecerli internal constructor(val tanitan: Kart, val tid: String, internal val sir: ByteArray, val son: Long) : QrSonucu() {
         override fun toString() = "Gecerli(${tanitan.bagId}, $tid)"
@@ -50,7 +50,10 @@ class QrTanitimi internal constructor(val metin: String, val bekleyen: BekleyenT
 object Tanisma {
     private val QR_ALANLARI = setOf("t", "v", "tid", "sir", "son", "pc", "kart")
 
-    /** Tanıtanın QR'ı. `pcParmakIzi`: eşleşilen PC'nin SPKI'sinden (`Kodlama.bagId`). */
+    /** Eşleşilen PC'nin parmak izi ([qrUret]'in `pcParmakIzi`'si): SPKI'sinin SHA-256'sının ilk 16 baytı, hex. */
+    fun pcParmakIzi(spki: ByteArray): String = Kodlama.bagId(spki)
+
+    /** Tanıtanın QR'ı. `pcParmakIzi`: eşleşilen PC'nin SPKI'sinden ([pcParmakIzi]). */
     fun qrUret(kendiKarti: Kart, pcParmakIzi: String, simdiMs: Long, rastgele: SecureRandom): QrTanitimi {
         require(Kodlama.bagIdMi(pcParmakIzi)) { "PC parmak izi 32 hex değil" }
         val tidB = ByteArray(8).also(rastgele::nextBytes)
@@ -74,7 +77,7 @@ object Tanisma {
     }
 
     /** Katılanın QR okuması (§5, bu sırayla). Telefonda kullanılmaz; sözleşmenin öbür yarısı ve vektörler için. */
-    fun qrOku(ham: String, simdiMs: Long, kendiBagId: String, kendiPcParmakIzi: String): QrSonucu {
+    internal fun qrOku(ham: String, simdiMs: Long, kendiBagId: String, kendiPcParmakIzi: String): QrSonucu {
         fun h(k: QrHatasi) = QrSonucu.Hata(k)
         // 1
         if (ham.length > Turne.QR_BAYT || !Kodlama.iyiBicimliMi(ham) || Kodlama.utf8(ham).size > Turne.QR_BAYT) return h(QrHatasi.QR_TANIMSIZ)
@@ -134,8 +137,9 @@ class OnaysizKatilan internal constructor(
     fun suresiDolduMu(simdiMs: Long) = simdiMs > kabulMs + Turne.ONAY_BEKLEME_MS
 
     /**
-     * Kullanıcı telefonda "Evet" dedi (kodu iPad'dekiyle karşılaştırdı). Tek geçit budur: [OnayliAlici] başka yoldan
-     * yalnız bu adımın mühürlü kaydından ([OnayKaydi], [OnayliAlici.yukle]) geri yüklenir. Süre dolmuşsa `null`.
+     * Kullanıcı telefonda "Evet" dedi (kodu iPad'dekiyle karşılaştırdı). Tek geçit budur: modül dışında [OnayliAlici]
+     * başka yoldan yalnız bu adımın mühürlü kaydından ([OnayKaydi], [OnayliAlici.yukle]) geri yüklenir. Bu, `:turne`
+     * Gradle modülünün sınırında derleyiciyle zorlanır (kurucular `internal`; kanıt: SinirTest). Süre dolmuşsa `null`.
      * `kimlik` kodu hesaplayan tanıtan olmalıdır.
      */
     fun onayla(kimlik: BagKimligi, simdiMs: Long): OnayliAlici? {
@@ -151,10 +155,16 @@ class OnaysizKatilan internal constructor(
 
 /**
  * Kullanıcı onayının kalıcı kaydı (bağlı cihazlar deposu yazar). Gizli değer içermez; `muhur` bu cihazın bağ
- * kimliğine özgü yerel bir HMAC'tir ([BagKimligi.onayMuhru]): kayıt yalnız [OnaysizKatilan.onayla]'dan doğar, onaylanan
- * kartın tamamına (kutu açığı dahil) ve o kimliğe bağlıdır. Uydurulmuş ya da elle düzenlenmiş bir kayıt, aynı
- * `bag_id`'li başka bir kart (yeniden tanışmada değişen kutu açığı) ve kimlik sıfırlamasından önceki bir kayıt
- * [OnayliAlici.yukle]'den geçmez. Yerel biçimdir; sözleşmede (VESTIYER.md) yeri yoktur.
+ * kimliğine özgü yerel bir HMAC'tir ([BagKimligi.onayMuhru]): kayıt onaylanan kartın tamamına (kutu açığı dahil) ve o
+ * kimliğe bağlıdır. Uydurulmuş ya da elle düzenlenmiş bir kayıt, aynı `bag_id`'li başka bir kart (yeniden tanışmada
+ * değişen kutu açığı) ve kimlik sıfırlamasından önceki bir kayıt [OnayliAlici.yukle]'den geçmez. Yerel biçimdir;
+ * sözleşmede (VESTIYER.md) yeri yoktur.
+ *
+ * Modül dışında bir [OnayKaydi] yalnız [OnaysizKatilan.onayla]'dan ya da mührü doğrulanmış bir geri yüklemeden
+ * ([OnayliAlici.kayit]) elde edilir: kurucu ve biçim çözücüsü ([coz]) `internal`. Kalıcı depo [json]'u yazar,
+ * geri yüklerken metni [OnayliAlici.yukle]'ye verir. Bu sınır yalnız Kotlin derleyicisinindir: yansıtma (reflection)
+ * ve Java kaynakları `internal`'ı görmez. Mührün anahtarı (yuva tuzu) API'den açılmaz, ama kimlik dosyasında düz
+ * durur: dosyayı okuyup mührü elle hesaplayan uygulama kodunu derleyici durduramaz.
  */
 class OnayKaydi internal constructor(
     val katilan: String,
@@ -178,8 +188,8 @@ class OnayKaydi internal constructor(
     companion object {
         internal fun kartOzeti(kart: Kart): String = Kodlama.hexYaz(Kodlama.sha256(Kodlama.utf8(kart.metin())))
 
-        /** Biçim denetimi; mührü [OnayliAlici.yukle] denetler. */
-        fun coz(d: JDeger?): OnayKaydi? {
+        /** Yalnız biçim denetimi (mühür denetlenmez), bu yüzden modül içi; mührü [OnayliAlici.yukle] denetler. */
+        internal fun coz(d: JDeger?): OnayKaydi? {
             val a = Alanlar(d as? JNesne ?: return null)
             return OnayKaydi(
                 a.bagId("katilan") ?: return null,
@@ -193,16 +203,26 @@ class OnayKaydi internal constructor(
     }
 }
 
-/** Kodu kullanıcı tarafından onaylanmış alıcı: sayfalar yalnız buna kapatılır. */
+/**
+ * Kodu kullanıcı tarafından onaylanmış alıcı: sayfalar yalnız buna kapatılır ([TurneGonderici.sayfa]). Modül dışında
+ * yalnız iki yoldan elde edilir: [OnaysizKatilan.onayla] ve mührü doğrulayan [yukle]. Kurucu `internal`, sınıf
+ * `final`, `data class` değil (`copy` yok); `:turne` ayrı Gradle modülü olduğu için bu derleyicide zorlanır
+ * (SinirTest dışarıdan yazılmış kodun derlenmediğini sınar).
+ */
 class OnayliAlici internal constructor(val kart: Kart, val kayit: OnayKaydi) {
     override fun toString() = "OnayliAlici(${kart.bagId})"
 
     companion object {
         /**
-         * Kalıcı depodan geri yükleme. Kart yeniden doğrulanmış olarak gelir ([Kart.coz]); kayıt bu kimliğin mührünü
-         * taşımalı ve tam olarak bu kartın onayı olmalı. Tutmazsa `null`: o karta sayfa kapatılmaz (yeniden tanışma).
+         * Kalıcı depodan geri yükleme: `kayit` depodaki [OnayKaydi.json] metni (ya da onun okunmuş hâli). Kart yeniden
+         * doğrulanmış olarak gelir ([Kart.coz]); kayıt biçime uymalı, bu kimliğin mührünü taşımalı ve tam olarak bu
+         * kartın onayı olmalı. Tutmazsa `null`: o karta sayfa kapatılmaz (yeniden tanışma).
          */
-        fun yukle(kimlik: BagKimligi, kart: Kart, kayit: OnayKaydi): OnayliAlici? {
+        fun yukle(kimlik: BagKimligi, kart: Kart, kayit: JDeger?): OnayliAlici? =
+            OnayKaydi.coz(kayit)?.let { yukle(kimlik, kart, it) }
+
+        /** Çözülmüş kayıtla geri yükleme (modül içi); mührü denetler. */
+        internal fun yukle(kimlik: BagKimligi, kart: Kart, kayit: OnayKaydi): OnayliAlici? {
             if (kayit.katilan != kart.bagId || kayit.kartOzeti != OnayKaydi.kartOzeti(kart)) return null
             val beklenen = kimlik.onayMuhru(kayit.katilan, kayit.kartOzeti, kayit.tid, kayit.n, kayit.onayMs)
             return if (Kodlama.esit(beklenen, kayit.muhur())) OnayliAlici(kart, kayit) else null
@@ -271,12 +291,12 @@ sealed class SayfaIcerigi {
 }
 
 /** Gönderen sayacı (§2): kalıcı, hiç geri gitmez; dönen değer kullanılmadan önce kalıcı yazılmıştır. */
-fun interface SiraKaynagi {
+internal fun interface SiraKaynagi {
     fun sonraki(): Long
 }
 
 /** Gönderenin kimliği: imza anahtarı, `bag_id`, yuva tuzu ve sayaç. [BagKimligi] bunu verir. */
-class GondericiKimligi(
+internal class GondericiKimligi(
     val bagId: String,
     internal val imza: BagImzaAnahtari,
     yuvaTuzu: ByteArray,
@@ -294,9 +314,10 @@ class GondericiKimligi(
 
 /**
  * Zarf kapatan (§6.4). Onay kapısı tiplerdedir: sayfa yalnız [OnayliAlici]'ya; onaysız katılana yalnız
- * `tanisma_tamam` ([tanismaTamam]) ve herkese `ayrilma` ([ayrilma]). Ham kart ile sayfa kapatan bir yol yoktur.
+ * `tanisma_tamam` ([tanismaTamam]) ve herkese `ayrilma` ([ayrilma]). Ham kart ile sayfa kapatan bir yol yoktur:
+ * [ZarfKapatici] ve bu sınıfın kurucusu `internal`, modül dışından tek yol [BagKimligi.gonderici].
  */
-class TurneGonderici(
+class TurneGonderici internal constructor(
     private val kimlik: GondericiKimligi,
     private val rastgele: SecureRandom,
     private val saat: () -> Long,

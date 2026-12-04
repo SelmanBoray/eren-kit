@@ -136,4 +136,19 @@ class TurneSertlestirmeTest {
         val yabanciKimlik = BagKimligi(yabanci.kart, yabanci.imza, yabanci.kutu, ByteArray(32), { 1L }, yeniUretildi = false)
         assertTrue(runCatching { onaysizKatilan().onayla(yabanciKimlik, simdi) }.isFailure)
     }
+
+    /** Modül dışının tek geri yükleme yolu: depodaki metin (JDeger) -> biçim + mühür denetimi. */
+    @Test
+    fun onayKaydiMetindenGeriYuklenir() {
+        val kimlik = kimlik(7)
+        val alici = onaysizKatilan().onayla(kimlik, simdi + 1000)!!
+        val metin = TurneJson.yaz(alici.kayit.json())
+        assertNotNull(OnayliAlici.yukle(kimlik, ipad.kart, TurneJson.oku(metin)))
+        assertNull(OnayliAlici.yukle(kimlik, ipad.kart, null))
+        assertNull(OnayliAlici.yukle(kimlik, ipad.kart, TurneJson.oku("{}")))
+        val n = TurneJson.oku(metin) as JNesne
+        n.alanlar["muhur"] = JMetin(Kodlama.base64Yaz(ByteArray(32)))
+        assertNull("biçimi doğru, mührü uydurma kayıt geçmez", OnayliAlici.yukle(kimlik, ipad.kart, n))
+        assertNull(OnayliAlici.yukle(kimlik(8), ipad.kart, TurneJson.oku(metin)))
+    }
 }

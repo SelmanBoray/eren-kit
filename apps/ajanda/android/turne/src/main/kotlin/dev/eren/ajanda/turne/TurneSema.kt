@@ -31,7 +31,7 @@ enum class Platform(val kod: String) {
  * Kartın şemadan geçmiş hâli (§3; katı, `bag_id` imza açığından türüyor). Noktaların eğri üstünde olması ve imza
  * henüz denetlenmemiştir: [dogrula]. `tanisma` içeriğinde şema 11. adımda (`icerik_gecersiz`), kripto 13. adımdadır.
  */
-class KartHam internal constructor(
+internal class KartHam(
     val bagId: String,
     val platform: Platform,
     internal val imzaAcikMetni: String,
@@ -123,7 +123,7 @@ class Kart internal constructor(private val ham: KartHam, imzaAcik: ByteArray, k
         fun coz(metin: String): Kart? = if (metin.length > 4096) null else coz(TurneJson.oku(metin))
 
         /** Kendi kartını kurar ve imzalar. */
-        fun kur(imza: BagImzaAnahtari, kutuAcik: ByteArray, platform: Platform, olusmaMs: Long, etiket: String?): Kart {
+        internal fun kur(imza: BagImzaAnahtari, kutuAcik: ByteArray, platform: Platform, olusmaMs: Long, etiket: String?): Kart {
             require(etiket == null || Kodlama.metinMi(etiket, 1, Turne.ETIKET)) { "etiket sözleşme dışı" }
             require(olusmaMs in 0..Turne.AZAMI_SAYI)
             val imzaAcik = imza.imzaAcik()
@@ -142,7 +142,7 @@ class Kart internal constructor(private val ham: KartHam, imzaAcik: ByteArray, k
 // Açık metin çerçevesi (§6.3)
 // ---------------------------------------------------------------------------------------------
 
-object Cerceve {
+internal object Cerceve {
     fun boy(jBoyu: Int): Int = (4 + jBoyu + Turne.BLOK - 1) / Turne.BLOK * Turne.BLOK
 
     /** Sığmazsa `null` (gönderen içeriği küçültmelidir). */
@@ -178,19 +178,19 @@ sealed class Icerik {
     /** Gelen nesnenin kendisi (bilinmeyen alanlarla). */
     abstract val ham: JNesne
 
-    class Tanisma(override val sira: Long, val tid: String, val kart: KartHam, internal val kanit: ByteArray, val semalar: List<String>, override val ham: JNesne) : Icerik() {
+    class Tanisma internal constructor(override val sira: Long, val tid: String, internal val kart: KartHam, internal val kanit: ByteArray, val semalar: List<String>, override val ham: JNesne) : Icerik() {
         override val tur = "tanisma"
     }
 
-    class TanismaTamam(override val sira: Long, val tid: String, val n: String, override val ham: JNesne) : Icerik() {
+    class TanismaTamam internal constructor(override val sira: Long, val tid: String, val n: String, override val ham: JNesne) : Icerik() {
         override val tur = "tanisma_tamam"
     }
 
-    class Yetenek(override val sira: Long, val semalar: List<String>, override val ham: JNesne) : Icerik() {
+    class Yetenek internal constructor(override val sira: Long, val semalar: List<String>, override val ham: JNesne) : Icerik() {
         override val tur = "yetenek"
     }
 
-    class Gorunum(
+    class Gorunum internal constructor(
         override val sira: Long,
         val yuvaAdi: String,
         val sema: String,
@@ -203,37 +203,37 @@ sealed class Icerik {
     }
 
     /** `yuvalar` ya da `hepsi` (yalnız biri). */
-    class GorunumSil(override val sira: Long, val yuvalar: List<String>?, override val ham: JNesne) : Icerik() {
+    class GorunumSil internal constructor(override val sira: Long, val yuvalar: List<String>?, override val ham: JNesne) : Icerik() {
         override val tur = "gorunum_sil"
         val hepsi: Boolean get() = yuvalar == null
     }
 
-    class Dizin(override val sira: Long, val yuvalar: List<Pair<String, Long>>, override val ham: JNesne) : Icerik() {
+    class Dizin internal constructor(override val sira: Long, val yuvalar: List<Pair<String, Long>>, override val ham: JNesne) : Icerik() {
         override val tur = "dizin"
     }
 
-    class TazeleIste(override val sira: Long, override val ham: JNesne) : Icerik() {
+    class TazeleIste internal constructor(override val sira: Long, override val ham: JNesne) : Icerik() {
         override val tur = "tazele_iste"
     }
 
-    class Ayrilma(override val sira: Long, override val ham: JNesne) : Icerik() {
+    class Ayrilma internal constructor(override val sira: Long, override val ham: JNesne) : Icerik() {
         override val tur = "ayrilma"
     }
 
     /** Bilinmeyen `tur`: geçerlidir, durum makinesi yok sayar. */
-    class Bilinmeyen(override val sira: Long, override val tur: String, override val ham: JNesne) : Icerik()
+    class Bilinmeyen internal constructor(override val sira: Long, override val tur: String, override val ham: JNesne) : Icerik()
 
     override fun toString() = "Icerik($tur, $sira)"
 
     companion object {
         /** `J` baytları (§6.7 adım 11): katı UTF-8, BOM yok, JSON nesnesi, taban alanlar, bilinen türün alanları. */
-        fun coz(j: ByteArray): Icerik? {
+        internal fun coz(j: ByteArray): Icerik? {
             val metin = Kodlama.utf8Coz(j) ?: return null
             if (metin.startsWith('﻿')) return null
             return coz(TurneJson.oku(metin))
         }
 
-        fun coz(d: JDeger?): Icerik? {
+        internal fun coz(d: JDeger?): Icerik? {
             val n = d as? JNesne ?: return null
             val a = Alanlar(n)
             if (!a.surumBir()) return null

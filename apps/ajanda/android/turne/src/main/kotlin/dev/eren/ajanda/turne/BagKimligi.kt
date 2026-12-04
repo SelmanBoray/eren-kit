@@ -11,7 +11,7 @@ import java.security.SecureRandom
 import java.util.concurrent.ConcurrentHashMap
 
 /** Kutu anahtarının kimlik dosyasındaki kaydı: türü, açığı ve (sarılmış türde) sarılı skaleri. */
-class KutuKaydi(val tur: Tur, acik: ByteArray, sarili: ByteArray?) {
+internal class KutuKaydi(val tur: Tur, acik: ByteArray, sarili: ByteArray?) {
     enum class Tur(val kod: String) {
         /** API 31+: Keystore'da ECDH (`PURPOSE_AGREE_KEY`); özel anahtar çıkmaz. */
         KEYSTORE("keystore"),
@@ -28,10 +28,10 @@ class KutuKaydi(val tur: Tur, acik: ByteArray, sarili: ByteArray?) {
 }
 
 /**
- * Anahtar saklama arka ucu. Cihazda [KeystoreKasasi]; JVM testlerinde bellek içi yazılım kasası. İki kutu yolu da
+ * Anahtar saklama arka ucu (modül içi). Cihazda [KeystoreAnahtarKasasi]; JVM testlerinde bellek içi yazılım kasası. İki kutu yolu da
  * (Keystore ECDH ve sarılmış yazılım) aynı [KutuAnahtari] arayüzünün arkasındadır.
  */
-interface AnahtarKasasi {
+internal interface AnahtarKasasi {
     /** Kasadaki Turne takma adları (kimlik dosyası yokken yetim anahtarları silmek için). */
     fun adlar(): List<String>
     fun imzaUret(ad: String): BagImzaAnahtari
@@ -46,13 +46,14 @@ interface AnahtarKasasi {
 }
 
 /**
- * Bu cihazın bağ kimliği (§2): imza anahtarı, kutu anahtarı, kart ve yuva tuzu. Yalnız [KimlikDeposu] üretir.
- * `toString` yalnız `bag_id`'yi yazar.
+ * Bu cihazın bağ kimliği (§2): imza anahtarı, kutu anahtarı, kart ve yuva tuzu. Yalnız [KimlikDeposu] üretir
+ * (kurucu `internal`; modül dışından tek yol `KeystoreKasasi.depo(context)`: cihazın kendi kimlik dosyası).
+ * Anahtarlar ve yuva tuzu modül dışına açılmaz. `toString` yalnız `bag_id`'yi yazar.
  */
 class BagKimligi internal constructor(
     val kart: Kart,
     internal val imza: BagImzaAnahtari,
-    val kutu: KutuAnahtari,
+    internal val kutu: KutuAnahtari,
     internal val yuvaTuzu: ByteArray,
     private val sira: SiraKaynagi,
     /** Bu açılışta kimlik yeniden üretildi mi (dosya yoktu ya da bozuktu): güvenilen kartlar ve bağ durumu silinmeli. */
@@ -60,7 +61,12 @@ class BagKimligi internal constructor(
 ) {
     val bagId: String get() = kart.bagId
 
-    fun gonderici(rastgele: SecureRandom, saat: () -> Long, gecici: GeciciAnahtarKaynagi = GeciciAnahtarKaynagi.YAZILIM) =
+    /** Bu kimlikle zarf kapatan; geçici HPKE anahtarı her zarfta yeni üretilir. */
+    fun gonderici(rastgele: SecureRandom, saat: () -> Long): TurneGonderici =
+        gonderici(rastgele, saat, GeciciAnahtarKaynagi.YAZILIM)
+
+    /** Geçici anahtar kaynağı yalnız modül içindir (vektör testleri sabit `skE` verir); dışarıdan seçilemez. */
+    internal fun gonderici(rastgele: SecureRandom, saat: () -> Long, gecici: GeciciAnahtarKaynagi): TurneGonderici =
         TurneGonderici(GondericiKimligi(bagId, imza, yuvaTuzu, sira), rastgele, saat, gecici)
 
     fun acmaBaglami(
@@ -92,7 +98,7 @@ class BagKimligi internal constructor(
  *
  * Her yazma geçici dosya + fsync + atomik yer değiştirmedir; sayaç döndürülmeden önce kalıcıdır.
  */
-class KimlikDeposu(
+class KimlikDeposu internal constructor(
     private val dosya: File,
     private val kasa: AnahtarKasasi,
     private val rastgele: SecureRandom,
@@ -238,10 +244,10 @@ class KimlikDeposu(
     override fun toString() = "KimlikDeposu"
 
     companion object {
-        const val AZAMI_DOSYA = 16 * 1024L
+        internal const val AZAMI_DOSYA = 16 * 1024L
         private val KILITLER = ConcurrentHashMap<String, Any>()
 
         /** Cihazdaki yer: `noBackupFilesDir/turne/kimlik.json` (yedek ve aktarım dışı; `kulis_veri_kurallari.xml`). */
-        fun dosyasi(noBackupFilesDir: File): File = File(File(noBackupFilesDir, "turne"), "kimlik.json")
+        internal fun dosyasi(noBackupFilesDir: File): File = File(File(noBackupFilesDir, "turne"), "kimlik.json")
     }
 }

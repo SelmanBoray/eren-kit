@@ -21,7 +21,7 @@ import javax.crypto.spec.SecretKeySpec
  * P-256 kodlamaları (§1, §2). Yalnız java.security: Keystore'a dokunmaz, JVM birim testinde de aynen çalışır.
  * Koordinatlar ve `dh` her zaman sabit 32 bayttır (BigInteger'ın işaret baytı ya da atılan baştaki sıfır tuzağı).
  */
-object TurneP256 {
+internal object TurneP256 {
     val P = BigInteger("ffffffff00000001000000000000000000000000ffffffffffffffffffffffff", 16)
     val N = BigInteger("ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551", 16)
     private val B = BigInteger("5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604b", 16)
@@ -110,7 +110,7 @@ object TurneP256 {
  * sayılar, fazla bayt yok, 1 ≤ r, s ≤ n−1), sonra JCA'ya verir: sağlayıcının DER hoşgörüsüne bağlı kalınmaz
  * (JVM'deki SunEC ile Android'deki Conscrypt aynı sonucu verir).
  */
-object Ecdsa {
+internal object Ecdsa {
     const val ALGORITMA = "SHA256withECDSA"
 
     /** Kesin DER'i çözer; uymazsa `null`. */
@@ -158,7 +158,7 @@ object Ecdsa {
 // ---------------------------------------------------------------------------------------------
 
 /** Bağ imza anahtarı (§2): kartı ve zarfı imzalar. Anahtar anlaşması yapmaz. */
-interface BagImzaAnahtari {
+internal interface BagImzaAnahtari {
     /** 91 baytlık SPKI DER (kopya). */
     fun imzaAcik(): ByteArray
 
@@ -167,7 +167,7 @@ interface BagImzaAnahtari {
 }
 
 /** Kutu anahtarı (§2): HPKE alıcı anahtarı. İmza atmaz. */
-interface KutuAnahtari {
+internal interface KutuAnahtari {
     /** 65 baytlık sıkıştırılmamış nokta (kopya). */
     fun kutuAcik(): ByteArray
 
@@ -176,7 +176,7 @@ interface KutuAnahtari {
 }
 
 /** JCA özel anahtarıyla imza: Keystore anahtarı (cihaz) ya da yazılım anahtarı (vektörler). */
-class JcaImzaAnahtari(private val ozel: PrivateKey, imzaAcik: ByteArray) : BagImzaAnahtari {
+internal class JcaImzaAnahtari(private val ozel: PrivateKey, imzaAcik: ByteArray) : BagImzaAnahtari {
     private val acik = imzaAcik.copyOf()
 
     init {
@@ -201,7 +201,7 @@ class JcaImzaAnahtari(private val ozel: PrivateKey, imzaAcik: ByteArray) : BagIm
  * JCA özel anahtarıyla ECDH: API 31+ Keystore anahtarı (`PURPOSE_AGREE_KEY`, sağlayıcı `AndroidKeyStore`) ya da
  * yazılım anahtarı.
  */
-class JcaKutuAnahtari(
+internal class JcaKutuAnahtari(
     private val ozel: PrivateKey,
     kutuAcik: ByteArray,
     private val saglayici: String? = null,
@@ -218,7 +218,7 @@ class JcaKutuAnahtari(
 }
 
 /** Sarma anahtarı: cihazda Keystore AES-GCM (anahtar Keystore'dan çıkmaz). */
-interface Sarici {
+internal interface Sarici {
     fun sar(acik: ByteArray): ByteArray
     fun ac(sarili: ByteArray): ByteArray
 }
@@ -227,7 +227,7 @@ interface Sarici {
  * API 31 altı kutu anahtarı: yazılım skaleri, Keystore AES anahtarıyla sarılı durur; her anlaşmada açılır, iş
  * bitince açık bayt sıfırlanır. (JCA `PrivateKey` nesnesinin içindeki kopya sıfırlanamaz; çöp toplayıcıya kalır.)
  */
-class SarilmisKutuAnahtari(sarili: ByteArray, kutuAcik: ByteArray, private val sarici: Sarici) : KutuAnahtari {
+internal class SarilmisKutuAnahtari(sarili: ByteArray, kutuAcik: ByteArray, private val sarici: Sarici) : KutuAnahtari {
     private val sarili = sarili.copyOf()
     private val acik = kutuAcik.copyOf()
 
@@ -273,7 +273,7 @@ class SarilmisKutuAnahtari(sarili: ByteArray, kutuAcik: ByteArray, private val s
 }
 
 /** Her zarf için yeni geçici anahtar (§6.2). Bir kez kullanılır; ikinci kullanım hata verir. */
-class GeciciAnahtar(private val ozel: PrivateKey, acik: ByteArray) {
+internal class GeciciAnahtar(private val ozel: PrivateKey, acik: ByteArray) {
     private val acik = acik.copyOf()
     private val kullanildi = AtomicBoolean(false)
 
@@ -289,7 +289,7 @@ class GeciciAnahtar(private val ozel: PrivateKey, acik: ByteArray) {
     override fun toString() = "GeciciAnahtar"
 }
 
-fun interface GeciciAnahtarKaynagi {
+internal fun interface GeciciAnahtarKaynagi {
     fun uret(): GeciciAnahtar
 
     companion object {

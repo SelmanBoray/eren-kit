@@ -36,9 +36,9 @@ class BekleyenTanisma(val tid: String, sir: ByteArray, val son: Long) {
  * Zarfı açanın bağlamı (§6.7). `guvenilenler`: `bekliyor` ya da `bagli` gönderenlerin kartları; `islenmis`:
  * bu gönderenden bu `zarf_id` daha önce başarıyla işlendi mi.
  */
-class AcmaBaglami(
+class AcmaBaglami internal constructor(
     val kendiBagId: String,
-    val kutu: KutuAnahtari,
+    internal val kutu: KutuAnahtari,
     val guvenilenler: Map<String, Kart>,
     val bekleyenTanismalar: List<BekleyenTanisma>,
     val islenmis: (gonderen: String, zarfId: String) -> Boolean,
@@ -84,11 +84,11 @@ internal object ZarfMetinleri {
 }
 
 /** Yuva kimliği (§6.6): gönderenin gizli tuzuyla; aracı yuva adını göremez. */
-fun yuvaKimligi(tuz: ByteArray, alici: String, yuvaAdi: String): String =
+internal fun yuvaKimligi(tuz: ByteArray, alici: String, yuvaAdi: String): String =
     Kodlama.hexYaz(Kodlama.hmac(tuz, Kodlama.utf8(ZarfMetinleri.yuva(alici, yuvaAdi)))).substring(0, 32)
 
 /** Yuva adı kuralı: görünümde kendi alanı, `tanisma` ve `gorunum_sil`'de `tek/<zarf_id>`, ötekilerde `tur`. */
-fun icerikYuvaAdi(tur: String, gorunumYuvasi: String?, zarfId: String): String = when {
+internal fun icerikYuvaAdi(tur: String, gorunumYuvasi: String?, zarfId: String): String = when {
     tur == "gorunum" && gorunumYuvasi != null -> gorunumYuvasi
     tur == "tanisma" || tur == "gorunum_sil" -> "tek/$zarfId"
     else -> tur
@@ -217,7 +217,7 @@ class GidenZarf internal constructor(
 internal object ZarfKapatici {
     /**
      * §6.4 adım 2-4'ün saf kısmı: `j` çerçevelenir, alıcının kutu açığına HPKE ile kapatılır, imzalanır. Erişimi
-     * modül içidir: dışarıdan zarf yalnız [TurneGonderici] ile, onay kapısından geçerek kapatılır.
+     * `:turne` modülü içidir: dışarıdan zarf yalnız [TurneGonderici] ile, onay kapısından geçerek kapatılır.
      */
     fun kapat(
         gonderen: String,

@@ -17,6 +17,16 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
+ * Uygulamanın bağ kimliğine tek girişi: cihazdaki kimlik deposu. Kasa ([KeystoreAnahtarKasasi]) ve
+ * [KimlikDeposu]'nun kurucusu modül içidir; uygulama başka bir kasa ya da dosyayla kimlik kuramaz.
+ */
+object KeystoreKasasi {
+    /** Cihazdaki depo: kimlik dosyası `noBackupFilesDir/turne/kimlik.json`. */
+    fun depo(context: Context, rastgele: SecureRandom = SecureRandom(), saat: () -> Long = System::currentTimeMillis): KimlikDeposu =
+        KimlikDeposu(KimlikDeposu.dosyasi(context.noBackupFilesDir), KeystoreAnahtarKasasi(), rastgele, saat)
+}
+
+/**
  * Android Keystore kasası. Yalnız cihazda çalışır (JVM testinde Keystore yoktur); saf mantık [KimlikDeposu] ve
  * [SarilmisKutuAnahtari]'dadır.
  *
@@ -30,7 +40,7 @@ import javax.crypto.spec.GCMParameterSpec
  * - Kullanıcı doğrulaması istenmez (saatlik iş ekran kilitliyken çalışır); StrongBox istenmez (bkz. cihaz listesi).
  * - Takma ad yoksa `null`; Keystore'un başka bir hatası istisnadır (kimlik habersizce yeniden üretilmesin).
  */
-class KeystoreKasasi : AnahtarKasasi {
+internal class KeystoreAnahtarKasasi : AnahtarKasasi {
     private fun ks(): KeyStore = KeyStore.getInstance(SAGLAYICI).apply { load(null) }
 
     override fun adlar(): List<String> = ks().aliases().toList().filter { it.startsWith(AnahtarKasasi.ONEK) }
@@ -108,7 +118,7 @@ class KeystoreKasasi : AnahtarKasasi {
         for (a in listOf(ad, ad + SARMA_EKI)) if (k.containsAlias(a)) k.deleteEntry(a)
     }
 
-    override fun toString() = "KeystoreKasasi"
+    override fun toString() = "KeystoreAnahtarKasasi"
 
     /** Keystore AES-256-GCM sarıcı: çıktı `iv (12) ‖ şifreli ‖ etiket`, takma ad AAD'dir. */
     private inner class KeystoreSarici(private val ad: String, yeni: Boolean) : Sarici {
@@ -153,12 +163,8 @@ class KeystoreKasasi : AnahtarKasasi {
         override fun toString() = "KeystoreSarici"
     }
 
-    companion object {
-        private const val SAGLAYICI = "AndroidKeyStore"
-        private const val SARMA_EKI = ".sarma"
-
-        /** Cihazdaki depo: kimlik dosyası `noBackupFilesDir/turne/kimlik.json`. */
-        fun depo(context: Context, rastgele: SecureRandom = SecureRandom(), saat: () -> Long = System::currentTimeMillis) =
-            KimlikDeposu(KimlikDeposu.dosyasi(context.noBackupFilesDir), KeystoreKasasi(), rastgele, saat)
+    private companion object {
+        const val SAGLAYICI = "AndroidKeyStore"
+        const val SARMA_EKI = ".sarma"
     }
 }
