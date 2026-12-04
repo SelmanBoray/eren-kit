@@ -4,7 +4,9 @@
 # Tamamen sentetik: gerçek kişi, gerçek ileti, numara, adres yok.
 #
 # Bu kümede FIS = "öneri fişi doğmalı" (en çok fiş: bildirilen olay hiçbir zaman kesin sayılmaz), YOK = fiş doğmamalı.
-# Grup konuşmasında bildirim YOK etiketlidir: kimi ilgilendirdiği bilinmez (tasarım kararı, derlem değil yargı).
+# Grup konuşması (kullanıcı kararı, 2026-12): bütün gruba söylenen olay ("yarın 10'da toplantı var") FIS etiketlidir;
+# bir üyeye adıyla ya da tekil "sen"le söylenen, alt topluluğa ya da başkasına ait olay YOK. Grup örnekleri g ile başlar
+# (dosyanın sonunda). Etiket gerçeği söyler: kuralın kaçırdığı gerçek duyuru da FIS etiketlidir.
 
 # --- Olumlu: kullanıcıya bildirilen, gün ve saatli olay ---
 
@@ -168,7 +170,7 @@ K: yarın 9da iş var hahaha şaka
 
 == b040 grup
 K: yarın 9da toplantı var
-=> YOK
+=> FIS
 
 == b041
 K: Doğrulama kodunuz 4821. Yarın 9'da randevunuz var
@@ -267,4 +269,222 @@ K: yarın 9da maç var izleyelim mi
 
 == b064
 K: yarın 3te toplantı var gelir misin
+=> FIS
+
+# --- Grup: bütün gruba söylenen olay (FIS) ---
+# Grup adı ve üye adları uydurmadır. K ve K2 grubun iki ayrı üyesidir.
+
+== g001 grup
+K: yarın 10'da toplantı var
+=> FIS
+
+== g002 grup
+K: Arkadaşlar yarın 10'da toplantı var
+=> FIS
+
+== g003 grup
+K: yarın sabah 9:30'da toplantı var
+=> FIS
+
+== g004 grup
+K: pazartesi 14:00'te toplantı olacak
+=> FIS
+
+== g005 grup
+K: Merhaba arkadaşlar, cuma 16:00'da toplantı var haberiniz olsun
+=> FIS
+
+== g006 grup
+K: cuma 11de sunum var arkadaşlar
+=> FIS
+
+== g007 grup
+K: Hatırlatma: yarın 15:00'te toplantı var
+=> FIS
+
+== g008 grup
+K: yarın 10da toplantınız var
+=> FIS
+
+== g009 grup
+K: herkese duyuru, cumartesi sabah 8'de nöbet var
+=> FIS
+
+== g010 grup
+K: cumartesi 10'da prova var
+=> FIS
+
+== g011 grup
+K: salı 13:30'da sınav var unutmayın
+=> FIS
+
+== g012 grup
+K: yarın sabah 8'de mesai var millet
+=> FIS
+
+== g013 grup
+K: yarın 10'da ofiste toplantı var
+=> FIS
+
+== g014 grup
+K: Bilginize, pazartesi 9'da ders var
+=> FIS
+
+== g015 grup
+K: yarın 18:00'de antrenman var
+=> FIS
+
+== g016 grup
+K: yarın öğleden sonra 3'te etüt var
+=> FIS
+
+== g017 grup
+K: yarın 10'da toplantı var
+K2 +3: yarın 10'da toplantı var
+=> FIS
+
+== g018 grup
+K: yarın 10'da toplantı var
+K2 +5: tamam
+=> FIS
+
+== g019 grup
+K: Selam ekip, salı 11:00'de toplantı var
+=> FIS
+
+== g020 grup
+K: tüm ekip yarın 14:30'da toplantı var
+=> FIS
+
+# Gerçek duyuru, ama kapalı listenin dışında bir sözcük taşıyor (kural kaçırır; etiket gerçeği söyler).
+== g021 grup
+K: yarın 10'da haftalık toplantı var
+=> FIS
+
+== g022 grup
+K: Günaydın, bugün 4te toplantı var
+=> FIS
+
+== g023 grup
+K: yarın 10'da zoom üzerinden toplantı var
+=> FIS
+
+# --- Grup: bir üyeye, alt topluluğa ya da başkasına ait (YOK) ---
+
+== g024 grup
+K: Ayşe yarın 9'da nöbetin var
+=> YOK
+
+== g025 grup
+K: Mehmet yarın 10da toplantın var
+=> YOK
+
+== g026 grup
+K: yarın 9da nöbetin var
+=> YOK
+
+== g027 grup
+K: @Can yarın 10'da sunumun var
+=> YOK
+
+== g028 grup
+K: satış ekibi yarın 10da toplantınız var
+=> YOK
+
+== g029 grup
+K: Elif ile Burak, cuma 11'de sunumunuz var
+=> YOK
+
+== g030 grup
+K: yarın 10'da toplantım var
+=> YOK
+
+== g031 grup
+K: yarın 10'da Deniz'in sınavı var
+=> YOK
+
+== g032 grup
+K: yarın 10da müdürün toplantısı var
+=> YOK
+
+== g033 grup
+K: yarın 10da toplantı var mı?
+=> YOK
+
+== g034 grup
+K: yarın 10da toplantı var, ben gelemem
+=> YOK
+
+== g035 grup
+K: belki yarın 10da toplantı var
+=> YOK
+
+== g036 grup
+K: dün 10da toplantı vardı
+=> YOK
+
+== g037 grup
+K: Ali yarın 10da toplantı var dedi
+=> YOK
+
+== g038 grup
+K: yarın 10da toplantı var hahaha
+=> YOK
+
+== g039 grup
+B: yarın 10'da toplantı var
+=> YOK
+
+== g040 grup
+U: yarın 10'da toplantı var
+=> YOK
+
+== g041 grup
+K: her pazartesi 10da toplantı var
+=> YOK
+
+== g042 grup
+K: yarın toplantı var
+=> YOK
+
+== g043 grup
+K: yarın 10 ile 12 arası toplantı var
+=> YOK
+
+== g044 grup
+K: yarın 10da toplantı var ama ben yokum
+=> YOK
+
+== g045 grup
+K: yarın 10'da toplantı var sanırım
+=> YOK
+
+== g046 grup
+K: yarın 10'da toplantı var mı
+K2 +2: var
+=> YOK
+
+== g047 grup
+K: yarın 9da maç var
+=> YOK
+
+== g048 grup
+K: Doğrulama kodunuz 4821. Yarın 10'da toplantınız var
+=> YOK
+
+== g049 grup
+K: yarın 10da çocuğun okulda toplantısı var
+=> YOK
+
+== g050 grup
+K: yarın 10'da işim var, toplantıya katılamam
+=> YOK
+
+== g051 grup
+K: yarın 10'da toplantı var ya, ertelendi
+=> YOK
+
+# Grupta ortak plan yolu değişmez: davet sorusu bildirim değildir, olağan fiş olur.
+== g052 grup
+K: yarın 10'da toplantı var, kim geliyor?
 => FIS

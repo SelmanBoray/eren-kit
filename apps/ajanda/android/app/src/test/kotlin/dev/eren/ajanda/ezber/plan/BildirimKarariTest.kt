@@ -10,7 +10,8 @@ import org.junit.Test
 
 /**
  * Bildirilen olay (EZBER.md §4.2 "bildirim"): karşı taraf kullanıcıya gün ve saatli bir olay bildirir ("yarın 9da iş
- * var"). En çok fiş, başlık "{Olay} ({konuşma} yazdı)", saat belirsizse iki seçenek; kesin hiçbir zaman. Uydurma iletiler;
+ * var"). En çok fiş, başlık "{Olay} ({konuşma} yazdı)" (grupta "{Olay} ({grup} grubunda)"), saat belirsizse iki seçenek;
+ * kesin hiçbir zaman. Uydurma iletiler;
  * referans perşembe 3 Aralık 2026 14:00.
  */
 class BildirimKarariTest {
@@ -81,7 +82,67 @@ class BildirimKarariTest {
         for (m in yok) assertEquals(m, emptyList<PlanBulgusu>(), isle(m))
         assertEquals("kullanıcının kendi iletisi", emptyList<PlanBulgusu>(), isle("yarın 9da iş var", GonderenTuru.BEN))
         assertEquals("gönderen bilinmiyor", emptyList<PlanBulgusu>(), isle("yarın 9da iş var", GonderenTuru.BILINMIYOR))
-        assertEquals("grup", emptyList<PlanBulgusu>(), isle("yarın 9da toplantı var", konusma = ekip))
+    }
+
+    /**
+     * Grup (kullanıcı kararı): bütün gruba söylenen olay fiş olur, başlıkta yalnız grubun adı; gerekçe GRUP da taşır.
+     * Bir üyeye adıyla ya da tekil "sen"le söylenen, alt topluluğa ya da başkasına ait olay fiş olmaz.
+     */
+    @Test
+    fun grupBildirimi() {
+        fun grupFisi(m: String, t: PlanTakipcisi = PlanTakipcisi()): PlanBulgusu {
+            val b = isle(m, konusma = ekip, t = t).single()
+            assertEquals(m, PlanSinifi.FIS, b.sinif)
+            assertTrue(m, Gerekce.BILDIRIM in b.gerekceler && Gerekce.GRUP in b.gerekceler)
+            assertNull(m, b.yol)
+            return b
+        }
+        val ornek = grupFisi("yarın 10'da toplantı var")
+        assertEquals("Toplantı (Kurgu Ekip grubunda)", ornek.baslik)
+        assertEquals(listOf(an(4, 10), an(4, 22)), ornek.secenekler)
+        assertEquals(setOf(Gerekce.BILDIRIM, Gerekce.GRUP, Gerekce.BELIRSIZ_SAAT), ornek.gerekceler)
+        assertEquals("yarın 10'da", ornek.ifade)
+        assertEquals(listOf(an(4, 9)), grupFisi("yarın sabah 9da toplantı var").secenekler)
+        for (m in listOf("Arkadaşlar yarın 10'da toplantı var", "Hatırlatma: yarın 15:00'te toplantı var",
+            "yarın 10da toplantınız var", "cuma 11de sunum var arkadaşlar", "yarın 10'da ofiste toplantı var",
+            "Merhaba arkadaşlar, cuma 16:00'da toplantı var haberiniz olsun", "salı 13:30'da sınav var unutmayın")) {
+            grupFisi(m)
+        }
+        assertEquals("Nöbet (Kurgu Ekip grubunda)", grupFisi("herkese duyuru, cumartesi sabah 8'de nöbet var").baslik)
+
+        val yok = listOf(
+            "Ayşe yarın 9'da nöbetin var", "yarın 9da nöbetin var", "@Can yarın 10'da sunumun var",
+            "satış ekibi yarın 10da toplantınız var", "Elif ile Burak, cuma 11'de sunumunuz var", "yarın 10'da toplantım var",
+            "yarın 10'da Deniz'in sınavı var", "yarın 10da toplantı var, ben gelemem", "yarın 10da toplantı var ama ben yokum",
+            "yarın 9'da iş var haberin olsun", "yarın 9da maç var", "her pazartesi 10da toplantı var", "yarın toplantı var",
+            "yarın 10'da toplantı var mı", "Ali yarın 10da toplantı var dedi", "yarın 10'da haftalık toplantı var",
+        )
+        for (m in yok) assertEquals(m, emptyList<PlanBulgusu>(), isle(m, konusma = ekip))
+        assertEquals("kullanıcının kendi iletisi", emptyList<PlanBulgusu>(), isle("yarın 10'da toplantı var", GonderenTuru.BEN, ekip))
+        assertEquals("gönderen bilinmiyor", emptyList<PlanBulgusu>(), isle("yarın 10'da toplantı var", GonderenTuru.BILINMIYOR, ekip))
+        // Birebirde tekil ikinci kişi ve sade olmayan ileti fiş olmayı sürdürür (birebir davranışı değişmez).
+        assertEquals("Nöbet (Deniz yazdı)", fis("yarın sabah 8'de nöbetin var").baslik)
+        assertEquals("İş (Deniz yazdı)", fis("yarın 9da işin var, erken yat").baslik)
+    }
+
+    /** Grupta kesinlik açılsa bile (§11 soru 6) bildirim kesinleşmez; ardından gelen onaylar bir şey doğurmaz. */
+    @Test
+    fun grupBildirimiKesinlesmez() {
+        val t = PlanTakipcisi(grupKesinOlabilir = true)
+        assertEquals(PlanSinifi.FIS, isle("yarın sabah 10'da toplantı var", konusma = ekip, t = t).single().sinif)
+        assertTrue(t.bekleyenTeklifler(t0).isEmpty())
+        assertEquals(emptyList<PlanBulgusu>(), t.isle(ekip, Ileti("tamam", t0.plusSeconds(60), GonderenTuru.KARSI)))
+        assertEquals(emptyList<PlanBulgusu>(), t.isle(ekip, Ileti("tamam görüşürüz", t0.plusSeconds(120), GonderenTuru.BEN)))
+    }
+
+    /** Başlığa giren ad tek satır, denetim ve yön karakterlerinden arınmış ve sınırlı. */
+    @Test
+    fun basliktakiAdTemiz() {
+        val kirli = Konusma("g2", "Kurgu‮ Ekip\n​Grubu" + "x".repeat(80), grup = true)
+        val b = isle("yarın sabah 10'da toplantı var", konusma = kirli).single()
+        val ad = b.baslik.removePrefix("Toplantı (").removeSuffix(" grubunda)")
+        assertEquals("Kurgu Ekip Grubu" + "x".repeat(Sozluk.AD_EN_UZUN - 16), ad)
+        assertTrue(b.baslik.none { Character.getType(it) == Character.FORMAT.toInt() || Character.isISOControl(it) })
     }
 
     /** Bildirim teklif değildir: ardından gelen "tamam" onu kesinleştiremez, bekleyen teklif kalmaz. */

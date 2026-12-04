@@ -121,8 +121,15 @@ internal object Sozluk {
         ekle(Etkinlik.DISCI, "disci", "discin", "disciniz")
     }
 
+    /** Bildirilen olay sözlüğünün tekil ikinci kişi biçimleri ("nöbetin"): grupta tek bir üyeye söylenir. */
+    private val IKINCI_TEKIL = setOf("isin", "mesain", "vardiyan", "nobetin", "sinavin", "randevun", "kursun",
+        "toplantin", "gorusmen", "sunumun", "provan", "dersin", "etudun", "etutun", "antrenmanin", "idmanin",
+        "doktorun", "discin")
+
     /** Katlanmış, kesmesiz tek sözcük bildirilen olay sözlüğündeyse girdisi. */
     fun bildirilen(sozcuk: String): Etkinlik? = BILDIRILEN[sozcuk]
+
+    fun ikinciTekil(sozcuk: String): Boolean = sozcuk in IKINCI_TEKIL
 
     fun etkinlik(duz: String): Etkinlik? {
         var enIyi: Etkinlik? = null
@@ -160,11 +167,40 @@ internal object Sozluk {
     }
 
     /**
-     * Bildirilen olayın başlığı: "{Etkinlik} ({konuşma} yazdı)". "{konuşma} ile ..." yanlış olurdu (buluşma yok);
-     * kim söylediği başlıkta kalır, çünkü kayıt fişten ayrılınca dayanağı taşımaz. Yalnız birebir konuşmada doğar.
+     * Bildirilen olayın başlığı: birebirde "{Etkinlik} ({konuşma} yazdı)", grupta "{Etkinlik} ({grup} grubunda)".
+     * "{konuşma} ile ..." yanlış olurdu (buluşma yok); nerede söylendiği başlıkta kalır, çünkü kayıt fişten ayrılınca
+     * dayanağı taşımaz. Grupta yalnız grubun adı: gönderenin adı okunmaz ve saklanmaz (§4.8). Ad [gorunurAd] ile girer.
      */
-    fun bildirimBasligi(konusma: Konusma, etkinlik: Etkinlik): String =
-        "${etkinlik.ad.replaceFirstChar { it.titlecase(TR) }} (${konusma.ad} yazdı)"
+    fun bildirimBasligi(konusma: Konusma, etkinlik: Etkinlik): String {
+        val ne = etkinlik.ad.replaceFirstChar { it.titlecase(TR) }
+        val ad = gorunurAd(konusma.ad)
+        return if (konusma.grup) "$ne ($ad grubunda)" else "$ne ($ad yazdı)"
+    }
+
+    /** Görünen adın en çok uzunluğu (karakter); okuyucunun saklama sınırıyla aynı. */
+    const val AD_EN_UZUN = 60
+
+    /**
+     * Başkasının seçtiği adın (grup adı, karşıdakinin adı) başlığa ve ekrana giren biçimi: tek satır, boşluklar
+     * teklenmiş, denetim ve biçim karakterleri (yön denetimi, sıfır genişlikli boşluk) atılmış, en çok [AD_EN_UZUN].
+     * Okuyucu adı zaten böyle verir; burada yeniden yapılır ki başka bir çağıran temizlenmemiş ad geçiremesin.
+     * Emoji dizilerinin birleştiricileri (U+200C, U+200D) kalır.
+     */
+    fun gorunurAd(ham: String): String {
+        val temiz = buildString(ham.length) {
+            for (c in ham) when {
+                Character.isWhitespace(c) || Character.isSpaceChar(c) -> append(' ')
+                c == '‌' || c == '‍' -> append(c)
+                Character.getType(c).let { t -> t == Character.CONTROL.toInt() || t == Character.FORMAT.toInt() } -> {}
+                else -> append(c)
+            }
+        }
+        val tek = temiz.replace(Regex(" +"), " ").trim()
+        if (tek.length <= AD_EN_UZUN) return tek
+        // Vekil çifti yarıda kesilmesin.
+        val son = if (Character.isHighSurrogate(tek[AD_EN_UZUN - 1])) AD_EN_UZUN - 1 else AD_EN_UZUN
+        return tek.substring(0, son).trim()
+    }
 
     private val TR = java.util.Locale.forLanguageTag("tr")
 }
