@@ -8,7 +8,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { ajandaGeriAlmaUyarisi, ajandaSurumuOku, depoyuDenetle, eskiSurumunSorunlari } from "../ajanda-geri.ts";
+import { ajandaGeriAlmaUyarisi, ajandaSurumuOku, bildirimYoluOku, depoyuDenetle, eskiSurumunSorunlari } from "../ajanda-geri.ts";
 import { AJANDA_GOVDE_SEMALARI } from "../../protocol/src/ajanda.ts";
 
 const kokler: string[] = [];
@@ -40,11 +40,17 @@ const v2Kaydi = (): Record<string, unknown> => ({
 });
 const v3Kaydi = (kayit_id: string): Record<string, unknown> => ({ ...v2Kaydi(), kayit_id, bolge: "market", simge: "alisveris" });
 
-const surumDizini = (ajandaSurumu: number | null): string => {
+/** Bildirim yolundan önceki (3f02bfc..eab23ab^) ve sonraki `KAYNAK_YOLLARI` satırı, kaynaktaki biçimiyle. */
+const ESKI_YOLLAR = 'export const KAYNAK_YOLLARI = ["sohbet_araci", "pc_araci", "arka_plan", "sesli_not", "elle"] as const;\n';
+const YENI_YOLLAR = 'export const KAYNAK_YOLLARI = ["sohbet_araci", "pc_araci", "arka_plan", "sesli_not", "elle", "bildirim"] as const;\n';
+
+/** Sahte sürüm dizini; `bildirim` verilirse `protocol/src/ajanda.ts` de yazılır (`null`: dosya yok). */
+const surumDizini = (ajandaSurumu: number | null, bildirim: boolean | null = ajandaSurumu === 3 ? true : null): string => {
   const d = gecici("surum");
   fs.mkdirSync(path.join(d, "protocol", "src"), { recursive: true });
   const govde = ajandaSurumu === null ? "export const SOHBET_SURUMU = 4 as const;\n" : `export const AJANDA_SURUMU = ${ajandaSurumu} as const;\n`;
   fs.writeFileSync(path.join(d, "protocol", "src", "sinirlar.ts"), `/** sahte */\n${govde}`);
+  if (bildirim !== null) fs.writeFileSync(path.join(d, "protocol", "src", "ajanda.ts"), `/** sahte */\n${bildirim ? YENI_YOLLAR : ESKI_YOLLAR}`);
   return d;
 };
 
@@ -98,7 +104,7 @@ test("depoyuDenetle: v3 kayıt (silinmiş dahil) sayılır; depo ya da tablo yok
     const { yol } = depoKur([v2Kaydi(), v3Kaydi("k_a"), { ...v3Kaydi("k_b"), silindi: true }]);
     const once = fs.readFileSync(yol);
     const d = depoyuDenetle(yol, 2);
-    assert.deepEqual(d, { tur: "uyumsuz", toplam: 3, adet: 2, silinmis: 1, alanlar: ["bolge", "simge"] });
+    assert.deepEqual(d, { tur: "uyumsuz", toplam: 3, adet: 2, silinmis: 1, bildirimli: 0, alanlar: ["bolge", "simge"] });
     assert.deepEqual(depoyuDenetle(yol, 3), { tur: "uyumlu", toplam: 0 }, "güncel sürüm depo açmadan uyumlu");
     assert.deepEqual(fs.readFileSync(yol), once, "depo değişmemeli");
 
@@ -197,6 +203,119 @@ test("depoyuDenetle: servis kapalıyken salt okunur açılış boş -wal/-shm b�
     assert.deepEqual(dosyalar(), ["eren.db"]);
     const d = depoyuDenetle(yol, 2);
     assert.equal(d.tur === "uyumsuz" ? d.toplam : -1, 3);
+  } finally {
+    temizle();
+  }
+});
+
+// --- Bildirim yolu (AJANDA.md "Bildirim yolu"): ajanda sürümü artmadan gelen köken -------------------
+
+const BILDIRIM_KAYNAGI = { yol: "bildirim", tur_kokeni: "sentetik", device_id: "d_telefon01" };
+const bildirimKaydi = (kayit_id: string, yama: Record<string, unknown> = {}): Record<string, unknown> => ({
+  ...v2Kaydi(),
+  kayit_id,
+  baslik: "Ayşe ile yemek",
+  aciklama: "Bildirimden eklendi · WhatsApp · Ayşe · 13:52",
+  kaynak: BILDIRIM_KAYNAGI,
+  ...yama,
+});
+
+/** Servisin geçmiş tablosu (depo.ts) ve satırları: `[kayit_id, yazar.yol]`; `null` yol geçersiz JSON satırıdır. */
+const gecmisKur = (yol: string, satirlar: readonly (readonly [string, string | null])[]): void => {
+  const db = new DatabaseSync(yol);
+  db.exec("CREATE TABLE ajanda_gecmisi (rev INTEGER PRIMARY KEY AUTOINCREMENT, kayit_id TEXT NOT NULL, ts_ms INTEGER NOT NULL, veri TEXT NOT NULL) STRICT");
+  const ekle = db.prepare("INSERT INTO ajanda_gecmisi (kayit_id, ts_ms, veri) VALUES (?, 1, ?)");
+  for (const [id, y] of satirlar) {
+    const yazar = y === "bildirim" ? BILDIRIM_KAYNAGI : { yol: y, tur_kokeni: "insan", device_id: "d_telefon01" };
+    ekle.run(id, y === null ? "{bozuk" : JSON.stringify({ ts_ms: 1, islem: "ekle", yazar, onceki: {}, sonraki: {} }));
+  }
+  db.close();
+};
+
+test("bildirimYoluOku: KAYNAK_YOLLARI metninden; kaynak ağacının kendisi bilir; dosya yoksa ya da biçim tanınmazsa okunamadı", () => {
+  try {
+    assert.deepEqual(bildirimYoluOku(path.join(import.meta.dirname, "..", "..")), { tur: "biliyor" }, "gerçek kaynak biçimi");
+    assert.deepEqual(bildirimYoluOku(surumDizini(3, true)), { tur: "biliyor" });
+    assert.deepEqual(bildirimYoluOku(surumDizini(3, false)), { tur: "bilmiyor" });
+    assert.deepEqual(bildirimYoluOku(surumDizini(3, null)), { tur: "okunamadi", sebep: "protocol/src/ajanda.ts yok" });
+    const bicim = surumDizini(3, null);
+    fs.writeFileSync(path.join(bicim, "protocol", "src", "ajanda.ts"), "export const KAYNAK_YOLLARI = YOLLAR;\n");
+    assert.equal(bildirimYoluOku(bicim).tur, "okunamadi");
+  } finally {
+    temizle();
+  }
+});
+
+test("eskiSurumunSorunlari: bildirim kökeni kaynak protokolün eski şemalarından geçer, bilmeyen sürümde kaynak.yol sorunudur", () => {
+  const k = bildirimKaydi("k_b");
+  assert.equal(AJANDA_GOVDE_SEMALARI[3].Kaydi.safeParse(k).success, true, "örnek güncel şemada geçerli olmalı");
+  assert.equal(AJANDA_GOVDE_SEMALARI[2].Kaydi.safeParse(k).success, true, "kaynağın v2 şeması kökü bilir: şema denetimi yetmez");
+  assert.deepEqual(eskiSurumunSorunlari(k, 3), []);
+  assert.deepEqual(eskiSurumunSorunlari(k, 3, false), ["kaynak.yol"]);
+  assert.deepEqual(eskiSurumunSorunlari(k, 2, false), ["kaynak.yol"]);
+  assert.deepEqual(eskiSurumunSorunlari({ ...k, bolge: "market" }, 2, false), ["bolge", "kaynak.yol"]);
+  assert.deepEqual(eskiSurumunSorunlari(v2Kaydi(), 3, false), []);
+});
+
+test("depoyuDenetle: bildirim yolunu bilmeyen sürümde kaynağı ya da geçmiş yazarı bildirim olan kayıt (silinmiş dahil) sayılır", () => {
+  try {
+    const { yol } = depoKur([v2Kaydi(), bildirimKaydi("k_b1"), bildirimKaydi("k_b2", { silindi: true }), { ...v2Kaydi(), kayit_id: "k_g" }]);
+    gecmisKur(yol, [["k_b1", "bildirim"], ["k_g", "bildirim"], ["k_g", "elle"], ["k_dis01", "elle"], ["k_dis01", null], ["k_yok", "bildirim"]]);
+    const once = fs.readFileSync(yol);
+    assert.deepEqual(depoyuDenetle(yol, 3, false), {
+      tur: "uyumsuz",
+      toplam: 4,
+      adet: 3,
+      silinmis: 1,
+      bildirimli: 3,
+      alanlar: ["gecmis.yazar.yol", "kaynak.yol"],
+    });
+    assert.deepEqual(depoyuDenetle(yol, 3), { tur: "uyumlu", toplam: 0 }, "bilen güncel sürüm depo açmadan uyumlu");
+    assert.deepEqual(depoyuDenetle(yol, 2), { tur: "uyumlu", toplam: 4 }, "yalnız şema denetimi bildirimi görmez");
+    assert.deepEqual(fs.readFileSync(yol), once, "depo değişmemeli");
+    // Geçmiş tablosu yoksa yalnız kayıtlar.
+    assert.deepEqual(depoyuDenetle(depoKur([bildirimKaydi("k_b")]).yol, 3, false), {
+      tur: "uyumsuz",
+      toplam: 1,
+      adet: 1,
+      silinmis: 0,
+      bildirimli: 1,
+      alanlar: ["kaynak.yol"],
+    });
+    assert.deepEqual(depoyuDenetle(depoKur([v2Kaydi()]).yol, 3, false), { tur: "uyumlu", toplam: 1 });
+  } finally {
+    temizle();
+  }
+});
+
+test("ajandaGeriAlmaUyarisi: bildirim kaydı varken bildirim yolunu bilmeyen sürüme (aynı ajanda sürümü ya da v2) dönüş uyarır", () => {
+  try {
+    const { yol } = depoKur([v2Kaydi(), bildirimKaydi("k_b1"), bildirimKaydi("k_b2", { silindi: true })]);
+    gecmisKur(yol, [["k_b1", "bildirim"]]);
+    const u = ajandaGeriAlmaUyarisi("eab0000", surumDizini(3, false), yol);
+    assert.ok(u !== null, "aynı ajanda sürümünde de uyarmalı");
+    assert.match(u, /eab0000, ajanda v3\) depodaki 3 ajanda kaydından 2'ini çözemez, 1'i silinmiş, 2'i bildirim kökenli/);
+    assert.match(u, /alanlar: gecmis\.yazar\.yol, kaynak\.yol/);
+    assert.match(u, /ic_hata/);
+    assert.match(u, /bildirim yolunu bilen ajanda v3 servisine dönülene kadar/);
+    assert.match(u, /tutarsiz_kayit ile kalıcı reddedilir/);
+    assert.match(u, /bildirim kökeni kayıttan kaldırılamaz/);
+    assert.match(u, /fiş kipine düşürür\.$/);
+
+    const v2 = ajandaGeriAlmaUyarisi("abc1234", surumDizini(2), depoKur([v2Kaydi(), bildirimKaydi("k_b")]).yol);
+    assert.ok(v2 !== null, "v2 bildirim yolunu bilmez");
+    assert.match(v2, /ajanda v2\) depodaki 2 ajanda kaydından 1'ini çözemez, 1'i bildirim kökenli \(alanlar: kaynak\.yol\)/);
+
+    assert.equal(ajandaGeriAlmaUyarisi("eab0000", surumDizini(3, true), yol), null, "bilen sürüm");
+    assert.equal(ajandaGeriAlmaUyarisi("eab0000", surumDizini(3, false), depoKur([v2Kaydi()]).yol), null, "bildirim kaydı yok");
+
+    const bilinmez = ajandaGeriAlmaUyarisi("eab0000", surumDizini(3, null), yol);
+    assert.match(bilinmez ?? "", /^Uyarı: geri alınan sürümün \(eab0000, ajanda v3\) bildirim yolunu bilip bilmediği okunamadı \(protocol\/src\/ajanda\.ts yok\), ajanda denetimi yapılmadı/);
+
+    // Bildirim kaydı olmadan v2'ye dönüşte metin eskisi gibi: bildirim anılmaz.
+    const v3li = ajandaGeriAlmaUyarisi("abc1234", surumDizini(2), depoKur([v2Kaydi(), v3Kaydi("k_a")]).yol) ?? "";
+    assert.match(v3li, /\(alanlar: bolge, simge\): eski servis ajanda tam telafisini ic_hata ile keser, telefonun ajanda eşitlemesi ajanda v3 servisine/);
+    assert.doesNotMatch(v3li, /bildirim/);
   } finally {
     temizle();
   }
