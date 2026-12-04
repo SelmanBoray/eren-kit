@@ -92,10 +92,13 @@ enum class PcKanalHatasi {
     /** PC bu cihazı tanımıyor ya da eşleşme kaldırıldı (`cihaz_bilinmiyor`): "PC ile eşleşmedi". */
     CIHAZ_BILINMIYOR,
 
-    /** Servis `/gozlem`'i bilmiyor (HTTP 404) ya da sürümü eski (`protokol_uyumsuz`, kapanış 1002). */
+    /**
+     * Servis `/gozlem`'i bilmiyor (HTTP 404) ya da sürümü eski (`protokol_uyumsuz`, kapanış 1002): istemcinin
+     * konuştuğu en eski sürümü (1) de kabul etmedi. Yalnız sürüm 2'yi reddeden servise 1 ile bağlanılır.
+     */
     SERVIS_ESKI,
 
-    /** PC daha yeni sürüm konuşuyor (aşağı çerçevede `v` 1 değil): telefon uygulaması güncellenmeli. */
+    /** PC bağlantının sürümünden başka `v` yolladı (daha yeni sürüm): telefon uygulaması güncellenmeli. */
     UYGULAMA_ESKI,
 
     /** Bağlanılamadı, koptu ya da yanıt gelmedi (Tailscale kapalı, PC kapalı). */
@@ -183,6 +186,10 @@ data class PcKanalDurumu(
     val pcBasliklar: Boolean?,
     val bekleyenAyar: PcAyari?,
     val bekleyenSil: SilKapsami?,
+    /** "Siteler ve aramalar" anahtarı: bekleyen istek, yoksa PC'nin son bildirdiği; `null` bilinmiyor. */
+    val pcSiteler: Boolean? = null,
+    /** Servis siteleri tanıyor mu (son başarılı bağlantı sürüm 2 mi); `null` henüz bağlanılmadı. */
+    val sitelerDestekli: Boolean? = null,
 ) {
     /** Saat farkı, 30 saniyenin altı yok sayılarak (GOZLEM.md "Saat farkı"). */
     val etkinSaatFarkiMs: Long get() = saatFarkiMs?.takeIf { Math.abs(it) >= PcKanalIstemcisi.SAAT_YOK_SAY_MS } ?: 0L
@@ -223,9 +230,13 @@ class PcKanalIstemcisi(
 
     // ---- kullanıcı istekleri (kuyruk) --------------------------------------------------------------------------
 
-    /** PC kaynağını aç/kapat, başlıkları sakla/saklama. Kalıcı kuyruğa girer; ilk bağlantıda `ayar` olarak gider. */
-    fun ayarIste(acik: Boolean, basliklar: Boolean? = null) {
-        degistir { h -> h.copy(ayar = PcAyari(acik, basliklar ?: h.ayar?.basliklar), ayarNo = h.ayarNo + 1) }
+    /**
+     * PC kaynağını aç/kapat, başlıkları sakla/saklama, siteleri ve aramaları oku/okuma. Kalıcı kuyruğa girer; ilk
+     * bağlantıda `ayar` olarak gider. `null` alan bekleyen istekteki değeri korur (o da yoksa PC'deki değer kalır).
+     * [siteler] yalnız sürüm 2 bağlantısında gider; servis sürüm 1 konuşuyorsa düşer ([PcKanalDurumu.sitelerDestekli]).
+     */
+    fun ayarIste(acik: Boolean, basliklar: Boolean? = null, siteler: Boolean? = null) {
+        degistir { h -> h.copy(ayar = PcAyari(acik, basliklar ?: h.ayar?.basliklar, siteler ?: h.ayar?.siteler), ayarNo = h.ayarNo + 1) }
     }
 
     /**
@@ -278,6 +289,8 @@ class PcKanalIstemcisi(
             pcBasliklar = h.ayar?.basliklar ?: h.pcBasliklar,
             bekleyenAyar = h.ayar,
             bekleyenSil = h.sil,
+            pcSiteler = h.ayar?.siteler ?: h.pcSiteler,
+            sitelerDestekli = h.servisSurumu?.let { it >= 2 },
         )
     }
 
@@ -357,6 +370,11 @@ class PcKanalIstemcisi(
         override fun fillInStackTrace(): Throwable = this
     }
 
+    /** Servis bağlantının sürümünü kimlikten önce reddetti (`protokol_uyumsuz` ya da kapanış 1002). */
+    private class SurumReddi : Exception() {
+        override fun fillInStackTrace(): Throwable = this
+    }
+
     private fun cekIc(): CekmeSonucu {
         // Kuyrukta silme varken telefona PC kaydı yazılmaz (`sil` her bağlantıda `iste`'den önce gider): defterde bir
         // şey kaldıysa yerel silme yarıda kalmıştır (kuyruk yazıldı, süreç öldü). PC'ye ulaşılmasa da tamamlanır.
@@ -369,10 +387,28 @@ class PcKanalIstemcisi(
         val pcAnahtari = es.pcAcikAnahtari ?: return CekmeSonucu.Basarisiz(PcKanalHatasi.PC_ANAHTARI_YOK)
         degistir { it.eslesmeyeGore(es.deviceId, parmakIzi(pcAnahtari)) }
         val bitis = System.nanoTime() + ayarlar.toplamSureMs * 1_000_000
-        val b = Baglanti(bitis)
+        // Sürüm pazarlığı (GOZLEM.md "Sürümler"): önce en yeni sürüm; servis onu kimlikten önce reddederse (eski
+        // servis) bir alt sürümle yeni bağlantı. Kimlikten sonraki hiçbir hata sürüm düşürmez.
+        val surumler = GozlemKanali.SURUMLER.sortedDescending()
+        for ((i, surum) in surumler.withIndex()) {
+            val sonDeneme = i == surumler.lastIndex
+            val b = Baglanti(bitis, surum)
+            try {
+                b.ac(GozlemKanali.adres(es.host, es.port))
+                return oturum(b, es, pcAnahtari, bitis, sonDeneme).also { b.kapat(1000) }
+            } catch (_: SurumReddi) {
+                b.iptal()
+                continue
+            } catch (e: Throwable) {
+                return baglantiHatasi(b, e)
+            }
+        }
+        return CekmeSonucu.Basarisiz(PcKanalHatasi.SERVIS_ESKI)
+    }
+
+    private fun baglantiHatasi(b: Baglanti, hata: Throwable): CekmeSonucu {
         try {
-            b.ac(GozlemKanali.adres(es.host, es.port))
-            return oturum(b, es, pcAnahtari, bitis).also { b.kapat(1000) }
+            throw hata
         } catch (e: KanalHatasi) {
             if (e.hata == PcKanalHatasi.ULASILAMADI) b.iptal() else b.kapat(if (e.hata == PcKanalHatasi.PROTOKOL_HATASI) 1008 else 1000)
             return CekmeSonucu.Basarisiz(e.hata)
@@ -409,11 +445,16 @@ class PcKanalIstemcisi(
         else PcKanalKaydi(cihaz = deviceId, pcAnahtari = parmak, nesil = nesil + 1, saatFarkiMs = saatFarkiMs)
     }
 
-    private fun oturum(b: Baglanti, es: PcEslesmesi, pcAnahtari: ByteArray, bitis: Long): CekmeSonucu {
+    private fun oturum(b: Baglanti, es: PcEslesmesi, pcAnahtari: ByteArray, bitis: Long, sonDeneme: Boolean): CekmeSonucu {
         // ---- kimlik
         val clientNonce = b64(kimlik.rastgele(32))
         b.gonder(YukariCerceve.Hello(es.deviceId, clientNonce))
-        val ch = b.al<AsagiCerceve.AuthChallenge>()
+        val ch = try {
+            b.al<AsagiCerceve.AuthChallenge>()
+        } catch (e: KanalHatasi) {
+            if (!sonDeneme && e.hata == PcKanalHatasi.SERVIS_ESKI) throw SurumReddi()
+            throw e
+        }
         val pcMetni = GozlemKanali.imzaMetni(GozlemKanali.Rol.PC, es.deviceId, clientNonce, ch.serverNonce)
         val pcImzasi = try {
             Base64.getDecoder().decode(ch.serverSignature)
@@ -427,7 +468,9 @@ class PcKanalIstemcisi(
         b.gonder(YukariCerceve.AuthResponse(b64(kimlik.imzala(metin.toByteArray(Charsets.UTF_8)))))
         val w = b.al<AsagiCerceve.Welcome>()
         val telefonAn = saat()
-        val basNesil = degistir { h -> h.copy(saatFarkiMs = w.serverTimeMs - telefonAn, sonPcSaatiMs = w.serverTimeMs).pcHali(w.kaynaklar) }.nesil
+        val basNesil = degistir { h ->
+            h.copy(saatFarkiMs = w.serverTimeMs - telefonAn, sonPcSaatiMs = w.serverTimeMs, servisSurumu = b.surum).pcHali(w.kaynaklar)
+        }.nesil
 
         // ---- kuyruk: önce ayar, sonra sil; ikisi de iste'den önce
         oku().let { h ->
@@ -436,7 +479,8 @@ class PcKanalIstemcisi(
             // hâle iner ve en çok [AYAR_ARALIK_MS]'de bir yollanır; beklerse sonraki çekmede gider.
             if (ayarBekleMs() > 0) return@let
             sonAyarNs = System.nanoTime()
-            b.gonder(YukariCerceve.Ayar(ayar.acik, ayar.basliklar))
+            // Sürüm 1 bağlantısı `siteler` taşıyamaz: o kısım düşer (servis tanımıyor; ekran bunu söyler).
+            b.gonder(YukariCerceve.Ayar(ayar.acik, ayar.basliklar, ayar.siteler.takeIf { b.surum >= 2 }))
             val t = b.tamam("ayar")
             degistir { g -> g.pcHali(t.kaynaklar).let { if (it.ayarNo == h.ayarNo) it.copy(ayar = null) else it } }
         }
@@ -502,7 +546,7 @@ class PcKanalIstemcisi(
 
     private fun PcKanalKaydi.pcHali(kaynaklar: List<UzakKaynakHali>): PcKanalKaydi {
         val pc = kaynaklar.firstOrNull { it.kaynak == "pc" } ?: return this
-        return copy(pcAcik = pc.acik, pcBasliklar = pc.basliklar ?: pcBasliklar)
+        return copy(pcAcik = pc.acik, pcBasliklar = pc.basliklar ?: pcBasliklar, pcSiteler = pc.siteler ?: pcSiteler)
     }
 
     // ---- bağlantı ------------------------------------------------------------------------------------------------
@@ -511,7 +555,7 @@ class PcKanalIstemcisi(
      * Olayları sıraya koyan tek bağlantı; [al] yanıtı süre sınırıyla bekler. Bellek sınırlı: tek mesaj soketin
      * sınırında ([OkHttpGozlemSoketAcici.AZAMI_MESAJ_BAYT]), okunmamış mesaj sayısı [AZAMI_BEKLEYEN_MESAJ]'da.
      */
-    private inner class Baglanti(private val bitis: Long) : GozlemSoketDinleyicisi {
+    private inner class Baglanti(private val bitis: Long, val surum: Long) : GozlemSoketDinleyicisi {
         private val olaylar = LinkedBlockingQueue<Any>()
         private val bekleyenMesaj = AtomicInteger()
 
@@ -557,8 +601,12 @@ class PcKanalIstemcisi(
 
         /** Yalnız [YukariCerceve]: başka bir şey yollamanın yolu yoktur. Yollamadan önce yukarı şemadan geçer. */
         fun gonder(c: YukariCerceve) {
-            val metin = c.yaz()
-            if (GozlemYukariDenetci.denetle(metin) !is Cozum.Tamam) throw KanalHatasi(PcKanalHatasi.ISTEMCI_HATASI)
+            val metin = try {
+                c.yaz(surum)
+            } catch (_: IllegalArgumentException) {
+                throw KanalHatasi(PcKanalHatasi.ISTEMCI_HATASI)
+            }
+            if (GozlemYukariDenetci.denetle(metin, surum) !is Cozum.Tamam) throw KanalHatasi(PcKanalHatasi.ISTEMCI_HATASI)
             if (soket?.gonder(metin) != true) throw KanalHatasi(PcKanalHatasi.ULASILAMADI)
         }
 
@@ -573,10 +621,14 @@ class PcKanalIstemcisi(
         fun cerceve(): AsagiCerceve {
             while (true) {
                 when (val o = sonraki()) {
-                    is String -> return when (val c = GozlemCozucu.asagi(o)) {
-                        is Cozum.Hatali -> throw KanalHatasi(
-                            if (c.hata == CozumHatasi.PROTOKOL_UYUMSUZ) PcKanalHatasi.UYGULAMA_ESKI else PcKanalHatasi.PROTOKOL_HATASI,
-                        )
+                    is String -> return when (val c = GozlemCozucu.asagi(o, surum)) {
+                        is Cozum.Hatali -> {
+                            // Başka sürümün `error`'u (yalnız 1'i bilen servis `hello{v:2}`'yi kendi sürümüyle
+                            // reddedebilir): kodu yine okunur. Başka her çerçeve bağlantının sürümünde olmalı.
+                            val baska = if (c.hata == CozumHatasi.PROTOKOL_UYUMSUZ) (GozlemCozucu.asagi(o) as? Cozum.Tamam)?.deger as? AsagiCerceve.Hata else null
+                            if (baska != null) throw KanalHatasi(hatadan(baska.kod))
+                            throw KanalHatasi(if (c.hata == CozumHatasi.PROTOKOL_UYUMSUZ) PcKanalHatasi.UYGULAMA_ESKI else PcKanalHatasi.PROTOKOL_HATASI)
+                        }
                         is Cozum.Tamam -> (c.deger as? AsagiCerceve.Hata)?.let { throw KanalHatasi(hatadan(it.kod)) } ?: c.deger
                     }
                     is SoketKapanisi -> throw KanalHatasi(kapanistan(o))

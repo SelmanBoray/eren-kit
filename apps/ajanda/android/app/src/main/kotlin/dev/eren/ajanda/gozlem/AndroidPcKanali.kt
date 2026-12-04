@@ -125,8 +125,8 @@ object PcKanali {
     }
 
     /** "PC kullanımı" anahtarı ve "başlıkları sakla": kuyruğa koyar ve hemen çekmeyi dener. Dosya yazar. */
-    fun ayarIste(context: Context, acik: Boolean, basliklar: Boolean? = null) {
-        istemci(context).ayarIste(acik, basliklar)
+    fun ayarIste(context: Context, acik: Boolean, basliklar: Boolean? = null, siteler: Boolean? = null) {
+        istemci(context).ayarIste(acik, basliklar, siteler)
         isiAyarla(context)
         kuyruguYolla(context)
     }

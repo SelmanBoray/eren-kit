@@ -12,6 +12,10 @@ package dev.eren.ajanda.gozlem
  * - [Defter.PC_AD]: adlı dilimlerin tam kimliği; [AD_SAKLAMA_GUN] gün (§9 karar 5: adlar 90 gün, süre ve tür
  *   400 gün). Okurken ad, adsız kimliği tutan dilime eklenir.
  * - [Defter.HESAP]: `sayac`, `oturum`, `kaynak_hali` (üreticileri K7'de). 400 gün.
+ * - Siteler ve aramalar (v2, Z10; EZBER.md §3.4): `pc_ziyaret` (yalnız alan adı, an, son an, adet) [Defter.PC]'ye,
+ *   400 gün; `pc_arama` (motor ve kullanıcının yazdığı sorgu) [Defter.PC_AD]'a, [AD_SAKLAMA_GUN] gün: sorgu adlar
+ *   kadar hassastır ve aynı 90 günlük budamaya, aynı saatlik iş güvencesine ([adVar]) girer. İkisi de PC kaynağının
+ *   silmesiyle ([sil], her kapsamda) gider.
  *
  * İki dilim yalnız adlarıyla ayrılıyorsa (aynı aralık, aynı uygulama) 400 günlük defterde tek dilimdir: süre bir
  * kez sayılır. PC bir pencere için aynı aralıkta iki ad yazmaz; bu yalnız bozuk günlükte olur.
@@ -27,19 +31,21 @@ class PcDefteri(private val depo: GozlemDeposu) {
         val pc = ArrayList<HamSatir>()
         val ad = ArrayList<HamSatir>()
         val hesap = ArrayList<HamSatir>()
+        val arama = ArrayList<HamSatir>()
         for (k in kayitlar) {
             when (k) {
                 is PcDilimi -> {
                     pc += HamSatir(k.anMs, k.adsiz().anahtar())
                     if (k.adli) ad += HamSatir(k.anMs, k.anahtar())
                 }
-                is PcHali, is PcCommit -> pc += HamSatir(k.anMs, k.anahtar())
+                is PcHali, is PcCommit, is PcZiyareti -> pc += HamSatir(k.anMs, k.anahtar())
+                is PcAramasi -> arama += HamSatir(k.anMs, k.anahtar())
                 is HesapSayaci, is HesapOturumu, is HesapKaynakHali -> hesap += HamSatir(k.anMs, k.anahtar())
             }
         }
         // Ad defteri önce: adsız satır yazılıp ad yazılamadan süreç ölürse yeniden çekmede ad yine gelir.
         depo.ekle(Defter.PC_AD, ad)
-        return depo.ekle(Defter.PC, pc) + depo.ekle(Defter.HESAP, hesap)
+        return depo.ekle(Defter.PC_AD, arama) + depo.ekle(Defter.PC, pc) + depo.ekle(Defter.HESAP, hesap)
     }
 
     /**
@@ -49,11 +55,14 @@ class PcDefteri(private val depo: GozlemDeposu) {
      */
     fun kayitlar(basMs: Long, bitMs: Long): List<UzakKayit> {
         val adlar = HashMap<String, PcDilimi>()
-        for (s in depo.oku(Defter.PC_AD, basMs, bitMs)) {
-            val d = GozlemCozucu.anahtardan(s.govde) as? PcDilimi ?: continue
-            adlar.putIfAbsent(d.adsiz().anahtar(), d)
-        }
         val sonuc = ArrayList<Pair<Long, UzakKayit>>()
+        for (s in depo.oku(Defter.PC_AD, basMs, bitMs)) {
+            when (val k = GozlemCozucu.anahtardan(s.govde)) {
+                is PcDilimi -> adlar.putIfAbsent(k.adsiz().anahtar(), k)
+                is PcAramasi -> sonuc += s.anMs to k
+                else -> {}
+            }
+        }
         for (s in depo.oku(Defter.PC, basMs, bitMs)) {
             val k = GozlemCozucu.anahtardan(s.govde) ?: continue
             sonuc += s.anMs to (if (k is PcDilimi) adlar[s.govde] ?: k else k)
@@ -75,7 +84,7 @@ class PcDefteri(private val depo: GozlemDeposu) {
     /** Video ve müzik adlarını [oncesiMs]'den eski kovalardan siler. */
     fun adlariBuda(oncesiMs: Long) = depo.buda(Defter.PC_AD, oncesiMs)
 
-    /** Telefonda PC'den gelmiş video ya da müzik adı var mı (budanmayı bekleyen). */
+    /** Telefonda PC'den gelmiş video ya da müzik adı ya da arama sorgusu var mı (budanmayı bekleyen). */
     fun adVar(): Boolean = depo.ilkAn(Defter.PC_AD) != null
 
     companion object {
@@ -104,8 +113,8 @@ enum class SilKapsami(val kod: String) {
     }
 }
 
-/** PC kaynağının anahtarı (`ayar`): [basliklar] `null` ise PC'deki değer kalır. */
-data class PcAyari(val acik: Boolean, val basliklar: Boolean? = null)
+/** PC kaynağının anahtarı (`ayar`): [basliklar] ya da [siteler] `null` ise PC'deki değer kalır. */
+data class PcAyari(val acik: Boolean, val basliklar: Boolean? = null, val siteler: Boolean? = null)
 
 /**
  * Kanalın kalıcı hâli: imleç, son çekmenin sonucu, saat farkı, PC'nin bildirdiği anahtar ve bekleyen istekler
@@ -120,6 +129,9 @@ data class PcAyari(val acik: Boolean, val basliklar: Boolean? = null)
  * @property sonPcSaatiMs son başarılı bağlantıdaki `welcome.server_time_ms`.
  * @property saatFarkiMs son ölçülen `server_time_ms - telefon saati` (ham; [PcKanalDurumu.etkinSaatFarkiMs]).
  * @property nesil yerel her silmede artar: süren bir çekme silinen veriyi geri yazmasın diye.
+ * @property pcSiteler PC'nin bildirdiği "siteler ve aramalar" anahtarı (yalnız v2 bağlantısı bildirir); `null`
+ *   bilinmiyor.
+ * @property servisSurumu son başarılı bağlantının sürümü (1: servis siteleri tanımıyor); `null` bilinmiyor.
  */
 data class PcKanalKaydi(
     val cihaz: String? = null,
@@ -141,6 +153,8 @@ data class PcKanalKaydi(
     val sil: SilKapsami? = null,
     val silNo: Long = 0,
     val nesil: Long = 0,
+    val pcSiteler: Boolean? = null,
+    val servisSurumu: Long? = null,
 ) {
     fun tablo(): Map<String, String> = buildMap {
         fun p(k: String, v: Any?) {
@@ -153,6 +167,7 @@ data class PcKanalKaydi(
         p("durmus_veri", durmusAdayVeriMs); p("durmus_pc", durmusAdayPcMs)
         p("ayar_acik", ayar?.acik); p("ayar_basliklar", ayar?.basliklar); p("ayar_no", ayarNo)
         p("sil", sil?.kod); p("sil_no", silNo); p("nesil", nesil)
+        p("pc_siteler", pcSiteler); p("ayar_siteler", ayar?.siteler); p("servis_surumu", servisSurumu)
     }
 
     companion object {
@@ -180,11 +195,13 @@ data class PcKanalKaydi(
                 pcBasliklar = b("pc_basliklar"),
                 durmusAdayVeriMs = l("durmus_veri"),
                 durmusAdayPcMs = l("durmus_pc"),
-                ayar = ayarAcik?.let { PcAyari(it, b("ayar_basliklar")) },
+                ayar = ayarAcik?.let { PcAyari(it, b("ayar_basliklar"), b("ayar_siteler")) },
                 ayarNo = l("ayar_no") ?: 0,
                 sil = SilKapsami.koddan(t["sil"]),
                 silNo = l("sil_no") ?: 0,
                 nesil = l("nesil") ?: 0,
+                pcSiteler = b("pc_siteler"),
+                servisSurumu = l("servis_surumu")?.takeIf { it in GozlemKanali.SURUMLER },
             )
         }
     }
