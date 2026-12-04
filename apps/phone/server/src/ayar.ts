@@ -105,6 +105,11 @@ const IZINLI_ANAHTARLAR = new Set([
   "rea",
   "ajanda_ek_kota_mb",
   "ajanda_arac_v3",
+  // Ezber Z12 okuma işi (`docs/SERVIS.md` "Ezber"); listede olmasalar `ozet_okuma` yazmak servisi açtırmazdı.
+  "ozet_okuma",
+  "ozet_okuma_saat",
+  "ozet_okuma_ay_siniri",
+  "ozet_okuma_modeli",
 ]);
 
 const VARSAYILAN_MEDYA_KOTA_MB = 10240;
@@ -453,8 +458,6 @@ export interface ServisEkAyari {
    * `aySiniri` (`ozet_okuma_ay_siniri` 1-31, yoksa 31), `model` (`ozet_okuma_modeli`, yoksa `haiku`).
    */
   readonly ozetOkuma: { readonly acik: boolean; readonly baslangicDk: number; readonly aySiniri: number; readonly model: string };
-  /** Okuma oturumunun ortamı: `CLAUDE*`/`ANTHROPIC*` silinmiş, kapatma anahtarları, claude.ai bağlayıcıları kapalı. */
-  ozetOkumaOrtami(): Record<string, string>;
 }
 
 export const ayarKur = (async (b: AyarBagimliliklari): Promise<Ayar & ServisEkAyari> => {
@@ -538,9 +541,6 @@ export const ayarKur = (async (b: AyarBagimliliklari): Promise<Ayar & ServisEkAy
     // hiçbir şey yapmamasını sağlar (AJANDA.md "PC oturumları", "Servisin kendi oturumları").
     pcIsOrtami: () => ({ ...claudeSil(ortamKopyasi), ...PC_IS_KAPATMA_ANAHTARLARI, [PC_SERVIS_OTURUMU_ORTAMI]: "1" }),
     ozetOkuma,
-    // claude.ai bağlayıcıları (hesaba bağlı MCP) `--strict-mcp-config`'e rağmen gelebilir mi ölçülmedi: kapatılır;
-    // gelirse iş `system/init` denetiminde zaten durur (`ozet-okuma.ts`).
-    ozetOkumaOrtami: () => ({ ...kapatmali(), ENABLE_CLAUDEAI_MCP_SERVERS: "false" }),
     async kimlikEki(): Promise<string> {
       return (await b.dosya.oku(yollar.kimlikEki)) ?? "";
     },

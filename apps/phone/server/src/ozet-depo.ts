@@ -56,8 +56,6 @@ import type {
 
 /** `<veri kökü>` altındaki klasör adı. */
 export const OZET_KLASORU = "ozet";
-/** Okuma oturumunun boş çalışma dizini (`<veri kökü>\ozet-okuma`); `ozet\`'in dışında, içine hiçbir şey yazılmaz. */
-export const OZET_OKUMA_KLASORU = "ozet-okuma";
 /** Cihaz başına en çok not; aşınca en eskisi düşer (EZBER.md §5.4). */
 export const OZET_NOT_SINIRI = 2_000;
 /** Varsayılan aylık okuma sınırı (EZBER.md §5.5; `ayar.local.json` `ozet_okuma_ay_siniri`). */
@@ -122,6 +120,8 @@ interface OkumaDurumu {
   suren: { oturum: string; gun: string; ozet: string; yerel_gun: string; bas_ms: number } | null;
   /** Dökümü silinmeyi bekleyen oturum kimlikleri (en çok `OKUMA_OTURUM_SINIRI`). */
   oturumlar: string[];
+  /** `yeniden_dene`'nin son açtığı gün (UTC); günde en çok bir kez açar. */
+  yeniden_gunu: string | null;
 }
 
 const okumaVarsayilani = (): OkumaDurumu => ({
@@ -136,6 +136,7 @@ const okumaVarsayilani = (): OkumaDurumu => ({
   son_deneme_ms: null,
   suren: null,
   oturumlar: [],
+  yeniden_gunu: null,
 });
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -165,6 +166,7 @@ const okumaEkiCoz = (o: Record<string, unknown>): Omit<OkumaDurumu, "ay" | "ay_o
     son_deneme_ms: al("son_deneme_ms", (x) => x === null || sayi(x)),
     suren: al("suren", surenGecerli),
     oturumlar: al("oturumlar", (x) => Array.isArray(x) && x.length <= OKUMA_OTURUM_SINIRI && x.every((s) => typeof s === "string" && UUID.test(s))),
+    yeniden_gunu: al("yeniden_gunu", gunMu),
   };
   return Object.values(sonuc).some((x) => x === undefined) ? null : (sonuc as Omit<OkumaDurumu, "ay" | "ay_okuma" | "ardisik_hata" | "son_okuma_ms" | "hal">);
 };
@@ -451,12 +453,23 @@ export const ozetDeposuKur = (b: OzetDeposuBagimliliklari): OzetDeposu => {
       const o = await durumOku(alan, device_id);
       if (o.tur !== "var") return hal(null);
       const d = o.d;
-      if (d.okuma.hal === "durdu" || d.okuma.ardisik_hata > 0) {
-        d.okuma.hal = "hazir";
-        d.okuma.ardisik_hata = 0;
-        d.okuma.son_deneme_ms = null;
-        await durumYaz(alan, d);
-        gunluk.bilgi(MODUL, "okuma_yeniden", { device_id });
+      const k = d.okuma;
+      // Yalnız durmuş işi açar ve yalnız TEK deneme için: hata sayacı sınırın bir altına iner, bir hata daha işi
+      // yeniden durdurur. Günde en çok bir kez (UTC günü; saat ileri kaymış kayıt iki günden sonra yok sayılır).
+      // Durmamış işte hiçbir şey değişmez: hata beklemesi ve sayaçlar kanaldan atlatılamaz.
+      if (k.hal === "durdu" || k.ardisik_hata >= OKUMA_HATA_SINIRI) {
+        const gun = bugun(saat.simdiMs());
+        const fark = k.yeniden_gunu === null ? 1 : gunFarki(gun, k.yeniden_gunu);
+        if (fark >= 1 || fark < -2) {
+          k.hal = "hazir";
+          k.ardisik_hata = OKUMA_HATA_SINIRI - 1;
+          k.son_deneme_ms = null;
+          k.yeniden_gunu = gun;
+          await durumYaz(alan, d);
+          gunluk.bilgi(MODUL, "okuma_yeniden", { device_id });
+        } else {
+          gunluk.uyari(MODUL, "okuma_yeniden_reddi", { device_id, neden: "bugun_acildi" });
+        }
       }
       return hal(d);
     });

@@ -39,8 +39,8 @@ import { kulisDisKur } from "./kulis-dis.ts";
 import { kulisKur } from "./kulis.ts";
 import { medyaIsleyiciKur } from "./medya-isle.ts";
 import { medyaKur } from "./medya.ts";
-import { OZET_KLASORU, OZET_OKUMA_KLASORU, ozetDeposuKur } from "./ozet-depo.ts";
-import { ozetOkumaKur, sistemYereli } from "./ozet-okuma.ts";
+import { OZET_KLASORU, ozetDeposuKur } from "./ozet-depo.ts";
+import { okumaCalismaDizini, okumaOrtamiKur, ozetOkumaKur, sistemYereli } from "./ozet-okuma.ts";
 import type { OzetOkumaBagimliliklari, OzetOkumaIsi } from "./ozet-okuma.ts";
 import { VESTIYER_KLASORU, vestiyerDeposuKur } from "./vestiyer-depo.ts";
 import { planlarKur } from "./planlar.ts";
@@ -778,8 +778,9 @@ const giris = async (): Promise<void> => {
           claudeExe: ayar.claudeExe,
           nodeExe: ayar.nodeExe,
           aracBetigi: win32.normalize(fileURLToPath(new URL("./ozet-okuma-araci.ts", import.meta.url))),
-          cwd: win32.join(kok, OZET_OKUMA_KLASORU),
-          ortam: () => ayar.ozetOkumaOrtami(),
+          // Kişisel yol taşımayan, yalnız yöneticinin yazabildiği dizin (`okumaCalismaDizini`).
+          cwd: okumaCalismaDizini(process.env.SystemRoot),
+          ortam: () => okumaOrtamiKur(process.env),
           kimlikUret: () => randomUUID(),
           yerel: sistemYereli,
         },

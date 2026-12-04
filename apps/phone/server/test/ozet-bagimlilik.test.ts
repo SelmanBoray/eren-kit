@@ -208,11 +208,34 @@ describe("özet bağımlılıkları (EZBER.md §5.3)", () => {
     assert.deepEqual(sonuc, []);
   });
 
+  /**
+   * Araç sunucusunun kaynağı yalnız `node:readline`'ı alır; içe aktarmasız yollar da (yan etki aktarması, Node'un
+   * `process.getBuiltinModule`/`binding`'i, `globalThis` üstünden erişim, `eval`/`Function`) yasaktır.
+   */
+  const aracKaynagiTemiz = (k: string): boolean => {
+    const aktarmalar = [...k.matchAll(/\bfrom\s+["']([^"']+)["']|\bimport\s*["'`]([^"'`]+)|\bimport\s*\(|\brequire\s*\(/g)].map((m) => m[1] ?? m[2] ?? m[0]);
+    if (aktarmalar.length !== 1 || aktarmalar[0] !== "node:readline") return false;
+    const govde = k.replace(/process\.(?:stdin|stdout|exit)\b/g, "");
+    return !/\b(?:fs|child_process|net|http|https|fetch|process|globalThis|global|eval|Function|Reflect|WebAssembly|Deno|Bun)\b/.test(govde);
+  };
+
   it("Z12: okuma aracının sunucusu yalnız `node:readline`'ı içe aktarır (dosya, ağ, süreç, servis modülü yok)", () => {
-    const k = yorumsuz(oku("ozet-okuma-araci.ts"));
-    const aktarmalar = [...k.matchAll(/\bfrom\s+["']([^"']+)["']|\bimport\s*\(|\brequire\s*\(/g)].map((m) => m[1] ?? m[0]);
-    assert.deepEqual(aktarmalar, ["node:readline"]);
-    assert.equal(/\b(?:fs|child_process|net|http|https|fetch|process\.env)\b/.test(k.replace(/process\.(?:stdin|stdout|exit)/g, "")), false);
+    assert.equal(aracKaynagiTemiz(yorumsuz(oku("ozet-okuma-araci.ts"))), true);
+  });
+
+  it("Z12: araç sunucusu denetimi boşuna geçmez: içe aktarmasız kaçış yolları yakalanır", () => {
+    const temel = 'import { createInterface } from "node:readline";\nprocess.stdout.write("x");\n';
+    assert.equal(aracKaynagiTemiz(temel), true);
+    for (const kacis of [
+      'import "node:fs";',
+      "const f = process.getBuiltinModule(`node:${'f' + 's'}`);",
+      "process.binding('spawn_sync');",
+      "globalThis['pro' + 'cess'];",
+      "eval('1');",
+      "new Function('return 1')();",
+      "await import('node:net');",
+      "const m = require('node:child_process');",
+    ]) assert.equal(aracKaynagiTemiz(temel + kacis), false, kacis);
   });
 
   it("değişmez 3: `/gozlem` kanal modülü ve protokolü özeti bilmez", () => {

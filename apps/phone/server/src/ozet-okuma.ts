@@ -111,10 +111,23 @@ export const eylemliMi = (s: string): boolean => {
   return /(?:\+?\d[\s().-]?){7,}/.test(sayisiz);
 };
 
+/**
+ * Çıplak alan adı (`ornek.com`, `Node.js`): telefon bunu bağlantı gibi çizebilir (otomatik bağlantı). Notta yalnız
+ * okumanın girdisinde (özet, anahtarlar, `yanlis`) aynen geçen alan adı kalabilir; önceki notlar sayılmaz, böylece
+ * bir not sonraki okumaya alan adı taşıyamaz.
+ */
+const ALAN_ADI = /(?<![\p{L}\p{N}_@.-])(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}(?![\p{L}\p{N}_-])/giu;
+export const alanAdlari = (s: string): string[] => [...s.normalize("NFC").matchAll(ALAN_ADI)].map((m) => m[0].toLowerCase());
+const yabanciAlanVar = (s: string, izinli: ReadonlySet<string>): boolean => alanAdlari(s).some((a) => !izinli.has(a));
+
 export type NotRet = "bicim" | "uzun" | "eylemli" | "bos" | "tekrar";
 
 /** Modelin tek bir araç girdisini depoya yazılabilir nota çevirir ya da neden reddettiğini söyler. */
-export const notTemizle = (ham: unknown, izinliGunler: ReadonlySet<string>): { ok: true; not: OzetNotGirdisiTipi } | { ok: false; neden: NotRet } => {
+export const notTemizle = (
+  ham: unknown,
+  izinliGunler: ReadonlySet<string>,
+  izinliAlanlar: ReadonlySet<string> = new Set(),
+): { ok: true; not: OzetNotGirdisiTipi } | { ok: false; neden: NotRet } => {
   if (typeof ham !== "object" || ham === null || Array.isArray(ham)) return { ok: false, neden: "bicim" };
   const h = ham as Record<string, unknown>;
   if (h.tur !== "not" && h.tur !== "oneri") return { ok: false, neden: "bicim" };
@@ -122,7 +135,7 @@ export const notTemizle = (ham: unknown, izinliGunler: ReadonlySet<string>): { o
   const metin = metniSadele(h.metin, false);
   if (metin.length === 0) return { ok: false, neden: "bos" };
   if (metin.length > 600) return { ok: false, neden: "uzun" };
-  if (eylemliMi(metin)) return { ok: false, neden: "eylemli" };
+  if (eylemliMi(metin) || yabanciAlanVar(metin, izinliAlanlar)) return { ok: false, neden: "eylemli" };
   const gunler = Array.isArray(h.dayanak_gunler)
     ? [...new Set(h.dayanak_gunler.filter((g): g is string => typeof g === "string" && izinliGunler.has(g)))].slice(0, 31)
     : [];
@@ -134,7 +147,7 @@ export const notTemizle = (ham: unknown, izinliGunler: ReadonlySet<string>): { o
     if (typeof r.baslik !== "string" || r.baslik.length > 4 * 80) return { ok: false, neden: "bicim" };
     const baslik = metniSadele(r.baslik, true);
     if (baslik.length === 0 || baslik.length > 80) return { ok: false, neden: baslik.length === 0 ? "bos" : "uzun" };
-    if (eylemliMi(baslik)) return { ok: false, neden: "eylemli" };
+    if (eylemliMi(baslik) || yabanciAlanVar(baslik, izinliAlanlar)) return { ok: false, neden: "eylemli" };
     const tarih = typeof r.tarih === "string" && OzetGun.safeParse(r.tarih).success ? r.tarih : null;
     const dk = typeof r.dk === "number" && Number.isInteger(r.dk) && r.dk >= 0 && r.dk <= 1439 ? r.dk : null;
     oneri = { baslik, tarih, dk };
@@ -148,6 +161,7 @@ export const notlariAyikla = (
   hamlar: readonly unknown[],
   izinliGunler: ReadonlySet<string>,
   oncekiMetinler: ReadonlySet<string>,
+  izinliAlanlar: ReadonlySet<string> = new Set(),
 ): { notlar: OzetNotGirdisiTipi[]; ret: Partial<Record<NotRet | "fazla", number>> } => {
   const notlar: OzetNotGirdisiTipi[] = [];
   const ret: Partial<Record<NotRet | "fazla", number>> = {};
@@ -160,7 +174,7 @@ export const notlariAyikla = (
       say("fazla");
       continue;
     }
-    const t = notTemizle(ham, izinliGunler);
+    const t = notTemizle(ham, izinliGunler, izinliAlanlar);
     if (!t.ok) {
       say(t.neden);
       continue;
@@ -248,7 +262,9 @@ export const akisDenetcisiKur = () => {
       const sunucular = Array.isArray(o.mcp_servers) ? o.mcp_servers.map((m) => (m as { name?: unknown }).name) : null;
       const tek = Array.isArray(araclar) && araclar.length === 1 && araclar[0] === OKUMA_ARAC_ADI;
       const tekSunucu = sunucular !== null && sunucular.length === 1 && sunucular[0] === OKUMA_SUNUCUSU;
-      if (!tek || !tekSunucu || (o.permissionMode !== undefined && o.permissionMode !== "dontAsk")) {
+      // Kapalı kalır: izin kipi açıkça `dontAsk` olmalı (alan kalkarsa da durur); skill, komut, ek dizin varsa boş.
+      const bos = (x: unknown): boolean => x === undefined || (Array.isArray(x) && x.length === 0);
+      if (!tek || !tekSunucu || o.permissionMode !== "dontAsk" || !bos(o.skills) || !bos(o.slash_commands) || !bos(o.additional_directories)) {
         hata = "arac_kisiti";
         return "durdur";
       }
@@ -310,9 +326,9 @@ export interface OzetOkumaBagimliliklari {
   claudeExe: string;
   nodeExe: string;
   aracBetigi: string;
-  /** Boş, yalnız bu işe ait çalışma dizini (dökümün proje adı buradan türer). */
+  /** Çalışma dizini: `okumaCalismaDizini` (kişisel yol taşımaz). */
   cwd: string;
-  /** Oturumun ortamı: `CLAUDE*`/`ANTHROPIC*` silinmiş, claude.ai bağlayıcıları kapalı. */
+  /** Oturumun ortamı: izin listesi (`okumaOrtamiKur`). */
   ortam: () => Readonly<Record<string, string>>;
   /** Yeni oturum kimliği (UUID) ve çit kimliği. */
   kimlikUret: () => string;
@@ -335,6 +351,52 @@ export const sistemYereli = (ms: number): { gun: string; dk: number } => {
   const t = new Date(ms);
   const iki = (n: number): string => String(n).padStart(2, "0");
   return { gun: `${t.getFullYear()}-${iki(t.getMonth() + 1)}-${iki(t.getDate())}`, dk: t.getHours() * 60 + t.getMinutes() };
+};
+
+/**
+ * Oturumun çalışma dizini: `%SystemRoot%` (ör. `C:\Windows`). Çalıştırıcı bu yolu modele giden ortam bloğuna
+ * ("Primary working directory") koyar; veri kökü kullanıcı adını taşır, bu yol taşımaz. Yalnız yöneticinin
+ * yazabildiği bir dizindir; oturum içine hiçbir şey yazmaz (`--no-session-persistence`, araç yok). Ölçüm
+ * (2026-12-04, claude 2.1.336, sahte API): buradaki ve üst dizinlerdeki `CLAUDE.md`, `.claude\settings*.json`
+ * (kanca, ortam, izin), `.mcp.json`, skill ve ajan dosyaları yüklenmedi, kancalar çalışmadı.
+ */
+export const okumaCalismaDizini = (systemRoot: string | undefined): string =>
+  systemRoot !== undefined && /^[A-Za-z]:\\[^<>:"/|?*\u0000-\u001f]*$/.test(systemRoot) && !/(?:^|\\)\.\.(?:\\|$)/.test(systemRoot)
+    ? systemRoot
+    : "C:\\Windows";
+
+/**
+ * Okuma oturumunun ortamı İZİN LİSTESİYLE kurulur (servisin öteki oturumları gibi "hepsi eksi `CLAUDE*`" değil):
+ * servisin ortamındaki belirteçler ve anahtarlar (ör. `GITHUB_TOKEN`) özeti okuyan sürece ve onun MCP torununa
+ * geçmesin. Kalan: Windows'un sistem yolları, profil (kimlik bilgisi `~\.claude` altında), PATH, geçici dizin ve
+ * vekil/sertifika ayarları. Ölçüm (2026-12-04, claude 2.1.336, sahte API): bu ortamla oturum açılır ve tek aracı
+ * görür. Üstüne: kapatma anahtarları, claude.ai bağlayıcıları kapalı, telemetri/hata raporu/güncelleme trafiği yok.
+ */
+const OKUMA_ORTAM_IZINLI = new Set(
+  [
+    "SYSTEMROOT", "WINDIR", "SYSTEMDRIVE", "COMSPEC", "PATH", "PATHEXT", "TEMP", "TMP",
+    "USERPROFILE", "HOMEDRIVE", "HOMEPATH", "APPDATA", "LOCALAPPDATA", "PROGRAMDATA",
+    "PROGRAMFILES", "PROGRAMFILES(X86)", "PROGRAMW6432", "COMMONPROGRAMFILES", "COMMONPROGRAMFILES(X86)", "COMMONPROGRAMW6432",
+    "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE", "OS",
+    "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "ALL_PROXY", "NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE", "SSL_CERT_DIR",
+  ],
+);
+const OKUMA_KAPATMA_ANAHTARLARI: Readonly<Record<string, string>> = {
+  // `ayar.ts` KAPATMA_ANAHTARLARI ile aynı dört anahtar (ana sohbet ve telefon işi oturumları).
+  CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
+  CLAUDE_CODE_DISABLE_ADVISOR_TOOL: "1",
+  CLAUDE_CODE_DISABLE_FILE_MENTIONS: "1",
+  CLAUDE_CODE_DISABLE_ATTACHMENTS: "1",
+  ENABLE_CLAUDEAI_MCP_SERVERS: "false",
+  CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+  DISABLE_TELEMETRY: "1",
+  DISABLE_ERROR_REPORTING: "1",
+  DISABLE_AUTOUPDATER: "1",
+};
+export const okumaOrtamiKur = (ortam: Readonly<Record<string, string | undefined>>): Record<string, string> => {
+  const cikti: Record<string, string> = {};
+  for (const [k, v] of Object.entries(ortam)) if (v !== undefined && OKUMA_ORTAM_IZINLI.has(k.toUpperCase())) cikti[k] = v;
+  return { ...cikti, ...OKUMA_KAPATMA_ANAHTARLARI };
 };
 
 const gunEkle = (gun: string, n: number): string => new Date(Date.parse(`${gun}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
@@ -385,7 +447,8 @@ export const ozetOkumaKur = (b: OzetOkumaBagimliliklari): OzetOkumaIsi => {
           const izinli = new Set<string>([bas.veri.gun]);
           for (let i = 1; i < 14; i += 1) izinli.add(gunEkle(bas.veri.gun, -i));
           const onceki = new Set(bas.veri.son_notlar.map((n) => n.metin));
-          const { notlar, ret } = notlariAyikla(a.hamNotlar, izinli, onceki);
+          const alanlar = new Set(alanAdlari(JSON.stringify([bas.veri.govde, bas.veri.gecmis_anahtarlar, bas.veri.yanlis])));
+          const { notlar, ret } = notlariAyikla(a.hamNotlar, izinli, onceki, alanlar);
           if (Object.keys(ret).length > 0) gunluk.uyari(MODUL, "okuma_not_reddi", { device_id, ...ret });
           sonuc = { ok: true, notlar };
         }

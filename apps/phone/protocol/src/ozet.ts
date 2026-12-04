@@ -324,9 +324,12 @@ export const OzetNotlarIste = ozetMesaj("notlar_iste", {
 /** Bu cihazın PC'deki özetlerini ve notlarını siler; anahtarı değiştirmez. */
 export const OzetSil = ozetMesaj("sil", {});
 /**
- * Z12: okuma işi üç ardışık hatayla durduysa (`welcome.okuma` `durdu`) yeniden açar (EZBER.md §5.8 "Yeniden dene").
- * Hata sayacını sıfırlar; okumayı hemen başlatmaz, işin bir sonraki yoklamasında (en çok 10 dk) koşullar yine
- * denetlenir (yeni özet, aylık sınır). Durmamış işte zararsızdır.
+ * Z12: okuma işi üç ardışık hatayla durduysa (`welcome.okuma` `durdu`) TEK bir deneme için yeniden açar (EZBER.md
+ * §5.8 "Yeniden dene"; `docs/OZET.md` "Okuma işi"). O deneme de başarısızsa iş yeniden durur. Cihaz başına günde en
+ * çok bir kez açar; okumayı hemen başlatmaz, işin bir sonraki yoklamasında (en çok 10 dk) koşullar yine denetlenir
+ * (yeni özet, aylık sınır). Durmamış işte hiçbir şeyi değiştirmez (hata beklemesi atlatılamaz). Yanıt her durumda
+ * `tamam{islem:"yeniden_dene"}`; işin hâli sonraki `welcome.okuma`'dadır. Telefon bunu yalnız `welcome.okuma`
+ * `durdu` iken yollar: Z12'den eski servis `durdu` demez ve bu çerçeveyi `gecersiz_mesaj` ile reddeder.
  */
 export const OzetYenidenDene = ozetMesaj("yeniden_dene", {});
 

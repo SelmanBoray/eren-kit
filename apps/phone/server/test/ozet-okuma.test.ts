@@ -440,3 +440,103 @@ describe("Z12 okuma: iş", () => {
     assert.equal(cikti.some((s) => s.includes("Ev") || s.includes("Okul")), false);
   });
 });
+
+/** Bağımsız incelemenin regresyonları (her biri düzeltmeden önce kırmızıydı). */
+describe("Z12 okuma: sertleştirme", () => {
+  const tmp = mkdtempSync(join(tmpdir(), "eren-ozet-sert-"));
+  let n = 0;
+  const yeniKok = (): string => join(tmp, `k${++n}`, "ozet");
+  after(() => rmSync(tmp, { recursive: true, force: true }));
+  const hep = (): Senaryo => () => ({ satirlar: [INIT], cikis: 1 });
+
+  it("yeniden_dene durmamış işte hata beklemesini atlatmaz (kanal saatlik beklemeyi delemez)", async () => {
+    const t = kur(yeniKok(), hep());
+    await t.depo.ayarla(ID, true);
+    await t.depo.ozetYaz(ID, "2026-12-02", govde());
+    await t.is.tetikle();
+    assert.equal(t.cal.cagrilar.length, 1);
+    await t.depo.yenidenDene(ID);
+    await t.is.tetikle();
+    assert.equal(t.cal.cagrilar.length, 1, "bekleme sürer");
+  });
+
+  it("yeniden_dene durmuş işe tek deneme açar ve günde bir kez çalışır (döngüyle sınır aşılamaz)", async () => {
+    const t = kur(yeniKok(), hep());
+    await t.depo.ayarla(ID, true);
+    await t.depo.ozetYaz(ID, "2026-12-02", govde());
+    for (let i = 0; i < 3; i += 1) {
+      await t.is.tetikle();
+      t.ileri(SAAT_MS);
+    }
+    assert.equal(t.cal.cagrilar.length, 3);
+    assert.equal((await t.depo.yenidenDene(ID)).okuma, "hazir");
+    await t.is.tetikle();
+    assert.equal(t.cal.cagrilar.length, 4);
+    assert.equal((await t.depo.hal(ID)).okuma, "durdu", "tek hata yeniden durdurur");
+    assert.equal((await t.depo.yenidenDene(ID)).okuma, "durdu", "aynı gün ikinci kez açılmaz");
+    t.ileri(SAAT_MS);
+    await t.is.tetikle();
+    assert.equal(t.cal.cagrilar.length, 4);
+    t.ileri(GUN_MS);
+    assert.equal((await t.depo.yenidenDene(ID)).okuma, "hazir");
+    await t.is.tetikle();
+    assert.equal(t.cal.cagrilar.length, 5);
+  });
+
+  it("init denetimi kapalı kalır: izin kipi yoksa, skill/komut/ek dizin varsa oturum durur", () => {
+    for (const bozuk of [
+      { ...INIT, permissionMode: undefined },
+      { ...INIT, permissionMode: "default" },
+      { ...INIT, skills: ["x"] },
+      { ...INIT, slash_commands: ["x"] },
+      { ...INIT, additional_directories: ["C:\\x"] },
+    ]) {
+      const a = akisDenetcisiKur();
+      assert.equal(a.satir(JSON.stringify(bozuk)), "durdur", JSON.stringify(bozuk));
+    }
+    const a = akisDenetcisiKur();
+    assert.equal(a.satir(JSON.stringify({ ...INIT, skills: [], slash_commands: [], additional_directories: [] })), "devam");
+  });
+
+  it("çıplak alan adı: girdide geçmeyen alan adı notta reddedilir, girdidekine izin verilir", async () => {
+    const t = kur(yeniKok(), iyi(notGirdi("Yarın tuzak-site.example sayfasına bak."), notGirdi("Akşam kitap.example'da 2 saat kaldın.")));
+    await t.depo.ayarla(ID, true);
+    await t.depo.ozetYaz(ID, "2026-12-02", govde("kitap.example"));
+    await t.is.tetikle();
+    assert.deepEqual((await t.depo.notlar(ID, 0, 50)).kayitlar.map((k) => k.metin), ["Akşam kitap.example'da 2 saat kaldın."]);
+    const okuma = await import("../src/ozet-okuma.ts");
+    assert.deepEqual(okuma.alanAdlari("Node.js ile 10.30'da, bitti. Yarın erken."), ["node.js"]);
+    assert.equal(notTemizle({ tur: "not", metin: "Bitti.Yarın erken.", dayanak_gunler: [] }, new Set()).ok, true);
+  });
+
+  it("çalışma dizini kişisel yol taşımaz: %SystemRoot%, geçersizse C:\\Windows", async () => {
+    const { okumaCalismaDizini } = await import("../src/ozet-okuma.ts");
+    assert.equal(okumaCalismaDizini("C:\\WINDOWS"), "C:\\WINDOWS");
+    for (const x of [undefined, "", "Windows", "C:\\Users\\..\\x", "\\\\sunucu\\pay", "C:\\a\u0000b"]) assert.equal(okumaCalismaDizini(x), "C:\\Windows", String(x));
+  });
+
+  it("okuma ortamı izin listesiyle kurulur: belirteç, NODE_OPTIONS, CLAUDE*/ANTHROPIC* geçmez; trafik kapatma anahtarları var", async () => {
+    const { okumaOrtamiKur } = await import("../src/ozet-okuma.ts");
+    const o = okumaOrtamiKur({
+      Path: "C:\\bin",
+      SystemRoot: "C:\\Windows",
+      USERPROFILE: "C:\\Users\\kullanici",
+      HTTPS_PROXY: "http://vekil:8080",
+      GITHUB_TOKEN: "gizli1",
+      TELEGRAM_BOT_TOKEN: "gizli2",
+      ANTHROPIC_API_KEY: "gizli3",
+      CLAUDE_CONFIG_DIR: "gizli4",
+      NODE_OPTIONS: "--require gizli5",
+      USERNAME: "gizli6",
+      COMPUTERNAME: "gizli7",
+    });
+    assert.equal(Object.values(o).some((v) => v.includes("gizli")), false);
+    assert.equal(o.Path, "C:\\bin");
+    assert.equal(o.SystemRoot, "C:\\Windows");
+    assert.equal(o.USERPROFILE, "C:\\Users\\kullanici");
+    assert.equal(o.HTTPS_PROXY, "http://vekil:8080");
+    assert.equal(o.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC, "1");
+    assert.equal(o.ENABLE_CLAUDEAI_MCP_SERVERS, "false");
+    assert.equal(o.CLAUDE_CODE_DISABLE_AUTO_MEMORY, "1");
+  });
+});
