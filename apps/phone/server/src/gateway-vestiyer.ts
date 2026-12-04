@@ -46,6 +46,8 @@ type Asagi = VestiyerAsagiTipi extends infer M ? (M extends { v: number } ? Omit
 /** Gönderim tamponunda (istemcinin okumadığı) bundan çok bayt varken yeni iş başlamaz; bağlantı kapanır. */
 export const VESTIYER_TAMPON_SINIRI = 2 * VESTIYER_AZAMI_CERCEVE.ASAGI;
 const KOY_PENCERESI_MS = 60_000;
+/** `t` anı `simdi`'ye göre son dakikada mı (saat geri gittiyse gelecekteki an pencerede sayılmaz). */
+const penceredeMi = (simdi: number, t: number): boolean => simdi - t >= 0 && simdi - t < KOY_PENCERESI_MS;
 
 /** Bu kanalı açabilen kapsam: yalnız ajanda cihazı (kimlik metninde `kapsam:ajanda`). */
 const kapsamdaMi = (k: CihazKapsami): boolean => k === "ajanda";
@@ -205,7 +207,8 @@ export const vestiyerKanaliKur = (d: VestiyerKanaliBagimliliklari): VestiyerKana
   const haberPlanla = (g: Baglanti): void => {
     if (g.haberIptal !== null) return;
     const gecen = g.sonHaberMs === null ? Infinity : saat.simdiMs() - g.sonHaberMs;
-    if (gecen >= VESTIYER_SINIRLARI.HABER_ARALIGI_MS) return haberYolla(g);
+    // Duvar saati geri gittiyse (gecen < 0) bekleme saatin geri gittiği kadar uzamaz: hemen yollanır.
+    if (gecen < 0 || gecen >= VESTIYER_SINIRLARI.HABER_ARALIGI_MS) return haberYolla(g);
     g.haberIptal = zamanlayici.sonra(VESTIYER_SINIRLARI.HABER_ARALIGI_MS - gecen, () => haberYolla(g));
   };
 
@@ -268,10 +271,13 @@ export const vestiyerKanaliKur = (d: VestiyerKanaliBagimliliklari): VestiyerKana
   // Kimlik sonrası
   // ------------------------------------------------------------------------------------------
 
-  /** Kayan pencere; aşılırsa `false` (anı eklenmez). */
+  /**
+   * Kayan pencere; aşılırsa `false` (anı eklenmez). Saat duvar saatidir: geri giderse "gelecekteki" anlar sayılmaz
+   * (yoksa pencere saatin geri gittiği kadar kapalı kalırdı).
+   */
   const koyKabul = (device_id: string): boolean => {
     const simdi = saat.simdiMs();
-    const kalan = (koyAnlari.get(device_id) ?? []).filter((t) => simdi - t < KOY_PENCERESI_MS);
+    const kalan = (koyAnlari.get(device_id) ?? []).filter((t) => penceredeMi(simdi, t));
     if (kalan.length >= VESTIYER_SINIRLARI.KOY_DAKIKA) {
       koyAnlari.set(device_id, kalan);
       return false;
@@ -393,7 +399,7 @@ export const vestiyerKanaliKur = (d: VestiyerKanaliBagimliliklari): VestiyerKana
       }
       // Koy pencereleri: bağlantısı kalmayan cihazın boşalan kaydı tutulmaz.
       const simdi = saat.simdiMs();
-      for (const [id, anlar] of koyAnlari) if (anlar.every((t) => simdi - t >= KOY_PENCERESI_MS)) koyAnlari.delete(id);
+      for (const [id, anlar] of koyAnlari) if (!anlar.some((t) => penceredeMi(simdi, t))) koyAnlari.delete(id);
     },
     kapat: () => {
       for (const g of [...baglantilar]) {
