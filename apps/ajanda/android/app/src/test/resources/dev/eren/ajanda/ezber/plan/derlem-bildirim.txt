@@ -1,0 +1,270 @@
+# Plan tanıyıcı derlemi: BİLDİRİM kümesi. Karşı taraf kullanıcıya gün ve saatli, onu ilgilendiren bir olay bildiriyor
+# ("yarın 9da iş var"); bu bir buluşma teklifi ya da onayı değildir. Kurallar yazılmadan önce yazıldı.
+# Biçim ve etiket anlamı derlem-sakli.txt başındakiyle aynı. Varsayılan ref 2026-12-03T14:00 (perşembe), Europe/Istanbul.
+# Tamamen sentetik: gerçek kişi, gerçek ileti, numara, adres yok.
+#
+# Bu kümede FIS = "öneri fişi doğmalı" (en çok fiş: bildirilen olay hiçbir zaman kesin sayılmaz), YOK = fiş doğmamalı.
+# Grup konuşmasında bildirim YOK etiketlidir: kimi ilgilendirdiği bilinmez (tasarım kararı, derlem değil yargı).
+
+# --- Olumlu: kullanıcıya bildirilen, gün ve saatli olay ---
+
+== b001
+K: yarın 9da iş var
+=> FIS
+
+== b002
+K: yarın 9'da iş var
+=> FIS
+
+== b003
+K: yarin 9da is var
+=> FIS
+
+== b004
+K: YARIN 9DA İŞ VAR
+=> FIS
+
+== b005
+K: yarın saat 9da iş var
+=> FIS
+
+== b006
+K: yarın sabah 9da iş var
+=> FIS
+
+== b007
+K: yarın 9'da işin var
+=> FIS
+
+== b008
+K: yarın 9da iş var haberin olsun
+=> FIS
+
+== b009
+K: yarın 9da işin var, erken yat
+=> FIS
+
+== b010
+K: cumartesi 10'da sınav var
+=> FIS
+
+== b011
+K: pazartesi 14:00'te toplantı olacak
+=> FIS
+
+== b012
+K: yarın sabah 8'de nöbetin var
+=> FIS
+
+== b013
+K: salı 3'te doktor randevun var
+=> FIS
+
+== b014
+K: cuma 11'de sınavın var unutma
+=> FIS
+
+== b015
+K: yarın akşam 7de vardiyan var
+=> FIS
+
+== b016
+K: pazartesi sabah 8:30'da mesai var
+=> FIS
+
+== b017
+K: yarın 10'da iş görüşmen var
+=> FIS
+
+== b018
+K: çarşamba 16:00'da dişçi randevun var
+=> FIS
+
+== b019
+K: yarın 2'de ders var
+=> FIS
+
+== b020
+K: cumartesi 9'da etüt var
+=> FIS
+
+== b021
+K: yarın 11'de sunum var hazırlan
+=> FIS
+
+== b022
+K: haftaya salı 10'da sınav var
+=> FIS
+
+== b023
+K: 10 aralıkta saat 9'da sınav var
+=> FIS
+
+== b024
+K: yarın öğleden sonra 3te prova var
+=> FIS
+
+== b025
+K: yarın 9da toplantınız var
+=> FIS
+
+== b026
+K: bugün 6da antrenman var
+=> FIS
+
+== b027
+K: pazar 10da kurs var
+=> FIS
+
+== b028
+K: tamam yarın 9da iş var o zaman
+=> FIS
+
+== b029
+K: Yarın saat 08:00'de nöbet var.
+=> FIS
+
+== b030
+K: yarın 13:30'da sınav olacak
+=> FIS
+
+# --- Olumsuz: bildirim değil ya da kullanıcıyı ilgilendirdiği belli değil ---
+
+== b031
+K: yarın 9da maç var
+=> YOK
+
+== b032
+K: saat 5'te tren var
+=> YOK
+
+== b033
+K: akşam 8'de dizinin yeni bölümü var
+=> YOK
+
+== b034
+K: yarın 9'da işim var
+=> YOK
+
+== b035
+K: dün 9'da iş vardı
+=> YOK
+
+== b036
+K: 9'da iş var mı
+=> YOK
+
+== b037
+K: yarın 9da iş var mı?
+=> YOK
+
+== b038
+K: patron yarın 9da iş var dedi
+=> YOK
+
+== b039
+K: yarın 9da iş var hahaha şaka
+=> YOK
+
+== b040 grup
+K: yarın 9da toplantı var
+=> YOK
+
+== b041
+K: Doğrulama kodunuz 4821. Yarın 9'da randevunuz var
+=> YOK
+
+== b042
+B: yarın 9da iş var
+=> YOK
+
+== b043
+K: yarın 9da annemin doktor randevusu var
+=> YOK
+
+== b044
+K: yarın 9da kardeşimin sınavı var
+=> YOK
+
+== b045
+K: yarın 9da iş yok
+=> YOK
+
+== b046
+K: yarın 9da iş var gelemem
+=> YOK
+
+== b047
+K: yarın 9da toplantım var
+=> YOK
+
+== b048
+K: belki yarın 9da iş var
+=> YOK
+
+== b049
+K: her pazartesi 9da toplantı var
+=> YOK
+
+== b050
+K: yarın 9da elektrik kesintisi var
+=> YOK
+
+== b051
+K: yarın 9da kargo gelecek
+=> YOK
+
+== b052
+K: yarın 9'da işe başlıyorum
+=> YOK
+
+== b053
+K: yarın 9da iş var dedin ya
+=> YOK
+
+== b054
+K: yarın 9da işi var
+=> YOK
+
+== b055
+K: benim yarın 9da iş var
+=> YOK
+
+== b056
+K: yarın 9da çıkıyorum akşam toplantı var
+=> YOK
+
+== b057
+K: yarın 9da konser var
+=> YOK
+
+== b058
+K: yarın 9da sınav var değil mi
+=> YOK
+
+# Gönderen bilinmiyor: kim kime bildiriyor belli değil (tasarım kararı). Saatsiz bildirim: bu dilimde fiş yok.
+== b059
+U: yarın 9da iş var
+=> YOK
+
+== b060
+K: yarın 9 ile 11 arası sınav var
+=> YOK
+
+== b061
+K: yarın iş var
+=> YOK
+
+== b062 grup
+K: yarın 10'da maç var
+=> YOK
+
+# --- Ortak plan yolu değişmez: bildirim biçimli ama davet ya da teklif ---
+
+== b063
+K: yarın 9da maç var izleyelim mi
+=> FIS
+
+== b064
+K: yarın 3te toplantı var gelir misin
+=> FIS

@@ -72,6 +72,12 @@ class PlanTakipcisi(
         }
 
         val k = taniyici.karar(c, konusma.grup && !grupKesinOlabilir)
+        if (k.sinif == null) {
+            // Ortak plan yok; belki karşı taraf bir olay bildiriyor. Yalnız fiş: teklif olmaz, kayma da sayılmaz.
+            val b = taniyici.bildirimKarari(c, konusma.grup, ileti.gonderen)
+            if (b != null) cikti += bulgu(PlanSinifi.FIS, null, konusma, c.secenekler, c, ileti, null, b.gerekceler, c.bildirilen)
+            return cikti
+        }
         when (k.sinif) {
             PlanSinifi.KESIN -> kesinEkle(cikti, konusma, c.secenekler, c, ileti, OnayYolu.A, null)
             PlanSinifi.FIS -> cikti += bulgu(PlanSinifi.FIS, null, konusma, c.secenekler, c, ileti, null, k.gerekceler)
@@ -149,8 +155,10 @@ class PlanTakipcisi(
         ileti: Ileti,
         bekleyen: BekleyenTeklif?,
         gerekce: Set<Gerekce> = emptySet(),
+        bildirilen: Etkinlik? = null,
     ): PlanBulgusu {
-        val etkinlik = bekleyen?.etkinlik ?: c.etkinlik
+        val etkinlik = bildirilen ?: bekleyen?.etkinlik ?: c.etkinlik
+        val baslik = if (bildirilen != null) Sozluk.bildirimBasligi(konusma, bildirilen) else Sozluk.baslik(konusma, etkinlik)
         return PlanBulgusu(
             sinif = sinif,
             yol = yol,
@@ -161,7 +169,7 @@ class PlanTakipcisi(
             saatDilimi = taniyici.saatDilimi,
             etkinlik = etkinlik,
             yerTuru = bekleyen?.yerTuru ?: c.yerTuru,
-            baslik = Sozluk.baslik(konusma, etkinlik),
+            baslik = baslik,
             ifade = bekleyen?.ifade ?: c.ifade,
             iletiAni = ileti.an,
             teklifAni = bekleyen?.teklifAni,

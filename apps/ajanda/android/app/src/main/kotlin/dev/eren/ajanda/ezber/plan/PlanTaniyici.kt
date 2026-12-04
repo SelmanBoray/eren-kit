@@ -29,6 +29,8 @@ class IletiCozumu internal constructor(
     val etkinlik: Etkinlik?,
     val yerTuru: YerTuru?,
     val ifade: String,
+    /** Cümle biçimi bir olay bildirimi ("yarın 9da iş var"): olay; değilse `null` ([BaglilikOkuyucu.bildirilen]). */
+    val bildirilen: Etkinlik? = null,
 ) {
     internal val onay get() = Isaret.ONAY_GUCLU in isaretler || Isaret.ONAY_ZAYIF in isaretler
     internal val ret get() = Isaret.RET in isaretler
@@ -126,7 +128,28 @@ class PlanTaniyici(
             etkinlik = Sozluk.etkinlik(m.duz),
             yerTuru = Sozluk.yerTuru(m.duz),
             ifade = ifadeKes(m.ham, araliklar),
+            bildirilen = BaglilikOkuyucu.bildirilen(m),
         )
+    }
+
+    /**
+     * Bildirilen olay (§4.2 "bildirim"): [karar] hiçbir şey bulmadığında bakılır. Karşı taraf birebir konuşmada
+     * kullanıcıya gün ve saatli bir olay bildiriyor ("yarın 9da iş var", "salı 3'te doktor randevun var"). Sonuç en
+     * çok [PlanSinifi.FIS]'tir ([Gerekce.BILDIRIM]); kesin hiçbir zaman, teklif de değildir (sonraki "tamam" onu
+     * kesinleştiremez). Saat belirsizse (parçasız 7-11) iki seçenek kalır.
+     *
+     * Fiş yok: grup, kullanıcının kendi iletisi ya da gönderen bilinmiyor; soru, ret, koşul, şaka, aktarma, geçmiş,
+     * gizli içerik; gün ya da saat söylenmemiş; gün bulanık ("her pazartesi"), aralık ya da birden çok zaman.
+     */
+    internal fun bildirimKarari(c: IletiCozumu, grup: Boolean, gonderen: GonderenTuru): TekKarar? {
+        if (c.bildirilen == null) return null
+        val i = c.isaretler
+        if (grup || gonderen != GonderenTuru.KARSI) return null
+        if (c.engelli || c.ret || Isaret.SORU in i || Isaret.KOSUL in i) return null
+        if (!c.gunSoylendi || !c.saatSoylendi || c.secenekler.isEmpty()) return null
+        if (ZamanBayragi.BULANIK_GUN in c.bayraklar) return null
+        if (c.zamanEngelleri.any { it != Gerekce.BELIRSIZ_SAAT && it != Gerekce.GECE_YARISI }) return null
+        return TekKarar(PlanSinifi.FIS, c.zamanEngelleri + Gerekce.BILDIRIM, false)
     }
 
     /**
