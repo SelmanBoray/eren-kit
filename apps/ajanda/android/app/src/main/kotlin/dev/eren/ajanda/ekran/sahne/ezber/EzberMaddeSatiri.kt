@@ -14,6 +14,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -24,11 +29,15 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.eren.ajanda.ekran.sahne.kagit.Centik
 import dev.eren.ajanda.ekran.sahne.kagit.defterSatiri
 import dev.eren.ajanda.ekran.sahne.kagit.ElTiki
 import dev.eren.ajanda.ekran.sahne.kagit.MetinBaglantisi
 import dev.eren.ajanda.ekran.sahne.kagit.rememberKalemIzi
+import dev.eren.ajanda.ekran.sahne.kulis.kaynak.EkranGoruntusuKapali
 import dev.eren.ajanda.ekran.sahne.tema.defter
 import dev.eren.ajanda.ekran.sahne.tema.Metin
 import dev.eren.ajanda.ekran.sahne.tema.Sahne
@@ -65,6 +74,11 @@ fun maddeEtiketi(anahtar: String) = "ezber_madde:$anahtar"
  *
  * TalkBack: satır tek düğüm (cümle ve alt satır); "Doğru" işaretliyse durum "doğru dedin" (tikin renk dışı karşılığı);
  * eylemler açmadan da özel eylem olarak erişilir.
+ *
+ * Hassas madde (arama sözcüğü; [Madde.ortuluCumle]) Kulis'in arama listesiyle aynı düzende çizilir: sözcüksüz cümle,
+ * altında "Sözcüğü göster". Açık hâl kaydedilmez; satır yeniden kurulunca ve uygulama arka plana geçince kapanır;
+ * açıkken pencere ekran görüntüsüne ve son uygulamalar önizlemesine kapalıdır (`FLAG_SECURE`). Satırın etiketi ve
+ * açık satır kimliği anahtarın özetidir ([Madde.satirKimligi]).
  */
 @Composable
 internal fun MaddeSatiri(
@@ -81,12 +95,24 @@ internal fun MaddeSatiri(
     val dogru = m.isaret == Isaret.DOGRU
     val iz = rememberKalemIzi(cizili = dogru, yazilis = true)
     val eylemListesi = eylemleri(m, eylemler)
+    val ortulu = m.ortuluCumle
+    val sozcukHali = remember(m.satirKimligi, m.cumle) { mutableStateOf(false) }
+    var sozcukAcik by sozcukHali
+    if (ortulu != null) {
+        val yasam = LocalLifecycleOwner.current.lifecycle
+        DisposableEffect(yasam, sozcukHali) {
+            val gozcu = LifecycleEventObserver { _, olay -> if (olay == Lifecycle.Event.ON_STOP) sozcukHali.value = false }
+            yasam.addObserver(gozcu)
+            onDispose { yasam.removeObserver(gozcu) }
+        }
+        if (sozcukAcik) EkranGoruntusuKapali()
+    }
     Column(
         modifier
             .fillMaxWidth()
             .defterSatiri(0.dp)
             .animateContentSize(hareket.yumusak(260))
-            .testTag(maddeEtiketi(m.anahtar)),
+            .testTag(maddeEtiketi(m.satirKimligi)),
     ) {
         Row(
             Modifier
@@ -103,14 +129,24 @@ internal fun MaddeSatiri(
             ElTiki(r.murekkep, Modifier.padding(top = 3.dp), boyut = 16.dp, kalinlik = 2.2.dp, iz = iz, tohum = m.anahtar)
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
-                Metin(m.cumle, stil = y.govde, renk = if (soluk) r.kursun else r.murekkep)
+                Metin(if (ortulu != null && !sozcukAcik) ortulu else m.cumle, stil = y.govde, renk = if (soluk) r.kursun else r.murekkep)
                 Spacer(Modifier.height(4.dp))
                 Metin(m.altSatir, stil = y.kucuk, renk = r.kursun)
             }
         }
+        if (ortulu != null) {
+            MetinBaglantisi(
+                if (sozcukAcik) EzberMetni.SOZCUGU_GIZLE else EzberMetni.SOZCUGU_GOSTER,
+                onClick = { sozcukAcik = !sozcukAcik },
+                modifier = Modifier.padding(start = 24.dp, bottom = 8.dp).testTag(sozcukEtiketi(m.satirKimligi)),
+            )
+        }
         if (acik) Ayrinti(m, eylemListesi)
     }
 }
+
+/** Hassas maddenin "Sözcüğü göster" bağlantısının test etiketi ([Madde.satirKimligi] ile). */
+fun sozcukEtiketi(satir: String) = "ezber_sozcuk:$satir"
 
 /** Açık maddenin altı: çetele (değişimde yok), düzeltilmiş adın notu ve eylemler (dar ekranda alt satıra kayar). */
 @OptIn(ExperimentalLayoutApi::class)
@@ -129,7 +165,7 @@ private fun Ayrinti(m: Madde, eylemListesi: List<Pair<String, () -> Unit>>) {
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             for ((ad, f) in eylemListesi) {
-                MetinBaglantisi(ad, onClick = f, modifier = Modifier.testTag(eylemEtiketi(m.anahtar, ad)))
+                MetinBaglantisi(ad, onClick = f, modifier = Modifier.testTag(eylemEtiketi(m.satirKimligi, ad)))
             }
         }
     }

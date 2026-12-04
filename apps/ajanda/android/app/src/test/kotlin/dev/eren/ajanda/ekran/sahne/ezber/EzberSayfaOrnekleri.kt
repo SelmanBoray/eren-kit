@@ -18,6 +18,7 @@ import dev.eren.ajanda.ezber.PZT
 import dev.eren.ajanda.ezber.Tutan
 import dev.eren.ajanda.ezber.ezberGunleri
 import dev.eren.ajanda.ezber.ezberGunu
+import dev.eren.ajanda.ezber.pcGunu
 import dev.eren.ajanda.gozlem.Kaynak
 import dev.eren.ajanda.gozlem.UygulamaTuru
 import kotlinx.coroutines.Dispatchers
@@ -94,6 +95,20 @@ object EzberSayfaOrnekleri {
         val k = kurgu(sonGun = 95, gun = 100)
         return k to k.motor.durum()
     }
+
+    /**
+     * Bilgisayarlı sayfa (EZBER.md §2.2 `ilgi.site`, `ilgi.arama`): [senaryo]'ya siteler ve aramalar eklenir
+     * (`pcGunu`: hafta içi `example.com`; aramalarda "kek" her gün, "bisiklet" üç günde bir, [SOZCUK] iki günde bir).
+     * Arama maddesinin sözcüğü sayfada örtülüdür.
+     */
+    fun bilgisayarli(): Pair<EzberKurgusu, EzberDurumu> {
+        val k = EzberKurgusu(senaryo().mapIndexed { i, g -> pcGunu(g.tarih, i, sozcuk = SOZCUK).let { p -> g.copy(siteler = p.siteler, aramalar = p.aramalar) } })
+        k.gun(PZT.plusDays(59))
+        k.motor.hesapla()
+        return k to k.motor.durum()
+    }
+
+    const val SOZCUK = "tarif"
 
     val HIC_HESAPLANMADI = EzberDurumu(null, emptyList(), emptyList(), emptySet(), null)
 
