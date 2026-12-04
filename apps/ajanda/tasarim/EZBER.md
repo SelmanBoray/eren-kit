@@ -387,6 +387,11 @@ Bu yüzden **[K]**:
   20 plandan 12'si." Kullanıcı kapıyı atlayıp hemen açabilir.
 - **Kendini durdurma.** Son 14 günde 3 kendiliğinden ekleme geri alınırsa otomatik kip kendini fiş kipine çevirir:
   "Son iki haftada üç planı geri aldın; bir süre önce sorayım." Kullanıcı yeniden açabilir.
+- **Teslim edilen (Z7).** Uygunluğun tek yeri `ezber/plan/OtomatikUygunluk.kt`: kesin sınıf, tek an, birebir konuşma;
+  bildirilen olay (`Gerekce.BILDIRIM`) ve grup bu teslimde hiçbir yoldan eklenmez (genişletmek kullanıcının kararı).
+  Kapı yalnız bu uygun adayları sayar; "5 ayrı konuşma" değiştirilmeden onaylananlar arasında sayılır (en çok 5
+  konuşma kimliği saklanır). Kendini durdurmada kullanıcının kipi son açtığı andan önceki geri almalar sayılmaz.
+  Kip dört hâllidir: ölçülüyor, açık, durdu, kullanıcı kapattı (`gozlem/OtomatikDefteri.kt`).
 - Derlem: en az 300 sentetik ileti (gerçek konuşma yok), her kural için olumlu ve olumsuz örnek; kesin sınıfta
   yanlış pozitif **sıfır** olmadan dilim bitmez.
 
@@ -417,6 +422,13 @@ Kendiliğinden ekleme yalnız **yeni kayıt yaratır** **[K]**. Var olan hiçbir
    düşer. Kullanıcı kaydı düzenlemişse geri alma önce sorar: "Bu planı değiştirmiştin. Yine de kaldırayım mı?"
 5. Geri alınan plan hiçbir yoldan yeniden doğmaz (§4.5).
 
+Teslim edilen (Z7; `gozlem/KendiligindenEkleme.kt`, `alarm/Bildirimler.kt`): birden çok ekleme tek bildirimde
+toplanınca düğme **"Tümünü geri al"** olur (tek tek geri almak "Aç" ile Son eklenenler'den). "Değiştirilmiş" demek
+kaydın `elle_alanlar`'ının dolu ya da durumunun açık olmaması demektir; bildirimden geri almada soru ayrı bir bildirimdir
+("Kaldır" / "Vazgeç"), geri alınanlar için birkaç saniyelik "Geri aldım" kalır. Ajanda okunamazsa, tekilleştirme kuşkulu
+ise ya da ekleme başka bir nedenle reddedilirse aday fiş olur. Bildirim izni ya da kanalı kapalıysa ekleme yine olur
+(kayıt Bugün'de ve Son eklenenler'de görünür, oradan geri alınır).
+
 ### 4.7 Kaydın kökeni: sözleşme değişikliği
 
 Bugünkü sözleşmede telefon kayıt doğurabildiği tek yol insan yoludur (`GirdiYolu { elle, sesli_not }`,
@@ -435,6 +447,9 @@ kullanıcının "otomatik eklesin" isteğini karşılamaz (taslağa hatırlatma 
 - Sürüm uyumu: yeni yetenek (`bildirim_yolu`) D5 müzakeresiyle açılır; eski servis bunu bilmiyorsa telefon
   kendiliğinden eklemeyi **fiş kipine** düşürür ve kaynak satırında "PC servisi güncel değil; planlar şimdilik
   onayına sunuluyor" der. Yerel kipte yazar telefondur (D1); aynı kural Rust'ta, aynı vektörlerle.
+  Teslim edilen (Z7): kuyruktaki ekleme yeteneksiz servise varıp ret listesine `kural: bildirim_yolu` ile düşerse
+  telefon onu öneri fişine çevirir ve ret girdisini atar (plan kaybolmaz); `bildirim_esi` reddi (yerelde ya da
+  serviste) sessizce düşer, plan yeniden önerilmez.
 - Sahipler: sözleşme ve servis Kol C, Rust modeli ve yerel yazar Kol B (yol haritası §7.2). Bu belge şemayı
   sabitlemez; yukarıdaki dört kuralı sabitler.
 

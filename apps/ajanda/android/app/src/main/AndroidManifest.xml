@@ -83,6 +83,11 @@
         <receiver
             android:name=".alarm.AlarmAlici"
             android:exported="false" />
+        <!-- Ezber Z7: "Plana ekledim" bildiriminin "Geri al" / "Kaldır" / "Vazgeç" eylemleri (EZBER.md §4.6). Yalnız
+             uygulamanın kendi bekleyen niyetleri ulaşır. -->
+        <receiver
+            android:name=".alarm.PlanEylemAlici"
+            android:exported="false" />
         <receiver
             android:name=".alarm.AcilisAlici"
             android:exported="true">

@@ -30,8 +30,137 @@ interface Bildirici {
  * Ayrıca üçüncü, düşük önemli durum kanalı ([KANAL_DURUM]: duran eşitleme, alınamayan otomatik yedek;
  * [durumGoster]); hatırlatma kanallarından bağımsızdır.
  */
-class Bildirimler(private val context: Context) : Bildirici {
+class Bildirimler(private val context: Context) : Bildirici, PlanBildiricisi {
     private val nm: NotificationManager by lazy { context.getSystemService(NotificationManager::class.java) }
+
+    // --- Eklenen planlar (EZBER.md §4.6): kendi kanalı, tek toplu bildirim, "Geri al" ve "Aç" ----------------------
+    // Bu yöntemler sınıfın kendisinde durur (yardımcı sınıfta değil): uygulamanın kendi etkin bildirimlerini okuyan tek
+    // sınıf budur (MesajOkuyucuTest, BildirimDinleyiciTest). Eylem `Notification.Action` tipi kullanılmadan eklenir.
+
+    override fun planEklendi(kayitId: String, satir: String): Boolean {
+        if (!eklenenGosterilebilir()) return false
+        return eklenenGoster(EklemeIcerigi.birlestir(ekrandakiEklenenler(), EklemeIcerigi.Satir(kayitId, satir)), sessiz = false)
+    }
+
+    override fun planSatirlariniKaldir(kayitIdler: List<String>, bilgi: EklemeIcerigi.Bilgi?) {
+        val ekranda = ekrandakiEklenenler()
+        val kalan = ekranda.filter { it.kayitId !in kayitIdler }
+        if (kalan.size != ekranda.size) {
+            if (kalan.isEmpty()) nm.cancel(ETIKET_EKLENEN, EKLENEN_ID) else if (eklenenGosterilebilir()) eklenenGoster(kalan, sessiz = true)
+        }
+        if (bilgi != null && eklenenGosterilebilir()) {
+            val b = Notification.Builder(context, KANAL_EKLENEN)
+                .setSmallIcon(R.drawable.alarm_bildirim_simgesi)
+                .setContentTitle(bilgi.baslik)
+                .setContentText(bilgi.metin)
+                .setStyle(Notification.BigTextStyle().bigText(bilgi.metin))
+                .setCategory(Notification.CATEGORY_STATUS)
+                .setVisibility(Notification.VISIBILITY_PRIVATE)
+                .setPublicVersion(eklenenAcik(bilgi.baslik, null))
+                .setOnlyAlertOnce(true)
+                .setAutoCancel(true)
+                .setContentIntent(uygulamayiAcNiyeti(context, null, istekKodu = EKLENEN_ISTEK_TABANI - 5))
+            if (bilgi.sureli) b.setTimeoutAfter(BILGI_SURESI_MS)
+            guvenleGoster(ETIKET_EKLENEN, BILGI_ID, b.build())
+        }
+    }
+
+    @Suppress("DEPRECATION") // Notification.Action tipi kullanılmasın diye eski addAction(int, CharSequence, PendingIntent).
+    override fun degistirilmisSor(kayitIdler: List<String>, basliklar: List<String>) {
+        if (kayitIdler.isEmpty() || !eklenenGosterilebilir()) return
+        val s = EklemeIcerigi.soru(basliklar)
+        val n = Notification.Builder(context, KANAL_EKLENEN)
+            .setSmallIcon(R.drawable.alarm_bildirim_simgesi)
+            .setContentTitle(s.baslik)
+            .setContentText(s.metin)
+            .setStyle(Notification.BigTextStyle().bigText(s.metin))
+            .setCategory(Notification.CATEGORY_EVENT)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setPublicVersion(eklenenAcik(s.baslik, null))
+            .setAutoCancel(true)
+            .setContentIntent(uygulamayiAcNiyeti(context, kayitIdler.singleOrNull(), istekKodu = EKLENEN_ISTEK_TABANI - 6))
+            .addAction(R.drawable.alarm_bildirim_simgesi, EklemeIcerigi.KALDIR, planEylemi(PlanEylemAlici.KALDIR, kayitIdler, EKLENEN_ISTEK_TABANI - 3))
+            .addAction(R.drawable.alarm_bildirim_simgesi, EklemeIcerigi.VAZGEC, planEylemi(PlanEylemAlici.VAZGEC, kayitIdler, EKLENEN_ISTEK_TABANI - 4))
+            .build()
+        guvenleGoster(ETIKET_EKLENEN, SORU_ID, n)
+    }
+
+    override fun soruyuKapat() {
+        nm.cancel(ETIKET_EKLENEN, SORU_ID)
+    }
+
+    private fun eklenenGosterilebilir(): Boolean {
+        if (!nm.areNotificationsEnabled()) return false
+        eklenenKanaliniKur(context)
+        return nm.getNotificationChannel(KANAL_EKLENEN)?.importance != NotificationManager.IMPORTANCE_NONE
+    }
+
+    /** Kilit ekranındaki yüz: ad ve başlık yok. */
+    private fun eklenenAcik(baslik: String, metin: String?): Notification = Notification.Builder(context, KANAL_EKLENEN)
+        .setSmallIcon(R.drawable.alarm_bildirim_simgesi)
+        .setContentTitle(baslik)
+        .apply { if (metin != null) setContentText(metin) }
+        .build()
+
+    @Suppress("DEPRECATION") // Notification.Action tipi kullanılmasın diye eski addAction(int, CharSequence, PendingIntent).
+    private fun eklenenGoster(satirlar: List<EklemeIcerigi.Satir>, sessiz: Boolean): Boolean {
+        val g = EklemeIcerigi.gorunum(satirlar)
+        val stil = if (satirlar.size > 1) {
+            Notification.InboxStyle().also { s ->
+                g.satirlar.forEach { s.addLine(it) }
+                if (g.tasan > 0) s.setSummaryText(EklemeIcerigi.tasan(g.tasan))
+            }
+        } else {
+            Notification.BigTextStyle().bigText(g.metin)
+        }
+        val idler = satirlar.map { it.kayitId }
+        val n = Notification.Builder(context, KANAL_EKLENEN)
+            .setSmallIcon(R.drawable.alarm_bildirim_simgesi)
+            .setContentTitle(g.baslik)
+            .setContentText(g.metin)
+            .setStyle(stil)
+            .setNumber(satirlar.size)
+            .setCategory(Notification.CATEGORY_EVENT)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setPublicVersion(eklenenAcik(g.baslik, g.gizliMetin))
+            .setOnlyAlertOnce(sessiz)
+            .setAutoCancel(true)
+            .setContentIntent(uygulamayiAcNiyeti(context, g.acilacakKayit, istekKodu = EKLENEN_ISTEK_TABANI))
+            .addAction(R.drawable.alarm_bildirim_simgesi, g.geriAlEtiketi, planEylemi(PlanEylemAlici.GERI_AL, idler, EKLENEN_ISTEK_TABANI - 1))
+            .addAction(R.drawable.alarm_bildirim_simgesi, EklemeIcerigi.AC, uygulamayiAcNiyeti(context, g.acilacakKayit, istekKodu = EKLENEN_ISTEK_TABANI - 2))
+            .addExtras(android.os.Bundle().apply {
+                putStringArray(EK_EKLENEN_KAYITLAR, idler.toTypedArray())
+                putStringArray(EK_EKLENEN_SATIRLAR, satirlar.map { it.metin }.toTypedArray())
+            })
+            .build()
+        return guvenleGoster(ETIKET_EKLENEN, EKLENEN_ID, n)
+    }
+
+    private fun guvenleGoster(etiket: String, no: Int, n: Notification): Boolean = try {
+        nm.notify(etiket, no, n)
+        true
+    } catch (e: SecurityException) {
+        false
+    }
+
+    private fun planEylemi(eylem: String, kayitIdler: List<String>, istekKodu: Int): PendingIntent {
+        val i = Intent(context, PlanEylemAlici::class.java).setAction(eylem)
+            .putExtra(PlanEylemAlici.KAYITLAR, kayitIdler.toTypedArray())
+        return PendingIntent.getBroadcast(context, istekKodu, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    }
+
+    /** Ekranda duran "Plana ekledim" bildiriminin satırları (kullanıcı kapattıysa boş). */
+    private fun ekrandakiEklenenler(): List<EklemeIcerigi.Satir> = try {
+        val ek = nm.activeNotifications
+            .firstOrNull { it.tag == ETIKET_EKLENEN && it.id == EKLENEN_ID }
+            ?.notification?.extras
+        val idler = ek?.getStringArray(EK_EKLENEN_KAYITLAR)
+        val metinler = ek?.getStringArray(EK_EKLENEN_SATIRLAR)
+        if (idler == null || metinler == null || idler.size != metinler.size) emptyList()
+        else idler.indices.map { EklemeIcerigi.Satir(idler[it], metinler[it]) }
+    } catch (e: Exception) {
+        emptyList()
+    }
 
     override fun hatirlatmaGoster(b: HatirlatmaBildirimi): Boolean {
         if (!gosterilebilir(KANAL_HATIRLATMA)) return false
@@ -213,6 +342,30 @@ class Bildirimler(private val context: Context) : Bildirici {
         }
 
         private const val DURUM_ISTEK_TABANI = -100
+
+        // --- Eklenen planlar kanalı (EZBER.md §4.6) ------------------------------------------------------------------
+
+        const val KANAL_EKLENEN = "ajanda_eklenen_planlar"
+        const val ETIKET_EKLENEN = "ajanda.eklenen"
+
+        /** "Plana ekledim" (toplu), değiştirilmiş planın sorusu ve kısa bilgi ([ETIKET_EKLENEN] altında). */
+        const val EKLENEN_ID = 1
+        const val SORU_ID = 2
+        const val BILGI_ID = 3
+        const val BILGI_SURESI_MS = 8_000L
+        private const val EKLENEN_ISTEK_TABANI = -200
+        private const val EK_EKLENEN_KAYITLAR = "dev.eren.ajanda.eklenen.kayitlar"
+        private const val EK_EKLENEN_SATIRLAR = "dev.eren.ajanda.eklenen.satirlar"
+
+        /** Kanalı ilk eklemede kurar (tekrar çağrı zararsız; kullanıcının değiştirdiği önem korunur). */
+        fun eklenenKanaliniKur(context: Context) {
+            val nm = context.getSystemService(NotificationManager::class.java) ?: return
+            val k = NotificationChannel(KANAL_EKLENEN, EklemeIcerigi.KANAL, NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = EklemeIcerigi.KANAL_ACIKLAMA
+                lockscreenVisibility = Notification.VISIBILITY_PRIVATE
+            }
+            nm.createNotificationChannel(k)
+        }
 
         /** Açık niyetle `AnaEkran` (`ekran` paketine derleme bağımlılığı yok: sınıf adıyla). */
         private fun anaEkranNiyeti(context: Context, istekKodu: Int): PendingIntent {
