@@ -227,6 +227,17 @@ class BildirimKaynakGoruntuTest {
         )
     }
 
+    /** Bilgisayar da eşleşmişse döküm ikisini de sayar: önce telefonun bildirim sayıları, sonra bilgisayardan gelenler. */
+    @Test
+    fun silmeDokumuBildirimVeBilgisayariBirlikteSayar() {
+        assertEquals(
+            "Silinecekler: telefon kullanımı, adım ve şarj kayıtları, çalan medya kayıtları ve adları, bildirim sayıları ve " +
+                "konuşma adları, bilgisayardan gelen kayıtlar, işlerin bitiş izi, rekor damgaları ve gizlediğin not türleri.",
+            KaynakMetni.silinecekler(medya = true, pc = true, bildirim = true),
+        )
+        assertEquals(KaynakMetni.SILINECEKLER, KaynakMetni.silinecekler(medya = false, pc = false, bildirim = false))
+    }
+
     companion object {
         const val UZUN = "w390dp-h1300dp-port-xhdpi"
         const val UZUN_KOYU = "w390dp-h1300dp-port-night-xhdpi"
